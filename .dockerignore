@@ -1,0 +1,10 @@
+nginx/
+test/
+dist/
+node_modules/
+.env.example
+.gitignore
+/*.sh
+/*.yml
+/*.svg
+/*.md

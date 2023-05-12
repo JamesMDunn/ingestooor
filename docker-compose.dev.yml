@@ -1,0 +1,11 @@
+version: "3.8"
+services:
+  ingestor:
+    build:
+      context: .
+      target: development
+    command: npx nest start --watch
+    volumes:
+      - ./:/usr/app
+    environment:
+      - NODE_ENV=development
