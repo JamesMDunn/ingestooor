@@ -1,3 +1,3 @@
 export type Account = {
-  uhh: unknown;
+  test: unknown;
 };
