@@ -27,6 +27,9 @@ jobs:
       - run:
           name: "Run type checks"
           command: pnpm type-check
+      - run:
+          name: "Run tests"
+          command: pnpm test
   build-and-push-pre:
     docker:
       - image: cimg/base:stable
