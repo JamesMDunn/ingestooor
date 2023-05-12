@@ -1,0 +1,99 @@
+version: 2.1
+
+jobs:
+  build:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - setup_remote_docker:
+          docker_layer_caching: true
+      - run:
+          name: "Run build"
+          command: |
+            cp .env.build .env 
+            ./build.sh -n
+  code-checks:
+    docker:
+      - image: cimg/node:18.15.0
+    steps:
+      - checkout
+      - run:
+          name: "Install dependencies"
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: "Run lint checks"
+          command: pnpm lint-check
+      - run:
+          name: "Run type checks"
+          command: pnpm type-check
+  build-and-push-pre:
+    docker:
+      - image: cimg/base:stable
+    environment:
+      AWS_REGION: ap-southeast-1
+    steps:
+      - checkout
+      - setup_remote_docker:
+          docker_layer_caching: true
+      - run:
+          name: "Run build"
+          command: |
+            cp .env.build .env 
+            ./build.sh -n -p pre -r pre
+  build-and-push-live:
+    docker:
+      - image: cimg/base:stable
+    environment:
+      AWS_REGION: ap-southeast-1
+    steps:
+      - checkout
+      - setup_remote_docker:
+          docker_layer_caching: true
+      - run:
+          name: "Run build"
+          command: |
+            cp .env.build .env 
+            ./build.sh -n -p live -r live
+workflows:
+  build-on-checkin:
+    jobs:
+      - code-checks:
+          filters:
+            branches:
+              ignore:
+                - develop
+                - main
+      - build:
+          requires:
+            - code-checks
+          filters:
+            branches:
+              ignore:
+                - develop
+                - main
+  # deploy-pre-on-checkin:
+  #   jobs:
+  #     - code-checks:
+  #         filters:
+  #           branches:
+  #             only:
+  #               - develop
+  #     - build-and-push-pre:
+  #         requires:
+  #           - code-checks
+  #         context:
+  #           - aws-account
+  #         filters:
+  #           branches:
+  #             only:
+  #               - develop
+  # deploy-live-on-checkin:
+  #   jobs:
+  #     - build-and-push-live:
+  #         context:
+  #           - aws-account
+  #         filters:
+  #           branches:
+  #             only:
+  #               - main
