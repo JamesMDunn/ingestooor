@@ -62,7 +62,7 @@ workflows:
           filters:
             branches:
               ignore:
-                - develop
+                # - develop
                 - main
       - build:
           requires:
@@ -70,7 +70,7 @@ workflows:
           filters:
             branches:
               ignore:
-                - develop
+                # - develop
                 - main
   # deploy-pre-on-checkin:
   #   jobs:
