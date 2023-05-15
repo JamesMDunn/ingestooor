@@ -12,7 +12,7 @@ Help()
 
 #defaults
 prune=1
-while getopts "n:" flag
+while getopts "nh" flag
 do
     case "${flag}" in
         n) prune=0;;
