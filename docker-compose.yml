@@ -2,14 +2,9 @@ version: "3.8"
 services:
   ingestor:
     restart: unless-stopped
-    networks:
-      - backend
+    ports:
+      - 3004:3004
     deploy:
       replicas: 1
       placement:
         max_replicas_per_node: 1
-
-networks:
-  backend:
-    external:
-      name: shared-backend

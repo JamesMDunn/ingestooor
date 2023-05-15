@@ -1,5 +1,9 @@
 version: 2.1
 
+orbs:
+  aws-ecr: circleci/aws-ecr@8.1.3
+  aws-ecs: circleci/aws-ecs@3.2.0
+
 jobs:
   build:
     docker:
@@ -30,73 +34,34 @@ jobs:
       - run:
           name: "Run tests"
           command: pnpm test
-  build-and-push-pre:
-    docker:
-      - image: cimg/base:stable
-    environment:
-      AWS_REGION: ap-southeast-1
-    steps:
-      - checkout
-      - setup_remote_docker:
-          docker_layer_caching: true
-      - run:
-          name: "Run build"
-          command: |
-            cp .env.build .env 
-            ./build.sh -n -p pre -r pre
-  build-and-push-live:
-    docker:
-      - image: cimg/base:stable
-    environment:
-      AWS_REGION: ap-southeast-1
-    steps:
-      - checkout
-      - setup_remote_docker:
-          docker_layer_caching: true
-      - run:
-          name: "Run build"
-          command: |
-            cp .env.build .env 
-            ./build.sh -n -p live -r live
+
 workflows:
-  build-on-checkin:
+  run:
     jobs:
-      - code-checks:
-          filters:
-            branches:
-              ignore:
-                # - develop
-                - main
+      - code-checks
       - build:
           requires:
             - code-checks
+      - aws-ecr/build-and-push-image:
+          repo: step-ingestooor
+          region: eu-north-1
+          tag: "live"
+          context: aws-account
+          requires:
+            - build
           filters:
             branches:
-              ignore:
-                # - develop
+              only:
                 - main
-  # deploy-pre-on-checkin:
-  #   jobs:
-  #     - code-checks:
-  #         filters:
-  #           branches:
-  #             only:
-  #               - develop
-  #     - build-and-push-pre:
-  #         requires:
-  #           - code-checks
-  #         context:
-  #           - aws-account
-  #         filters:
-  #           branches:
-  #             only:
-  #               - develop
-  # deploy-live-on-checkin:
-  #   jobs:
-  #     - build-and-push-live:
-  #         context:
-  #           - aws-account
-  #         filters:
-  #           branches:
-  #             only:
-  #               - main
+      - aws-ecs/deploy-service-update:
+          cluster: "step-shared-cluster"
+          family: "step-ingestooor"
+          service-name: "step-ingestooor-service"
+          force-new-deployment: true
+          context: aws-account
+          requires:
+            - aws-ecr/build-and-push-image
+          filters:
+            branches:
+              only:
+                - main
