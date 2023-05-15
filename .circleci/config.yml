@@ -45,7 +45,7 @@ workflows:
       - aws-ecr/build-and-push-image:
           repo: step-ingestooor
           region: eu-north-1
-          tag: "live"
+          tag: $CIRCLE_BRANCH
           context: aws-account
           requires:
             - build
@@ -53,10 +53,23 @@ workflows:
             branches:
               only:
                 - main
+                - develop
       - aws-ecs/deploy-service-update:
-          cluster: "step-shared-cluster"
-          family: "step-ingestooor"
-          service-name: "step-ingestooor-service"
+          cluster: 'pre-indexer-cluster'
+          family: 'pre-ingestooor'
+          service-name: 'pre-ingestooor-service'
+          force-new-deployment: true
+          context: aws-account
+          requires:
+            - aws-ecr/build-and-push-image
+          filters:
+            branches:
+              only:
+                - develop
+      - aws-ecs/deploy-service-update:
+          cluster: 'live-indexer-cluster'
+          family: 'live-ingestooor'
+          service-name: 'live-ingestooor-service'
           force-new-deployment: true
           context: aws-account
           requires:
