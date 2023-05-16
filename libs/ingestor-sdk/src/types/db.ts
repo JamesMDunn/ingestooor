@@ -1,41 +1,30 @@
-type AsPGPrimitive<T> = T extends string
-  ? "text"
-  : T extends number
-  ? "number" | "smallint" | "bigint"
-  : T extends boolean
-  ? "boolean"
-  : T extends Array<infer U>
-  ? `${AsPGPrimitive<U>}[]`
-  : T extends Buffer
-  ? "bytea"
-  : T extends Date
-  ? "date"
+type AsTSPrimitive<T extends string> = T extends "text"
+  ? string
+  : T extends "number" | "smallint" | "bigint"
+  ? number
+  : T extends "boolean"
+  ? boolean
+  : T extends `${infer U}[]`
+  ? AsTSPrimitive<U>[]
+  : T extends "bytea"
+  ? Buffer
+  : T extends "date"
+  ? Date
   : never;
 
-type PGRequired<T> = T extends null | undefined ? false : true;
+type IsRequired<T, Required extends boolean> = Required extends false ? T | undefined : T;
 
-/**
- * Example:
- * ```ts
- * type User = {
- *    name: string;
- *    age?: number;
- * }
- * ```
- *
- * Would result in:
- * ```ts
- * type SchemaColumns<User> = [
- *    ["name", string, true],
- *    ["age", number, false] // The last boolean is whether or not the column is required
- * ];
- * ```
- */
-export type SchemaColumns<T extends Record<string, unknown>> = {
-  [K in keyof T]: [K, AsPGPrimitive<T[K]>, PGRequired<T[K]>];
-}[keyof T][];
+export type Column = {
+  name: string;
+  type: string;
+  required: boolean;
+};
 
-export interface Schema<T extends Record<string, unknown>> {
+export type QueryRowFromColumns<T extends Column[]> = {
+  [K in keyof T]: IsRequired<AsTSPrimitive<T[K]["type"]>, T[K]["required"]>;
+};
+
+export type Schema<T extends Column[]> = {
   tableName: string;
-  columns: SchemaColumns<T>;
-}
+  columns: T;
+};
