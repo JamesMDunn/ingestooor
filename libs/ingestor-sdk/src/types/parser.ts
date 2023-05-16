@@ -73,9 +73,9 @@ const jupiterColumns: JupColumns = [
 ];
 
 export class JupParser extends ITransactionParser<JupColumns> {
-  constructor(name: string, public programIds: PublicKey[]) {
+  constructor(public programIds: PublicKey[]) {
     super(
-      name,
+      "JupiterParser",
       {
         tableName: "jupiter",
         columns: jupiterColumns,
