@@ -1,77 +1,95 @@
 import type { AccountInfo, ParsedInstruction, ParsedTransaction, PublicKey } from "@solana/web3.js";
 
-import type { Schema } from "./db";
+import type { Column, QueryRowFromColumns, Schema } from "./db";
 
 export type Filter = {
   program: PublicKey;
 };
 
-export type ProcessedDataPoint<DataPoints extends Record<string, unknown>> = DataPoints[keyof DataPoints][];
-
-// TODO: See if we can preserve order of types for an object
-// export type ProcessedDataPoint<DataPoints extends Record<string, unknown>> = {
-//   [K in keyof DataPoints]: DataPoints[K];
-// }[keyof DataPoints][];
-
-export abstract class Parser<DataPoints extends Record<string, unknown>> {
-  constructor(private name: string, private schema: Schema<DataPoints>, public programIds: PublicKey[]) {}
+export abstract class Parser<Col extends Column[]> {
+  constructor(private name: string, private schema: Schema<Col>, public programIds: PublicKey[]) {}
 
   getFilters(): Filter[] {
     return this.programIds.map((programId) => ({ program: programId }));
   }
 }
 
-export abstract class ITransactionParser<DataPoints extends Record<string, unknown>> extends Parser<DataPoints> {
-  constructor(name: string, schema: Schema<DataPoints>, programIds: PublicKey[]) {
-    super(name, schema, programIds);
-  }
-  abstract processTransaction(transaction: ParsedTransaction): ProcessedDataPoint<DataPoints>[];
+export abstract class ITransactionParser<Col extends Column[]> extends Parser<Col> {
+  abstract processTransaction(transaction: ParsedTransaction): QueryRowFromColumns<Col>[];
 }
 
-export abstract class IInstructionParser<DataPoints extends Record<string, unknown>> extends Parser<DataPoints> {
-  constructor(name: string, schema: Schema<DataPoints>, programIds: PublicKey[]) {
-    super(name, schema, programIds);
-  }
-  abstract processInstruction(ix: ParsedInstruction): ProcessedDataPoint<DataPoints>[];
+export abstract class IInstructionParser<Col extends Column[]> extends Parser<Col> {
+  abstract processInstruction(ix: ParsedInstruction): QueryRowFromColumns<Col>[];
 }
 
-export abstract class IAccountParser<DataPoints extends Record<string, unknown>> extends Parser<DataPoints> {
-  constructor(name: string, schema: Schema<DataPoints>, programIds: PublicKey[]) {
-    super(name, schema, programIds);
-  }
-  abstract processAccount<T>(account: AccountInfo<T>): ProcessedDataPoint<DataPoints>[];
+export abstract class IAccountParser<Col extends Column[]> extends Parser<Col> {
+  abstract processAccount<T>(account: AccountInfo<T>): QueryRowFromColumns<Col>[];
 }
 
-type JupData = {
-  mintIn: string;
-  mintOut: string;
-  amountIn: number;
-  amountOut: number;
-  someRandomArray?: string[];
-};
+type JupColumns = [
+  {
+    name: "mintIn";
+    required: true;
+    type: "text";
+  },
+  {
+    name: "mintOut";
+    required: true;
+    type: "text";
+  },
+  {
+    name: "amountIn";
+    required: true;
+    type: "number";
+  },
+  {
+    name: "amountOut";
+    required: false;
+    type: "number";
+  },
+];
 
-export class JupParser extends ITransactionParser<JupData> {
-  constructor(public programIds: PublicKey[]) {
+const jupiterColumns: JupColumns = [
+  {
+    name: "mintIn",
+    required: true,
+    type: "text",
+  },
+  {
+    name: "mintOut",
+    required: true,
+    type: "text",
+  },
+  {
+    name: "amountIn",
+    required: true,
+    type: "number",
+  },
+  {
+    name: "amountOut",
+    required: false,
+    type: "number",
+  },
+];
+
+export class JupParser extends ITransactionParser<JupColumns> {
+  constructor(name: string, public programIds: PublicKey[]) {
     super(
-      "JupiterParser",
+      name,
       {
-        tableName: "jupiter-swaps",
-        columns: [
-          ["mintIn", "text", true],
-          ["mintOut", "text", true],
-          ["amountIn", "number", true],
-          ["amountOut", "number", true],
-          ["someRandomArray", "text[]", false],
-        ],
+        tableName: "jupiter",
+        columns: jupiterColumns,
       },
       [],
     );
   }
 
-  processTransaction(): ProcessedDataPoint<JupData>[] {
+  processTransaction(): QueryRowFromColumns<JupColumns>[] {
     return [
-      ["", "", 0, 0, []],
-      ["SOL", "SOL", 100, 100, ["hello", "world"]],
+      ["", "", 0, 0],
+      ["asdf", "asdf", 1, 1],
     ];
   }
 }
+
+type Test = QueryRowFromColumns<JupColumns>;
