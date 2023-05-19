@@ -28,3 +28,16 @@ export type Schema<T extends Column[]> = {
   tableName: string;
   columns: T;
 };
+
+export interface ICache {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+  getMany(keys: string[]): Promise<string[]>;
+  setMany(keyValues: { key: string; value: string }[]): Promise<void>;
+  //generic versions
+  get<T>(key: string): Promise<T | null>;
+  set<T>(key: string, value: T): Promise<void>;
+  getMany<T>(keys: string[]): Promise<T[]>;
+  setMany<T>(keyValues: { key: string; value: T }[]): Promise<void>;
+  //atomic setters in the future if needed
+}
