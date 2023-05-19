@@ -3,11 +3,11 @@ import { ConfigModule } from "@nestjs/config";
 
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
-import { IngestooorService } from "./ingestooor.service";
+import { IngestooorController } from "./ingestooor.controller";
 
 @Module({
   imports: [ConfigModule.forRoot()],
-  controllers: [],
-  providers: [IngestooorService],
+  controllers: [IngestooorController],
+  providers: [],
 })
 export class AppModule {}
