@@ -13,7 +13,7 @@ export async function createRabbitModule(config: ConfigService) {
     const debug = config.get("DEBUG_USER");
 
     if (debug) {
-      console.log(`DEBUG_USER: ${debug}`);
+      logger.warn(`DEBUG_USER: ${debug}`);
       queueTx += `.${debug}`;
       queueIx += `.${debug}`;
       queueAcct += `.${debug}`;
@@ -46,7 +46,7 @@ export async function createRabbitModule(config: ConfigService) {
       createHandler("instruction", queueIx), 
       createHandler("account", queueAcct)
     );
-    logger.log(`handlers: ${JSON.stringify(handlers)}`);
+    logger.verbose(`handlers: ${JSON.stringify(handlers, null, 2)}`);
     
     return {
       exchanges: [

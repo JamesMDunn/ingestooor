@@ -1,14 +1,11 @@
-import { BaseClobFillParser, ClobFillColumns, Parser, ITransactionParser, QueryRowFromColumns } from "@lib/ingestor-sdk";
-import { ParsedTransaction, PublicKey } from "@solana/web3.js";
+import { BaseClobFillParser, ClobFillColumns, ITransactionMessage, ITransactionParser, QueryRowFromColumns } from "@lib/ingestor-sdk";
 
-
-@Parser("Phoenix-lib", "Fill")
 export class PhoenixFillParser extends BaseClobFillParser implements ITransactionParser<ClobFillColumns> {
   constructor() {
-    super("Fill", [{ program: new PublicKey("PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY") }]);
+    super("Phoenix", "Fill", [{ program: "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY" }]);
   }
 
-  async processTransaction(transaction: ParsedTransaction): Promise<QueryRowFromColumns<ClobFillColumns>[]> {
+  async processTransaction(tx: ITransactionMessage): Promise<QueryRowFromColumns<ClobFillColumns>[]> {
     return [
       ["a","b","c","d","e",0,1,2,3],
     ];

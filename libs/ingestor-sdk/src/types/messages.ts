@@ -1,15 +1,13 @@
-import type { ParsedInstruction, ParsedTransaction } from "@solana/web3.js";
-
-import type { Account } from "./accounts";
+import type { Account, Instruction, Transaction } from "./solana_types";
 
 export interface ITransactionMessage {
-  transaction: ParsedTransaction;
+  transaction: Transaction;
   getAccountsDataBefore(): Promise<Account[]>;
   getAccountsDataAfter(): Promise<Account[]>;
 }
 
 export interface IInstructionMessage {
-  instruction: ParsedInstruction;
+  instruction: Instruction;
   getAccountsDataBefore(): Promise<Account[]>;
   getAccountsDataAfter(): Promise<Account[]>;
 }

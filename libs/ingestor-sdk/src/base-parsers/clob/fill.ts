@@ -1,7 +1,7 @@
-import { ICache, Schema } from "../../types/data";
-import { Filter, IParserT } from "../../types/parser";
+import { Schema } from "../../types/data";
+import { BaseParser, IParserT } from "../../types/parser";
 
-const TABLE_NAME = "time_amm_swap";
+const TABLE_NAME = "time_clob_fill";
 
 export type ClobFillColumns = [
   {
@@ -53,7 +53,7 @@ export type ClobFillColumns = [
   }
 ];
 
-const swapColumns: ClobFillColumns = [
+const clobFillColumns: ClobFillColumns = [
   {
     name: "market",
     required: true,
@@ -103,15 +103,6 @@ const swapColumns: ClobFillColumns = [
   }
 ];
 
-export abstract class BaseClobFillParser implements IParserT<ClobFillColumns> {
-  constructor(public name: string, public filters: Filter[]) {
-    this.schema = { tableName: TABLE_NAME, columns: swapColumns };
-  }
-
-  cache?: ICache = undefined;
-  schema: Schema<ClobFillColumns>;
-
-  async init(cache: ICache): Promise<void> {
-    this.cache = cache;
-  }
+export abstract class BaseClobFillParser extends BaseParser implements IParserT<ClobFillColumns> {
+  schema: Schema<ClobFillColumns> = { tableName: TABLE_NAME, columns: clobFillColumns };
 }

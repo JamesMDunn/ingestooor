@@ -1,47 +1,46 @@
-import type { AccountInfo, ParsedInstruction, ParsedTransaction, PublicKey } from "@solana/web3.js";
-import type { Column, QueryRowFromColumns, Schema, ICache } from "./data";
+import { ICache } from "./cache";
+import type { Column, QueryRowFromColumns, Schema } from "./data";
+import { ILogger } from "./log";
+import { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
 
 export type Filter = {
-  program: PublicKey;
+  program: string;
 };
 
 export interface IParser {
+  group: string;
   name: string;
   filters: Filter[];
+
+  init(cache: ICache, logger: ILogger): Promise<void>;
+}
+
+//a simple abstract base that implements the IParser interface
+//and handles storing what is passed in init method
+export abstract class BaseParser implements IParser {
+  constructor(public group: string, public name: string, public filters: Filter[]) { }
+
+  cache?: ICache = undefined;
+  logger: ILogger = console;
+
+  async init(cache: ICache, logger: ILogger): Promise<void> {
+    this.cache = cache;
+    this.logger = logger;
+  }
 }
 
 export interface IParserT<C extends Column[]> extends IParser {
   schema: Schema<C>;
-
-  init(cache: ICache): Promise<void>;
 }
 
 export interface ITransactionParser<C extends Column[]> extends IParserT<C> {
-  processTransaction(transaction: ParsedTransaction): Promise<QueryRowFromColumns<C>[]>;
+  processTransaction(transaction: ITransactionMessage): Promise<QueryRowFromColumns<C>[]>;
 }
 
 export interface IInstructionParser<C extends Column[]> extends IParserT<C> {
-  processInstruction(ix: ParsedInstruction): Promise<QueryRowFromColumns<C>[]>;
+  processInstruction(ix: IInstructionMessage): Promise<QueryRowFromColumns<C>[]>;
 }
 
 export interface IAccountParser<C extends Column[]> extends IParserT<C> {
-  processAccount<T>(account: AccountInfo<T>): Promise<QueryRowFromColumns<C>[]>;
-}
-
-//a generic constructor
-type Ctor<T> = { new(): T };
-//a bucket of parser constructors
-const implementations: Ctor<IParser>[] = [];
-//a decorator for implementers to register their parser
-export function Parser(group: string, name: string) {
-  console.log(`registering parser ${group}/${name}`);
-  return function <T extends Ctor<IParser>>(ctor: T) {
-    console.log(`registered parser ${group}/${name}`);
-    implementations.push(ctor);
-    return ctor;
-  };
-}
-//the method for the engine to get all the parsers
-export function getParserImplementations(): Ctor<IParser>[] {
-  return implementations;
+  processAccount<T>(account: IAccountMessage): Promise<QueryRowFromColumns<C>[]>;
 }
