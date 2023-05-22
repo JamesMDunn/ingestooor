@@ -1,12 +1,13 @@
-import { Logger, Module } from "@nestjs/common";
-import { ConfigModule, ConfigService } from "@nestjs/config";
 import { RabbitMQModule } from "@golevelup/nestjs-rabbitmq";
 import { ICache } from "@lib/ingestor-sdk";
+import { ALL_PARSERS } from "@lib/parsers";
+import { Module } from "@nestjs/common";
+import { ConfigModule, ConfigService } from "@nestjs/config";
 
-import { createRabbitModule } from "./rabbit_factory";
+import { MemoryCache } from "./caches";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
-import { MemoryCache } from "./caches";
+import { createRabbitModule } from "./rabbit_factory";
 
 @Module({
   imports: [
@@ -20,11 +21,20 @@ import { MemoryCache } from "./caches";
   controllers: [],
   providers: [
     IngestooorService,
-    ParserManager,
+    {
+      provide: ParserManager,
+      useFactory: async (cache: ICache) => {
+        const pm = new ParserManager(cache);
+        //local dev could adjust this to load only a subset of parsers
+        await pm.loadParsers(ALL_PARSERS);
+        return pm;
+      },
+      inject: [ICache],
+    },
     {
       provide: ICache,
-      useClass: MemoryCache
-    }
+      useClass: MemoryCache,
+    },
   ],
 })
 export class AppModule {}

@@ -1,7 +1,7 @@
-import { ICache } from "./cache";
+import type { ICache } from "./cache";
 import type { Column, QueryRowFromColumns, Schema } from "./data";
-import { ILogger } from "./log";
-import { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
+import type { ILogger } from "./log";
+import type { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
 
 export type Filter = {
   program: string;
@@ -18,14 +18,15 @@ export interface IParser {
 //a simple abstract base that implements the IParser interface
 //and handles storing what is passed in init method
 export abstract class BaseParser implements IParser {
-  constructor(public group: string, public name: string, public filters: Filter[]) { }
+  constructor(public group: string, public name: string, public filters: Filter[]) {}
 
   cache?: ICache = undefined;
   logger: ILogger = console;
 
-  async init(cache: ICache, logger: ILogger): Promise<void> {
+  init(cache: ICache, logger: ILogger): Promise<void> {
     this.cache = cache;
     this.logger = logger;
+    return Promise.resolve();
   }
 }
 
@@ -42,5 +43,5 @@ export interface IInstructionParser<C extends Column[]> extends IParserT<C> {
 }
 
 export interface IAccountParser<C extends Column[]> extends IParserT<C> {
-  processAccount<T>(account: IAccountMessage): Promise<QueryRowFromColumns<C>[]>;
+  processAccount(account: IAccountMessage): Promise<QueryRowFromColumns<C>[]>;
 }

@@ -1,4 +1,4 @@
-import { ParsedTransactionWithMeta } from "@solana/web3.js";
+import type { ParsedTransactionWithMeta } from "@solana/web3.js";
 
 export type Instruction = {
   program: string;

@@ -5,4 +5,3 @@ export interface IDataWriter<Col extends Column[]> {
   init(schema: Schema<Col>): void;
   write(data: QueryRowFromColumns<Col>[]): void;
 }
-

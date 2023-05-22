@@ -1,5 +1,6 @@
-import { Schema } from "../../types/data";
-import { BaseParser, IParserT } from "../../types/parser";
+import type { Schema } from "../../types/data";
+import type { IParserT } from "../../types/parser";
+import { BaseParser } from "../../types/parser";
 
 const TABLE_NAME = "time_clob_fill";
 
@@ -50,7 +51,7 @@ export type ClobFillColumns = [
     name: "referralFee";
     required: true;
     type: "number";
-  }
+  },
 ];
 
 const clobFillColumns: ClobFillColumns = [
@@ -100,7 +101,7 @@ const clobFillColumns: ClobFillColumns = [
     name: "referralFee",
     required: true,
     type: "number",
-  }
+  },
 ];
 
 export abstract class BaseClobFillParser extends BaseParser implements IParserT<ClobFillColumns> {
