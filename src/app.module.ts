@@ -1,26 +1,31 @@
-import { RabbitMQModule } from "@golevelup/nestjs-rabbitmq";
+import { AmqpConnection, RabbitMQModule } from "@golevelup/nestjs-rabbitmq";
 import { ICache } from "@lib/ingestor-sdk";
 import { ALL_PARSERS } from "@lib/parsers";
-import { Module } from "@nestjs/common";
+import { Module, OnApplicationBootstrap } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 
 import { MemoryCache } from "./caches";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
-import { createRabbitModule } from "./rabbit_factory";
+import { RabbitFactory } from "./rabbit_factory";
+import { DLQInit } from "./dlq_init";
 
 @Module({
   imports: [
     ConfigModule.forRoot(),
     RabbitMQModule.forRootAsync(RabbitMQModule, {
       imports: [ConfigModule],
-      useFactory: createRabbitModule,
+      useFactory: RabbitFactory.createRabbitModule,
       inject: [ConfigService],
     }),
   ],
   controllers: [],
   providers: [
     IngestooorService,
+    {
+      provide: ICache,
+      useClass: MemoryCache,
+    },
     {
       provide: ParserManager,
       useFactory: async (cache: ICache) => {
@@ -32,9 +37,14 @@ import { createRabbitModule } from "./rabbit_factory";
       inject: [ICache],
     },
     {
-      provide: ICache,
-      useClass: MemoryCache,
-    },
+      provide: DLQInit,
+      useFactory: async (amqpConnection: AmqpConnection) => {
+        const dlqInit = new DLQInit(amqpConnection);
+        await dlqInit.init();
+        return dlqInit;
+      },
+      inject: [AmqpConnection],
+    }
   ],
 })
-export class AppModule {}
+export class AppModule { }

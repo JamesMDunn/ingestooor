@@ -4,7 +4,7 @@ services:
     build:
       context: .
       target: development
-    command: npx nest start --watch
+    command: npx nest start --watch --debug 0.0.0.0:9229
     depends_on:
       - redis
       - postgres
@@ -12,6 +12,8 @@ services:
       - ./:/usr/app
     environment:
       - NODE_ENV=development
+    ports:
+      - 9229:9229
 
   redis:
     image: redis:latest

@@ -1,79 +1,146 @@
+import { AmqpConnection, RabbitMQConfig, RabbitMQExchangeConfig } from "@golevelup/nestjs-rabbitmq";
 import { Logger } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 
-export function createRabbitModule(config: ConfigService) {
-  const logger: Logger = new Logger("createRabbitModule");
+//this class exists solely to encapsulate the rabbitmq setup
+//its ugly static stuff just handles not having to recompute hte queue name for things.
+//makes more sense to have this logic in one place, as wonky as I had to do it
+//root cause is that I need the rabbit connection to assert the DLQ
+export class RabbitFactory {
 
-  const url: string | undefined = config.get("RABBITMQ_URL");
-  const exchange: string | undefined = config.get("RABBITMQ_EXCHANGE");
-  if (!url) {
-    throw new Error("RABBITMQ_URL is not set");
-  }
-  if (!exchange) {
-    throw new Error("RABBITMQ_EXCHANGE is not set");
-  }
-  const prefetch: number = parseInt(config.get("RABBITMQ_PREFETCH") ?? "15");
-  let queueTx = `${config.get("RABBITMQ_QUEUE_PREFIX")}.transaction`;
-  let queueIx = `${config.get("RABBITMQ_QUEUE_PREFIX")}.instruction`;
-  let queueAcct = `${config.get("RABBITMQ_QUEUE_PREFIX")}.account`;
-  const debug = config.get("DEBUG_USER");
+  static logger = new Logger(RabbitFactory.name);
 
-  if (debug) {
-    logger.warn(`DEBUG_USER: ${debug}`);
-    queueTx += `.${debug}`;
-    queueIx += `.${debug}`;
-    queueAcct += `.${debug}`;
-  }
+  //these are the vars we need to pass between the createRabbitModule and wireDLQ
+  static queueDLQ: string = "";
+  static debug: string | undefined;
 
-  logger.log(`RABBITMQ_EXCHANGE: ${exchange}`);
-  logger.log(`RABBITMQ_PREFETCH: ${prefetch}`);
-  logger.log(`RABBITMQ_QUEUE_PREFIX: ${config.get("RABBITMQ_QUEUE_PREFIX")}`);
-  logger.log(`RABBITMQ_URL: ${url.replace(/:[^:]*@/, ":*****@")}`);
-  logger.log(`queueTx: ${queueTx}`);
-  logger.log(`queueIx: ${queueIx}`);
-  logger.log(`queueAcct: ${queueAcct}`);
+  //used for amqp init
+  static createRabbitModule(config: ConfigService) : Promise<RabbitMQConfig> {
+    const logger: Logger = RabbitFactory.logger;
 
-  //more info:
-  //https://github.com/golevelup/nestjs/tree/master/packages/rabbitmq
+    const url: string | undefined = config.get("RABBITMQ_URL");
+    if (!url) {
+      throw new Error("RABBITMQ_URL is not set");
+    }
+    const exchange: string | undefined = config.get("RABBITMQ_EXCHANGE");
+    if (!exchange) {
+      throw new Error("RABBITMQ_EXCHANGE is not set");
+    }
+    const prefetch: number = parseInt(config.get("RABBITMQ_PREFETCH") ?? "15");
+    let queuePrefix = config.get("RABBITMQ_QUEUE_PREFIX");
+    if (!queuePrefix) {
+      throw new Error("RABBITMQ_QUEUE_PREFIX is not set");
+    }
+    let queueTx = `${queuePrefix}.transaction`;
+    let queueIx = `${queuePrefix}.instruction`;
+    let queueAcct = `${queuePrefix}.account`;
+    RabbitFactory.queueDLQ = `${queuePrefix}.dead-letter`;
+    RabbitFactory.debug = config.get("DEBUG_USER");
 
-  const createHandler = (name: string, queueName: string) => ({
-    [name]: {
-      exchange: exchange,
-      queue: queueName,
-      routingKey: `defi.${name}`,
-      createQueueIfNotExists: true,
-      queueOptions: {
-        durable: debug ? false : true,
-        autoDelete: debug ? true : false,
-        messageTtl: debug ? 1000 * 60 * 60 : undefined,
-        maxLength: debug ? 1000 : undefined,
+    //simpler to type later
+    const debug = RabbitFactory.debug;
+
+    if (debug) {
+      logger.warn(`DEBUG_USER: ${debug}`);
+      queueTx += `.${debug}`;
+      queueIx += `.${debug}`;
+      queueAcct += `.${debug}`;
+      RabbitFactory.queueDLQ += `.${debug}`;
+    }
+
+    logger.log(`RABBITMQ_EXCHANGE: ${exchange}`);
+    logger.log(`RABBITMQ_PREFETCH: ${prefetch}`);
+    logger.log(`RABBITMQ_QUEUE_PREFIX: ${queuePrefix}`);
+    logger.log(`RABBITMQ_URL: ${url.replace(/:[^:]*@/, ":*****@")}`);
+    logger.log(`queueTx: ${queueTx}`);
+    logger.log(`queueIx: ${queueIx}`);
+    logger.log(`queueAcct: ${queueAcct}`);
+    logger.log(`queueDLQ: ${RabbitFactory.queueDLQ}`);
+
+    //more info:
+    //https://github.com/golevelup/nestjs/tree/master/packages/rabbitmq
+
+    //fn for easily creating these below
+    const createHandler = (name: string, queueName: string) => ({
+      [name]: {
+        exchange: exchange,
+        queue: queueName,
+        routingKey: `defi.${name}`,
+        createQueueIfNotExists: true,
+        queueOptions: {
+          durable: debug ? false : true,
+          autoDelete: debug ? true : false,
+          //ttl if debugging
+          messageTtl: debug ? 1000 * 60 * 60 : undefined,
+          //limit msgs if debugging
+          maxLength: debug ? 100_000 : undefined,
+          deadLetterExchange: RabbitFactory.queueDLQ,
+        },
       },
-    },
-  });
-  const handlers = Object.assign(
-    createHandler("transaction", queueTx),
-    createHandler("instruction", queueIx),
-    createHandler("account", queueAcct),
-  );
-  logger.verbose(`handlers: ${JSON.stringify(handlers, null, 2)}`);
+    });
 
-  const ret = {
-    exchanges: [
+    const handlers = Object.assign(
+      createHandler("transaction", queueTx),
+      createHandler("instruction", queueIx),
+      createHandler("account", queueAcct),
+    );
+    logger.verbose(`handlers: ${JSON.stringify(handlers, null, 2)}`);
+
+    const ret: RabbitMQConfig = {
+      exchanges: [
+        {
+          name: exchange,
+          type: "topic",
+          createExchangeIfNotExists: false,
+        },
+        {
+          name: RabbitFactory.queueDLQ,
+          type: "topic",
+          createExchangeIfNotExists: true,
+          options: {
+            durable: debug ? false : true,
+            autoDelete: debug ? true : false,
+          }
+        }
+      ],
+      channels: {
+        "primary-channel": {
+          prefetchCount: prefetch,
+          default: true,
+        },
+      },
+      handlers: handlers,
+      uri: [url],
+      connectionInitOptions: { wait: true },
+    };
+    return Promise.resolve(ret);
+  }
+
+  static async wireDLQ(amqpConnection: AmqpConnection) {
+    const debug = RabbitFactory.debug
+    const logger: Logger = RabbitFactory.logger;
+
+    logger.log(`wireDLQ - dql: ${this.queueDLQ} debug: ${debug}`)
+    await amqpConnection.channel.assertQueue(
+      RabbitFactory.queueDLQ!,
       {
-        name: exchange,
-        type: "topic",
-        createExchangeIfNotExists: false,
-      },
-    ],
-    channels: {
-      "primary-channel": {
-        prefetchCount: prefetch,
-        default: true,
-      },
-    },
-    handlers: handlers,
-    uri: [url],
-    connectionInitOptions: { wait: true },
-  };
-  return Promise.resolve(ret);
+        durable: debug ? false : true,
+        //1hr if debugging
+        messageTtl: debug ? 1000 * 60 * 60 : undefined,
+        //1k msgs if debugging
+        maxLength: debug ? 1000 : undefined,
+        //expire if idle after 1h if debugging. autodelete wont work; we never connect
+        arguments: debug ? {
+          "x-expires": 1000 * 60 * 60,
+        } : undefined,
+      }
+    );
+    logger.log(`wireDLQ - binding`)
+    await amqpConnection.channel.bindQueue(
+      RabbitFactory.queueDLQ!,
+      RabbitFactory.queueDLQ!,
+      "#"
+    );
+    logger.log(`wireDLQ - complete`)
+  }
 }
