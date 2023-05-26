@@ -1,1 +1,1 @@
-create schema ingestor;
+create schema ingestooor;

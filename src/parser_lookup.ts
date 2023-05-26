@@ -15,18 +15,18 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 export class ParserManager {
   private logger: Logger = new Logger(ParserManager.name);
   private allParsers: IParser[] = [];
-  private txParsers: ITransactionParser<Column[]>[] = [];
-  private ixParsers: IInstructionParser<Column[]>[] = [];
-  private acctParsers: IAccountParser<Column[]>[] = [];
-  private txProgramParserMap: Map<string, ITransactionParser<Column[]>[]> = new Map<
+  private txParsers: ITransactionParser[] = [];
+  private ixParsers: IInstructionParser[] = [];
+  private acctParsers: IAccountParser[] = [];
+  private txProgramParserMap: Map<string, ITransactionParser[]> = new Map<
     string,
-    ITransactionParser<Column[]>[]
+    ITransactionParser[]
   >();
-  private ixProgramParserMap: Map<string, IInstructionParser<Column[]>[]> = new Map<
+  private ixProgramParserMap: Map<string, IInstructionParser[]> = new Map<
     string,
-    IInstructionParser<Column[]>[]
+    IInstructionParser[]
   >();
-  private acctProgramParserMap: Map<string, IAccountParser<Column[]>[]> = new Map<string, IAccountParser<Column[]>[]>();
+  private acctProgramParserMap: Map<string, IAccountParser[]> = new Map<string, IAccountParser[]>();
 
   constructor(@Inject(ICache) public cache: ICache) {}
 
@@ -45,31 +45,31 @@ export class ParserManager {
     this.allParsers = parsers.map((a) => new a());
 
     this.logger.log(`found ${this.allParsers.length} parsers`);
-    this.logger.log(`parsers: ${this.allParsers.map((a) => `${a.group}:${a.name}`).join(", ")}`);
+    this.logger.log(`parsers: ${this.allParsers.map((a) => `${a.name}`).join(", ")}`);
     for (const parser of this.allParsers) {
-      const parserLogger = new Logger(`${parser.group}:${parser.name}`);
-      this.logger.log(`initializing ${parser.group}:${parser.name}`);
+      const parserLogger = new Logger(`${parser.name}`);
+      this.logger.log(`initializing ${parser.name}`);
       await parser.init(this.cache, parserLogger);
-      this.logger.log(`initialized ${parser.group}:${parser.name}`);
+      this.logger.log(`initialized ${parser.name}`);
     }
 
     this.txParsers = this.allParsers.filter(
-      (a) => (a as ITransactionParser<Column[]>).processTransaction !== undefined,
-    ) as ITransactionParser<Column[]>[];
+      (a) => (a as ITransactionParser).processTransaction !== undefined,
+    ) as ITransactionParser[];
     this.logger.log(`found ${this.txParsers.length} tx parsers`);
-    this.logger.log(`tx parsers: ${this.txParsers.map((a) => `${a.group}:${a.name}`).join(", ")}`);
+    this.logger.log(`tx parsers: ${this.txParsers.map((a) => `${a.name}`).join(", ")}`);
 
     this.ixParsers = this.allParsers.filter(
-      (a) => (a as IInstructionParser<Column[]>).processInstruction !== undefined,
-    ) as IInstructionParser<Column[]>[];
+      (a) => (a as IInstructionParser).processInstruction !== undefined,
+    ) as IInstructionParser[];
     this.logger.log(`found ${this.ixParsers.length} ix parsers`);
-    this.logger.log(`ix parsers: ${this.ixParsers.map((a) => `${a.group}:${a.name}`).join(", ")}`);
+    this.logger.log(`ix parsers: ${this.ixParsers.map((a) => `${a.name}`).join(", ")}`);
 
     this.acctParsers = this.allParsers.filter(
-      (a) => (a as IAccountParser<Column[]>).processAccount !== undefined,
-    ) as IAccountParser<Column[]>[];
+      (a) => (a as IAccountParser).processAccount !== undefined,
+    ) as IAccountParser[];
     this.logger.log(`found ${this.acctParsers.length} acct parsers`);
-    this.logger.log(`acct parsers: ${this.acctParsers.map((a) => `${a.group}:${a.name}`).join(", ")}`);
+    this.logger.log(`acct parsers: ${this.acctParsers.map((a) => `${a.name}`).join(", ")}`);
 
     //create maps of program id to parsers
     this.createProgramMap(this.txParsers, this.txProgramParserMap);
@@ -80,7 +80,7 @@ export class ParserManager {
     this.logger.verbose(`acctProgramParserMap: ${JSON.stringify(this.acctProgramParserMap.entries())}`);
   }
 
-  getByTransaction(tx: Transaction): ITransactionParser<Column[]>[] {
+  getByTransaction(tx: Transaction): ITransactionParser[] {
     this.logger.verbose("getByTransaction");
 
     const programIds = tx.transaction.message.instructions.map((a) => a.programId.toString());
@@ -91,7 +91,7 @@ export class ParserManager {
     if (parsersToUse.length > 0) {
       this.logger.log(
         `found ${parsersToUse.length} parsers for tx ${tx.transaction.signatures[0]}: ${parsersToUse
-          .map((a) => `${a.group}:${a.name}`)
+          .map((a) => `${a.name}`)
           .join(", ")}`,
       );
     } else {
@@ -99,10 +99,10 @@ export class ParserManager {
     }
 
     this.logger.verbose("getByTransaction fin");
-    return parsersToUse as ITransactionParser<Column[]>[];
+    return parsersToUse as ITransactionParser[];
   }
 
-  getByInstruction(ix: Instruction): IInstructionParser<Column[]>[] {
+  getByInstruction(ix: Instruction): IInstructionParser[] {
     this.logger.verbose("getByInstruction");
 
     const parsersToUse = this.getParsersToUse([ix.program], this.ixProgramParserMap);
@@ -110,7 +110,7 @@ export class ParserManager {
     if (parsersToUse.length > 0) {
       this.logger.log(
         `found ${parsersToUse.length} parsers for ix ${ix.program} slot ${ix.slot}: ${parsersToUse
-          .map((a) => `${a.group}:${a.name}`)
+          .map((a) => `${a.name}`)
           .join(", ")}`,
       );
     } else {
@@ -118,10 +118,10 @@ export class ParserManager {
     }
 
     this.logger.verbose("getByInstruction fin");
-    return parsersToUse as IInstructionParser<Column[]>[];
+    return parsersToUse as IInstructionParser[];
   }
 
-  getByAccount(acct: Account): IAccountParser<Column[]>[] {
+  getByAccount(acct: Account): IAccountParser[] {
     this.logger.verbose("getByAccount");
 
     const parsersToUse = this.getParsersToUse([acct.owner], this.acctProgramParserMap);
@@ -130,7 +130,7 @@ export class ParserManager {
       this.logger.log(
         `found ${parsersToUse.length} parsers for acct ${acct.key} owned by ${acct.owner} in slot ${
           acct.slot
-        }: ${parsersToUse.map((a) => `${a.group}:${a.name}`).join(", ")}`,
+        }: ${parsersToUse.map((a) => `${a.name}`).join(", ")}`,
       );
     } else {
       this.logger.verbose(
@@ -139,7 +139,7 @@ export class ParserManager {
     }
 
     this.logger.verbose("getByAccount fin");
-    return parsersToUse as IAccountParser<Column[]>[];
+    return parsersToUse as IAccountParser[];
   }
 
   //update map of program id to parsers

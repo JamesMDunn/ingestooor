@@ -9,6 +9,7 @@ import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
 import { DLQInit } from "./dlq_init";
+import { DataWriter } from "./data_writer";
 
 @Module({
   imports: [
@@ -44,7 +45,8 @@ import { DLQInit } from "./dlq_init";
         return dlqInit;
       },
       inject: [AmqpConnection],
-    }
+    },
+    DataWriter,
   ],
 })
 export class AppModule { }

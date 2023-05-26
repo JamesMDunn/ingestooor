@@ -1,6 +1,6 @@
 import type { ICache } from "./cache";
-import type { Column, QueryRowFromColumns, Schema } from "./data";
-import type { ILogger } from "./log";
+import type { Column, SchemaRows } from "./data";
+import { ConsoleLogger, type ILogger } from "./log";
 import type { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
 
 export type Filter = {
@@ -8,7 +8,6 @@ export type Filter = {
 };
 
 export interface IParser {
-  group: string;
   name: string;
   filters: Filter[];
 
@@ -18,10 +17,10 @@ export interface IParser {
 //a simple abstract base that implements the IParser interface
 //and handles storing what is passed in init method
 export abstract class BaseParser implements IParser {
-  constructor(public group: string, public name: string, public filters: Filter[]) {}
+  constructor(public name: string, public filters: Filter[]) {}
 
   cache?: ICache = undefined;
-  logger: ILogger = console;
+  logger: ILogger = new ConsoleLogger();
 
   init(cache: ICache, logger: ILogger): Promise<void> {
     this.cache = cache;
@@ -30,18 +29,14 @@ export abstract class BaseParser implements IParser {
   }
 }
 
-export interface IParserT<C extends Column[]> extends IParser {
-  schema: Schema<C>;
+export interface ITransactionParser extends IParser {
+  processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]>;
 }
 
-export interface ITransactionParser<C extends Column[]> extends IParserT<C> {
-  processTransaction(transaction: ITransactionMessage): Promise<QueryRowFromColumns<C>[]>;
+export interface IInstructionParser extends IParser {
+  processInstruction(ix: IInstructionMessage): Promise<SchemaRows<Column[]>[]>;
 }
 
-export interface IInstructionParser<C extends Column[]> extends IParserT<C> {
-  processInstruction(ix: IInstructionMessage): Promise<QueryRowFromColumns<C>[]>;
-}
-
-export interface IAccountParser<C extends Column[]> extends IParserT<C> {
-  processAccount(account: IAccountMessage): Promise<QueryRowFromColumns<C>[]>;
+export interface IAccountParser extends IParser {
+  processAccount(account: IAccountMessage): Promise<SchemaRows<Column[]>[]>;
 }

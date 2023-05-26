@@ -1,22 +1,8 @@
-import type { Schema } from "../../types/data";
-import type { IParserT } from "../../types/parser";
-import { BaseParser } from "../../types/parser";
-
-const TABLE_NAME = "time_clob_fill";
+import type { QueryRowFromColumns, Schema, SchemaRows } from "../../types/data";
 
 export type ClobFillColumns = [
   {
     name: "market";
-    required: true;
-    type: "text";
-  },
-  {
-    name: "quoteMint";
-    required: true;
-    type: "text";
-  },
-  {
-    name: "baseMint";
     required: true;
     type: "text";
   },
@@ -32,41 +18,31 @@ export type ClobFillColumns = [
   },
   //relative to taker
   {
-    name: "quoteQty";
-    required: true;
-    type: "number";
+    name: "quote_qty",
+    required: true,
+    type: "number",
   },
   //relative to taker
   {
-    name: "baseQty";
-    required: true;
-    type: "number";
+    name: "base_qty",
+    required: true,
+    type: "number",
   },
   {
-    name: "marketFee";
-    required: true;
-    type: "number";
+    name: "market_fee",
+    required: true,
+    type: "number",
   },
   {
-    name: "referralFee";
-    required: true;
-    type: "number";
+    name: "referral_fee",
+    required: true,
+    type: "number",
   },
 ];
 
 const clobFillColumns: ClobFillColumns = [
   {
     name: "market",
-    required: true,
-    type: "text",
-  },
-  {
-    name: "quoteMint",
-    required: true,
-    type: "text",
-  },
-  {
-    name: "baseMint",
     required: true,
     type: "text",
   },
@@ -82,28 +58,36 @@ const clobFillColumns: ClobFillColumns = [
   },
   //relative to taker
   {
-    name: "quoteQty",
+    name: "quote_qty",
     required: true,
     type: "number",
   },
   //relative to taker
   {
-    name: "baseQty",
+    name: "base_qty",
     required: true,
     type: "number",
   },
   {
-    name: "marketFee",
+    name: "market_fee",
     required: true,
     type: "number",
   },
   {
-    name: "referralFee",
+    name: "referral_fee",
     required: true,
     type: "number",
   },
 ];
 
-export abstract class BaseClobFillParser extends BaseParser implements IParserT<ClobFillColumns> {
-  schema: Schema<ClobFillColumns> = { tableName: TABLE_NAME, columns: clobFillColumns };
+export type ClobFillRow = QueryRowFromColumns<ClobFillColumns>;
+
+export class ClobFillSchema implements Schema<ClobFillColumns> {
+  tableName = "time_clob_fill";
+  columns = clobFillColumns 
+};
+
+export class ClobFillSchemaRows implements SchemaRows<ClobFillColumns> {
+  schema = new ClobFillSchema();
+  constructor(public rows: ClobFillRow[]) {}
 }

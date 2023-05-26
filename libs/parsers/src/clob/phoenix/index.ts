@@ -1,17 +1,46 @@
-import type { ClobFillColumns, ITransactionMessage, ITransactionParser, QueryRowFromColumns } from "@lib/ingestor-sdk";
-import { BaseClobFillParser, DLQException, RequeueException } from "@lib/ingestor-sdk";
+import type { ClobFillRow, Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
+import { BaseParser, ClobFillSchema, ClobFillSchemaRows } from "@lib/ingestor-sdk";
+import { PROGRAM_ID, getPhoenixEventsFromTransactionData } from "./events";
+import { isPhoenixMarketEventFill } from "./types";
 
-export class PhoenixFillParser extends BaseClobFillParser implements ITransactionParser<ClobFillColumns> {
+const logInstructionDiscriminator = 15;
+
+export class PhoenixFillParser extends BaseParser implements ITransactionParser {
   constructor() {
-    super("Phoenix", "Fill", [{ program: "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY" }]);
+    super("Phoenix", [{ program: PROGRAM_ID }]);
   }
 
-  processTransaction(tx: ITransactionMessage): Promise<QueryRowFromColumns<ClobFillColumns>[]> {
+  fillSchema = new ClobFillSchema();
 
-    // throw new DLQException("test ex");
-    // throw new RequeueException("test ex");
+  processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
 
-    const ret: QueryRowFromColumns<ClobFillColumns> = ["a", "b", "c", "d", "e", 0, 1, 2, 3];
-    return Promise.resolve([ret]);
+    const allData: SchemaRows<Column[]>[] = [];
+    const data: ClobFillRow[] = [];
+
+    const events = getPhoenixEventsFromTransactionData(tx.transaction);
+    for (const header of events.instructions) {
+      const fills = header.events.filter(isPhoenixMarketEventFill);
+      for (const fill of fills) {
+        this.logger.verbose(`Phoenix Fill: ${JSON.stringify(fill)}`);
+        data.push([
+          header.header.market.toString(),
+          header.header.signer.toString(),
+          fill.fields[0].makerId.toString(),
+          fill.fields[0].priceInTicks as number * fill.fields[0].baseLotsFilled as number,
+          fill.fields[0].baseLotsFilled as number,
+          0,
+          0,
+        ]);
+      }
+    }
+
+    //test
+    const ret = new ClobFillSchemaRows([["", "", "", 1, 2, 3, 4]]);
+
+    // const ret = new ClobFillSchemaRows(data);
+
+    allData.push(ret as unknown as SchemaRows<Column[]>);
+
+    return Promise.resolve(allData);
   }
 }

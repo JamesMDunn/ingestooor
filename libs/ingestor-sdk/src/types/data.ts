@@ -1,16 +1,17 @@
-type AsTSPrimitive<T extends string> = T extends "text"
+type AsTSPrimitive<T extends string> = 
+  T extends "text" | "pubkey"
   ? string
-  : T extends "number" | "smallint" | "bigint"
+    : T extends "number" | "smallint" | "bigint"
   ? number
-  : T extends "boolean"
+    : T extends "boolean"
   ? boolean
-  : T extends `${infer U}[]`
+    : T extends `${infer U}[]`
   ? AsTSPrimitive<U>[]
-  : T extends "bytea"
+    : T extends "bytea"
   ? Buffer
-  : T extends "date"
+    : T extends "date"
   ? Date
-  : never;
+    : never;
 
 type IsRequired<T, Required extends boolean> = Required extends false ? T | undefined : T;
 
@@ -28,3 +29,8 @@ export type Schema<T extends Column[]> = {
   tableName: string;
   columns: T;
 };
+
+export type SchemaRows<T extends Column[]> = {
+  schema: Schema<T>;
+  rows: QueryRowFromColumns<T>[];
+}
