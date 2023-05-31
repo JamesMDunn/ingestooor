@@ -8,7 +8,7 @@ import type {
   ITransactionParser,
   Transaction,
 } from "@lib/ingestor-sdk";
-import { ICache } from "@lib/ingestor-sdk";
+import { BaseCache } from "@lib/ingestor-sdk";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
 @Injectable()
@@ -28,7 +28,7 @@ export class ParserManager {
   >();
   private acctProgramParserMap: Map<string, IAccountParser[]> = new Map<string, IAccountParser[]>();
 
-  constructor(@Inject(ICache) public cache: ICache) {}
+  constructor(@Inject(BaseCache) public cache: BaseCache) {}
 
   async loadParsers(parsers: [new () => IParser]) {
     //clear everything
@@ -89,7 +89,7 @@ export class ParserManager {
     const parsersToUse = this.getParsersToUse(programIds, this.txProgramParserMap);
 
     if (parsersToUse.length > 0) {
-      this.logger.log(
+      this.logger.debug(
         `found ${parsersToUse.length} parsers for tx ${tx.transaction.signatures[0]}: ${parsersToUse
           .map((a) => `${a.name}`)
           .join(", ")}`,
@@ -108,7 +108,7 @@ export class ParserManager {
     const parsersToUse = this.getParsersToUse([ix.program], this.ixProgramParserMap);
 
     if (parsersToUse.length > 0) {
-      this.logger.log(
+      this.logger.debug(
         `found ${parsersToUse.length} parsers for ix ${ix.program} slot ${ix.slot}: ${parsersToUse
           .map((a) => `${a.name}`)
           .join(", ")}`,
@@ -127,7 +127,7 @@ export class ParserManager {
     const parsersToUse = this.getParsersToUse([acct.owner], this.acctProgramParserMap);
 
     if (parsersToUse.length > 0) {
-      this.logger.log(
+      this.logger.debug(
         `found ${parsersToUse.length} parsers for acct ${acct.key} owned by ${acct.owner} in slot ${
           acct.slot
         }: ${parsersToUse.map((a) => `${a.name}`).join(", ")}`,

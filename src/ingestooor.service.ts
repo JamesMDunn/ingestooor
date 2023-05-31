@@ -1,5 +1,5 @@
 import { Nack, RabbitSubscribe } from "@golevelup/nestjs-rabbitmq";
-import type { Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
+import type { BaseParser, Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
 import { Account, DLQException, Instruction, RequeueException, Transaction } from "@lib/ingestor-sdk";
 import { Injectable, Logger } from "@nestjs/common";
 import { ConsumeMessage } from "amqplib";
@@ -20,18 +20,117 @@ export class IngestooorService {
   async receiveTransaction(tx: Transaction, amqpMsg: ConsumeMessage) {
     this.logger.verbose("receiveTransaction");
 
-    const parsers = this.parserManager.getByTransaction(tx);
-    this.logger.verbose(
-      `parsers for tx ${tx.transaction.signatures[0]}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-    );
-    if (parsers.length === 0) {
-      this.logger.verbose(`no parsers for tx ${tx.transaction.signatures[0]}`);
-      return;
+    const id = tx?.transaction?.signatures[0] ?? "unknown";
+
+    //result will be undefined on success or a Nack type
+    const result = await this.translateQueueExceptionToNack(async () => {
+      //validation
+      if (!tx.blockTime) {
+        this.logger.error(`tx ${id} has no blockTime`);
+        return new Nack(false);
+      }
+      const blockTime = new Date(tx.blockTime * 1_000);
+
+      //get parsers
+      const parsers = this.parserManager.getByTransaction(tx);
+      this.logger.verbose(
+        `parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
+      );
+      if (parsers.length === 0) {
+        this.logger.verbose(`no parsers for ${id}`);
+        return;
+      }
+
+      //create message
+      const msg = createTxMessage(tx);
+
+      //get the results
+      const dataResults = await this.getDataForMessage(
+        msg,
+        parsers,
+        (parser, msg) => parser.processTransaction(msg),
+        id,
+      );
+
+      //write the data
+      await this.writeData(
+        dataResults,
+        id,
+        blockTime,
+      );
+    }, id, amqpMsg.fields.redelivered);
+
+    this.logger.verbose("receiveTransaction fin");
+    return result;
+  }
+
+  @RabbitSubscribe({ name: "instruction" })
+  async receiveInstruction(ix: Instruction, amqpMsg: ConsumeMessage) {
+    throw "not implemented";
+    // this.logger.verbose("receiveInstruction");
+
+    // const parsers = this.parserManager.getByInstruction(ix);
+    // this.logger.verbose(
+    //   `parsers for ix ${ix.program} slot ${ix.slot}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
+    // );
+    // const msg = createIxMessage(ix);
+    // const data = parsers.flatMap(async (a) => a.processInstruction(msg));
+    // // await dataWriter.write(data);
+
+    // this.logger.verbose("receiveInstruction fin");
+  }
+
+  @RabbitSubscribe({ name: "account" })
+  async receiveAccount(acct: Account, amqpMsg: ConsumeMessage) {
+    throw "not implemented";
+    // this.logger.verbose("receiveAccount");
+
+    // const parsers = this.parserManager.getByAccount(acct);
+    // this.logger.verbose(
+    //   `parsers for acct ${acct.key} slot ${acct.slot}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
+    // );
+    // const msg = createAcctMessage(acct);
+    // const data = parsers.flatMap(async (a) => a.processAccount(msg));
+    // // await dataWriter.write(data);
+
+    // this.logger.verbose("receiveAccount fin");
+  }
+
+  async translateQueueExceptionToNack(fn: () => Promise<undefined | Nack>, id: string, redelivered: boolean): Promise<undefined | Nack> {
+    try {
+      await fn();
+      return undefined;
+    } catch (ex: any) {
+      if (ex instanceof DLQException) {
+        this.logger.error(`id ${id} DLQ: ${ex}`);
+        return new Nack(false);
+      } else if (ex instanceof RequeueException) {
+        if (redelivered) {
+          //we've already retried
+          this.logger.error(`id ${id} wants reque but will DLQ: ${ex}`);
+          return new Nack(false);
+        } else {
+          this.logger.error(`id ${id} requeue: ${ex}`);
+          return new Nack(true);
+        }
+      } else {
+        this.logger.error(`id ${id} error: ${ex}`);
+        return new Nack(false);
+      }
     }
-    const msg = createTxMessage(tx);
+  }
+
+  //a generic method for parsing and executing a message
+  //so that this logic of error handling and retry is always consistent
+  async getDataForMessage<T, U extends IParser>(
+    msg: T,
+    parsers: U[],
+    processor: (parser: U, msg: T) => Promise<SchemaRows<Column[]>[]>,
+    id: string,
+  ): Promise<SchemaRows<Column[]>[]> {
     const pendings = parsers.map((a) => {
       try {
-        return [a, a.processTransaction(msg)] as RunPending;
+        return [a, processor(a, msg)] as RunPending;
         //even tho processTransaction is async, it can throw
         //before it returns a promise if the method isn't async
         //and instead returns a promise at the end!
@@ -44,7 +143,7 @@ export class IngestooorService {
         return [a, Promise.reject(e)] as RunPending
       }
     });
-    this.logger.debug(`running parsers for tx ${tx.transaction.signatures[0]}`);
+    this.logger.debug(`running parsers for id ${id}`);
     //wait for all to complete
     const settled = await Promise.allSettled(pendings.map((a) => a[1]));
     //create a parser -> result list
@@ -55,36 +154,40 @@ export class IngestooorService {
     //check for errors
     const errs = results.filter((a) => a[1].status === "rejected") as RunError[];
     if (errs.length > 0) {
-      this.logger.verbose(`errors tx ${tx.transaction.signatures[0]}: ${errs.length}`);
-      this.logger.error(`errors tx ${tx.transaction.signatures[0]}: ${errs.map((a) => a[1].reason)}`);
+      this.logger.error(`errors tx ${id}: ${errs.map((a) => a[1].reason).join(", ")}`);
 
       const requeueErrors = errs.filter((a) => a[1].reason instanceof RequeueException);
       if (requeueErrors.length > 0) {
-        this.logger.error(`Requeue errors from parser(s): ${requeueErrors.map((a) => a[0].name).join(", ")} for tx ${tx.transaction.signatures[0]}`);
-        if (amqpMsg.fields.redelivered) {
-          this.logger.error("RequeueException, already redelivered, dlqueueing");
-          return new Nack(false);
-        } else {
-          this.logger.error("RequeueException, requeueing");
-          return new Nack(true);
-        }
+        this.logger.error(`Requeue errors from parser(s): ${requeueErrors.map((a) => a[0].name).join(", ")} for id ${id}`);
+        //reuse first
+        throw requeueErrors[0]![1];
       }
       const dlqErrors = errs.filter((a) => a[1].reason instanceof DLQException);
-      if (dlqErrors) {
-        this.logger.error(`DLQ errors from parser(s): ${dlqErrors.map((a) => a[0].name).join(", ")} for tx ${tx.transaction.signatures[0]}`);
-        this.logger.error("DLQException, dlqueueing");
-        return new Nack(false);
+      if (dlqErrors.length > 0) {
+        this.logger.error(`DLQ errors from parser(s): ${dlqErrors.map((a) => a[0].name).join(", ")} for id ${id}`);
+        //reuse first
+        throw dlqErrors[0]![1];
       }
+      //else unknown err
+      throw new RequeueException(`unknown error for id ${id}: ${errs.map((a) => a[1].reason).join(", ")}`);
     }
-    this.logger.log(`successful parse for tx ${tx.transaction.signatures[0]}`);
+    this.logger.debug(`successful parse for id ${id}`);
 
     //get all the results
     const dataResults = results
       .flatMap((a) => (a[1] as PromiseFulfilledResult<SchemaRows<Column[]>[]>).value);
+    return dataResults;
+  }
 
+  //returns false on failure
+  async writeData(
+    dataResults: SchemaRows<Column[]>[],
+    id: string,
+    blockTime: Date,
+  ): Promise<void> {
     //check if any results
     if (dataResults.length === 0 || dataResults.every((a) => a.rows.length === 0)) {
-      this.logger.debug(`no data for tx ${tx.transaction.signatures[0]}`);
+      this.logger.debug(`no data for tx ${id}`);
       return undefined;
     }
 
@@ -98,53 +201,15 @@ export class IngestooorService {
     for (const [schema, rows] of schemaDataMap) {
       this.logger.debug(`schema ${schema.tableName} has ${rows.length} rows to write`);
     }
-    if (!tx.blockTime) {
-      this.logger.error(`tx ${tx.transaction.signatures[0]} has no blockTime`);
-      return new Nack(false);
-    }
-    const blockTime = new Date(tx.blockTime * 1_000);
-    this.logger.debug(`writing data for tx ${tx.transaction.signatures[0]} at blockTime ${blockTime.toISOString()}`);
+    this.logger.log(`writing data for tx ${id} at blockTime ${blockTime.toISOString()}`);
 
     try {
       await this.dataWriter.writeData(blockTime, schemaDataMap);
     } catch (e) {
-      this.logger.error(`error writing data for tx ${tx.transaction.signatures[0]}: ${e}`);
-      return new Nack(true);
+      this.logger.error(`error writing data for tx ${id}: ${e}`);
+      throw new RequeueException(`error writing data for tx ${id}: ${e}`);
     }
-
-    this.logger.verbose("receiveTransaction fin");
   }
-
-  @RabbitSubscribe({ name: "instruction" })
-  async receiveInstruction(ix: Instruction, amqpMsg: ConsumeMessage) {
-    this.logger.verbose("receiveInstruction");
-
-    const parsers = this.parserManager.getByInstruction(ix);
-    this.logger.verbose(
-      `parsers for ix ${ix.program} slot ${ix.slot}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-    );
-    const msg = createIxMessage(ix);
-    const data = parsers.flatMap(async (a) => a.processInstruction(msg));
-    // await dataWriter.write(data);
-
-    this.logger.verbose("receiveInstruction fin");
-  }
-
-  @RabbitSubscribe({ name: "account" })
-  async receiveAccount(acct: Account, amqpMsg: ConsumeMessage) {
-    this.logger.verbose("receiveAccount");
-
-    const parsers = this.parserManager.getByAccount(acct);
-    this.logger.verbose(
-      `parsers for acct ${acct.key} slot ${acct.slot}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-    );
-    const msg = createAcctMessage(acct);
-    const data = parsers.flatMap(async (a) => a.processAccount(msg));
-    // await dataWriter.write(data);
-
-    this.logger.verbose("receiveAccount fin");
-  }
-
 }
 
 function createTxMessage(tx: Transaction) {

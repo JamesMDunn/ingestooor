@@ -1,5 +1,5 @@
 import { AmqpConnection, RabbitMQModule } from "@golevelup/nestjs-rabbitmq";
-import { ICache } from "@lib/ingestor-sdk";
+import { BaseCache } from "@lib/ingestor-sdk";
 import { ALL_PARSERS } from "@lib/parsers";
 import { Module, OnApplicationBootstrap } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
@@ -24,18 +24,18 @@ import { DataWriter } from "./data_writer";
   providers: [
     IngestooorService,
     {
-      provide: ICache,
+      provide: BaseCache,
       useClass: MemoryCache,
     },
     {
       provide: ParserManager,
-      useFactory: async (cache: ICache) => {
+      useFactory: async (cache: BaseCache) => {
         const pm = new ParserManager(cache);
         //local dev could adjust this to load only a subset of parsers
         await pm.loadParsers(ALL_PARSERS);
         return pm;
       },
-      inject: [ICache],
+      inject: [BaseCache],
     },
     {
       provide: DLQInit,

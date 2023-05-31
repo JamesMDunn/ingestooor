@@ -2,81 +2,124 @@ import type { QueryRowFromColumns, Schema, SchemaRows } from "../../types/data";
 
 export type ClobFillColumns = [
   {
+    name: "protocol";
+    required: true;
+    type: "smallint";
+  },
+  {
+    name: "protocol_version";
+    required: true;
+    type: "smallint";
+  },
+  {
     name: "market";
     required: true;
-    type: "text";
+    type: "pubkey";
   },
   {
     name: "taker";
     required: true;
-    type: "text";
+    type: "pubkey";
   },
   {
     name: "maker";
     required: true;
-    type: "text";
+    type: "pubkey";
   },
   //relative to taker
   {
-    name: "quote_qty",
-    required: true,
-    type: "number",
+    name: "quote_qty";
+    required: true;
+    type: "decimal";
   },
   //relative to taker
   {
-    name: "base_qty",
-    required: true,
-    type: "number",
+    name: "base_qty";
+    required: true;
+    type: "decimal";
+  },
+  //all fees are in quote units
+  {
+    name: "taker_fee";
+    required: true;
+    type: "decimal";
   },
   {
-    name: "market_fee",
-    required: true,
-    type: "number",
+    name: "maker_fee";
+    required: true;
+    type: "decimal";
+  },
+  //todo: include these?
+  {
+    name: "referrer";
+    required: false;
+    type: "pubkey";
   },
   {
-    name: "referral_fee",
-    required: true,
-    type: "number",
+    name: "referral_fee";
+    required: true;
+    type: "decimal";
   },
 ];
 
 const clobFillColumns: ClobFillColumns = [
   {
+    name: "protocol",
+    required: true,
+    type: "smallint",
+  },
+  {
+    name: "protocol_version",
+    required: true,
+    type: "smallint",
+  },
+  {
     name: "market",
     required: true,
-    type: "text",
+    type: "pubkey",
   },
   {
     name: "taker",
     required: true,
-    type: "text",
+    type: "pubkey",
   },
   {
     name: "maker",
     required: true,
-    type: "text",
+    type: "pubkey",
   },
   //relative to taker
   {
     name: "quote_qty",
     required: true,
-    type: "number",
+    type: "decimal",
   },
   //relative to taker
   {
     name: "base_qty",
     required: true,
-    type: "number",
+    type: "decimal",
+  },
+  //all fees are in quote units
+  {
+    name: "taker_fee",
+    required: true,
+    type: "decimal",
   },
   {
-    name: "market_fee",
+    name: "maker_fee",
     required: true,
-    type: "number",
+    type: "decimal",
+  },
+  {
+    name: "referrer",
+    required: false,
+    type: "pubkey",
   },
   {
     name: "referral_fee",
     required: true,
-    type: "number",
+    type: "decimal",
   },
 ];
 
