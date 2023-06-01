@@ -72,26 +72,18 @@ export type MarketHeader = {
 
 //events
 
-export class PhoenixMarketEvent {};
+export abstract class PhoenixMarketEvent {};
 
 export class AuditLogHeader extends PhoenixMarketEvent {
-    instruction: number;
-    sequenceNumber: bigint;
-    timestamp: bigint;
-    slot: bigint;
-    market: web3.PublicKey;
-    signer: web3.PublicKey;
-    totalEvents: number;
-    constructor(args: { instruction: number, sequenceNumber: bigint, timestamp: bigint, slot: bigint, market: web3.PublicKey, signer: web3.PublicKey, totalEvents: number }) {
-        super();
-        this.instruction = args.instruction;
-        this.sequenceNumber = args.sequenceNumber;
-        this.timestamp = args.timestamp;
-        this.slot = args.slot;
-        this.market = args.market;
-        this.signer = args.signer;
-        this.totalEvents = args.totalEvents;
-    }
+    constructor(
+        public instruction: number, 
+        public sequenceNumber: bigint, 
+        public timestamp: bigint, 
+        public slot: bigint, 
+        public market: web3.PublicKey,
+        public signer: web3.PublicKey, 
+        public totalEvents: number,
+    ) { super(); }
 };
 //used in the seq for PhoenixEventsFromInstruction
 export const auditLogHeaderLayout = lo.struct<AuditLogHeader>(
@@ -105,24 +97,18 @@ export const auditLogHeaderLayout = lo.struct<AuditLogHeader>(
         lo.u16("totalEvents"),
     ],
 );
+lo.bindConstructorLayout(AuditLogHeader, auditLogHeaderLayout);
 
 export class FillEvent extends PhoenixMarketEvent {
-    index: number;
-    makerId: web3.PublicKey;
-    orderSequenceNumber: bigint;
-    priceInTicks: bigint;
-    baseLotsFilled: bigint;
-    baseLotsRemaining: bigint;
-    constructor(args: { index: number, makerId: web3.PublicKey, orderSequenceNumber: bigint, priceInTicks: bigint, baseLotsFilled: bigint, baseLotsRemaining: bigint }) {
-        super();
-        this.index = args.index;
-        this.makerId = args.makerId;
-        this.orderSequenceNumber = args.orderSequenceNumber;
-        this.priceInTicks = args.priceInTicks;
-        this.baseLotsFilled = args.baseLotsFilled;
-        this.baseLotsRemaining = args.baseLotsRemaining;
-    }
-};
+    constructor(
+        public index: number,
+        public makerId: web3.PublicKey,
+        public orderSequenceNumber: bigint,
+        public priceInTicks: bigint,
+        public baseLotsFilled: bigint,
+        public baseLotsRemaining: bigint,
+    ) { super();};
+}
 export const fillEventLayout = lo.struct<FillEvent>(
     [
         lo.u16("index"),
@@ -133,21 +119,16 @@ export const fillEventLayout = lo.struct<FillEvent>(
         slo.u64("baseLotsRemaining"),
     ],
 );
+lo.bindConstructorLayout(FillEvent, fillEventLayout);
 
 export class PlaceEvent extends PhoenixMarketEvent {
-    index: number;
-    orderSequenceNumber: bigint;
-    clientOrderId: bigint;
-    priceInTicks: bigint;
-    baseLotsPlaced: bigint;
-    constructor(args: { index: number, orderSequenceNumber: bigint, clientOrderId: bigint, priceInTicks: bigint, baseLotsPlaced: bigint }) {
-        super();
-        this.index = args.index;
-        this.orderSequenceNumber = args.orderSequenceNumber;
-        this.clientOrderId = args.clientOrderId;
-        this.priceInTicks = args.priceInTicks;
-        this.baseLotsPlaced = args.baseLotsPlaced;
-    }
+    constructor(
+        public index: number,
+        public orderSequenceNumber: bigint,
+        public clientOrderId: bigint,
+        public priceInTicks: bigint,
+        public baseLotsPlaced: bigint,
+    ) { super(); }
 };
 export const placeEventLayout = lo.struct<PlaceEvent>(
     [
@@ -158,21 +139,16 @@ export const placeEventLayout = lo.struct<PlaceEvent>(
         slo.u64("baseLotsPlaced"),
     ],
 );
+lo.bindConstructorLayout(PlaceEvent, placeEventLayout);
 
 export class ReduceEvent extends PhoenixMarketEvent {
-    index: number;
-    orderSequenceNumber: bigint;
-    priceInTicks: bigint;
-    baseLotsRemoved: bigint;
-    baseLotsRemaining: bigint;
-    constructor(args: { index: number, orderSequenceNumber: bigint, priceInTicks: bigint, baseLotsRemoved: bigint, baseLotsRemaining: bigint }) {
-        super();
-        this.index = args.index;
-        this.orderSequenceNumber = args.orderSequenceNumber;
-        this.priceInTicks = args.priceInTicks;
-        this.baseLotsRemoved = args.baseLotsRemoved;
-        this.baseLotsRemaining = args.baseLotsRemaining;
-    }
+    constructor(
+        public index: number,
+        public orderSequenceNumber: bigint,
+        public priceInTicks: bigint,
+        public baseLotsRemoved: bigint,
+        public baseLotsRemaining: bigint,
+    ) { super(); }
 };
 export const reduceEventLayout = lo.struct<ReduceEvent>(
     [
@@ -183,21 +159,16 @@ export const reduceEventLayout = lo.struct<ReduceEvent>(
         slo.u64("baseLotsRemaining"),
     ],
 );
+lo.bindConstructorLayout(ReduceEvent, reduceEventLayout);
 
 export class EvictEvent extends PhoenixMarketEvent {
-    index: number;
-    makerId: web3.PublicKey;
-    orderSequenceNumber: bigint;
-    priceInTicks: bigint;
-    baseLotsEvicted: bigint;
-    constructor(args: { index: number, makerId: web3.PublicKey, orderSequenceNumber: bigint, priceInTicks: bigint, baseLotsEvicted: bigint }) {
-        super();
-        this.index = args.index;
-        this.makerId = args.makerId;
-        this.orderSequenceNumber = args.orderSequenceNumber;
-        this.priceInTicks = args.priceInTicks;
-        this.baseLotsEvicted = args.baseLotsEvicted;
-    }
+    constructor(
+        public index: number,
+        public makerId: web3.PublicKey,
+        public orderSequenceNumber: bigint,
+        public priceInTicks: bigint,
+        public baseLotsEvicted: bigint,
+    ) { super(); }
 };
 export const evictEventLayout = lo.struct<EvictEvent>(
     [
@@ -208,21 +179,16 @@ export const evictEventLayout = lo.struct<EvictEvent>(
         slo.u64("baseLotsEvicted"),
     ],
 );
+lo.bindConstructorLayout(EvictEvent, evictEventLayout);
 
 export class FillSummaryEvent extends PhoenixMarketEvent {
-    index: number;
-    clientOrderId: bigint;
-    totalBaseLotsFilled: bigint;
-    totalQuoteLotsFilled: bigint;
-    totalFeeInQuoteLots: bigint;
-    constructor(args: { index: number, clientOrderId: bigint, totalBaseLotsFilled: bigint, totalQuoteLotsFilled: bigint, totalFeeInQuoteLots: bigint }) {
-        super();
-        this.index = args.index;
-        this.clientOrderId = args.clientOrderId;
-        this.totalBaseLotsFilled = args.totalBaseLotsFilled;
-        this.totalQuoteLotsFilled = args.totalQuoteLotsFilled;
-        this.totalFeeInQuoteLots = args.totalFeeInQuoteLots;
-    }
+    constructor(
+        public index: number,
+        public clientOrderId: bigint,
+        public totalBaseLotsFilled: bigint,
+        public totalQuoteLotsFilled: bigint,
+        public totalFeeInQuoteLots: bigint,
+    ) { super(); }
 };
 export const fillSummaryEventLayout = lo.struct<FillSummaryEvent>(
     [
@@ -233,15 +199,13 @@ export const fillSummaryEventLayout = lo.struct<FillSummaryEvent>(
         slo.u64("totalFeeInQuoteLots"),
     ],
 );
+lo.bindConstructorLayout(FillSummaryEvent, fillSummaryEventLayout);
 
 export class FeeEvent extends PhoenixMarketEvent {
-    index: number;
-    feesCollectedInQuoteLots: bigint;
-    constructor(args: { index: number, feesCollectedInQuoteLots: bigint }) {
-        super();
-        this.index = args.index;
-        this.feesCollectedInQuoteLots = args.feesCollectedInQuoteLots;
-    }
+    constructor(
+        public index: number,
+        public feesCollectedInQuoteLots: bigint,
+    ) { super(); }
 };
 export const feeEventLayout = lo.struct<FeeEvent>(
     [
@@ -249,19 +213,15 @@ export const feeEventLayout = lo.struct<FeeEvent>(
         slo.u64("feesCollectedInQuoteLots"),
     ],
 );
+lo.bindConstructorLayout(FeeEvent, feeEventLayout);
 
 export class TimeInForceEvent extends PhoenixMarketEvent {
-    index: number;
-    orderSequenceNumber: bigint;
-    lastValidSlot: bigint;
-    lastValidUnixTimestampInSeconds: bigint;
-    constructor(args: { index: number, orderSequenceNumber: bigint, lastValidSlot: bigint, lastValidUnixTimestampInSeconds: bigint }) {
-        super();
-        this.index = args.index;
-        this.orderSequenceNumber = args.orderSequenceNumber;
-        this.lastValidSlot = args.lastValidSlot;
-        this.lastValidUnixTimestampInSeconds = args.lastValidUnixTimestampInSeconds;
-    }
+    constructor(
+        public index: number,
+        public orderSequenceNumber: bigint,
+        public lastValidSlot: bigint,
+        public lastValidUnixTimestampInSeconds: bigint,
+    ) { super(); }
 };
 export const timeInForceEventLayout = lo.struct<TimeInForceEvent>(
     [
@@ -271,21 +231,16 @@ export const timeInForceEventLayout = lo.struct<TimeInForceEvent>(
         slo.u64("lastValidUnixTimestampInSeconds"),
     ],
 );
+lo.bindConstructorLayout(TimeInForceEvent, timeInForceEventLayout);
 
 export class ExpiredOrderEvent extends PhoenixMarketEvent {
-    index: number;
-    makerId: web3.PublicKey;
-    orderSequenceNumber: bigint;
-    priceInTicks: bigint;
-    baseLotsRemoved: bigint;
-    constructor(args: { index: number, makerId: web3.PublicKey, orderSequenceNumber: bigint, priceInTicks: bigint, baseLotsRemoved: bigint }) {
-        super();
-        this.index = args.index;
-        this.makerId = args.makerId;
-        this.orderSequenceNumber = args.orderSequenceNumber;
-        this.priceInTicks = args.priceInTicks;
-        this.baseLotsRemoved = args.baseLotsRemoved;
-    }
+    constructor(
+        public index: number,
+        public makerId: web3.PublicKey,
+        public orderSequenceNumber: bigint,
+        public priceInTicks: bigint,
+        public baseLotsRemoved: bigint,
+    ) { super(); }
 };
 export const expiredOrderEventLayout = lo.struct<ExpiredOrderEvent>(
     [
@@ -296,28 +251,42 @@ export const expiredOrderEventLayout = lo.struct<ExpiredOrderEvent>(
         slo.u64("baseLotsRemoved"),
     ],
 );
+lo.bindConstructorLayout(ExpiredOrderEvent, expiredOrderEventLayout);
 
-//the rest of this is some voodoo magic to make the union work
-
+//make the union work
 const phoenixMarketEventUnion = lo.union(lo.u8("discriminant"));
-//bind object constructors to the union :mind_blown:
-lo.bindConstructorLayout(FillEvent, phoenixMarketEventUnion.addVariant(2, fillEventLayout, "Fill"));
-lo.bindConstructorLayout(PlaceEvent, phoenixMarketEventUnion.addVariant(3, placeEventLayout, "Place"));
-lo.bindConstructorLayout(ReduceEvent, phoenixMarketEventUnion.addVariant(4, reduceEventLayout, "Reduce"));
-lo.bindConstructorLayout(EvictEvent, phoenixMarketEventUnion.addVariant(5, evictEventLayout, "Evict"));
-lo.bindConstructorLayout(FillSummaryEvent, phoenixMarketEventUnion.addVariant(6, fillSummaryEventLayout, "FillSummary"));
-lo.bindConstructorLayout(FeeEvent, phoenixMarketEventUnion.addVariant(7, feeEventLayout, "Fee"));
-lo.bindConstructorLayout(TimeInForceEvent, phoenixMarketEventUnion.addVariant(8, timeInForceEventLayout, "TimeInForce"));
-lo.bindConstructorLayout(ExpiredOrderEvent, phoenixMarketEventUnion.addVariant(9, expiredOrderEventLayout, "ExpiredOrder"));
+phoenixMarketEventUnion.addVariant(2, fillEventLayout, "inner");
+phoenixMarketEventUnion.addVariant(3, placeEventLayout, "inner");
+phoenixMarketEventUnion.addVariant(4, reduceEventLayout, "inner");
+phoenixMarketEventUnion.addVariant(5, evictEventLayout, "inner");
+phoenixMarketEventUnion.addVariant(6, fillSummaryEventLayout, "inner");
+phoenixMarketEventUnion.addVariant(7, feeEventLayout, "inner");
+phoenixMarketEventUnion.addVariant(8, timeInForceEventLayout, "inner");
+phoenixMarketEventUnion.addVariant(9, expiredOrderEventLayout, "inner");
 
-export type PhoenixEventsFromInstruction = {
-    header: AuditLogHeader;
-    events: PhoenixMarketEvent[];
+//this represents a wrapper around one of the types
+export class PhoenixMarketEventRecord {
+    constructor(
+        public inner: PhoenixMarketEvent,
+    ) {}
+}
+//created to pop out the events from the record that has a nested inner
+export class PhoenixEventsFromInstruction {
+    public header!: AuditLogHeader;
+    private _records!: PhoenixMarketEventRecord[];
+    public events!: PhoenixMarketEvent[];
+
+    public set records(events: PhoenixMarketEventRecord[]) {
+        this._records = events;
+        this.events = events.map((event) => event.inner);
+    }
+    public get records(): PhoenixMarketEventRecord[] { return this._records; }
 };
-export const phoenixEventsFromInstructionLayout = lo.struct<PhoenixEventsFromInstruction>(
+export const phoenixEventsFromInstructionLayout = (len: number) => lo.struct<PhoenixEventsFromInstruction>(
     [
         lo.struct<AuditLogHeader>(auditLogHeaderLayout.fields, "header"),
         //offset is to grab the last field of auditLogHeader "totalEvents"
-        lo.seq(phoenixMarketEventUnion, lo.offset(lo.u16(), -2), "events"),
+        lo.seq(phoenixMarketEventUnion, len/*lo.offset(lo.u16("count"), -2)*/, "records"),
     ]
 );
+lo.bindConstructorLayout(PhoenixEventsFromInstruction, phoenixEventsFromInstructionLayout);
