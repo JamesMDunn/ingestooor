@@ -134,7 +134,7 @@ export const placeEventLayout = lo.struct<PlaceEvent>(
     [
         lo.u16("index"),
         slo.u64("orderSequenceNumber"),
-        slo.u64("clientOrderId"),
+        slo.u128("clientOrderId"),
         slo.u64("priceInTicks"),
         slo.u64("baseLotsPlaced"),
     ],
@@ -193,7 +193,7 @@ export class FillSummaryEvent extends PhoenixMarketEvent {
 export const fillSummaryEventLayout = lo.struct<FillSummaryEvent>(
     [
         lo.u16("index"),
-        slo.u64("clientOrderId"),
+        slo.u128("clientOrderId"),
         slo.u64("totalBaseLotsFilled"),
         slo.u64("totalQuoteLotsFilled"),
         slo.u64("totalFeeInQuoteLots"),
@@ -275,6 +275,7 @@ export class PhoenixEventsFromInstruction {
     public header!: AuditLogHeader;
     private _records!: PhoenixMarketEventRecord[];
     public events!: PhoenixMarketEvent[];
+    public count!: number;
 
     public set records(events: PhoenixMarketEventRecord[]) {
         this._records = events;
@@ -282,11 +283,11 @@ export class PhoenixEventsFromInstruction {
     }
     public get records(): PhoenixMarketEventRecord[] { return this._records; }
 };
-export const phoenixEventsFromInstructionLayout = (len: number) => lo.struct<PhoenixEventsFromInstruction>(
+export const phoenixEventsFromInstructionLayout = lo.struct<PhoenixEventsFromInstruction>(
     [
         lo.struct<AuditLogHeader>(auditLogHeaderLayout.fields, "header"),
         //offset is to grab the last field of auditLogHeader "totalEvents"
-        lo.seq(phoenixMarketEventUnion, len/*lo.offset(lo.u16("count"), -2)*/, "records"),
+        lo.seq(phoenixMarketEventUnion, lo.offset(lo.u16("count"), -2), "records"),
     ]
 );
 lo.bindConstructorLayout(PhoenixEventsFromInstruction, phoenixEventsFromInstructionLayout);
