@@ -1,31 +1,40 @@
 import { BaseCache } from "@lib/ingestor-sdk";
-import { Injectable } from "@nestjs/common";
+import { ILogger } from "@lib/ingestor-sdk/types/log";
+import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import * as CacheManager from "cache-manager";
+import * as RedisStore from "cache-manager-redis-store";
 
 @Injectable()
-export class MemoryCache extends BaseCache {
-  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-  private cache: Map<string, any> = new Map<string, any>();
+export class RedisOrMemoryCache extends BaseCache {
+  private static logger: ILogger = new Logger(RedisOrMemoryCache.name);
 
-  get<T>(key: string): Promise<T | null> {
-    const val = this.cache.get(key);
-    return Promise.resolve(val);
+  private constructor(private cache: CacheManager.Cache<any>) {
+    super();
   }
-  getMany<T>(keys: string[]): Promise<(T | null)[]> {
-    return Promise.all(keys.map((key) => this.cache.get(key))) as Promise<(T | null)[]>;
+  get(key: string): Promise<string> {
+    return this.cache.get(key) as Promise<string>;
+  }
+  set<T>(key: string, value: T, ttl?: number | undefined): Promise<void> {
+    return this.cache.set(key, value, ttl);
   }
 
-  set<T>(key: string, value: T, ttl?: number): Promise<void> {
-    if (ttl) {
-      console.warn("ttl not implemented in memory cache");
+  public static async create(config: ConfigService): Promise<RedisOrMemoryCache> {
+    const ttlString = config.get<string>("CACHE_DEFAULT_TTL") ?? "3600";
+    const ttl = parseInt(ttlString);
+    const url = config.get<string>("REDIS_URL");
+    if (!url) {
+      RedisOrMemoryCache.logger.warn("No REDIS_URL found, using memory cache");
+      const cache = await CacheManager.caching("memory", { ttl });
+      return new RedisOrMemoryCache(cache);
+    } else {
+      RedisOrMemoryCache.logger.warn("REDIS_URL found, using redis cache");
+      const cache = await CacheManager.caching({
+        store: RedisStore,
+        url,
+        ttl
+      } as any);
+      return new RedisOrMemoryCache(cache);
     }
-    this.cache.set(key, value);
-    return Promise.resolve();
-  }
-  setMany<T>(keyValues: { key: string; value: T }[], ttl?: number): Promise<void> {
-    if (ttl) {
-      console.warn("ttl not implemented in memory cache");
-    }
-    keyValues.forEach((kv) => this.cache.set(kv.key, kv.value));
-    return Promise.resolve();
   }
 }

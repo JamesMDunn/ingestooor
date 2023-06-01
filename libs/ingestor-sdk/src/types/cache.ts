@@ -1,16 +1,37 @@
 export abstract class BaseCache {
-  abstract get<T>(key: string): Promise<T | null>;
-  abstract set<T>(key: string, value: T, ttl?: number): Promise<void>;
-  abstract getMany<T>(keys: string[]): Promise<(T | null)[]>;
-  abstract setMany<T>(keyValues: { key: string; value: T }[], ttl?: number): Promise<void>;
+  abstract get(key: string): Promise<string>;
+  abstract set(key: string, value: string, ttl?: number): Promise<void>;
 
-  async getOrSet<T>(key: string, setter: () => Promise<T>, ttl?: number): Promise<T> {
-    const value = await this.get<T>(key);
+  getObject<T>(key: string): Promise<T | null> {
+    return this.get(key).then((value) => {
+      if (value) {
+        return JSON.parse(value) as T;
+      }
+      return null;
+    });
+  }
+
+  setObject<T>(key: string, value: T, ttl?: number): Promise<void> {
+    return this.set(key, JSON.stringify(value), ttl);
+  }
+
+  async getOrSet(key: string, setter: () => Promise<string>, ttl?: number): Promise<string> {
+    const value = await this.get(key);
     if (value) {
       return value;
     }
     const newValue = await setter();
     this.set(key, newValue, ttl);
+    return newValue;
+  }
+
+  async getOrSetObject<T>(key: string, setter: () => Promise<T>, ttl?: number): Promise<T> {
+    const value = await this.getObject<T>(key);
+    if (value) {
+      return value;
+    }
+    const newValue = await setter();
+    this.setObject(key, newValue, ttl);
     return newValue;
   }
 }

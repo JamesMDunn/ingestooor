@@ -13,7 +13,6 @@ export const marketSizeParamsLayout = lo.struct<MarketSizeParams>(
         slo.u64("asksSize"),
         slo.u64("numSeats"),
     ],
-    "MarketSizeParams"
 );
 
 export type TokenParams = {
@@ -29,9 +28,25 @@ export const tokenParamsLayout = lo.struct<TokenParams>(
         slo.publicKey("mintKey"),
         slo.publicKey("vaultKey"),
     ],
-    "MarketSizeParams"
 );
 
+export type MarketHeader = {
+    discriminant: bigint;
+    status: bigint;
+    marketSizeParams: MarketSizeParams;
+    baseParams: TokenParams;
+    baseLotSize: bigint;
+    quoteParams: TokenParams;
+    quoteLotSize: bigint;
+    tickSizeInQuoteAtomsPerBaseUnit: bigint;
+    authority: web3.PublicKey;
+    feeRecipient: web3.PublicKey;
+    marketSequenceNumber: bigint;
+    successor: web3.PublicKey;
+    rawBaseUnitsPerBaseUnit: number;
+    padding1: number;
+    padding2: bigint[] /* size: 32 */;
+};
 export const marketHeaderLayout = lo.struct<MarketHeader>(
     [
         slo.u64("discriminant"),
@@ -50,25 +65,48 @@ export const marketHeaderLayout = lo.struct<MarketHeader>(
         lo.u32("padding1"),
         lo.seq(slo.u64(), 32, "padding2"),
     ],
-    "MarketHeader"
 );
-export type MarketHeader = {
-    discriminant: bigint;
-    status: bigint;
-    marketSizeParams: MarketSizeParams;
-    baseParams: TokenParams;
-    baseLotSize: bigint;
-    quoteParams: TokenParams;
-    quoteLotSize: bigint;
-    tickSizeInQuoteAtomsPerBaseUnit: bigint;
-    authority: web3.PublicKey;
-    feeRecipient: web3.PublicKey;
-    marketSequenceNumber: bigint;
-    successor: web3.PublicKey;
-    rawBaseUnitsPerBaseUnit: number;
-    padding1: number;
-    padding2: bigint[] /* size: 32 */;
-};
+
+export type MarketData = {
+  // The raw MarketHeader from the market account
+  header: MarketHeader;
+  padding: bigint[] /* size: 32 */;
+  // The number of base lots per base unit
+  baseLotsPerBaseUnit: bigint;
+  // Tick size of the market, in quote lots per base unit
+  // Note that the header contains tick size in quote atoms per base unit
+  quoteLotsPerBaseUnitPerTick: bigint;
+  // The next order sequence number of the market
+  sequenceNumber: bigint;
+  // Taker fee in basis points
+  takerFeeBps: bigint;
+  // Total fees collected by the market and claimed by fee recipient, in quote lots
+  collectedQuoteLotFees: bigint;
+  // Total unclaimed fees in the market, in quote lots
+  unclaimedQuoteLotFees: bigint;
+//   // The bids on the market, sorted from highest to lowest price
+//   bids: Array<[OrderId, RestingOrder]>;
+//   // The asks on the market, sorted from lowest to highest price
+//   asks: Array<[OrderId, RestingOrder]>;
+//   // Map from trader pubkey to trader state
+//   traders: Map<string, TraderState>;
+//   // Map from trader pubkey to trader index
+//   traderPubkeyToTraderIndex: Map<string, number>;
+//   // Map from trader index to trader pubkey
+//   traderIndexToTraderPubkey: Map<number, string>;
+}
+export const marketDataLayout = lo.struct<MarketData>(
+    [
+        lo.struct<MarketHeader>(marketHeaderLayout.fields, "header"),
+        lo.seq(slo.u64(), 32, "padding"),
+        slo.u64("baseLotsPerBaseUnit"),
+        slo.u64("quoteLotsPerBaseUnitPerTick"),
+        slo.u64("sequenceNumber"),
+        slo.u64("takerFeeBps"),
+        slo.u64("collectedQuoteLotFees"),
+        slo.u64("unclaimedQuoteLotFees"),
+    ]
+);
 
 //events
 

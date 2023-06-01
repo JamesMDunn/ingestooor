@@ -4,7 +4,7 @@ import { ALL_PARSERS } from "@lib/parsers";
 import { Module, OnApplicationBootstrap } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 
-import { MemoryCache } from "./caches";
+import { RedisOrMemoryCache } from "./caches";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
@@ -25,7 +25,8 @@ import { DataWriter } from "./data_writer";
     IngestooorService,
     {
       provide: BaseCache,
-      useClass: MemoryCache,
+      useFactory: async (config: ConfigService) => RedisOrMemoryCache.create(config),
+      inject: [ConfigService],
     },
     {
       provide: ParserManager,
