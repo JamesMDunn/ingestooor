@@ -3,7 +3,7 @@ import { Logger } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 
 //this class exists solely to encapsulate the rabbitmq setup
-//its ugly static stuff just handles not having to recompute hte queue name for things.
+//its ugly static stuff just handles not having to recompute the queue name for things.
 //makes more sense to have this logic in one place, as wonky as I had to do it
 //root cause is that I need the rabbit connection to assert the DLQ
 export class RabbitFactory {
@@ -116,6 +116,8 @@ export class RabbitFactory {
     return Promise.resolve(ret);
   }
 
+  ///used by the glue class DLQInit
+  ///this just asserts the dlq and binds it to the exchange
   static async wireDLQ(amqpConnection: AmqpConnection) {
     const debug = RabbitFactory.debug
     const logger: Logger = RabbitFactory.logger;

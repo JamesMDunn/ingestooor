@@ -5,6 +5,7 @@ import { ConfigService } from "@nestjs/config";
 import * as CacheManager from "cache-manager";
 import * as RedisStore from "cache-manager-redis-store";
 
+//proxy to cache-manager w/ redis-store
 @Injectable()
 export class RedisOrMemoryCache extends BaseCache {
   private static logger: ILogger = new Logger(RedisOrMemoryCache.name);
