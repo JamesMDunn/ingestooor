@@ -7,11 +7,6 @@ export type ClobFillColumns = [
     type: "smallint";
   },
   {
-    name: "protocol_version";
-    required: true;
-    type: "smallint";
-  },
-  {
     name: "market";
     required: true;
     type: "pubkey";
@@ -65,11 +60,6 @@ export type ClobFillColumns = [
 const clobFillColumns: ClobFillColumns = [
   {
     name: "protocol",
-    required: true,
-    type: "smallint",
-  },
-  {
-    name: "protocol_version",
     required: true,
     type: "smallint",
   },

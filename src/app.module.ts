@@ -17,6 +17,7 @@ import { DataWriter } from "./data_writer";
     RabbitMQModule.forRootAsync(RabbitMQModule, {
       useFactory: RabbitFactory.createRabbitModule,
       inject: [ConfigService],
+      imports: [ConfigModule],
     }),
   ],
   controllers: [],
