@@ -1,11 +1,14 @@
 import { Nack, RabbitSubscribe } from "@golevelup/nestjs-rabbitmq";
 import type { BaseParser, Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
 import { Account, DLQException, Instruction, RequeueException, Transaction } from "@lib/ingestor-sdk";
+import * as web3 from "@solana/web3.js"
 import { Injectable, Logger } from "@nestjs/common";
 import { ConsumeMessage } from "amqplib";
 
 import { ParserManager } from "./parser_lookup";
 import { DataWriter } from "./data_writer";
+import { createTxMessage, createIxMessage, createAcctMessage } from "./messages";
+import { zip } from "./utils";
 
 type RunPending = [IParser, Promise<SchemaRows<Column[]>[]>];
 type RunResult = [IParser, PromiseSettledResult<SchemaRows<Column[]>[]>];
@@ -13,7 +16,7 @@ type RunError = [IParser, PromiseRejectedResult];
 
 @Injectable()
 export class IngestooorService {
-  constructor(private parserManager: ParserManager, private dataWriter: DataWriter) { }
+  constructor(private parserManager: ParserManager, private dataWriter: DataWriter, private connection: web3.Connection) { }
   private logger: Logger = new Logger(IngestooorService.name);
 
   @RabbitSubscribe({ name: "transaction" })
@@ -42,7 +45,7 @@ export class IngestooorService {
       }
 
       //create message
-      const msg = createTxMessage(tx);
+      const msg = createTxMessage(tx, this.connection);
 
       //get the results
       const dataResults = await this.getDataForMessage(
@@ -212,30 +215,4 @@ export class IngestooorService {
   }
 }
 
-function createTxMessage(tx: Transaction) {
-  return {
-    transaction: tx,
-    //TODO: implement
-    getAccountsDataBefore: () => Promise.resolve([]),
-    getAccountsDataAfter: () => Promise.resolve([]),
-  };
-}
 
-function createIxMessage(ix: Instruction) {
-  return {
-    instruction: ix,
-    //TODO: implement
-    getAccountsDataBefore: async () => Promise.resolve([]),
-    getAccountsDataAfter: async () => Promise.resolve([]),
-  };
-}
-
-function createAcctMessage(acct: Account) {
-  return {
-    account: acct,
-  };
-}
-
-function zip<T, U>(a: T[], b: U[]): [T, U][] {
-  return a.map((k, i) => [k, b[i] as U]);
-}

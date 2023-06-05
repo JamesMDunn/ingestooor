@@ -18,19 +18,19 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
     const data: ClobFillRow[] = [];
 
     const events = getPhoenixEventsFromTransactionData(tx.transaction);
-    for (const header of events) {
-      const fills = header.events.filter(a => a instanceof FillEvent) as FillEvent[];
+    for (const group of events) {
+      const fills = group.events.filter(a => a instanceof FillEvent) as FillEvent[];
       for (const fill of fills) {
         this.logger.verbose(`Phoenix Fill: ${JSON.stringify(fill)}`);
 
-        const marketKey = header.header.market.toString();
+        const marketKey = group.header.market.toString();
         const market = await this.cache?.getOrSetObject<MarketData>(`phoenix-market-account-${marketKey}`, async () => {
           const accts = await tx.getAccountsDataAfter();
           const marketAcct = accts.find(a => a.key == marketKey);
           if (!marketAcct) {
             throw new Error(`Market account not found: ${marketKey}`);
           }
-          return deserializeMarketData(Buffer.from(marketAcct.data, "base64"));
+          return deserializeMarketData(marketAcct.account!.data);
         });
         if (!market) {
           throw new Error(`Market account not found: ${marketKey}`);
@@ -43,7 +43,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
           marketKey,
           market.header.baseParams.mintKey.toString(),
           market.header.quoteParams.mintKey.toString(),
-          header.header.signer.toString(),
+          group.header.signer.toString(),
           fill.makerId.toString(),
           //todo fix to be in units
           Number(fill.priceInTicks),
@@ -61,7 +61,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
 
     // const ret = new ClobFillSchemaRows(data);
 
-    allData.push(ret as unknown as SchemaRows<Column[]>);
+    allData.push(ret as SchemaRows<Column[]>);
 
     return allData;
   }
