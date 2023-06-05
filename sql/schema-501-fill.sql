@@ -1,20 +1,31 @@
-create table ingestooor.time_clob_fill(
+create table indexer.time_clob_fill(
   time timestamp without time zone not null,
   program_id smallint,
-  market_id text,
-  base_mint_id text,
-  quote_mint_id text,
-  taker_pubkey text,
-  maker_pubkey text,
+  market_id integer,
+  base_mint_id integer,
+  quote_mint_id integer,
+  taker_account_id text,
+  maker_account_id text,
   quote_qty decimal,
   base_qty decimal,
   taker_fee decimal,
   maker_fee decimal,
-  referrer text,
-  referral_fee decimal
-)
+  referrer_account_id text,
+  referral_fee decimal,
+  inserted_at timestamp without time zone default now()
+);
+select create_hypertable('indexer.time_clob_fill', 'time', chunk_time_interval => INTERVAL '7 days');
+create index on indexer.time_clob_fill(market_id, time);
+create index on indexer.time_clob_fill(taker_account_id, time);
+create index on indexer.time_clob_fill(maker_account_id, time);
+SELECT add_reorder_policy('indexer.time_clob_fill', 'time_clob_fill_market_id_time_idx');
+ALTER TABLE indexer.time_clob_fill SET (
+  timescaledb.compress,
+  timescaledb.compress_segmentby = 'market_id'
+);
+SELECT add_compression_policy('indexer.time_clob_fill', compress_after=>'8 days'::interval);
 
-create type ingestooor.type_time_clob_fill as (
+create type indexer.type_time_clob_fill as (
   time timestamp without time zone,
   program_id smallint,
   market_pubkey text,
@@ -26,11 +37,11 @@ create type ingestooor.type_time_clob_fill as (
   base_qty decimal,
   taker_fee decimal,
   maker_fee decimal,
-  referrer text,
+  referrer_pubkey text,
   referral_fee decimal
 );
 
-CREATE OR REPLACE procedure ingestooor.fn_insert_time_clob_fill (fill_data ingestooor.type_time_clob_fill []) AS $$ 
+CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.type_time_clob_fill []) AS $$ 
   BEGIN
 
   insert into indexer.lookup_mint(mint)
@@ -39,49 +50,82 @@ CREATE OR REPLACE procedure ingestooor.fn_insert_time_clob_fill (fill_data inges
   where not exists(
       select *
       from indexer.lookup_mint a
-      where a.mint = smd.base_mint_pubkey
-    )x
-  union all
+      where a.mint = fd.base_mint_pubkey
+    )
+  union
   select fd.quote_mint_pubkey
   from unnest(fill_data) as fd
   where not exists(
       select *
       from indexer.lookup_mint a
-      where a.mint = smd.quote_mint_pubkey
+      where a.mint = fd.quote_mint_pubkey
     );
 
-  insert into ingestooor.lookup_market(market_pubkey, program_id, base_mint_id, quote_mint_id)
-  select smd.market_pubkey, smd.program_id, lbm.mint_id, lqm.mint_id
+  insert into indexer.lookup_account(account_pubkey)
+  select fd.taker_pubkey
   from unnest(fill_data) as fd
-    inner join indexer.lookup_mint lbm
-      on fd.base_mint_pubkey
-    inner join indexer.lookup_mint lqm
-      on fd.quote_mint_pubkey
   where not exists(
       select *
-      from ingestooor.lookup_market lm
+      from indexer.lookup_account a
+      where a.account_pubkey = fd.taker_pubkey
+    )
+  union
+  select fd.maker_pubkey
+  from unnest(fill_data) as fd
+  where not exists(
+      select *
+      from indexer.lookup_account a
+      where a.account_pubkey = fd.maker_pubkey
+    )
+  union
+  select fd.referrer_pubkey
+  from unnest(fill_data) as fd
+  where fd.referrer_pubkey is not null 
+    and not exists(
+      select *
+      from indexer.lookup_account a
+      where a.account_pubkey = fd.referrer_pubkey
+    );
+
+  insert into indexer.lookup_market(market_pubkey, program_id, base_mint_id, quote_mint_id)
+  select fd.market_pubkey, fd.program_id, lbm.mint_id, lqm.mint_id
+  from unnest(fill_data) as fd
+    inner join indexer.lookup_mint lbm
+      on fd.base_mint_pubkey = lbm.mint
+    inner join indexer.lookup_mint lqm
+      on fd.quote_mint_pubkey = lqm.mint
+  where not exists(
+      select *
+      from indexer.lookup_market lm
       where lm.market_pubkey = fd.market_pubkey
     );
 
- insert into ingestooor.time_clob_fill(program_id, market_id, base_mint_id, quote_mint_id, taker_pubkey, maker_pubkey, quote_qty, base_qty, taker_fee, maker_fee, referrer, referral_fee)
- select fd.program_id,
+ insert into indexer.time_clob_fill(time, program_id, market_id, base_mint_id, quote_mint_id, taker_account_id, maker_account_id, quote_qty, base_qty, taker_fee, maker_fee, referrer_account_id, referral_fee)
+ select fd.time,
+    fd.program_id,
     lm.market_id,
-    lbm.mint_id, 
+    lbm.mint_id,
     lqm.mint_id,
-    taker_pubkey,
-    maker_pubkey,
+    ta.account_id,
+    ma.account_id,
     quote_qty,
     base_qty,
     taker_fee,
     maker_fee,
-    referrer,
+    ra.account_id,
     referral_fee
   from unnest(fill_data) as fd
-    inner join ingestooor.lookup_market lm
-      on fd.market = lm.market;
+    inner join indexer.lookup_market lm
+      on fd.market_pubkey = lm.market_pubkey
     inner join indexer.lookup_mint lbm
-      on fd.base_mint_pubkey
+      on fd.base_mint_pubkey = lbm.mint
     inner join indexer.lookup_mint lqm
-      on fd.quote_mint_pubkey
+      on fd.quote_mint_pubkey = lqm.mint
+    inner join indexer.lookup_account ta
+      on fd.taker_pubkey = ta.account_pubkey
+    inner join indexer.lookup_account ma
+      on fd.maker_pubkey = ma.account_pubkey
+    left outer join indexer.lookup_account ra
+      on fd.referrer_pubkey = ra.account_pubkey;
   END;
 $$ LANGUAGE plpgsql;

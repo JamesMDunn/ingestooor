@@ -1,1 +1,1 @@
-create schema ingestooor;
+create schema if not exists indexer;

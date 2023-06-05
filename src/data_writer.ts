@@ -69,32 +69,30 @@ export class DataWriter {
             
             //prepare statement
             const statementName = `datawriter-${schema.tableName}-insert`;
-            const statement = `INSERT INTO ${this.schemaName}.${schema.tableName} (time, ${schema.columns.map((a) => a.name).join(", ")}) VALUES ($1, ${schema.columns.map((a, i) => `$${i + 2}`).join(", ")})`;
+            const statement = `call ${this.schemaName}.fn_insert_${schema.tableName}($1)`;
             this.logger.debug(`${statementName}, ${statement}`);
             const con = await this.pool.connect();
             try {
-                await con.query('BEGIN');
+                // await con.query('BEGIN');
 
-                for (const row of rows) {
-                    await con.query({
-                        name: statementName,
-                        text: statement,
-                        values: [blockTime, ...row],
-                    })
-                }
+                await con.query({
+                    name: statementName,
+                    text: statement,
+                    values: [rows.map(a => DataWriter.generateQueryRow([blockTime, ...a]))],
+                });
 
                 this.logger.debug(`inserted ${schema.tableName}, rows ${rows.length}`);
 
-                await con.query('COMMIT');
+                // await con.query('COMMIT');
             } catch (err) {
-                this.logger.error(`rolling back due to error: ${err}`);
-                try {
-                    await con.query('ROLLBACK');
-                } catch (err2) {
-                    this.logger.error(`error rolling back: ${err2}`);
-                    //kill off the connection, could be poisoned somehow
-                    con.release(true);
-                }
+                this.logger.error(`query error: ${err}`);
+                // try {
+                //     await con.query('ROLLBACK');
+                // } catch (err2) {
+                //     this.logger.error(`error rolling back: ${err2}`);
+                //     //kill off the connection, could be poisoned somehow
+                //     con.release(true);
+                // }
                 throw err;
             } finally {
                 con.release();
@@ -102,5 +100,27 @@ export class DataWriter {
         }
 
         this.logger.verbose("writeData fin");
+    }
+
+    //formats a row of data as a postgres "type"
+    static generateQueryRow = (row: any[]) => {
+        const csv = row.map(a => {
+            if (a === null || a === undefined) {
+                return "";
+            }
+            if (Number.isFinite(a)) {
+                return a;
+            }
+            if (a instanceof Date) {
+                return `"${a.toISOString()}"`;
+            }
+            const t = typeof(a);
+            if (t === "string") {
+                return `"${a}"`;
+            }
+            throw new Error(`unknown type ${t} with value ${a} and tostring ${a.toString()}`);
+        }).join(",");
+        //wrap in parens
+        return `(${csv})`;
     }
 }

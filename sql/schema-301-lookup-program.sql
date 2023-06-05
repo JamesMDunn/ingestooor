@@ -1,4 +1,4 @@
-CREATE TABLE ingestooor.lookup_program (
+CREATE TABLE indexer.lookup_program (
   program_id SERIAL PRIMARY KEY,
   program_pubkey TEXT not null,
   program_name TEXT not null,

@@ -54,9 +54,9 @@ export class IngestooorService {
 
       //write the data
       await this.writeData(
+        blockTime,
         dataResults,
         id,
-        blockTime,
       );
     }, id, amqpMsg.fields.redelivered);
 
@@ -181,9 +181,9 @@ export class IngestooorService {
 
   //returns false on failure
   async writeData(
+    blockTime: Date,
     dataResults: SchemaRows<Column[]>[],
     id: string,
-    blockTime: Date,
   ): Promise<void> {
     //check if any results
     if (dataResults.length === 0 || dataResults.every((a) => a.rows.length === 0)) {

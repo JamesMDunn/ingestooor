@@ -3,7 +3,7 @@ import { PartiallyDecodedInstruction } from "@solana/web3.js";
 import type { ClobFillRow, Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
 import { BaseParser, ClobFillSchema, ClobFillSchemaRows } from "@lib/ingestor-sdk";
 import { PROGRAM_ID, deserializeMarketData, getPhoenixEventsFromTransactionData } from "./serialization";
-import { FillEvent } from "./layouts";
+import { FillEvent, MarketData } from "./layouts";
 
 export class PhoenixParser extends BaseParser implements ITransactionParser {
   constructor() {
@@ -24,7 +24,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
         this.logger.verbose(`Phoenix Fill: ${JSON.stringify(fill)}`);
 
         const marketKey = header.header.market.toString();
-        const market = await this.cache?.getOrSetObject(`phoenix-market-account-${marketKey}`, async () => {
+        const market = await this.cache?.getOrSetObject<MarketData>(`phoenix-market-account-${marketKey}`, async () => {
           const accts = await tx.getAccountsDataAfter();
           const marketAcct = accts.find(a => a.key == marketKey);
           if (!marketAcct) {
@@ -40,8 +40,9 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
 
         data.push([
           1,
-          1,
           marketKey,
+          market.header.baseParams.mintKey.toString(),
+          market.header.quoteParams.mintKey.toString(),
           header.header.signer.toString(),
           fill.makerId.toString(),
           //todo fix to be in units
@@ -56,7 +57,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
     }
 
     //test
-    const ret = new ClobFillSchemaRows([[1, 1, "market", "taker", "maker", 1, 2, 3, 4, undefined, 5]]);
+    const ret = new ClobFillSchemaRows([[1, "market", "base mint", "quote mint", "taker", "maker", 1, 2, 3, 4, undefined, 0]]);
 
     // const ret = new ClobFillSchemaRows(data);
 

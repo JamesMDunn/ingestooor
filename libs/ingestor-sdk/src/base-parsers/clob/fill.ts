@@ -2,22 +2,32 @@ import type { QueryRowFromColumns, Schema, SchemaRows } from "../../types/data";
 
 export type ClobFillColumns = [
   {
-    name: "protocol";
+    name: "program_id";
     required: true;
     type: "smallint";
   },
   {
-    name: "market";
+    name: "market_pubkey";
     required: true;
     type: "pubkey";
   },
   {
-    name: "taker";
+    name: "base_mint_pubkey";
     required: true;
     type: "pubkey";
   },
   {
-    name: "maker";
+    name: "quote_mint_pubkey";
+    required: true;
+    type: "pubkey";
+  },
+  {
+    name: "taker_pubkey";
+    required: true;
+    type: "pubkey";
+  },
+  {
+    name: "maker_pubkey";
     required: true;
     type: "pubkey";
   },
@@ -46,7 +56,7 @@ export type ClobFillColumns = [
   },
   //todo: include these?
   {
-    name: "referrer";
+    name: "referrer_pubkey";
     required: false;
     type: "pubkey";
   },
@@ -59,22 +69,32 @@ export type ClobFillColumns = [
 
 const clobFillColumns: ClobFillColumns = [
   {
-    name: "protocol",
+    name: "program_id",
     required: true,
     type: "smallint",
   },
   {
-    name: "market",
+    name: "market_pubkey",
     required: true,
     type: "pubkey",
   },
   {
-    name: "taker",
+    name: "base_mint_pubkey",
     required: true,
     type: "pubkey",
   },
   {
-    name: "maker",
+    name: "quote_mint_pubkey",
+    required: true,
+    type: "pubkey",
+  },
+  {
+    name: "taker_pubkey",
+    required: true,
+    type: "pubkey",
+  },
+  {
+    name: "maker_pubkey",
     required: true,
     type: "pubkey",
   },
@@ -102,7 +122,7 @@ const clobFillColumns: ClobFillColumns = [
     type: "decimal",
   },
   {
-    name: "referrer",
+    name: "referrer_pubkey",
     required: false,
     type: "pubkey",
   },
