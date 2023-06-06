@@ -41,6 +41,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
         data.push([
           1,
           marketKey,
+          //missing multiplier here for ticks and lots, but hard to do without debug
           market.header.baseParams.mintKey.toString(),
           market.header.quoteParams.mintKey.toString(),
           group.header.signer.toString(),
