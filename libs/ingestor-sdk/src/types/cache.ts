@@ -21,7 +21,7 @@ export abstract class BaseCache {
       return value;
     }
     const newValue = await setter();
-    this.set(key, newValue, ttl);
+    await this.set(key, newValue, ttl);
     return newValue;
   }
 
@@ -31,7 +31,7 @@ export abstract class BaseCache {
       return value;
     }
     const newValue = await setter();
-    this.setObject(key, newValue, ttl);
+    await this.setObject(key, newValue, ttl);
     return newValue;
   }
 }

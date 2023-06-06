@@ -25,7 +25,7 @@ export function createTxMessage(tx: Transaction, con: web3.Connection): ITransac
   };
 }
 
-export function createIxMessage(ix: Instruction, con: web3.Connection): IInstructionMessage {
+export function createIxMessage(ix: Instruction, _con: web3.Connection): IInstructionMessage {
   return {
     instruction: ix,
     //TODO: implement

@@ -25,13 +25,13 @@ export function* getPhoenixEventsFromTransactionData(
 
   for (const ix of innerIxs) {
     for (const inner of ix.instructions) {
-      if (inner.programId.toString() != PROGRAM_ID) {
+      if (inner.programId.toString() !== PROGRAM_ID) {
         continue;
       }
-      const rawData = bs58.decode((inner as any).data);
-      if (rawData[0] == 15) {
+      const rawData = bs58.decode(inner.data);
+      if (rawData[0] === 15) {
         //log
-        if (rawData[1] != 1) {
+        if (rawData[1] !== 1) {
           //audit header
           throw new Error("Unexpected leading audit header discriminator");
         }

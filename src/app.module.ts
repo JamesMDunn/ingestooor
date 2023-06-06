@@ -16,7 +16,7 @@ import { RabbitFactory } from "./rabbit_factory";
   imports: [
     ConfigModule.forRoot(),
     RabbitMQModule.forRootAsync(RabbitMQModule, {
-      useFactory: RabbitFactory.createRabbitModule,
+      useFactory: (config: ConfigService) => RabbitFactory.createRabbitModule(config),
       inject: [ConfigService],
       imports: [ConfigModule],
     }),
@@ -26,12 +26,12 @@ import { RabbitFactory } from "./rabbit_factory";
     IngestooorService,
     {
       provide: BaseCache,
-      useFactory: async (config: ConfigService) => RedisOrMemoryCache.create(config),
+      useFactory: (config: ConfigService) => RedisOrMemoryCache.create(config),
       inject: [ConfigService],
     },
     {
       provide: web3.Connection,
-      useFactory: async (config: ConfigService) => {
+      useFactory: (config: ConfigService) => {
         const conString = config.get<string>("RPC_URL");
         if (!conString) {
           throw new Error("RPC_URL not found");

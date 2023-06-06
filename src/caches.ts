@@ -10,6 +10,7 @@ import * as RedisStore from "cache-manager-redis-store";
 export class RedisOrMemoryCache extends BaseCache {
   private static logger: ILogger = new Logger(RedisOrMemoryCache.name);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private constructor(private cache: CacheManager.Cache<any>) {
     super();
   }
@@ -34,6 +35,7 @@ export class RedisOrMemoryCache extends BaseCache {
         store: RedisStore,
         url,
         ttl,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any);
       return new RedisOrMemoryCache(cache);
     }

@@ -25,17 +25,17 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
         const marketKey = group.header.market.toString();
         const market = await this.cache?.getOrSetObject<MarketData>(`phoenix-market-account-${marketKey}`, async () => {
           const accts = await tx.getAccountsDataAfter();
-          const marketAcct = accts.find((a) => a.key == marketKey);
-          if (!marketAcct) {
+          const marketAcct = accts.find((a) => a.key === marketKey);
+          if (!marketAcct?.account) {
             throw new Error(`Market account not found: ${marketKey}`);
           }
-          return deserializeMarketData(marketAcct.account!.data);
+          return deserializeMarketData(marketAcct.account.data);
         });
         if (!market) {
           throw new Error(`Market account not found: ${marketKey}`);
         }
-        const baseDecimals = market.header.baseParams.decimals;
-        const quoteDecimals = market.header.quoteParams.decimals;
+        // const baseDecimals = market.header.baseParams.decimals;
+        // const quoteDecimals = market.header.quoteParams.decimals;
 
         data.push([
           1,

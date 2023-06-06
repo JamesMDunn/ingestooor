@@ -295,16 +295,16 @@ export class PhoenixMarketEventRecord {
 //created to pop out the events from the record that has a nested inner
 export class PhoenixEventsFromInstruction {
   header!: AuditLogHeader;
-  private _records!: PhoenixMarketEventRecord[];
+  private recordsInner!: PhoenixMarketEventRecord[];
   events!: PhoenixMarketEvent[];
   count!: number;
 
   set records(events: PhoenixMarketEventRecord[]) {
-    this._records = events;
+    this.recordsInner = events;
     this.events = events.map((event) => event.inner);
   }
   get records(): PhoenixMarketEventRecord[] {
-    return this._records;
+    return this.recordsInner;
   }
 }
 export const phoenixEventsFromInstructionLayout = lo.struct<PhoenixEventsFromInstruction>([

@@ -169,7 +169,7 @@ export class IngestooorService {
     try {
       await fn();
       return undefined;
-    } catch (ex: any) {
+    } catch (ex) {
       if (ex instanceof DLQException) {
         this.logger.error(`id ${id} DLQ: ${ex}`);
         return new Nack(false);
@@ -204,12 +204,13 @@ export class IngestooorService {
         //before it returns a promise if the method isn't async
         //and instead returns a promise at the end!
       } catch (e) {
+        let err = e;
         //force to be instance of error
         if (!(e instanceof Error)) {
-          e = new Error(e?.toString());
+          err = new Error(e?.toString());
         }
         //wrap any error in a promise (a RejectedPromiseResult)
-        return [a, Promise.reject(e)] as RunPending;
+        return [a, Promise.reject(err)] as RunPending;
       }
     });
     this.logger.debug(`running parsers for id ${id}`);
@@ -231,13 +232,13 @@ export class IngestooorService {
           `Requeue errors from parser(s): ${requeueErrors.map((a) => a[0].name).join(", ")} for id ${id}`,
         );
         //reuse first
-        throw requeueErrors[0]![1];
+        throw requeueErrors[0][1];
       }
       const dlqErrors = errs.filter((a) => a[1].reason instanceof DLQException);
       if (dlqErrors.length > 0) {
         this.logger.error(`DLQ errors from parser(s): ${dlqErrors.map((a) => a[0].name).join(", ")} for id ${id}`);
         //reuse first
-        throw dlqErrors[0]![1];
+        throw dlqErrors[0][1];
       }
       //else unknown err
       throw new RequeueException(`unknown error for id ${id}: ${errs.map((a) => a[1].reason).join(", ")}`);

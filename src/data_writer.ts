@@ -51,7 +51,7 @@ export class DataWriter {
     this.logger.verbose("testConnection");
 
     try {
-      const test = await this.pool.query(`SELECT 1`);
+      const _test = await this.pool.query(`SELECT 1`);
     } catch (err) {
       this.logger.error(`postgres test connection failed: ${err}`);
       throw err;
@@ -103,6 +103,7 @@ export class DataWriter {
   }
 
   //formats a row of data as a postgres "type"
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   static generateQueryRow = (row: any[]) => {
     const csv = row
       .map((a) => {
