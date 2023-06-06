@@ -70,6 +70,8 @@ export class IngestooorService {
   @RabbitSubscribe({ name: "instruction" })
   async receiveInstruction(ix: Instruction, amqpMsg: ConsumeMessage) {
     this.logger.verbose("receiveInstruction");
+
+    throw new Error("ix not implemented");
     
     const id = `${ix?.accounts[0]}-${ix.program}-${ix.slot}` ?? "unknown";
 
@@ -119,6 +121,8 @@ export class IngestooorService {
   async receiveAccount(acct: Account, amqpMsg: ConsumeMessage) {
     throw "not implemented";
     this.logger.verbose("receiveAccount");
+
+    throw new Error("ix not implemented");
 
     const id = `${acct?.key}-${acct.slot}` ?? "unknown";
 
