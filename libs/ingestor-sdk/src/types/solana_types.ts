@@ -5,6 +5,10 @@ export type Instruction = {
   data: string;
   accounts: string[];
   slot: number;
+
+  //this is not actually sent in this message currently
+  //todo get this field!
+  blockTime: number;
 };
 
 export type Account = {
@@ -17,6 +21,10 @@ export type Account = {
   write_version: number;
   slot: number;
   is_startup: boolean;
+
+  //this is not actually sent in this message currently
+  //todo get this field!
+  blockTime: number;
 };
 
 //transaction is the one from web3.js

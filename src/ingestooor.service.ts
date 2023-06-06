@@ -69,34 +69,99 @@ export class IngestooorService {
 
   @RabbitSubscribe({ name: "instruction" })
   async receiveInstruction(ix: Instruction, amqpMsg: ConsumeMessage) {
-    throw "not implemented";
-    // this.logger.verbose("receiveInstruction");
+    this.logger.verbose("receiveInstruction");
+    
+    const id = `${ix?.accounts[0]}-${ix.program}-${ix.slot}` ?? "unknown";
 
-    // const parsers = this.parserManager.getByInstruction(ix);
-    // this.logger.verbose(
-    //   `parsers for ix ${ix.program} slot ${ix.slot}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-    // );
-    // const msg = createIxMessage(ix);
-    // const data = parsers.flatMap(async (a) => a.processInstruction(msg));
-    // // await dataWriter.write(data);
+    //result will be undefined on success or a Nack type
+    const result = await this.translateQueueExceptionToNack(async () => {
+      //validation
+      if (!ix.blockTime) {
+        this.logger.error(`ix ${id} has no blockTime`);
+        return new Nack(false);
+      }
+      const blockTime = new Date(ix.blockTime * 1_000);
 
-    // this.logger.verbose("receiveInstruction fin");
+      //get parsers
+      const parsers = this.parserManager.getByInstruction(ix);
+      this.logger.verbose(
+        `parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
+      );
+      if (parsers.length === 0) {
+        this.logger.verbose(`no parsers for ${id}`);
+        return;
+      }
+
+      //create message
+      const msg = createIxMessage(ix, this.connection);
+
+      //get the results
+      const dataResults = await this.getDataForMessage(
+        msg,
+        parsers,
+        (parser, msg) => parser.processInstruction(msg),
+        id,
+      );
+
+      //write the data
+      await this.writeData(
+        blockTime,
+        dataResults,
+        id,
+      );
+    }, id, amqpMsg.fields.redelivered);
+
+     this.logger.verbose("receiveInstruction fin");
+    return result;
   }
 
   @RabbitSubscribe({ name: "account" })
   async receiveAccount(acct: Account, amqpMsg: ConsumeMessage) {
     throw "not implemented";
-    // this.logger.verbose("receiveAccount");
+    this.logger.verbose("receiveAccount");
 
-    // const parsers = this.parserManager.getByAccount(acct);
-    // this.logger.verbose(
-    //   `parsers for acct ${acct.key} slot ${acct.slot}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-    // );
-    // const msg = createAcctMessage(acct);
-    // const data = parsers.flatMap(async (a) => a.processAccount(msg));
-    // // await dataWriter.write(data);
+    const id = `${acct?.key}-${acct.slot}` ?? "unknown";
 
-    // this.logger.verbose("receiveAccount fin");
+    //result will be undefined on success or a Nack type
+    const result = await this.translateQueueExceptionToNack(async () => {
+      //validation
+      if (!acct.blockTime) {
+        this.logger.error(`acct ${id} has no blockTime`);
+        return new Nack(false);
+      }
+      const blockTime = new Date(acct.blockTime * 1_000);
+
+      //get parsers
+      const parsers = this.parserManager.getByAccount(acct);
+      this.logger.verbose(
+        `parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
+      );
+      if (parsers.length === 0) {
+        this.logger.verbose(`no parsers for ${id}`);
+        return;
+      }
+
+      //create message
+      const msg = createAcctMessage(acct);
+
+      //get the results
+      const dataResults = await this.getDataForMessage(
+        msg,
+        parsers,
+        (parser, msg) => parser.processAccount(msg),
+        id,
+      );
+
+      //write the data
+      await this.writeData(
+        blockTime,
+        dataResults,
+        id,
+      );
+    }, id, amqpMsg.fields.redelivered);
+
+    this.logger.verbose("receiveAccount fin");
+    return result;
   }
 
   async translateQueueExceptionToNack(fn: () => Promise<undefined | Nack>, id: string, redelivered: boolean): Promise<undefined | Nack> {
