@@ -1,4 +1,4 @@
-import { AmqpConnection, RabbitMQConfig, RabbitMQExchangeConfig } from "@golevelup/nestjs-rabbitmq";
+import type { AmqpConnection, RabbitMQConfig } from "@golevelup/nestjs-rabbitmq";
 import { Logger } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 
@@ -7,15 +7,14 @@ import type { ConfigService } from "@nestjs/config";
 //makes more sense to have this logic in one place, as wonky as I had to do it
 //root cause is that I need the rabbit connection to assert the DLQ
 export class RabbitFactory {
-
   static logger = new Logger(RabbitFactory.name);
 
   //these are the vars we need to pass between the createRabbitModule and wireDLQ
-  static queueDLQ: string = "";
+  static queueDLQ = "";
   static debug: string | undefined;
 
   //used for amqp init
-  static createRabbitModule(config: ConfigService) : Promise<RabbitMQConfig> {
+  static createRabbitModule(config: ConfigService): Promise<RabbitMQConfig> {
     const logger: Logger = RabbitFactory.logger;
 
     const url: string | undefined = config.get("RABBITMQ_URL");
@@ -27,7 +26,7 @@ export class RabbitFactory {
       throw new Error("RABBITMQ_EXCHANGE is not set");
     }
     const prefetch: number = parseInt(config.get("RABBITMQ_PREFETCH") ?? "15");
-    let queuePrefix = config.get("RABBITMQ_QUEUE_PREFIX");
+    const queuePrefix = config.get("RABBITMQ_QUEUE_PREFIX");
     if (!queuePrefix) {
       throw new Error("RABBITMQ_QUEUE_PREFIX is not set");
     }
@@ -100,8 +99,8 @@ export class RabbitFactory {
           options: {
             durable: debug ? false : true,
             autoDelete: debug ? true : false,
-          }
-        }
+          },
+        },
       ],
       channels: {
         "primary-channel": {
@@ -119,30 +118,25 @@ export class RabbitFactory {
   ///used by the glue class DLQInit
   ///this just asserts the dlq and binds it to the exchange
   static async wireDLQ(amqpConnection: AmqpConnection) {
-    const debug = RabbitFactory.debug
+    const debug = RabbitFactory.debug;
     const logger: Logger = RabbitFactory.logger;
 
-    logger.log(`wireDLQ - dql: ${this.queueDLQ} debug: ${debug}`)
-    await amqpConnection.channel.assertQueue(
-      RabbitFactory.queueDLQ!,
-      {
-        durable: debug ? false : true,
-        //1hr if debugging
-        messageTtl: debug ? 1000 * 60 * 60 : undefined,
-        //1k msgs if debugging
-        maxLength: debug ? 1000 : undefined,
-        //expire if idle after 1h if debugging. autodelete wont work; we never connect
-        arguments: debug ? {
-          "x-expires": 1000 * 60 * 60,
-        } : undefined,
-      }
-    );
-    logger.log(`wireDLQ - binding`)
-    await amqpConnection.channel.bindQueue(
-      RabbitFactory.queueDLQ!,
-      RabbitFactory.queueDLQ!,
-      "#"
-    );
-    logger.log(`wireDLQ - complete`)
+    logger.log(`wireDLQ - dql: ${this.queueDLQ} debug: ${debug}`);
+    await amqpConnection.channel.assertQueue(RabbitFactory.queueDLQ, {
+      durable: debug ? false : true,
+      //1hr if debugging
+      messageTtl: debug ? 1000 * 60 * 60 : undefined,
+      //1k msgs if debugging
+      maxLength: debug ? 1000 : undefined,
+      //expire if idle after 1h if debugging. autodelete wont work; we never connect
+      arguments: debug
+        ? {
+            "x-expires": 1000 * 60 * 60,
+          }
+        : undefined,
+    });
+    logger.log(`wireDLQ - binding`);
+    await amqpConnection.channel.bindQueue(RabbitFactory.queueDLQ, RabbitFactory.queueDLQ, "#");
+    logger.log(`wireDLQ - complete`);
   }
 }

@@ -137,8 +137,8 @@ export type ClobFillRow = QueryRowFromColumns<ClobFillColumns>;
 
 export class ClobFillSchema implements Schema<ClobFillColumns> {
   tableName = "time_clob_fill";
-  columns = clobFillColumns 
-};
+  columns = clobFillColumns;
+}
 
 export class ClobFillSchemaRows implements SchemaRows<ClobFillColumns> {
   schema = new ClobFillSchema();

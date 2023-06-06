@@ -1,6 +1,5 @@
 import type {
   Account,
-  Column,
   IAccountParser,
   IInstructionParser,
   Instruction,
@@ -18,14 +17,8 @@ export class ParserManager {
   private txParsers: ITransactionParser[] = [];
   private ixParsers: IInstructionParser[] = [];
   private acctParsers: IAccountParser[] = [];
-  private txProgramParserMap: Map<string, ITransactionParser[]> = new Map<
-    string,
-    ITransactionParser[]
-  >();
-  private ixProgramParserMap: Map<string, IInstructionParser[]> = new Map<
-    string,
-    IInstructionParser[]
-  >();
+  private txProgramParserMap: Map<string, ITransactionParser[]> = new Map<string, ITransactionParser[]>();
+  private ixProgramParserMap: Map<string, IInstructionParser[]> = new Map<string, IInstructionParser[]>();
   private acctProgramParserMap: Map<string, IAccountParser[]> = new Map<string, IAccountParser[]>();
 
   constructor(@Inject(BaseCache) public cache: BaseCache) {}

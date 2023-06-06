@@ -1,9 +1,9 @@
-import { PartiallyDecodedInstruction } from "@solana/web3.js";
-
 import type { ClobFillRow, Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
 import { BaseParser, ClobFillSchema, ClobFillSchemaRows } from "@lib/ingestor-sdk";
-import { PROGRAM_ID, deserializeMarketData, getPhoenixEventsFromTransactionData } from "./serialization";
-import { FillEvent, MarketData } from "./layouts";
+
+import type { MarketData } from "./layouts";
+import { FillEvent } from "./layouts";
+import { deserializeMarketData, getPhoenixEventsFromTransactionData, PROGRAM_ID } from "./serialization";
 
 export class PhoenixParser extends BaseParser implements ITransactionParser {
   constructor() {
@@ -13,20 +13,19 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
   fillSchema = new ClobFillSchema();
 
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
-
     const allData: SchemaRows<Column[]>[] = [];
     const data: ClobFillRow[] = [];
 
     const events = getPhoenixEventsFromTransactionData(tx.transaction);
     for (const group of events) {
-      const fills = group.events.filter(a => a instanceof FillEvent) as FillEvent[];
+      const fills = group.events.filter((a) => a instanceof FillEvent) as FillEvent[];
       for (const fill of fills) {
         this.logger.verbose(`Phoenix Fill: ${JSON.stringify(fill)}`);
 
         const marketKey = group.header.market.toString();
         const market = await this.cache?.getOrSetObject<MarketData>(`phoenix-market-account-${marketKey}`, async () => {
           const accts = await tx.getAccountsDataAfter();
-          const marketAcct = accts.find(a => a.key == marketKey);
+          const marketAcct = accts.find((a) => a.key == marketKey);
           if (!marketAcct) {
             throw new Error(`Market account not found: ${marketKey}`);
           }
@@ -58,7 +57,9 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
     }
 
     //test
-    const ret = new ClobFillSchemaRows([[1, "market", "base mint", "quote mint", "taker", "maker", 1, 2, 3, 4, undefined, 0]]);
+    const ret = new ClobFillSchemaRows([
+      [1, "market", "base mint", "quote mint", "taker", "maker", 1, 2, 3, 4, undefined, 0],
+    ]);
 
     // const ret = new ClobFillSchemaRows(data);
 

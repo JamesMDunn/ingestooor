@@ -1,16 +1,16 @@
 import { AmqpConnection, RabbitMQModule } from "@golevelup/nestjs-rabbitmq";
 import { BaseCache } from "@lib/ingestor-sdk";
 import { ALL_PARSERS } from "@lib/parsers";
-import { Module, OnApplicationBootstrap } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
-import * as web3 from "@solana/web3.js"
+import * as web3 from "@solana/web3.js";
 
 import { RedisOrMemoryCache } from "./caches";
+import { DataWriter } from "./data_writer";
+import { DLQInit } from "./dlq_init";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
-import { DLQInit } from "./dlq_init";
-import { DataWriter } from "./data_writer";
 
 @Module({
   imports: [
@@ -62,4 +62,4 @@ import { DataWriter } from "./data_writer";
     DataWriter,
   ],
 })
-export class AppModule { }
+export class AppModule {}

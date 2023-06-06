@@ -1,7 +1,8 @@
-import type { Account, Instruction, Transaction } from "./solana_types";
-import * as web3 from "@solana/web3.js";
+import type * as web3 from "@solana/web3.js";
 
-export type KeyAccountInfo = { account: web3.AccountInfo<Buffer> | null | undefined, key: string }; 
+import type { Account, Instruction, Transaction } from "./solana_types";
+
+export type KeyAccountInfo = { account: web3.AccountInfo<Buffer> | null | undefined; key: string };
 
 export interface ITransactionMessage {
   transaction: Transaction;

@@ -1,13 +1,13 @@
 import { Nack, RabbitSubscribe } from "@golevelup/nestjs-rabbitmq";
-import type { BaseParser, Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
+import type { Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
 import { Account, DLQException, Instruction, RequeueException, Transaction } from "@lib/ingestor-sdk";
-import * as web3 from "@solana/web3.js"
 import { Injectable, Logger } from "@nestjs/common";
+import * as web3 from "@solana/web3.js";
 import { ConsumeMessage } from "amqplib";
 
-import { ParserManager } from "./parser_lookup";
 import { DataWriter } from "./data_writer";
-import { createTxMessage, createIxMessage, createAcctMessage } from "./messages";
+import { createAcctMessage, createIxMessage, createTxMessage } from "./messages";
+import { ParserManager } from "./parser_lookup";
 import { zip } from "./utils";
 
 type RunPending = [IParser, Promise<SchemaRows<Column[]>[]>];
@@ -16,7 +16,11 @@ type RunError = [IParser, PromiseRejectedResult];
 
 @Injectable()
 export class IngestooorService {
-  constructor(private parserManager: ParserManager, private dataWriter: DataWriter, private connection: web3.Connection) { }
+  constructor(
+    private parserManager: ParserManager,
+    private dataWriter: DataWriter,
+    private connection: web3.Connection,
+  ) {}
   private logger: Logger = new Logger(IngestooorService.name);
 
   @RabbitSubscribe({ name: "transaction" })
@@ -26,42 +30,40 @@ export class IngestooorService {
     const id = tx?.transaction?.signatures[0] ?? "unknown";
 
     //result will be undefined on success or a Nack type
-    const result = await this.translateQueueExceptionToNack(async () => {
-      //validation
-      if (!tx.blockTime) {
-        this.logger.error(`tx ${id} has no blockTime`);
-        return new Nack(false);
-      }
-      const blockTime = new Date(tx.blockTime * 1_000);
+    const result = await this.translateQueueExceptionToNack(
+      async () => {
+        //validation
+        if (!tx.blockTime) {
+          this.logger.error(`tx ${id} has no blockTime`);
+          return new Nack(false);
+        }
+        const blockTime = new Date(tx.blockTime * 1_000);
 
-      //get parsers
-      const parsers = this.parserManager.getByTransaction(tx);
-      this.logger.verbose(
-        `parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-      );
-      if (parsers.length === 0) {
-        this.logger.verbose(`no parsers for ${id}`);
-        return;
-      }
+        //get parsers
+        const parsers = this.parserManager.getByTransaction(tx);
+        this.logger.verbose(`parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`);
+        if (parsers.length === 0) {
+          this.logger.verbose(`no parsers for ${id}`);
+          return;
+        }
 
-      //create message
-      const msg = createTxMessage(tx, this.connection);
+        //create message
+        const msg = createTxMessage(tx, this.connection);
 
-      //get the results
-      const dataResults = await this.getDataForMessage(
-        msg,
-        parsers,
-        (parser, msg) => parser.processTransaction(msg),
-        id,
-      );
+        //get the results
+        const dataResults = await this.getDataForMessage(
+          msg,
+          parsers,
+          (parser, msg) => parser.processTransaction(msg),
+          id,
+        );
 
-      //write the data
-      await this.writeData(
-        blockTime,
-        dataResults,
-        id,
-      );
-    }, id, amqpMsg.fields.redelivered);
+        //write the data
+        await this.writeData(blockTime, dataResults, id);
+      },
+      id,
+      amqpMsg.fields.redelivered,
+    );
 
     this.logger.verbose("receiveTransaction fin");
     return result;
@@ -72,48 +74,46 @@ export class IngestooorService {
     this.logger.verbose("receiveInstruction");
 
     throw new Error("ix not implemented");
-    
+
     const id = `${ix?.accounts[0]}-${ix.program}-${ix.slot}` ?? "unknown";
 
     //result will be undefined on success or a Nack type
-    const result = await this.translateQueueExceptionToNack(async () => {
-      //validation
-      if (!ix.blockTime) {
-        this.logger.error(`ix ${id} has no blockTime`);
-        return new Nack(false);
-      }
-      const blockTime = new Date(ix.blockTime * 1_000);
+    const result = await this.translateQueueExceptionToNack(
+      async () => {
+        //validation
+        if (!ix.blockTime) {
+          this.logger.error(`ix ${id} has no blockTime`);
+          return new Nack(false);
+        }
+        const blockTime = new Date(ix.blockTime * 1_000);
 
-      //get parsers
-      const parsers = this.parserManager.getByInstruction(ix);
-      this.logger.verbose(
-        `parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-      );
-      if (parsers.length === 0) {
-        this.logger.verbose(`no parsers for ${id}`);
-        return;
-      }
+        //get parsers
+        const parsers = this.parserManager.getByInstruction(ix);
+        this.logger.verbose(`parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`);
+        if (parsers.length === 0) {
+          this.logger.verbose(`no parsers for ${id}`);
+          return;
+        }
 
-      //create message
-      const msg = createIxMessage(ix, this.connection);
+        //create message
+        const msg = createIxMessage(ix, this.connection);
 
-      //get the results
-      const dataResults = await this.getDataForMessage(
-        msg,
-        parsers,
-        (parser, msg) => parser.processInstruction(msg),
-        id,
-      );
+        //get the results
+        const dataResults = await this.getDataForMessage(
+          msg,
+          parsers,
+          (parser, msg) => parser.processInstruction(msg),
+          id,
+        );
 
-      //write the data
-      await this.writeData(
-        blockTime,
-        dataResults,
-        id,
-      );
-    }, id, amqpMsg.fields.redelivered);
+        //write the data
+        await this.writeData(blockTime, dataResults, id);
+      },
+      id,
+      amqpMsg.fields.redelivered,
+    );
 
-     this.logger.verbose("receiveInstruction fin");
+    this.logger.verbose("receiveInstruction fin");
     return result;
   }
 
@@ -127,48 +127,45 @@ export class IngestooorService {
     const id = `${acct?.key}-${acct.slot}` ?? "unknown";
 
     //result will be undefined on success or a Nack type
-    const result = await this.translateQueueExceptionToNack(async () => {
-      //validation
-      if (!acct.blockTime) {
-        this.logger.error(`acct ${id} has no blockTime`);
-        return new Nack(false);
-      }
-      const blockTime = new Date(acct.blockTime * 1_000);
+    const result = await this.translateQueueExceptionToNack(
+      async () => {
+        //validation
+        if (!acct.blockTime) {
+          this.logger.error(`acct ${id} has no blockTime`);
+          return new Nack(false);
+        }
+        const blockTime = new Date(acct.blockTime * 1_000);
 
-      //get parsers
-      const parsers = this.parserManager.getByAccount(acct);
-      this.logger.verbose(
-        `parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`,
-      );
-      if (parsers.length === 0) {
-        this.logger.verbose(`no parsers for ${id}`);
-        return;
-      }
+        //get parsers
+        const parsers = this.parserManager.getByAccount(acct);
+        this.logger.verbose(`parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`);
+        if (parsers.length === 0) {
+          this.logger.verbose(`no parsers for ${id}`);
+          return;
+        }
 
-      //create message
-      const msg = createAcctMessage(acct);
+        //create message
+        const msg = createAcctMessage(acct);
 
-      //get the results
-      const dataResults = await this.getDataForMessage(
-        msg,
-        parsers,
-        (parser, msg) => parser.processAccount(msg),
-        id,
-      );
+        //get the results
+        const dataResults = await this.getDataForMessage(msg, parsers, (parser, msg) => parser.processAccount(msg), id);
 
-      //write the data
-      await this.writeData(
-        blockTime,
-        dataResults,
-        id,
-      );
-    }, id, amqpMsg.fields.redelivered);
+        //write the data
+        await this.writeData(blockTime, dataResults, id);
+      },
+      id,
+      amqpMsg.fields.redelivered,
+    );
 
     this.logger.verbose("receiveAccount fin");
     return result;
   }
 
-  async translateQueueExceptionToNack(fn: () => Promise<undefined | Nack>, id: string, redelivered: boolean): Promise<undefined | Nack> {
+  async translateQueueExceptionToNack(
+    fn: () => Promise<undefined | Nack>,
+    id: string,
+    redelivered: boolean,
+  ): Promise<undefined | Nack> {
     try {
       await fn();
       return undefined;
@@ -212,7 +209,7 @@ export class IngestooorService {
           e = new Error(e?.toString());
         }
         //wrap any error in a promise (a RejectedPromiseResult)
-        return [a, Promise.reject(e)] as RunPending
+        return [a, Promise.reject(e)] as RunPending;
       }
     });
     this.logger.debug(`running parsers for id ${id}`);
@@ -230,7 +227,9 @@ export class IngestooorService {
 
       const requeueErrors = errs.filter((a) => a[1].reason instanceof RequeueException);
       if (requeueErrors.length > 0) {
-        this.logger.error(`Requeue errors from parser(s): ${requeueErrors.map((a) => a[0].name).join(", ")} for id ${id}`);
+        this.logger.error(
+          `Requeue errors from parser(s): ${requeueErrors.map((a) => a[0].name).join(", ")} for id ${id}`,
+        );
         //reuse first
         throw requeueErrors[0]![1];
       }
@@ -246,17 +245,12 @@ export class IngestooorService {
     this.logger.debug(`successful parse for id ${id}`);
 
     //get all the results
-    const dataResults = results
-      .flatMap((a) => (a[1] as PromiseFulfilledResult<SchemaRows<Column[]>[]>).value);
+    const dataResults = results.flatMap((a) => (a[1] as PromiseFulfilledResult<SchemaRows<Column[]>[]>).value);
     return dataResults;
   }
 
   //returns false on failure
-  async writeData(
-    blockTime: Date,
-    dataResults: SchemaRows<Column[]>[],
-    id: string,
-  ): Promise<void> {
+  async writeData(blockTime: Date, dataResults: SchemaRows<Column[]>[], id: string): Promise<void> {
     //check if any results
     if (dataResults.length === 0 || dataResults.every((a) => a.rows.length === 0)) {
       this.logger.debug(`no data for tx ${id}`);
@@ -283,5 +277,3 @@ export class IngestooorService {
     }
   }
 }
-
-

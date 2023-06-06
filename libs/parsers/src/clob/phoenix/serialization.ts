@@ -1,11 +1,13 @@
-import * as web3 from "@solana/web3.js";
-import { MarketData, PhoenixEventsFromInstruction, marketDataLayout, phoenixEventsFromInstructionLayout } from "./layouts";
+import type * as web3 from "@solana/web3.js";
 import * as bs58 from "bs58";
+
+import type { MarketData, PhoenixEventsFromInstruction } from "./layouts";
+import { marketDataLayout, phoenixEventsFromInstructionLayout } from "./layouts";
 
 export const PROGRAM_ID = "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY";
 
 export function* getPhoenixEventsFromTransactionData(
-  txData: web3.ParsedTransactionWithMeta
+  txData: web3.ParsedTransactionWithMeta,
 ): Iterable<PhoenixEventsFromInstruction> {
   const meta = txData?.meta;
   if (meta === undefined) {
@@ -26,11 +28,11 @@ export function* getPhoenixEventsFromTransactionData(
       if (inner.programId.toString() != PROGRAM_ID) {
         continue;
       }
-      const rawData = bs58.decode(
-        (inner as any).data
-      );
-      if (rawData[0] == 15) { //log
-        if (rawData[1] != 1) { //audit header
+      const rawData = bs58.decode((inner as any).data);
+      if (rawData[0] == 15) {
+        //log
+        if (rawData[1] != 1) {
+          //audit header
           throw new Error("Unexpected leading audit header discriminator");
         }
         const data = rawData.slice(2); //cut off discriminator and initial audit log discriminator

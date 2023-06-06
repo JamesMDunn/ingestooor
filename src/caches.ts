@@ -1,7 +1,7 @@
 import { BaseCache } from "@lib/ingestor-sdk";
-import { ILogger } from "@lib/ingestor-sdk/types/log";
+import type { ILogger } from "@lib/ingestor-sdk/types/log";
 import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import type { ConfigService } from "@nestjs/config";
 import * as CacheManager from "cache-manager";
 import * as RedisStore from "cache-manager-redis-store";
 
@@ -20,7 +20,7 @@ export class RedisOrMemoryCache extends BaseCache {
     return this.cache.set(key, value, ttl);
   }
 
-  public static async create(config: ConfigService): Promise<RedisOrMemoryCache> {
+  static async create(config: ConfigService): Promise<RedisOrMemoryCache> {
     const ttlString = config.get<string>("CACHE_DEFAULT_TTL") ?? "3600";
     const ttl = parseInt(ttlString);
     const url = config.get<string>("REDIS_URL");
@@ -33,7 +33,7 @@ export class RedisOrMemoryCache extends BaseCache {
       const cache = await CacheManager.caching({
         store: RedisStore,
         url,
-        ttl
+        ttl,
       } as any);
       return new RedisOrMemoryCache(cache);
     }
