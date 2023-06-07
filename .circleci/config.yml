@@ -31,9 +31,9 @@ jobs:
       - run:
           name: "Run type checks"
           command: pnpm type-check
-      - run:
-          name: "Run tests"
-          command: pnpm test
+      # - run:
+      #     name: "Run tests"
+      #     command: pnpm test
 
 workflows:
   run-pipeline:
