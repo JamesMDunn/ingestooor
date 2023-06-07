@@ -30,9 +30,6 @@ jobs:
       - run:
           name: "Run type checks"
           command: pnpm type-check
-      # - run:
-      #     name: "Run tests"
-      #     command: pnpm test
 
 workflows:
   run-pipeline:
@@ -51,8 +48,6 @@ workflows:
           region: eu-north-1
           tag: $CIRCLE_BRANCH
           context: aws-account
-          requires:
-            - build
           filters:
             branches:
               only:
