@@ -15,7 +15,6 @@ jobs:
       - run:
           name: "Run build"
           command: |
-            cp .env.build .env 
             ./build.sh -n
   code-checks:
     docker:
@@ -42,6 +41,11 @@ workflows:
       - build:
           requires:
             - code-checks
+          filters:
+            branches:
+              ignore:
+                - main
+                - develop
       - aws-ecr/build-and-push-image:
           repo: step-ingestooor
           region: eu-north-1
