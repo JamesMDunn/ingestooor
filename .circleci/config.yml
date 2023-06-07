@@ -5,17 +5,6 @@ orbs:
   aws-ecs: circleci/aws-ecs@3.2.0
 
 jobs:
-  build:
-    docker:
-      - image: cimg/base:stable
-    steps:
-      - checkout
-      - setup_remote_docker:
-          docker_layer_caching: true
-      - run:
-          name: "Run build"
-          command: |
-            ./build.sh -n
   code-checks:
     docker:
       - image: cimg/node:18.15.0
@@ -30,6 +19,17 @@ jobs:
       - run:
           name: "Run type checks"
           command: pnpm type-check
+  build:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - setup_remote_docker:
+          docker_layer_caching: true
+      - run:
+          name: "Run build"
+          command: |
+            ./build.sh -n
 
 workflows:
   run-pipeline:
