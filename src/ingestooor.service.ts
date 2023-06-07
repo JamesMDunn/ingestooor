@@ -231,12 +231,18 @@ export class IngestooorService {
         this.logger.error(
           `Requeue errors from parser(s): ${requeueErrors.map((a) => a[0].name).join(", ")} for id ${id}`,
         );
+        if (!requeueErrors[0]) {
+          throw new Error("unreachable");
+        }
         //reuse first
         throw requeueErrors[0][1];
       }
       const dlqErrors = errs.filter((a) => a[1].reason instanceof DLQException);
       if (dlqErrors.length > 0) {
         this.logger.error(`DLQ errors from parser(s): ${dlqErrors.map((a) => a[0].name).join(", ")} for id ${id}`);
+        if (!dlqErrors[0]) {
+          throw new Error("unreachable");
+        }
         //reuse first
         throw dlqErrors[0][1];
       }

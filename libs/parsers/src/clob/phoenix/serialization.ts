@@ -28,6 +28,10 @@ export function* getPhoenixEventsFromTransactionData(
       if (inner.programId.toString() !== PROGRAM_ID) {
         continue;
       }
+      const inner = inner as web3.PartiallyDecodedInstruction;
+      if (!inner?.data) {
+        continue;
+      }
       const rawData = bs58.decode(inner.data);
       if (rawData[0] === 15) {
         //log
