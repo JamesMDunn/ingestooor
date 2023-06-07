@@ -37,4 +37,3 @@ FROM node:18-alpine3.17 as production
 WORKDIR /usr/app
 COPY --from=production-build /usr/app/node_modules ./node_modules
 COPY --from=production-build /usr/app/dist ./dist
-COPY --from=production-build /usr/app/.env ./.env
