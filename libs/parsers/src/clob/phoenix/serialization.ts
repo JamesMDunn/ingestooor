@@ -25,14 +25,14 @@ export function* getPhoenixEventsFromTransactionData(
 
   for (const ix of innerIxs) {
     for (const inner of ix.instructions) {
-      if (inner.programId.toString() !== PROGRAM_ID) {
+      const innerPDI = inner as web3.PartiallyDecodedInstruction;
+      if (!innerPDI?.data) {
         continue;
       }
-      const inner = inner as web3.PartiallyDecodedInstruction;
-      if (!inner?.data) {
+      if (innerPDI.programId.toString() !== PROGRAM_ID) {
         continue;
       }
-      const rawData = bs58.decode(inner.data);
+      const rawData = bs58.decode(innerPDI.data);
       if (rawData[0] === 15) {
         //log
         if (rawData[1] !== 1) {
