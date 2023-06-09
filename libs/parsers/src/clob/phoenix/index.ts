@@ -48,6 +48,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
           //todo fix to be in units
           Number(fill.priceInTicks),
           Number(market.header.baseLotSize),
+          //todo get fees
           0,
           0,
           undefined,
