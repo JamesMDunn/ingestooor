@@ -52,44 +52,48 @@ export class RedisOrMemoryCache extends BaseCache {
       return new RedisOrMemoryCache(cache, ttl);
     }
   }
-}
 
-//our own extension of multicache because I want "get"s from redis cache to do a "set" on the local cache.
-//for example, if an instance of this ingestor has cached a market (locally and in redis), other nodes
-//will NOT find it locally, WILL find it in redis, and should cache the value they got from redis to keep
-//using from memory cache. Big performance benefit here, with the downside that they have to lookup the
-//current TTL in redis on that initial "get".
-function multicaching(
-  memoryCache: CacheManager.MemoryCache,
-  redisCache: RedisCacheManager.RedisCache<RedisClientType>,
-) {
-  const cache = CacheManager.multiCaching([memoryCache, redisCache]);
-  //hack in a new "get"
-  cache.get = async <T>(key: string) => {
-    try {
-      //try memory cache
-      const val = await memoryCache.get<T>(key);
-      if (val !== undefined) {
-        return val;
+  //our own extension of multicache because I want "get"s from redis cache to do a "set" on the local cache.
+  //for example, if an instance of this ingestor has cached a market (locally and in redis), other nodes
+  //will NOT find it locally, WILL find it in redis, and should cache the value they got from redis to keep
+  //using from memory cache. Big performance benefit here, with the downside that they have to lookup the
+  //current TTL in redis on that initial "get".
+  //atomicity is not considered important in this implementation.
+  static function multicaching(
+    memoryCache: CacheManager.MemoryCache,
+    redisCache: RedisCacheManager.RedisCache<RedisClientType>,
+  ) {
+    const cache = CacheManager.multiCaching([memoryCache, redisCache]);
+    const redisStore = redisCache.store as RedisCacheManager.RedisStore<RedisClientType>;
+    //hack in a new "get"
+    cache.get = async <T>(key: string) => {
+      try {
+        //try memory cache
+        const val = await memoryCache.get<T>(key);
+        if (val !== undefined) {
+          return val;
+        }
+      } catch (e) {
+        //stores handle recovery of errors, i'm copying what multicache code does here
+        RedisOrMemoryCache.logger.error("Error getting from memory cache", e");
       }
-    } catch (e) {
-      //stores handle recovery of errors, i'm copying what multicache code does here
-    }
-    try {
-      //try redis
-      const redisVal = await redisCache.get<T>(key);
-      if (redisVal !== undefined) {
-        //get the ttl of that key, this ttl method is not on the interface but does exist!
-        //https://github.com/node-cache-manager/node-cache-manager-redis-yet/blob/master/src/index.ts#L112
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const ttl = (redisCache as any).ttl(key);
-        //now set it in memory cache
-        await memoryCache.set(key, redisVal, ttl);
+      try {
+        //try redis
+        const redisVal = await redisCache.get<T>(key);
+        if (redisVal !== undefined) {
+          //get the ttl of that key in redis as we want to use the same in local cache
+          const ttl = await redisStore.ttl(key);
+          //now set it in memory cache
+          await memoryCache.set(key, redisVal, ttl);
+          //and return the value found in redis
+          return redisVal;
+        }
+      } catch (e) {
+        //stores handle recovery of errors, i'm copying what multicache code does here
+        RedisOrMemoryCache.logger.error("Error getting from redis cache", e");
       }
-    } catch (e) {
-      //stores handle recovery of errors, i'm copying what multicache code does here
-    }
-  };
-
-  return cache;
+    };
+  
+    return cache;
+  }
 }
