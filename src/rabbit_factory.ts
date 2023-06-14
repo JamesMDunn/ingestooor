@@ -36,7 +36,7 @@ export class RabbitFactory {
 
     RabbitFactory.queueDLQ = `${queuePrefix}.dead-letter`;
     RabbitFactory.debug = config.get("DEBUG_USER");
-    let debugExchange = config.get("DEBUG_EXCHANGE");
+    const debugExchange = config.get("DEBUG_EXCHANGE");
 
     //simpler to type later
     const debug = RabbitFactory.debug;
@@ -70,7 +70,7 @@ export class RabbitFactory {
       [name]: {
         exchange: exchange,
         queue: queueName,
-        routingKey: [`defi.${name}`,`multi.${name}`],
+        routingKey: [`defi.${name}`, `multi.${name}`],
         createQueueIfNotExists: true,
         queueOptions: {
           durable: debug ? false : true,

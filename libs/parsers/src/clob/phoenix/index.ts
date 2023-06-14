@@ -1,7 +1,6 @@
-import BigNumber from 'bignumber.js';
-
 import type { ClobFillRow, Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
-import { BaseParser, DLQException, ClobFillSchema, ClobFillSchemaRows, stringify } from "@lib/ingestor-sdk";
+import { BaseParser, ClobFillSchemaRows, DLQException, stringify } from "@lib/ingestor-sdk";
+import BigNumber from "bignumber.js";
 
 import type { MarketData } from "./layouts";
 import { FillEvent } from "./layouts";
@@ -14,8 +13,6 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
   constructor() {
     super("Phoenix", [{ program: PROGRAM_ID }]);
   }
-
-  fillSchema = new ClobFillSchema();
 
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
     const allData: SchemaRows<Column[]>[] = [];
@@ -43,9 +40,9 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
 
         const baseDecimalsDivisor = new BigNumber(10).pow(market.header.baseParams.decimals);
 
-        const baseAtomsBN = 
-          new BigNumber(market.header.baseLotSize.toString())
-            .times(new BigNumber(fill.baseLotsFilled.toString()));
+        const baseAtomsBN = new BigNumber(market.header.baseLotSize.toString()).times(
+          new BigNumber(fill.baseLotsFilled.toString()),
+        );
         const baseUnitsBN = baseAtomsBN.dividedBy(baseDecimalsDivisor);
         if (baseUnitsBN.gt(new BigNumber(Number.MAX_SAFE_INTEGER))) {
           throw new DLQException(`baseUnitsBN too large: ${baseUnitsBN.toString()}`);
@@ -54,20 +51,19 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
 
         const quoteDecimalsDivisor = new BigNumber(10).pow(market.header.quoteParams.decimals);
 
-        const priceAtomsBN = 
-          new BigNumber(market.header.tickSizeInQuoteAtomsPerBaseUnit.toString())
-            .times(new BigNumber(fill.priceInTicks.toString()));
+        const priceAtomsBN = new BigNumber(market.header.tickSizeInQuoteAtomsPerBaseUnit.toString()).times(
+          new BigNumber(fill.priceInTicks.toString()),
+        );
         const priceUnitsBN = priceAtomsBN.dividedBy(quoteDecimalsDivisor);
         if (priceUnitsBN.gt(new BigNumber(Number.MAX_SAFE_INTEGER))) {
           throw new DLQException(`priceUnitsBN too large: ${priceUnitsBN.toString()}`);
         }
         const priceUnits = priceUnitsBN.toNumber();
 
-        const feeUnitsBN = 
-          baseUnitsBN
-            .times(priceUnitsBN)
-            .times(new BigNumber(market.takerFeeBps.toString()))
-            .dividedBy(new BigNumber(10000));
+        const feeUnitsBN = baseUnitsBN
+          .times(priceUnitsBN)
+          .times(new BigNumber(market.takerFeeBps.toString()))
+          .dividedBy(new BigNumber(10000));
         if (feeUnitsBN.gt(new BigNumber(Number.MAX_SAFE_INTEGER))) {
           throw new DLQException(`feeUnitsBN too large: ${feeUnitsBN.toString()}`);
         }

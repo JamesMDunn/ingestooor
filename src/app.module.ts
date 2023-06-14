@@ -9,9 +9,9 @@ import { RedisOrMemoryCache } from "./caches";
 import { DataWriter } from "./data_writer";
 import { DLQInit } from "./dlq_init";
 import { IngestooorService } from "./ingestooor.service";
-import { StatusController } from "./status.controller";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
+import { StatusController } from "./status.controller";
 
 @Module({
   imports: [
@@ -22,9 +22,7 @@ import { RabbitFactory } from "./rabbit_factory";
       imports: [ConfigModule],
     }),
   ],
-  controllers: [
-    StatusController,
-  ],
+  controllers: [StatusController],
   providers: [
     IngestooorService,
     {

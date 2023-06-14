@@ -76,11 +76,16 @@ export class ParserManager {
   getByTransaction(tx: Transaction): ITransactionParser[] {
     this.logger.verbose("getByTransaction");
 
-    const programIds = [... new Set( //set for distinct
-      tx.transaction.message.instructions.map((a) => a.programId?.toString())
-        .concat(tx.meta?.innerInstructions?.flatMap(a => a?.instructions?.map(b => b?.programId?.toString())) ?? "")
-        .filter(a => !!a && a !== "")
-    )];
+    const programIds = [
+      ...new Set( //set for distinct
+        tx.transaction.message.instructions
+          .map((a) => a.programId?.toString())
+          .concat(
+            tx.meta?.innerInstructions?.flatMap((a) => a?.instructions?.map((b) => b?.programId?.toString())) ?? "",
+          )
+          .filter((a) => !!a && a !== ""),
+      ),
+    ];
     this.logger.verbose(`programIds: ${programIds.join(", ")}`);
 
     const parsersToUse = this.getParsersToUse(programIds, this.txProgramParserMap);

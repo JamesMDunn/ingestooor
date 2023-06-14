@@ -1,6 +1,6 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get } from "@nestjs/common";
 
-@Controller('status')
+@Controller("status")
 export class StatusController {
   @Get()
   healthcheck(): string {

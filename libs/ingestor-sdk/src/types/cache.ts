@@ -1,4 +1,4 @@
-import { stringify } from "../utils"
+import { stringify } from "../utils";
 
 export abstract class BaseCache {
   abstract get(key: string): Promise<string>;
