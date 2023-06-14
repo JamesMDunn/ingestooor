@@ -74,12 +74,16 @@ export class RabbitFactory {
         createQueueIfNotExists: true,
         queueOptions: {
           durable: debug ? false : true,
-          autoDelete: debug ? true : false,
-          //ttl if debugging
-          messageTtl: debug ? 1000 * 60 * 60 : undefined,
-          //limit msgs if debugging
-          maxLength: debug ? 100_000 : undefined,
           deadLetterExchange: RabbitFactory.queueDLQ,
+
+          //these were used prior to server side policies
+
+          //auto delete if debugging
+          //autoDelete: debug ? true : false,
+          //ttl if debugging
+          //messageTtl: debug ? 1000 * 60 * 60 : undefined,
+          //limit msgs if debugging
+          //maxLength: debug ? 100_000 : undefined,
         },
       },
     });
@@ -135,16 +139,19 @@ export class RabbitFactory {
     logger.log(`wireDLQ - dql: ${this.queueDLQ} debug: ${debug}`);
     await amqpConnection.channel.assertQueue(RabbitFactory.queueDLQ, {
       durable: debug ? false : true,
-      //1hr if debugging
-      messageTtl: debug ? 1000 * 60 * 60 : undefined,
-      //1k msgs if debugging
-      maxLength: debug ? 1000 : undefined,
-      //expire if idle after 1h if debugging. autodelete wont work; we never connect
-      arguments: debug
-        ? {
-            "x-expires": 1000 * 60 * 60,
-          }
-        : undefined,
+
+      //these were used prior to server side policies
+
+      // //1hr if debugging
+      // messageTtl: debug ? 1000 * 60 * 60 : undefined,
+      // //1k msgs if debugging
+      // maxLength: debug ? 1000 : undefined,
+      // //expire if idle after 1h if debugging. autodelete wont work; we never connect
+      // arguments: debug
+      //   ? {
+      //       "x-expires": 1000 * 60 * 60,
+      //     }
+      //   : undefined,
     });
     logger.log(`wireDLQ - binding`);
     await amqpConnection.channel.bindQueue(RabbitFactory.queueDLQ, RabbitFactory.queueDLQ, "#");

@@ -30,6 +30,10 @@ Edit `.env` as appropriate.  Needs rabbit user/pass, rpc token, and and specific
 
 You can also give `./run.sh` the "refresh" arg to tell it to recreate the containers and volumes. This is needed when editing sql in particular. That will wipe any data in tsdb and redis tho, which is likely fine.
 
+# Debugging
+
+When debugging the application being paused on a breakpoint seems to upset the Rabbit connection, often killing it and requiring you to restart the application to get it working again.  This is an annoyance that I haven't found a fix for.
+
 # Linting
 
 To preview linting changes
