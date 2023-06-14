@@ -33,13 +33,12 @@ export type ClobFillColumns = [
   },
   //relative to taker
   {
-    name: "quote_qty";
+    name: "base_qty";
     required: true;
     type: "decimal";
   },
-  //relative to taker
   {
-    name: "base_qty";
+    name: "price";
     required: true;
     type: "decimal";
   },
@@ -98,19 +97,16 @@ const clobFillColumns: ClobFillColumns = [
     required: true,
     type: "pubkey",
   },
-  //relative to taker
-  {
-    name: "quote_qty",
-    required: true,
-    type: "decimal",
-  },
-  //relative to taker
   {
     name: "base_qty",
     required: true,
     type: "decimal",
   },
-  //all fees are in quote units
+  {
+    name: "price",
+    required: true,
+    type: "decimal",
+  },
   {
     name: "taker_fee",
     required: true,

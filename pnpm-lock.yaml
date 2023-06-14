@@ -2,13 +2,13 @@ lockfileVersion: 5.4
 
 specifiers:
   '@golevelup/nestjs-rabbitmq': ^3.6.0
-  '@nestjs/cli': ^9.4.0
+  '@nestjs/cli': ^9.5.0
   '@nestjs/common': ^9.4.0
   '@nestjs/config': ^2.3.2
   '@nestjs/core': ^9.4.0
   '@nestjs/platform-express': ^9.4.0
-  '@nestjs/schematics': ^9.1.0
-  '@nestjs/testing': ^9.4.0
+  '@nestjs/schematics': ^9.2.0
+  '@nestjs/testing': ^9.4.3
   '@solana/buffer-layout': ^4.0.1
   '@solana/buffer-layout-utils': ^0.2.0
   '@solana/web3.js': ^1.76.0
@@ -24,11 +24,11 @@ specifiers:
   '@typescript-eslint/parser': ^5.0.0
   amqplib: ^0.10.3
   bigint-buffer: ^1.1.5
-  bn.js: ^5.2.1
+  bignumber.js: ^9.1.1
   borsh: ^0.7.0
   bs58: 5.0.0
-  cache-manager: ^5.2.1
-  cache-manager-redis-store: ^3.0.1
+  cache-manager: ^5.2.2
+  cache-manager-redis-yet: ^4.1.1
   eslint: ^8.0.1
   eslint-config-prettier: ^8.3.0
   eslint-plugin-import: ^2.27.5
@@ -38,6 +38,7 @@ specifiers:
   jest: 29.5.0
   pg: ^8.11.0
   prettier: ^2.8.8
+  redis: ^4.6.7
   reflect-metadata: ^0.1.13
   rxjs: ^7.8.0
   source-map-support: ^0.5.20
@@ -46,34 +47,37 @@ specifiers:
   ts-loader: ^9.4.2
   ts-node: ^10.9.1
   tsconfig-paths: 4.2.0
+  tslib: ^2.5.3
   typescript: ^5.0.4
   webpack: ^5.0.0
 
 dependencies:
   '@golevelup/nestjs-rabbitmq': 3.6.0_4zvd6txpebwrle5c7lkccmiys4
-  '@nestjs/common': 9.4.2_6jfwah2fqjheup57outeny35ei
+  '@nestjs/common': 9.4.2_sxzbjkajdl6m4uhwhjsu4l4mzu
   '@nestjs/config': 2.3.2_ruawlfezsrv7szacnqzweh6tf4
   '@nestjs/core': 9.4.2_nwbnqqz2yrjpgeljnyqy536iaa
   '@nestjs/platform-express': 9.4.2_esprltrbpiguxawrkfzeze6eae
   '@solana/buffer-layout': 4.0.1
   '@solana/buffer-layout-utils': 0.2.0
   '@solana/web3.js': 1.77.1
-  '@stepfinance/nest-common': 0.1.0_atc7tu2sld2m3nk4hmwkqn6qde
+  '@stepfinance/nest-common': 0.1.0_ln2g6zvlywh5euvbxty5gotd6e
   amqplib: 0.10.3
   bigint-buffer: 1.1.5
-  bn.js: 5.2.1
+  bignumber.js: 9.1.1
   borsh: 0.7.0
   bs58: 5.0.0
-  cache-manager: 5.2.1
-  cache-manager-redis-store: 3.0.1
+  cache-manager: 5.2.2
+  cache-manager-redis-yet: 4.1.1
   pg: 8.11.0
+  redis: 4.6.7
   reflect-metadata: 0.1.13
   rxjs: 7.8.1
+  tslib: 2.5.3
 
 devDependencies:
   '@nestjs/cli': 9.5.0
   '@nestjs/schematics': 9.2.0_typescript@5.0.4
-  '@nestjs/testing': 9.4.2_kocaqb2lzbsxwzhsvtfaayayki
+  '@nestjs/testing': 9.4.3_kocaqb2lzbsxwzhsvtfaayayki
   '@types/amqplib': 0.10.1
   '@types/bs58': 4.0.1
   '@types/express': 4.17.17
@@ -634,7 +638,7 @@ packages:
       '@nestjs/common': ^9.x
       rxjs: ^7.x
     dependencies:
-      '@nestjs/common': 9.4.2_6jfwah2fqjheup57outeny35ei
+      '@nestjs/common': 9.4.2_sxzbjkajdl6m4uhwhjsu4l4mzu
       lodash: 4.17.21
       rxjs: 7.8.1
     dev: false
@@ -1045,7 +1049,7 @@ packages:
       - webpack-cli
     dev: true
 
-  /@nestjs/common/9.4.2_6jfwah2fqjheup57outeny35ei:
+  /@nestjs/common/9.4.2_sxzbjkajdl6m4uhwhjsu4l4mzu:
     resolution: {integrity: sha512-sea+qZnbD5x3YWZDVQT/wbVJ2NiABaM1tyZTLuW9hpkcM2KFA96xKtK3VaCxyz49zoXIgSOefsyK7HuUMCe27Q==}
     peerDependencies:
       cache-manager: <=5
@@ -1061,7 +1065,7 @@ packages:
       class-validator:
         optional: true
     dependencies:
-      cache-manager: 5.2.1
+      cache-manager: 5.2.2
       iterare: 1.2.1
       reflect-metadata: 0.1.13
       rxjs: 7.8.1
@@ -1099,7 +1103,7 @@ packages:
       reflect-metadata: ^0.1.13
       rxjs: ^6.0.0 || ^7.2.0
     dependencies:
-      '@nestjs/common': 9.4.2_6jfwah2fqjheup57outeny35ei
+      '@nestjs/common': 9.4.2_sxzbjkajdl6m4uhwhjsu4l4mzu
       dotenv: 16.0.3
       dotenv-expand: 10.0.0
       lodash: 4.17.21
@@ -1126,7 +1130,7 @@ packages:
       '@nestjs/websockets':
         optional: true
     dependencies:
-      '@nestjs/common': 9.4.2_6jfwah2fqjheup57outeny35ei
+      '@nestjs/common': 9.4.2_sxzbjkajdl6m4uhwhjsu4l4mzu
       '@nestjs/platform-express': 9.4.2_esprltrbpiguxawrkfzeze6eae
       '@nuxtjs/opencollective': 0.3.2
       fast-safe-stringify: 2.1.1
@@ -1145,7 +1149,7 @@ packages:
       '@nestjs/common': ^9.0.0
       '@nestjs/core': ^9.0.0
     dependencies:
-      '@nestjs/common': 9.4.2_6jfwah2fqjheup57outeny35ei
+      '@nestjs/common': 9.4.2_sxzbjkajdl6m4uhwhjsu4l4mzu
       '@nestjs/core': 9.4.2_nwbnqqz2yrjpgeljnyqy536iaa
       body-parser: 1.20.2
       cors: 2.8.5
@@ -1183,8 +1187,8 @@ packages:
       - chokidar
     dev: true
 
-  /@nestjs/testing/9.4.2_kocaqb2lzbsxwzhsvtfaayayki:
-    resolution: {integrity: sha512-4WZPJz85zLVZkhmWYq+Unr43MixISelg/TyuX1YFZYOeukIN+O6fRtAAPIKLqRQsiY0rE/h8FAEbYGWhNrRfSA==}
+  /@nestjs/testing/9.4.3_kocaqb2lzbsxwzhsvtfaayayki:
+    resolution: {integrity: sha512-LDT8Ai2eKnTzvnPaJwWOK03qTaFap5uHHsJCv6dL0uKWk6hyF9jms8DjyVaGsaujCaXDG8izl1mDEER0OmxaZA==}
     peerDependencies:
       '@nestjs/common': ^9.0.0
       '@nestjs/core': ^9.0.0
@@ -1196,10 +1200,10 @@ packages:
       '@nestjs/platform-express':
         optional: true
     dependencies:
-      '@nestjs/common': 9.4.2_6jfwah2fqjheup57outeny35ei
+      '@nestjs/common': 9.4.2_sxzbjkajdl6m4uhwhjsu4l4mzu
       '@nestjs/core': 9.4.2_nwbnqqz2yrjpgeljnyqy536iaa
       '@nestjs/platform-express': 9.4.2_esprltrbpiguxawrkfzeze6eae
-      tslib: 2.5.2
+      tslib: 2.5.3
     dev: true
 
   /@noble/curves/1.0.0:
@@ -1367,7 +1371,7 @@ packages:
       - utf-8-validate
     dev: false
 
-  /@stepfinance/nest-common/0.1.0_atc7tu2sld2m3nk4hmwkqn6qde:
+  /@stepfinance/nest-common/0.1.0_ln2g6zvlywh5euvbxty5gotd6e:
     resolution: {integrity: sha512-lc4STldvJXjeb3ynS0ApGd1VkpBehnP1+QDb35qx4WrS2QN+S68FBWCzMAdLjL5V8KQgxGaj0aKMXwtmupsvJg==}
     peerDependencies:
       tslib: ^2.4.0
@@ -1379,6 +1383,7 @@ packages:
       cache-manager-redis-store: 2.0.0
       nestjs-prisma: 0.20.0_@nestjs+common@9.4.2
       pg: 8.11.0
+      tslib: 2.5.3
     transitivePeerDependencies:
       - '@prisma/client'
       - chokidar
@@ -2403,7 +2408,7 @@ packages:
       lodash: 4.17.21
       msgpackr: 1.9.2
       semver: 7.5.1
-      tslib: 2.5.2
+      tslib: 2.5.3
       uuid: 9.0.0
     transitivePeerDependencies:
       - supports-color
@@ -2426,10 +2431,17 @@ packages:
       redis: 3.1.2
     dev: false
 
-  /cache-manager-redis-store/3.0.1:
-    resolution: {integrity: sha512-o560kw+dFqusC9lQJhcm6L2F2fMKobJ5af+FoR2PdnMVdpQ3f3Bz6qzvObTGyvoazQJxjQNWgMQeChP4vRTuXQ==}
-    engines: {node: '>= 16.18.0'}
+  /cache-manager-redis-yet/4.1.1:
+    resolution: {integrity: sha512-3Mzug/4z57YXoFf8yF3U1B7Ga3ezeQR+xc1hgNVmoDk7mStdbSlnwoNSI8FoF7SBRy4MfBQXdg2zkWY7guqQzw==}
+    engines: {node: '>= 16.17.0'}
     dependencies:
+      '@redis/bloom': 1.2.0_@redis+client@1.5.8
+      '@redis/client': 1.5.8
+      '@redis/graph': 1.1.0_@redis+client@1.5.8
+      '@redis/json': 1.0.4_@redis+client@1.5.8
+      '@redis/search': 1.1.3_@redis+client@1.5.8
+      '@redis/time-series': 1.0.4_@redis+client@1.5.8
+      cache-manager: 5.2.2
       redis: 4.6.7
     dev: false
 
@@ -2441,8 +2453,8 @@ packages:
       lru-cache: 7.18.3
     dev: false
 
-  /cache-manager/5.2.1:
-    resolution: {integrity: sha512-qYHx0DlM0mepUqXkpDg83K1dYEXOinq9+sYdHxs1c5LQjR1MPgm34im+JVtsy9+uoeE2T1JLzJSAB+nV4IH5dQ==}
+  /cache-manager/5.2.2:
+    resolution: {integrity: sha512-QYEct/rVt5HfNvyWpHQurOa1IgpjP9V0X3E5O8rdEmuKcucpnMs7CwK0bHvv92svxZXlN2w5hgMFdrbiYoHeIQ==}
     dependencies:
       lodash.clonedeep: 4.5.0
       lru-cache: 9.1.1
@@ -5647,7 +5659,7 @@ packages:
   /rxjs/7.8.1:
     resolution: {integrity: sha512-AA3TVj+0A2iuIoQkWEK/tqFjBq2j+6PO6Y0zJcvzLAFhEFIO3HL0vls9hWLncZbAAbK0mar7oZ4V079I/qPMxg==}
     dependencies:
-      tslib: 2.5.2
+      tslib: 2.5.3
 
   /safe-buffer/5.1.2:
     resolution: {integrity: sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g==}
@@ -6204,6 +6216,9 @@ packages:
 
   /tslib/2.5.2:
     resolution: {integrity: sha512-5svOrSA2w3iGFDs1HibEVBGbDrAY82bFQ3HZ3ixB+88nsbsWQoKqDRb5UBYAUPEzbBn6dAp5gRNXglySbx1MlA==}
+
+  /tslib/2.5.3:
+    resolution: {integrity: sha512-mSxlJJwl3BMEQCUNnxXBU9jP4JBktcEGhURcPR6VQVlnP0FdDEsIaz0C35dXNGLyRfrATNofF0F5p2KPxQgB+w==}
 
   /tsutils/3.21.0_typescript@5.0.4:
     resolution: {integrity: sha512-mHKK3iUXL+3UF6xL5k0PEhKRUBKPBCv/+RkEOpjRWxxx27KKRBmmA60A9pgOUvMi8GKhRMPEmjBRPzs2W7O1OA==}

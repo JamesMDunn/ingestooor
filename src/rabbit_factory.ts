@@ -21,7 +21,7 @@ export class RabbitFactory {
     if (!url) {
       throw new Error("RABBITMQ_URL is not set");
     }
-    const exchange: string | undefined = config.get("RABBITMQ_EXCHANGE");
+    let exchange: string | undefined = config.get("RABBITMQ_EXCHANGE");
     if (!exchange) {
       throw new Error("RABBITMQ_EXCHANGE is not set");
     }
@@ -33,18 +33,24 @@ export class RabbitFactory {
     let queueTx = `${queuePrefix}.transaction`;
     let queueIx = `${queuePrefix}.instruction`;
     let queueAcct = `${queuePrefix}.account`;
+
     RabbitFactory.queueDLQ = `${queuePrefix}.dead-letter`;
     RabbitFactory.debug = config.get("DEBUG_USER");
+    let debugExchange = config.get("DEBUG_EXCHANGE");
 
     //simpler to type later
     const debug = RabbitFactory.debug;
 
     if (debug) {
       logger.warn(`DEBUG_USER: ${debug}`);
-      queueTx += `.${debug}`;
-      queueIx += `.${debug}`;
-      queueAcct += `.${debug}`;
-      RabbitFactory.queueDLQ += `.${debug}`;
+      queueTx += `.debug.${debug}`;
+      queueIx += `.debug.${debug}`;
+      queueAcct += `.debug.${debug}`;
+      RabbitFactory.queueDLQ += `.debug.${debug}`;
+
+      if (debugExchange) {
+        exchange += `.debug.${debug}`;
+      }
     }
 
     logger.log(`RABBITMQ_EXCHANGE: ${exchange}`);
@@ -64,7 +70,7 @@ export class RabbitFactory {
       [name]: {
         exchange: exchange,
         queue: queueName,
-        routingKey: `defi.${name}`,
+        routingKey: [`defi.${name}`,`multi.${name}`],
         createQueueIfNotExists: true,
         queueOptions: {
           durable: debug ? false : true,
@@ -90,7 +96,12 @@ export class RabbitFactory {
         {
           name: exchange,
           type: "topic",
-          createExchangeIfNotExists: false,
+          createExchangeIfNotExists: debugExchange ? true : false,
+          options: {
+            //have to always use these settings because step-bigtable asserts them
+            durable: true,
+            autoDelete: false,
+          },
         },
         {
           name: RabbitFactory.queueDLQ,

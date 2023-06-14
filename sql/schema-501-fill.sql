@@ -4,14 +4,14 @@ create table indexer.time_clob_fill(
   market_id integer,
   base_mint_id integer,
   quote_mint_id integer,
-  taker_account_id text,
-  maker_account_id text,
-  quote_qty decimal,
-  base_qty decimal,
-  taker_fee decimal,
-  maker_fee decimal,
+  taker_account_id integer,
+  maker_account_id integer,
+  base_qty double precision,
+  price double precision,
+  taker_fee double precision,
+  maker_fee double precision,
   referrer_account_id text,
-  referral_fee decimal,
+  referral_fee double precision,
   inserted_at timestamp without time zone default now()
 );
 select create_hypertable('indexer.time_clob_fill', 'time', chunk_time_interval => INTERVAL '7 days');
@@ -33,12 +33,12 @@ create type indexer.type_time_clob_fill as (
   quote_mint_pubkey text,
   taker_pubkey text,
   maker_pubkey text,
-  quote_qty decimal,
-  base_qty decimal,
-  taker_fee decimal,
-  maker_fee decimal,
+  base_qty double precision,
+  price double precision,
+  taker_fee double precision,
+  maker_fee double precision,
   referrer_pubkey text,
-  referral_fee decimal
+  referral_fee double precision
 );
 
 CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.type_time_clob_fill []) AS $$ 
@@ -100,7 +100,7 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.
       where lm.market_pubkey = fd.market_pubkey
     );
 
- insert into indexer.time_clob_fill(time, program_id, market_id, base_mint_id, quote_mint_id, taker_account_id, maker_account_id, quote_qty, base_qty, taker_fee, maker_fee, referrer_account_id, referral_fee)
+ insert into indexer.time_clob_fill(time, program_id, market_id, base_mint_id, quote_mint_id, taker_account_id, maker_account_id, base_qty, price, taker_fee, maker_fee, referrer_account_id, referral_fee)
  select fd.time,
     fd.program_id,
     lm.market_id,
@@ -108,8 +108,8 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.
     lqm.mint_id,
     ta.account_id,
     ma.account_id,
-    quote_qty,
     base_qty,
+    price,
     taker_fee,
     maker_fee,
     ra.account_id,

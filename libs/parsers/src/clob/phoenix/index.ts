@@ -1,9 +1,14 @@
+import BigNumber from 'bignumber.js';
+
 import type { ClobFillRow, Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
-import { BaseParser, ClobFillSchema, ClobFillSchemaRows } from "@lib/ingestor-sdk";
+import { BaseParser, DLQException, ClobFillSchema, ClobFillSchemaRows, stringify } from "@lib/ingestor-sdk";
 
 import type { MarketData } from "./layouts";
 import { FillEvent } from "./layouts";
 import { deserializeMarketData, getPhoenixEventsFromTransactionData, PROGRAM_ID } from "./serialization";
+
+//database lookup table id for this program
+const PHOENIX_PROGRAM_DB_ID = 1;
 
 export class PhoenixParser extends BaseParser implements ITransactionParser {
   constructor() {
@@ -20,7 +25,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
     for (const group of events) {
       const fills = group.events.filter((a) => a instanceof FillEvent) as FillEvent[];
       for (const fill of fills) {
-        this.logger.verbose(`Phoenix Fill: ${JSON.stringify(fill)}`);
+        this.logger.verbose(`Phoenix Fill: ${stringify(fill)}`);
 
         const marketKey = group.header.market.toString();
         const market = await this.cache?.getOrSetObject<MarketData>(`phoenix-market-account-${marketKey}`, async () => {
@@ -34,22 +39,50 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
         if (!market) {
           throw new Error(`Market account not found: ${marketKey}`);
         }
-        // const baseDecimals = market.header.baseParams.decimals;
-        // const quoteDecimals = market.header.quoteParams.decimals;
+        this.logger.verbose(`Market: ${stringify(market)}`);
+
+        const baseDecimalsDivisor = new BigNumber(10).pow(market.header.baseParams.decimals);
+
+        const baseAtomsBN = 
+          new BigNumber(market.header.baseLotSize.toString())
+            .times(new BigNumber(fill.baseLotsFilled.toString()));
+        const baseUnitsBN = baseAtomsBN.dividedBy(baseDecimalsDivisor);
+        if (baseUnitsBN.gt(new BigNumber(Number.MAX_SAFE_INTEGER))) {
+          throw new DLQException(`baseUnitsBN too large: ${baseUnitsBN.toString()}`);
+        }
+        const baseUnits = baseUnitsBN.toNumber();
+
+        const quoteDecimalsDivisor = new BigNumber(10).pow(market.header.quoteParams.decimals);
+
+        const priceAtomsBN = 
+          new BigNumber(market.header.tickSizeInQuoteAtomsPerBaseUnit.toString())
+            .times(new BigNumber(fill.priceInTicks.toString()));
+        const priceUnitsBN = priceAtomsBN.dividedBy(quoteDecimalsDivisor);
+        if (priceUnitsBN.gt(new BigNumber(Number.MAX_SAFE_INTEGER))) {
+          throw new DLQException(`priceUnitsBN too large: ${priceUnitsBN.toString()}`);
+        }
+        const priceUnits = priceUnitsBN.toNumber();
+
+        const feeUnitsBN = 
+          baseUnitsBN
+            .times(priceUnitsBN)
+            .times(new BigNumber(market.takerFeeBps.toString()))
+            .dividedBy(new BigNumber(10000));
+        if (feeUnitsBN.gt(new BigNumber(Number.MAX_SAFE_INTEGER))) {
+          throw new DLQException(`feeUnitsBN too large: ${feeUnitsBN.toString()}`);
+        }
+        const feeUnits = feeUnitsBN.toNumber();
 
         data.push([
-          1,
+          PHOENIX_PROGRAM_DB_ID,
           marketKey,
-          //missing multiplier here for ticks and lots, but hard to do without debug
           market.header.baseParams.mintKey.toString(),
           market.header.quoteParams.mintKey.toString(),
           group.header.signer.toString(),
           fill.makerId.toString(),
-          //todo fix to be in units
-          Number(fill.priceInTicks),
-          Number(market.header.baseLotSize),
-          //todo get fees
-          0,
+          baseUnits,
+          priceUnits,
+          feeUnits,
           0,
           undefined,
           0,
@@ -58,11 +91,11 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
     }
 
     //test
-    const ret = new ClobFillSchemaRows([
-      [1, "market", "base mint", "quote mint", "taker", "maker", 1, 2, 3, 4, undefined, 0],
-    ]);
+    // const ret = new ClobFillSchemaRows([
+    //   [1, "market", "base mint", "quote mint", "taker", "maker", 1, 2, 3, 4, undefined, 0],
+    // ]);
 
-    // const ret = new ClobFillSchemaRows(data);
+    const ret = new ClobFillSchemaRows(data);
 
     allData.push(ret as SchemaRows<Column[]>);
 

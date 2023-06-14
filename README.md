@@ -19,6 +19,9 @@ pnpm install
 
 ```
 
+Edit `.env` as appropriate.  Needs rabbit user/pass, rpc token, and and specific settings you want
+
+
 ```bash
 
 `./run.sh`
@@ -50,3 +53,21 @@ To fix lint issues for files only in the git diff
 ```bash
 pnpm lint-diff-fix
 ```
+
+# Future Improvements
+
+## Logging
+
+I hate loggers that don't allow lazy execution based on enabled level.  Add version of logger methods that accept a `() => string` and only call the lambda when logging is enabled for that level.  [See docs for how to test if enabled](https://github.com/nestjs/nest/blob/master/packages/common/services/logger.service.ts#LL292C11-L292C11).
+
+There's a large performance difference between:
+
+``logger.verbose(`market data: ${stringify(market)}`);``
+
+and
+
+``logger.verbose(() => `market data: ${stringify(market)}`);``
+
+## Generic IDL parser
+
+Would love to have a layout parser that accepted some custom format of json, or an anchor idl, and decoded to an object.  This would have to build buffer layouts on the fly and cache them.

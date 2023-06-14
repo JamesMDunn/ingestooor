@@ -1,3 +1,5 @@
+import { stringify } from "../utils"
+
 export abstract class BaseCache {
   abstract get(key: string): Promise<string>;
   abstract set(key: string, value: string, ttl?: number): Promise<void>;
@@ -12,7 +14,7 @@ export abstract class BaseCache {
   }
 
   setObject<T>(key: string, value: T, ttl?: number): Promise<void> {
-    return this.set(key, JSON.stringify(value), ttl);
+    return this.set(key, stringify(value), ttl);
   }
 
   async getOrSet(key: string, setter: () => Promise<string>, ttl?: number): Promise<string> {
