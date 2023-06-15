@@ -48,6 +48,7 @@ workflows:
           region: eu-north-1
           tag: $CIRCLE_BRANCH
           context: aws-account
+          extra-build-args: '--build-arg NPM_TOKEN=${NPM_TOKEN}'
           filters:
             branches:
               only:
