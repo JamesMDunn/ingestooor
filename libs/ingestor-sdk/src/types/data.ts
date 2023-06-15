@@ -1,6 +1,6 @@
-type AsTSPrimitive<T extends string> = T extends "text"
+type AsTSPrimitive<T extends string> = T extends "text" | "pubkey"
   ? string
-  : T extends "number" | "smallint" | "bigint"
+  : T extends "smallint" | "number" | "bigint" | "decimal"
   ? number
   : T extends "boolean"
   ? boolean
@@ -27,4 +27,9 @@ export type QueryRowFromColumns<T extends Column[]> = {
 export type Schema<T extends Column[]> = {
   tableName: string;
   columns: T;
+};
+
+export type SchemaRows<T extends Column[]> = {
+  schema: Schema<T>;
+  rows: QueryRowFromColumns<T>[];
 };

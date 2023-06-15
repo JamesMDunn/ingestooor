@@ -4,7 +4,7 @@ services:
     build:
       context: .
       target: development
-    command: npx nest start --watch
+    command: npx nest start --watch --debug 0.0.0.0:9229
     depends_on:
       - redis
       - postgres
@@ -12,12 +12,15 @@ services:
       - ./:/usr/app
     environment:
       - NODE_ENV=development
+    ports:
+      - 9229:9229
+      - 3000:3000
 
   redis:
     image: redis:latest
 
   postgres:
-    image: timescale/timescaledb:2.7.2-pg14
+    image: timescale/timescaledb:2.11.0-pg14
     environment:
       - POSTGRES_DB=app
       - POSTGRES_USER=postgres

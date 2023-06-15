@@ -1,7 +1,14 @@
 #!/bin/sh
-echo "Running Services (${1})"
+echo "Running Services"
 
 echo "Failure on next line is fine, it's a one time success"
 docker network create shared-backend
 
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up $1
+if [ -z "$1" ]
+then
+    echo "Reusing existing volumes and containers"
+    docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+else
+    echo "Recreating volumes and containers"
+    docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --force-recreate --renew-anon-volumes
+fi

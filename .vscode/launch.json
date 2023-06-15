@@ -1,0 +1,12 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Attach Docker",
+            "request": "attach",
+            "type": "node",
+            "remoteRoot": "/usr/app",
+            "port": 9229
+        }
+    ]
+}

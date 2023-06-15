@@ -1,95 +1,42 @@
-import type { AccountInfo, ParsedInstruction, ParsedTransaction, PublicKey } from "@solana/web3.js";
-
-import type { Column, QueryRowFromColumns, Schema } from "./db";
+import type { BaseCache } from "./cache";
+import type { Column, SchemaRows } from "./data";
+import { ConsoleLogger, type ILogger } from "./log";
+import type { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
 
 export type Filter = {
-  program: PublicKey;
+  program: string;
 };
 
-export abstract class Parser<Col extends Column[]> {
-  constructor(private name: string, private schema: Schema<Col>, public programIds: PublicKey[]) {}
+export interface IParser {
+  name: string;
+  filters: Filter[];
 
-  getFilters(): Filter[] {
-    return this.programIds.map((programId) => ({ program: programId }));
+  init(cache: BaseCache, logger: ILogger): Promise<void>;
+}
+
+//a simple abstract base that implements the IParser interface
+//and handles storing what is passed in init method
+export abstract class BaseParser implements IParser {
+  constructor(public name: string, public filters: Filter[]) {}
+
+  cache?: BaseCache = undefined;
+  logger: ILogger = new ConsoleLogger();
+
+  init(cache: BaseCache, logger: ILogger): Promise<void> {
+    this.cache = cache;
+    this.logger = logger;
+    return Promise.resolve();
   }
 }
 
-export abstract class ITransactionParser<Col extends Column[]> extends Parser<Col> {
-  abstract processTransaction(transaction: ParsedTransaction): QueryRowFromColumns<Col>[];
+export interface ITransactionParser extends IParser {
+  processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]>;
 }
 
-export abstract class IInstructionParser<Col extends Column[]> extends Parser<Col> {
-  abstract processInstruction(ix: ParsedInstruction): QueryRowFromColumns<Col>[];
+export interface IInstructionParser extends IParser {
+  processInstruction(ix: IInstructionMessage): Promise<SchemaRows<Column[]>[]>;
 }
 
-export abstract class IAccountParser<Col extends Column[]> extends Parser<Col> {
-  abstract processAccount<T>(account: AccountInfo<T>): QueryRowFromColumns<Col>[];
+export interface IAccountParser extends IParser {
+  processAccount(account: IAccountMessage): Promise<SchemaRows<Column[]>[]>;
 }
-
-type JupColumns = [
-  {
-    name: "mintIn";
-    required: true;
-    type: "text";
-  },
-  {
-    name: "mintOut";
-    required: true;
-    type: "text";
-  },
-  {
-    name: "amountIn";
-    required: true;
-    type: "number";
-  },
-  {
-    name: "amountOut";
-    required: false;
-    type: "number";
-  },
-];
-
-const jupiterColumns: JupColumns = [
-  {
-    name: "mintIn",
-    required: true,
-    type: "text",
-  },
-  {
-    name: "mintOut",
-    required: true,
-    type: "text",
-  },
-  {
-    name: "amountIn",
-    required: true,
-    type: "number",
-  },
-  {
-    name: "amountOut",
-    required: false,
-    type: "number",
-  },
-];
-
-export class JupParser extends ITransactionParser<JupColumns> {
-  constructor(public programIds: PublicKey[]) {
-    super(
-      "JupiterParser",
-      {
-        tableName: "jupiter",
-        columns: jupiterColumns,
-      },
-      [],
-    );
-  }
-
-  processTransaction(): QueryRowFromColumns<JupColumns>[] {
-    return [
-      ["", "", 0, 0],
-      ["asdf", "asdf", 1, 1],
-    ];
-  }
-}
-
-type Test = QueryRowFromColumns<JupColumns>;

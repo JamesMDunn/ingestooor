@@ -23,6 +23,12 @@
       ],
       "@lib/ingestor-sdk/*": [
         "libs/ingestor-sdk/src/*"
+      ],
+      "@lib/parsers": [
+        "libs/parsers/src"
+      ],
+      "@lib/parsers/*": [
+        "libs/parsers/src/*"
       ]
     }
   }
