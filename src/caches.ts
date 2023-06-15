@@ -48,7 +48,7 @@ export class RedisOrMemoryCache extends BaseCache {
       const redisCache = await CacheManager.caching(redisStore);
       //multi-cache for faster reads on locally cached items but fallbacks to items
       //cached by other instances. writes always write both mem and redis.
-      const cache = multicaching(memoryCache, redisCache);
+      const cache = RedisOrMemoryCache.multicaching(memoryCache, redisCache);
       return new RedisOrMemoryCache(cache, ttl);
     }
   }
@@ -59,12 +59,12 @@ export class RedisOrMemoryCache extends BaseCache {
   //using from memory cache. Big performance benefit here, with the downside that they have to lookup the
   //current TTL in redis on that initial "get".
   //atomicity is not considered important in this implementation.
-  static function multicaching(
+  static multicaching(
     memoryCache: CacheManager.MemoryCache,
     redisCache: RedisCacheManager.RedisCache<RedisClientType>,
   ) {
     const cache = CacheManager.multiCaching([memoryCache, redisCache]);
-    const redisStore = redisCache.store as RedisCacheManager.RedisStore<RedisClientType>;
+    const redisStore = redisCache.store;
     //hack in a new "get"
     cache.get = async <T>(key: string) => {
       try {
@@ -75,7 +75,7 @@ export class RedisOrMemoryCache extends BaseCache {
         }
       } catch (e) {
         //stores handle recovery of errors, i'm copying what multicache code does here
-        RedisOrMemoryCache.logger.error("Error getting from memory cache", e");
+        RedisOrMemoryCache.logger.error("Error getting from memory cache", e);
       }
       try {
         //try redis
@@ -90,10 +90,10 @@ export class RedisOrMemoryCache extends BaseCache {
         }
       } catch (e) {
         //stores handle recovery of errors, i'm copying what multicache code does here
-        RedisOrMemoryCache.logger.error("Error getting from redis cache", e");
+        RedisOrMemoryCache.logger.error("Error getting from redis cache", e);
       }
     };
-  
+
     return cache;
   }
 }

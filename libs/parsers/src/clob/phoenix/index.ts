@@ -25,7 +25,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
         this.logger.verbose(`Phoenix Fill: ${stringify(fill)}`);
 
         const marketKey = group.header.market.toString();
-        const market = await this.cache?.getOrSetObject<MarketData>(`phoenix-market-account-${marketKey}`, async () => {
+        const market = await this.cache?.getOrSetObject<MarketData>(`phoenix:market-account:${marketKey}`, async () => {
           const accts = await tx.getAccountsDataAfter();
           const marketAcct = accts.find((a) => a.key === marketKey);
           if (!marketAcct?.account) {
