@@ -59,7 +59,8 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.
       select *
       from indexer.lookup_mint a
       where a.mint = fd.quote_mint_pubkey
-    );
+    )
+  on conflict do nothing;
 
   insert into indexer.lookup_account(account_pubkey)
   select fd.taker_pubkey
@@ -85,7 +86,8 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.
       select *
       from indexer.lookup_account a
       where a.account_pubkey = fd.referrer_pubkey
-    );
+    )
+  on conflict do nothing;
 
   insert into indexer.lookup_market(market_pubkey, program_id, base_mint_id, quote_mint_id)
   select fd.market_pubkey, fd.program_id, lbm.mint_id, lqm.mint_id
@@ -98,7 +100,8 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.
       select *
       from indexer.lookup_market lm
       where lm.market_pubkey = fd.market_pubkey
-    );
+    )
+  on conflict do nothing;
 
  insert into indexer.time_clob_fill(time, program_id, market_id, base_mint_id, quote_mint_id, taker_account_id, maker_account_id, base_qty, price, taker_fee, maker_fee, referrer_account_id, referral_fee)
  select fd.time,

@@ -23,12 +23,12 @@ export type ClobFillColumns = [
   },
   {
     name: "taker_pubkey";
-    required: true;
+    required: false;
     type: "pubkey";
   },
   {
     name: "maker_pubkey";
-    required: true;
+    required: false;
     type: "pubkey";
   },
   //relative to taker
@@ -89,12 +89,12 @@ const clobFillColumns: ClobFillColumns = [
   },
   {
     name: "taker_pubkey",
-    required: true,
+    required: false,
     type: "pubkey",
   },
   {
     name: "maker_pubkey",
-    required: true,
+    required: false,
     type: "pubkey",
   },
   {

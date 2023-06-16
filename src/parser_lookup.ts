@@ -23,7 +23,7 @@ export class ParserManager {
 
   constructor(@Inject(BaseCache) public cache: BaseCache) {}
 
-  async loadParsers(parsers: {new (): IParser}[]) {
+  async loadParsers(parsers: { new (): IParser }[]) {
     //clear everything
     this.allParsers = [];
     this.txParsers = [];

@@ -1,5 +1,6 @@
 select 
-    time, 
+    time,
+	p.program_name,
     m.market_pubkey as market, 
     case when b.symbol is null then substring(b.mint, 1, 4) || '?' else b.symbol end 
         || '/' || 
@@ -20,4 +21,10 @@ from indexer.time_clob_fill f
 		on m.base_mint_id = b.mint_id
 	inner join indexer.lookup_mint q
 		on m.quote_mint_id = q.mint_id
+	inner join indexer.lookup_program p
+		on f.program_id = p.program_id
 order by time desc
+limit 100;
+
+
+select count(*) from indexer.time_clob_fill

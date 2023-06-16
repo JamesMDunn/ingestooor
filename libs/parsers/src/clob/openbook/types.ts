@@ -1,58 +1,74 @@
-import { BN, Event } from "@coral-xyz/anchor";
-import { IdlEvent } from "@coral-xyz/anchor/dist/cjs/idl";
+import type { BN, Event } from "@coral-xyz/anchor";
+import type { IdlEvent } from "@coral-xyz/anchor/dist/cjs/idl";
+import type { PublicKey } from "@solana/web3.js";
 
 export type FillEventWrapper = {
-    programId: number;
-    fillEvent: FillEvent;
-}
+  programId: number;
+  fillEvent: FillEvent;
+};
 
 export type FillEvent = {
-    market: string;
-    openOrders: string;
-    openOrdersOwner: string;
-    bid: boolean;
-    maker: boolean;
-    nativeQtyPaid: bigint;
-    nativeQtyReceived: bigint;
-    nativeFeeOrRebate: bigint;
-    feeTier: number;
-    referrerRebate: bigint | null;
-}
+  market: string;
+  openOrders: string;
+  openOrdersOwner: string;
+  bid: boolean;
+  maker: boolean;
+  nativeQtyPaid: bigint;
+  nativeQtyReceived: bigint;
+  nativeFeeOrRebate: bigint;
+  feeTier: number;
+  referrerRebate: bigint | null;
+};
+
+export type FillEventStringed = {
+  market: string;
+  openOrders: string;
+  openOrdersOwner: string;
+  bid: boolean;
+  maker: boolean;
+  nativeQtyPaid: string;
+  nativeQtyReceived: string;
+  nativeFeeOrRebate: string;
+  feeTier: number;
+  referrerRebate: string | null;
+};
 
 export function fromAnchorType(event: Event<IdlEvent, Record<string, never>>): FillEvent {
-    return {
-        market: (event.data.market as any).toString(),
-        openOrders: (event.data.openOrders as any).toString(),
-        openOrdersOwner: (event.data.openOrdersOwner as any).toString(),
-        bid: event.data.bid as boolean,
-        maker: event.data.maker as boolean,
-        nativeQtyPaid: BigInt((event.data.nativeQtyPaid as any).toString()),
-        nativeQtyReceived: BigInt((event.data.nativeQtyReceived as any).toString()),
-        nativeFeeOrRebate: BigInt((event.data.nativeFeeOrRebate as any).toString()),
-        feeTier: event.data.feeTier as number,
-        referrerRebate: !!event.data.referrerRebate ? BigInt((event.data.referrerRebate as any).toString()) : null,
-    }
+  return {
+    market: (event.data.market as PublicKey).toString(),
+    openOrders: (event.data.openOrders as PublicKey).toString(),
+    openOrdersOwner: (event.data.openOrdersOwner as PublicKey).toString(),
+    bid: event.data.bid as boolean,
+    maker: event.data.maker as boolean,
+    nativeQtyPaid: BigInt((event.data.nativeQtyPaid as BN).toString()),
+    nativeQtyReceived: BigInt((event.data.nativeQtyReceived as BN).toString()),
+    nativeFeeOrRebate: BigInt((event.data.nativeFeeOrRebate as BN).toString()),
+    feeTier: event.data.feeTier as number,
+    referrerRebate: !event.data.referrerRebate
+      ? null
+      : BigInt((event.data.referrerRebate as BN | null | undefined).toString()),
+  };
 }
 
-export function parseFillEventWrapper(eventWrapper: string) : FillEventWrapper {
-    const data = JSON.parse(eventWrapper);
-    return {
-        programId: data.programId as number,
-        fillEvent: parseFillEvent(data.fillEvent) as FillEvent,
-    };
+export function parseFillEventWrapper(eventWrapper: string): FillEventWrapper {
+  const data = JSON.parse(eventWrapper);
+  return {
+    programId: data.programId as number,
+    fillEvent: parseFillEvent(data.fillEvent),
+  };
 }
 
-export function parseFillEvent(fillEvent: any) : FillEvent {
-    return {
-        market: fillEvent.market as string,
-        openOrders: fillEvent.openOrders as string,
-        openOrdersOwner: fillEvent.openOrdersOwner as string,
-        bid: fillEvent.bid as boolean,
-        maker: fillEvent.maker as boolean,
-        nativeQtyPaid: BigInt(fillEvent.nativeQtyPaid as string),
-        nativeQtyReceived: BigInt(fillEvent.nativeQtyReceived as string),
-        nativeFeeOrRebate: BigInt(fillEvent.nativeFeeOrRebate as string),
-        feeTier: fillEvent.feeTier as number,
-        referrerRebate: BigInt(fillEvent.referrerRebate as string),
-    };
+export function parseFillEvent(fillEvent: FillEventStringed): FillEvent {
+  return {
+    market: fillEvent.market,
+    openOrders: fillEvent.openOrders,
+    openOrdersOwner: fillEvent.openOrdersOwner,
+    bid: fillEvent.bid,
+    maker: fillEvent.maker,
+    nativeQtyPaid: BigInt(fillEvent.nativeQtyPaid),
+    nativeQtyReceived: BigInt(fillEvent.nativeQtyReceived),
+    nativeFeeOrRebate: BigInt(fillEvent.nativeFeeOrRebate),
+    feeTier: fillEvent.feeTier,
+    referrerRebate: !fillEvent.referrerRebate ? null : BigInt(fillEvent.referrerRebate),
+  };
 }

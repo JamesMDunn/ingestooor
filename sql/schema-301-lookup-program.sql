@@ -14,10 +14,4 @@ insert into indexer.lookup_program (program_id, program_pubkey, program_name)
 values (2, 'srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX', 'Openbook');
 
 insert into indexer.lookup_program (program_id, program_pubkey, program_name)
-values (3, 'BJ3jrUzddfuSrZHXSCxMUUQsjKEyLmuuyZebkcaFp2fg', 'Serum');
-
-insert into indexer.lookup_program (program_id, program_pubkey, program_name)
-values (4, 'EUqojwWA2rd19FZrzeBncJsm38Jm1hEhE3zsmX3bRc2o', 'Serum v2');
-
-insert into indexer.lookup_program (program_id, program_pubkey, program_name)
-values (5, '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', 'Serum v3');
+values (3, '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', 'Serum v3');

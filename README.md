@@ -77,6 +77,12 @@ TODO
 
 # Future Improvements
 
+## Data access
+
+### Queue writes
+
+Currently all db writes happen for each tx independently. The datawriter could internally queue up writes for a second or two and then flush them at the same time. **write calls should still be held back via a promise until the actual write happens** since the ack of the message should not happen unless the write does.
+
 ## Logging
 
 ### Lazy
