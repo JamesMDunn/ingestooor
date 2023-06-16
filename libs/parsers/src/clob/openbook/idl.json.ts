@@ -1,4 +1,4 @@
-export type SerumIdl = {
+export type OpenbookIdl = {
   version: "0.5.10";
   name: "openbook";
   instructions: [];
@@ -76,7 +76,7 @@ export type SerumIdl = {
   ];
 };
 
-export const IDL: SerumIdl = {
+export const IDL: OpenbookIdl = {
   version: "0.5.10",
   name: "openbook",
   instructions: [],

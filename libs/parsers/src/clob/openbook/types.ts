@@ -2,10 +2,6 @@ import type { BN, Event } from "@coral-xyz/anchor";
 import type { IdlEvent } from "@coral-xyz/anchor/dist/cjs/idl";
 import type { PublicKey } from "@solana/web3.js";
 
-export type FillEventWrapper = {
-  programId: number;
-  fillEvent: FillEvent;
-};
 
 export type FillEvent = {
   market: string;
@@ -50,15 +46,8 @@ export function fromAnchorType(event: Event<IdlEvent, Record<string, never>>): F
   };
 }
 
-export function parseFillEventWrapper(eventWrapper: string): FillEventWrapper {
-  const data = JSON.parse(eventWrapper);
-  return {
-    programId: data.programId as number,
-    fillEvent: parseFillEvent(data.fillEvent),
-  };
-}
-
-export function parseFillEvent(fillEvent: FillEventStringed): FillEvent {
+export function parseFillEvent(fillEventString: string): FillEvent {
+  const fillEvent = JSON.parse(fillEventString);
   return {
     market: fillEvent.market,
     openOrders: fillEvent.openOrders,
