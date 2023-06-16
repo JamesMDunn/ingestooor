@@ -58,9 +58,24 @@ To fix lint issues for files only in the git diff
 pnpm lint-diff-fix
 ```
 
+# Developing Persers
+
+## Getting Started
+
+TODO
+
+## Best Practices
+
+### Caching
+
+- Don't cache huge json maps that you later want to look things up in.  Instead, cache each key by itself.
+- Use prefixes for your keys. I debated having this functionality done automatically but decided against. (you might want to share keys with other parsers, and this would just make that hard)
+
 # Future Improvements
 
 ## Logging
+
+### Lazy
 
 I hate loggers that don't allow lazy execution based on enabled level.  Add version of logger methods that accept a `() => string` and only call the lambda when logging is enabled for that level.  [See docs for how to test if enabled](https://github.com/nestjs/nest/blob/master/packages/common/services/logger.service.ts#LL292C11-L292C11).
 
@@ -72,6 +87,18 @@ and
 
 ``logger.verbose(() => `market data: ${stringify(market)}`);``
 
-## Generic IDL parser
+## Caching
+ 
+ ### Support mget and mset.
+
+ When a parser needs to cache a lot of keys, or lookup multiple, it would be more efficient to have mset and mget.
+
+ ### Support "no memory cache" option
+
+ Parsers may need to cache a large dataset as a ton of very keys. Perhaps even thousands. Our caching component should allow a parser to not use the in-memory cache in these cases.
+
+## Parsing
+
+### Generic IDL parser
 
 Would love to have a layout parser that accepted some custom format of json, or an anchor idl, and decoded to an object.  This would have to build buffer layouts on the fly and cache them.

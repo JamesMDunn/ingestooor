@@ -22,6 +22,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@coral-xyz/anchor": "^0.28.0",
     "@golevelup/nestjs-rabbitmq": "^3.6.0",
     "@nestjs/common": "^9.4.0",
     "@nestjs/config": "^2.3.2",
