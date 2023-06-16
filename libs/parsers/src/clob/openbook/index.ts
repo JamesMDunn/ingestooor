@@ -64,13 +64,13 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
 
       //get market info
       const marketKey = buy.market;
-      const market = this.cache?.getOrSetObject<Market>(`openbook:market:${marketKey}`, async (): Promise<Market> => {
+      const market = await this.cache?.getOrSetObject<Market>(`openbook:market:${marketKey}`, async (): Promise<Market> => {
         const accounts = await tx.getAccountsDataAfter();
         const marketAccount = accounts.find((a) => a.key === marketKey);
         if (!marketAccount?.account) {
           throw new Error(`Market account not found`);
         }
-        return marketLayout.decode(marketAccount.account?.data) as Market;
+        return marketLayout.decode(marketAccount.account?.data);
       });
 
       //get token decimals
