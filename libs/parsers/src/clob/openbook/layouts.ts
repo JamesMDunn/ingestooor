@@ -32,8 +32,8 @@ export type Market = {
 export const marketLayout = lo.struct<Market>([
   lo.blob(5, "buffer"),
 
-  //account flags we don't care about
-  lo.u8("accountFlags"),
+  //account flags we don't really care about so just make a u64
+  slo.u64("accountFlags"),
 
   slo.publicKey("ownAddress"),
 

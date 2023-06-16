@@ -1,7 +1,15 @@
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
-import type { ClobFillRow, Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
-import { BaseParser, ClobFillSchemaRows, DLQException, sleep, stringify } from "@lib/ingestor-sdk";
+import type {
+  BaseCache,
+  ClobFillRow,
+  Column,
+  ITransactionMessage,
+  ITransactionParser,
+  SchemaRows,
+} from "@lib/ingestor-sdk";
+import { BaseParser, ClobFillSchemaRows, DLQException, getMintDecimals, sleep, stringify } from "@lib/ingestor-sdk";
 import { PublicKey } from "@solana/web3.js";
+import BigNumber from "bignumber.js";
 
 import * as idl from "./idl.json";
 import type { Market } from "./layouts";
@@ -64,22 +72,79 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
 
       //get market info
       const marketKey = buy.market;
-      const market = await this.cache?.getOrSetObject<Market>(`openbook:market:${marketKey}`, async (): Promise<Market> => {
-        const accounts = await tx.getAccountsDataAfter();
-        const marketAccount = accounts.find((a) => a.key === marketKey);
-        if (!marketAccount?.account) {
-          throw new Error(`Market account not found`);
-        }
-        return marketLayout.decode(marketAccount.account?.data);
-      });
+      const market = await this.cache?.getOrSetObject<Market>(
+        `openbook:market:${marketKey}`,
+        async (): Promise<Market> => {
+          const accounts = await tx.getAccountsDataAfter();
+          const marketAccount = accounts.find((a) => a.key === marketKey);
+          if (!marketAccount?.account) {
+            throw new Error(`Market account not found`);
+          }
+          return marketLayout.decode(marketAccount.account?.data);
+        },
+      );
+
+      if (!market) {
+        throw new Error(`Market not found`);
+      }
+
+      const baseMintString = market.baseMint.toString();
+      const quoteMintString = market.quoteMint.toString();
 
       //get token decimals
+      const [baseDec, quoteDec] = await Promise.all([
+        getMintDecimals(baseMintString, this.cache as BaseCache),
+        getMintDecimals(quoteMintString, this.cache as BaseCache),
+      ]);
 
       //compute amounts into data
-      // const baseQty = (fill1?.bid ? fill1?.nativeQtyReceived : fill1?.nativeQtyPaid);
+      const size = BigNumber(buy.nativeQtyReceived.toString())
+        .div(10 ** baseDec)
+        .toNumber();
+      const nativePaidBeforeFees = buy.maker
+        ? buy.nativeQtyPaid + buy.nativeFeeOrRebate
+        : buy.nativeQtyPaid - buy.nativeFeeOrRebate;
+      const price = BigNumber(nativePaidBeforeFees.toString())
+        .div(10 ** quoteDec)
+        .div(size)
+        .toNumber();
+
+      const takerFeeNative = buy.maker ? sell.nativeFeeOrRebate : buy.nativeFeeOrRebate;
+      const takerFee = BigNumber(takerFeeNative.toString())
+        .div(10 ** quoteDec)
+        .toNumber();
+      const makerFeeNative = -1n * (buy.maker ? buy.nativeFeeOrRebate : sell.nativeFeeOrRebate);
+      const makerFee = BigNumber(makerFeeNative.toString())
+        .div(10 ** quoteDec)
+        .toNumber();
+      const referrerFeeNative = (buy.maker ? sell.referrerRebate : buy.referrerRebate) ?? 0;
+      const referrerFee = BigNumber(referrerFeeNative.toString())
+        .div(10 ** quoteDec)
+        .toNumber();
+
+      this.logger.log(
+        `Serum Fill tx ${tx.transaction.transaction.signatures[0]}: ${
+          sell.maker ? "BUY" : "SELL"
+        } ${size} ${baseMintString} @ ${price} ${quoteMintString} buy fee: ${buy.nativeFeeOrRebate} ref ${
+          buy.referrerRebate
+        } sell fee: ${sell.nativeFeeOrRebate} ref ${sell.referrerRebate}`,
+      );
 
       //test
-      data.push([OPENBOOK_PID, buy.market, "base mint", "quote mint", taker, maker, 1, 2, 3, 4, undefined, 0]);
+      data.push([
+        OPENBOOK_PID,
+        buy.market,
+        baseMintString,
+        quoteMintString,
+        taker,
+        maker,
+        size,
+        price,
+        takerFee,
+        makerFee,
+        undefined,
+        referrerFee,
+      ]);
     }
 
     if (data.length > 0) {
