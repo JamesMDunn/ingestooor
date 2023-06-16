@@ -122,7 +122,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
         .div(10 ** quoteDec)
         .toNumber();
 
-      this.logger.log(
+      this.logger.verbose(
         `Serum Fill tx ${tx.transaction.transaction.signatures[0]}: ${
           sell.maker ? "BUY" : "SELL"
         } ${size} ${baseMintString} @ ${price} ${quoteMintString} buy fee: ${buy.nativeFeeOrRebate} ref ${
