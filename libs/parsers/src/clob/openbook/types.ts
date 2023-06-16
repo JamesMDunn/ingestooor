@@ -26,9 +26,7 @@ export function fromAnchorType(event: Event<IdlEvent, Record<string, never>>): F
     nativeQtyReceived: BigInt((event.data.nativeQtyReceived as BN).toString()),
     nativeFeeOrRebate: BigInt((event.data.nativeFeeOrRebate as BN).toString()),
     feeTier: event.data.feeTier as number,
-    referrerRebate: !event.data.referrerRebate
-      ? null
-      : BigInt((event.data.referrerRebate as BN).toString()),
+    referrerRebate: !event.data.referrerRebate ? null : BigInt((event.data.referrerRebate as BN).toString()),
   };
 }
 

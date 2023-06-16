@@ -4,7 +4,8 @@ import { BaseParser, ClobFillSchemaRows, DLQException, sleep, stringify } from "
 import { PublicKey } from "@solana/web3.js";
 
 import * as idl from "./idl.json";
-import { marketLayout, Market } from "./layouts";
+import type { Market } from "./layouts";
+import { marketLayout } from "./layouts";
 import type { FillEvent } from "./types";
 import { fromAnchorType, parseFillEvent } from "./types";
 

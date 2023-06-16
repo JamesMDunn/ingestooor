@@ -30,6 +30,7 @@ specifiers:
   bn.js: ^5.2.1
   borsh: ^0.7.0
   bs58: 5.0.0
+  buffer-layout: ^1.2.2
   cache-manager: ^5.2.2
   cache-manager-redis-yet: ^4.1.1
   eslint: ^8.0.1
@@ -71,6 +72,7 @@ dependencies:
   bn.js: 5.2.1
   borsh: 0.7.0
   bs58: 5.0.0
+  buffer-layout: 1.2.2
   cache-manager: 5.2.2
   cache-manager-redis-yet: 4.1.1
   pg: 8.11.0

@@ -1,3 +1,4 @@
+/* eslint-disable */
 // @ts-nocheck
 
 //shamelessly ripped from ob layout https://github.com/openbook-dex/openbook-ts/blob/master/packages/openbook/src/layout.js
@@ -5,7 +6,7 @@
 
 import { PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
-import { bits, Blob, blob, Layout, struct, u32 } from "@solana/buffer-layout";
+import { bits, Blob, blob, Layout, struct, u32 } from "buffer-layout";
 
 export type Market = {
   accountFlags: AccountFlags;
