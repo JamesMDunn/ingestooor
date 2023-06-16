@@ -4,6 +4,7 @@ import { BaseParser, ClobFillSchemaRows, DLQException, sleep, stringify } from "
 import { PublicKey } from "@solana/web3.js";
 
 import * as idl from "./idl.json";
+import { marketLayout, Market } from "./layouts";
 import type { FillEvent } from "./types";
 import { fromAnchorType, parseFillEvent } from "./types";
 
@@ -61,6 +62,15 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       const maker = buy.maker ? buy?.openOrdersOwner : sell?.openOrdersOwner;
 
       //get market info
+      const marketKey = buy.market;
+      const market = this.cache?.getOrSetObject<Market>(`openbook:market:${marketKey}`, async (): Promise<Market> => {
+        const accounts = await tx.getAccountsDataAfter();
+        const marketAccount = accounts.find((a) => a.key === marketKey);
+        if (!marketAccount?.account) {
+          throw new Error(`Market account not found`);
+        }
+        return marketLayout.decode(marketAccount.account?.data) as Market;
+      });
 
       //get token decimals
 
@@ -106,7 +116,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       }
       //we didn't find the other side of this fill, so we need to look in cache
       //look in cache for fill with key serum-fill:<market>:<maker/taker>:<bid/ask>:<baseQty>
-      const otherSideCacheKey = `serum:fill:${fill1?.market}:${fill1?.maker ? "taker" : "maker"}:${
+      const otherSideCacheKey = `openbook:fill:${fill1?.market}:${fill1?.maker ? "taker" : "maker"}:${
         fill1?.bid ? "ask" : "bid"
       }:${fill1?.bid ? fill1?.nativeQtyReceived?.toString() : fill1?.nativeQtyPaid?.toString()}`;
       this.logger.debug(`looking in cache for other side of fill; key ${otherSideCacheKey}`);
@@ -119,7 +129,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
         events[i] = null; //remove this fill from the list
       } else {
         //we didn't find the other side of this fill in cache, so we need to store this fill in cache
-        const cacheKey = `serum:fill:${fill1?.market}:${fill1?.maker ? "maker" : "taker"}:${
+        const cacheKey = `openbook:fill:${fill1?.market}:${fill1?.maker ? "maker" : "taker"}:${
           fill1?.bid ? "bid" : "ask"
         }:${fill1?.bid ? fill1?.nativeQtyReceived?.toString() : fill1?.nativeQtyPaid?.toString()}`;
         this.logger.debug(`other side of fill NOT found in cache. caching this side; key ${cacheKey} tx ${txSig}`);

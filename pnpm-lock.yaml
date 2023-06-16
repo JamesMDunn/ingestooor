@@ -15,6 +15,7 @@ specifiers:
   '@solana/web3.js': ^1.76.0
   '@stepfinance/nest-common': ^0.1.0
   '@types/amqplib': ^0.10.1
+  '@types/bn.js': ^5.1.1
   '@types/bs58': ^4.0.1
   '@types/express': ^4.17.13
   '@types/jest': 29.5.1
@@ -26,6 +27,7 @@ specifiers:
   amqplib: ^0.10.3
   bigint-buffer: ^1.1.5
   bignumber.js: ^9.1.1
+  bn.js: ^5.2.1
   borsh: ^0.7.0
   bs58: 5.0.0
   cache-manager: ^5.2.2
@@ -66,6 +68,7 @@ dependencies:
   amqplib: 0.10.3
   bigint-buffer: 1.1.5
   bignumber.js: 9.1.1
+  bn.js: 5.2.1
   borsh: 0.7.0
   bs58: 5.0.0
   cache-manager: 5.2.2
@@ -81,6 +84,7 @@ devDependencies:
   '@nestjs/schematics': 9.2.0_typescript@5.0.4
   '@nestjs/testing': 9.4.3_kocaqb2lzbsxwzhsvtfaayayki
   '@types/amqplib': 0.10.1
+  '@types/bn.js': 5.1.1
   '@types/bs58': 4.0.1
   '@types/express': 4.17.17
   '@types/jest': 29.5.1
@@ -1484,6 +1488,12 @@ packages:
     resolution: {integrity: sha512-TBOjqAGf0hmaqRwpii5LLkJLg7c6OMm4nHLmpsUxwk9bBHtoTC6dAHdVWdGv4TBxj2CZOZY8Xfq8WmfoVi7n4Q==}
     dependencies:
       '@babel/types': 7.22.0
+    dev: true
+
+  /@types/bn.js/5.1.1:
+    resolution: {integrity: sha512-qNrYbZqMx0uJAfKnKclPh+dTwK33KfLHYqtyODwd5HnXOjnkhc4qgn3BrK6RWyGZm5+sIFE7Q7Vz6QQtJB7w7g==}
+    dependencies:
+      '@types/node': 18.15.11
     dev: true
 
   /@types/body-parser/1.19.2:

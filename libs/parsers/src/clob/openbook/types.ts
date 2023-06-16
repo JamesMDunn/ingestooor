@@ -15,19 +15,6 @@ export type FillEvent = {
   referrerRebate: bigint | null;
 };
 
-export type FillEventStringed = {
-  market: string;
-  openOrders: string;
-  openOrdersOwner: string;
-  bid: boolean;
-  maker: boolean;
-  nativeQtyPaid: string;
-  nativeQtyReceived: string;
-  nativeFeeOrRebate: string;
-  feeTier: number;
-  referrerRebate: string | null;
-};
-
 export function fromAnchorType(event: Event<IdlEvent, Record<string, never>>): FillEvent {
   return {
     market: (event.data.market as PublicKey).toString(),
@@ -41,7 +28,7 @@ export function fromAnchorType(event: Event<IdlEvent, Record<string, never>>): F
     feeTier: event.data.feeTier as number,
     referrerRebate: !event.data.referrerRebate
       ? null
-      : BigInt((event.data.referrerRebate as BN | null | undefined).toString()),
+      : BigInt((event.data.referrerRebate as BN).toString()),
   };
 }
 
