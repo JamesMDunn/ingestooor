@@ -17,10 +17,7 @@ const parser = new EventParser(new PublicKey(OPENBOOK_ID), coder);
 
 export class OpenbookParser extends BaseParser implements ITransactionParser {
   constructor() {
-    super(
-      "Openbook",
-      [{ program: OPENBOOK_ID }],
-    );
+    super("Openbook", [{ program: OPENBOOK_ID }]);
   }
 
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
@@ -71,20 +68,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       // const baseQty = (fill1?.bid ? fill1?.nativeQtyReceived : fill1?.nativeQtyPaid);
 
       //test
-      data.push([
-        OPENBOOK_PID,
-        buy.market,
-        "base mint",
-        "quote mint",
-        taker,
-        maker,
-        1,
-        2,
-        3,
-        4,
-        undefined,
-        0,
-      ]);
+      data.push([OPENBOOK_PID, buy.market, "base mint", "quote mint", taker, maker, 1, 2, 3, 4, undefined, 0]);
     }
 
     if (data.length > 0) {
@@ -94,8 +78,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
     }
   }
 
-  
-  async getBuySellPair(events: (FillEvent | null)[], i: number, txSig: string) : Promise<[FillEvent, FillEvent] | null> {
+  async getBuySellPair(events: (FillEvent | null)[], i: number, txSig: string): Promise<[FillEvent, FillEvent] | null> {
     const fill1 = events[i];
     if (!fill1) {
       return null;
@@ -103,11 +86,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
     let fill2: FillEvent | null | undefined = null; //represents the other side of the fill if we find it
     //find the other side of this order in the current fill events
     const otherSideIdx = events.findIndex((a) =>
-      !!a &&
-      a?.bid !== fill1?.bid &&
-      a?.maker !== fill1?.maker &&
-      a?.market === fill1?.market &&
-      a?.bid
+      !!a && a?.bid !== fill1?.bid && a?.maker !== fill1?.maker && a?.market === fill1?.market && a?.bid
         ? a?.nativeQtyReceived?.toString() === fill1?.nativeQtyPaid?.toString()
         : a?.nativeQtyPaid?.toString() === fill1?.nativeQtyReceived?.toString(),
     );
@@ -127,13 +106,9 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       }
       //we didn't find the other side of this fill, so we need to look in cache
       //look in cache for fill with key serum-fill:<market>:<maker/taker>:<bid/ask>:<baseQty>
-      const otherSideCacheKey = `serum:fill:${fill1?.market}:${
-        fill1?.maker ? "taker" : "maker"
-      }:${fill1?.bid ? "ask" : "bid"}:${
-        fill1?.bid
-          ? fill1?.nativeQtyReceived?.toString()
-          : fill1?.nativeQtyPaid?.toString()
-      }`;
+      const otherSideCacheKey = `serum:fill:${fill1?.market}:${fill1?.maker ? "taker" : "maker"}:${
+        fill1?.bid ? "ask" : "bid"
+      }:${fill1?.bid ? fill1?.nativeQtyReceived?.toString() : fill1?.nativeQtyPaid?.toString()}`;
       this.logger.debug(`looking in cache for other side of fill; key ${otherSideCacheKey}`);
       const cacheVal = await this.cache?.get(otherSideCacheKey);
       if (cacheVal) {
@@ -146,14 +121,8 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
         //we didn't find the other side of this fill in cache, so we need to store this fill in cache
         const cacheKey = `serum:fill:${fill1?.market}:${fill1?.maker ? "maker" : "taker"}:${
           fill1?.bid ? "bid" : "ask"
-        }:${
-          fill1?.bid
-            ? fill1?.nativeQtyReceived?.toString()
-            : fill1?.nativeQtyPaid?.toString()
-        }`;
-        this.logger.debug(
-          `other side of fill NOT found in cache. caching this side; key ${cacheKey} tx ${txSig}`,
-        );
+        }:${fill1?.bid ? fill1?.nativeQtyReceived?.toString() : fill1?.nativeQtyPaid?.toString()}`;
+        this.logger.debug(`other side of fill NOT found in cache. caching this side; key ${cacheKey} tx ${txSig}`);
         this.logger.verbose(`all events when no match for index ${i}: ${stringify(events)}`);
         //override ttl to a shorter time. default is loooong time
         await this.cache?.set(cacheKey, stringify(fill1), 600000);
@@ -169,10 +138,9 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
 }
 
 export function* deserializeFillEvents(logs: string[]): Iterable<FillEvent> {
-    const events = parser.parseLogs(logs);
-    for (const event of events) {
-      const fillEvent = fromAnchorType(event);
-      yield fillEvent;
-    }
+  const events = parser.parseLogs(logs);
+  for (const event of events) {
+    const fillEvent = fromAnchorType(event);
+    yield fillEvent;
+  }
 }
-

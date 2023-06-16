@@ -2,7 +2,6 @@ import type { BN, Event } from "@coral-xyz/anchor";
 import type { IdlEvent } from "@coral-xyz/anchor/dist/cjs/idl";
 import type { PublicKey } from "@solana/web3.js";
 
-
 export type FillEvent = {
   market: string;
   openOrders: string;
