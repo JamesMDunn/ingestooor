@@ -34,6 +34,10 @@ You can also give `./run.sh` the "refresh" arg to tell it to recreate the contai
 
 When debugging the application being paused on a breakpoint seems to upset the Rabbit connection, often killing it and requiring you to restart the application to get it working again.  This is an annoyance that I haven't found a fix for.
 
+## Cache
+
+Redis Commander runs on port 8081 while running local.  So you can hit http://localhost:8081 to browse the cache.
+
 # Linting
 
 To preview linting changes

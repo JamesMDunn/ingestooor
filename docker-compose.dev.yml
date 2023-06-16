@@ -19,6 +19,15 @@ services:
   redis:
     image: redis:latest
 
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOSTS=redis
+    ports:
+      - 8081:8081
+
   postgres:
     image: timescale/timescaledb:2.11.0-pg14
     environment:
