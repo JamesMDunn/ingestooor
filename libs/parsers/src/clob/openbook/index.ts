@@ -81,7 +81,7 @@ export class SerumParser extends BaseParser implements ITransactionParser {
         this.logger.debug(`looking in cache for other side of fill; key ${otherSideCacheKey}`);
         const cacheVal = await this.cache?.get(otherSideCacheKey);
         if (cacheVal) {
-          this.logger.log(`found other side of a fill in cache`);
+          this.logger.debug(`found other side of a fill in cache`);
           //remove from cache
           await this.cache?.del(otherSideCacheKey);
           fill2 = parseFillEventWrapper(cacheVal);
@@ -95,10 +95,10 @@ export class SerumParser extends BaseParser implements ITransactionParser {
               ? fill1?.fillEvent.nativeQtyReceived?.toString()
               : fill1?.fillEvent.nativeQtyPaid?.toString()
           }`;
-          this.logger.log(
+          this.logger.debug(
             `other side of fill NOT found in cache. caching this side; key ${cacheKey} tx ${tx.transaction.transaction.signatures[0]}`,
           );
-          this.logger.log(`all events when no match for index ${i}: ${stringify(events)}`);
+          this.logger.verbose(`all events when no match for index ${i}: ${stringify(events)}`);
           //override ttl to a shorter time. default is loooong time
           await this.cache?.set(cacheKey, stringify(fill1), 600000);
           //go to next record
