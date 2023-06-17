@@ -77,6 +77,10 @@ TODO
 
 # Future Improvements
 
+## Utils Object
+
+One thing I don't like at all is the utils/rpc class that grabs a connection every time its needed. I'm trying to keep Connection out of sight from the Parser implementations (particularly since its use is strongly discouraged). So not sure a better way to do that. Perhaps have a "Utils" object passed into the constructor of every parser that has methods like this?
+
 ## Data access
 
 ### Queue writes
