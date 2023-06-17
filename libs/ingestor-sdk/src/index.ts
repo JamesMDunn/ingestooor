@@ -5,4 +5,5 @@ export * from "./types/errors";
 export * from "./types/messages";
 export * from "./types/parser";
 export * from "./types/solana_types";
+export * from "./types/utility";
 export * from "./utils";

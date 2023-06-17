@@ -7,11 +7,12 @@ import * as web3 from "@solana/web3.js";
 
 import { RedisOrMemoryCache } from "./caches";
 import { DataWriter } from "./data_writer";
-import { DLQInit } from "./dlq_init";
+import { RabbitMQInit } from "./rmq_init";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
 import { StatusController } from "./status.controller";
+import { Utility } from "./utility";
 
 @Module({
   imports: [
@@ -24,7 +25,6 @@ import { StatusController } from "./status.controller";
   ],
   controllers: [StatusController],
   providers: [
-    IngestooorService,
     {
       provide: BaseCache,
       useFactory: (config: ConfigService) => RedisOrMemoryCache.create(config),
@@ -52,14 +52,16 @@ import { StatusController } from "./status.controller";
       inject: [BaseCache],
     },
     {
-      provide: DLQInit,
+      provide: RabbitMQInit,
       useFactory: async (amqpConnection: AmqpConnection) => {
-        const dlqInit = new DLQInit(amqpConnection);
-        await dlqInit.init();
-        return dlqInit;
+        const rmqInit = new RabbitMQInit(amqpConnection);
+        await rmqInit.init();
+        return rmqInit;
       },
       inject: [AmqpConnection],
     },
+    IngestooorService,
+    Utility,
     DataWriter,
   ],
 })
