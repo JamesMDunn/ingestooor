@@ -17,6 +17,10 @@ export class RedisOrMemoryCache extends BaseCache {
     super();
   }
 
+  del(key: string): Promise<void> {
+    return this.cache.del(key);
+  }
+
   get(key: string): Promise<string> {
     return this.cache.get(key) as Promise<string>;
   }

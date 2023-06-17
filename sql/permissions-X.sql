@@ -1,3 +1,5 @@
+--when deployed, this just uses the indexer login
+
 create role step_admin;
 grant step_admin to postgres;
 

@@ -31,7 +31,11 @@ export type ClobFillColumns = [
     required: true;
     type: "pubkey";
   },
-  //relative to taker
+  {
+    name: "buy_side";
+    required: true;
+    type: "boolean";
+  },
   {
     name: "base_qty";
     required: true;
@@ -53,7 +57,6 @@ export type ClobFillColumns = [
     required: true;
     type: "decimal";
   },
-  //todo: include these?
   {
     name: "referrer_pubkey";
     required: false;
@@ -96,6 +99,11 @@ const clobFillColumns: ClobFillColumns = [
     name: "maker_pubkey",
     required: true,
     type: "pubkey",
+  },
+  {
+    name: "buy_side",
+    required: true,
+    type: "boolean",
   },
   {
     name: "base_qty",

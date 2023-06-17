@@ -34,6 +34,10 @@ You can also give `./run.sh` the "refresh" arg to tell it to recreate the contai
 
 When debugging the application being paused on a breakpoint seems to upset the Rabbit connection, often killing it and requiring you to restart the application to get it working again.  This is an annoyance that I haven't found a fix for.
 
+## Cache
+
+Redis Commander runs on port 8081 while running local.  So you can hit http://localhost:8081 to browse the cache.
+
 # Linting
 
 To preview linting changes
@@ -58,9 +62,34 @@ To fix lint issues for files only in the git diff
 pnpm lint-diff-fix
 ```
 
+# Developing Persers
+
+## Getting Started
+
+TODO
+
+## Best Practices
+
+### Caching
+
+- Don't cache huge json maps that you later want to look things up in.  Instead, cache each key by itself.
+- Use prefixes for your keys. I debated having this functionality done automatically but decided against. (you might want to share keys with other parsers, and this would just make that hard)
+
 # Future Improvements
 
+## Utils Object
+
+One thing I don't like at all is the utils/rpc class that grabs a connection every time its needed. I'm trying to keep Connection out of sight from the Parser implementations (particularly since its use is strongly discouraged). So not sure a better way to do that. Perhaps have a "Utils" object passed into the constructor of every parser that has methods like this?
+
+## Data access
+
+### Queue writes
+
+Currently all db writes happen for each tx independently. The datawriter could internally queue up writes for a second or two and then flush them at the same time. **write calls should still be held back via a promise until the actual write happens** since the ack of the message should not happen unless the write does.
+
 ## Logging
+
+### Lazy
 
 I hate loggers that don't allow lazy execution based on enabled level.  Add version of logger methods that accept a `() => string` and only call the lambda when logging is enabled for that level.  [See docs for how to test if enabled](https://github.com/nestjs/nest/blob/master/packages/common/services/logger.service.ts#LL292C11-L292C11).
 
@@ -72,6 +101,18 @@ and
 
 ``logger.verbose(() => `market data: ${stringify(market)}`);``
 
-## Generic IDL parser
+## Caching
+ 
+ ### Support mget and mset.
+
+ When a parser needs to cache a lot of keys, or lookup multiple, it would be more efficient to have mset and mget.
+
+ ### Support "no memory cache" option
+
+ Parsers may need to cache a large dataset as a lot of keys. Perhaps even thousands. Our caching component should allow a parser to **not** use the in-memory cache in these cases.
+
+## Parsing
+
+### Generic IDL parser
 
 Would love to have a layout parser that accepted some custom format of json, or an anchor idl, and decoded to an object.  This would have to build buffer layouts on the fly and cache them.

@@ -120,6 +120,9 @@ export class DataWriter {
         if (t === "string") {
           return `"${a}"`;
         }
+        if (t === "boolean") {
+          return a.toString();
+        }
         throw new Error(`unknown type ${t} with value ${a} and tostring ${a.toString()}`);
       })
       .join(",");

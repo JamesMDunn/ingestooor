@@ -313,3 +313,9 @@ export const phoenixEventsFromInstructionLayout = lo.struct<PhoenixEventsFromIns
   lo.seq(phoenixMarketEventUnion, lo.offset(lo.u16("count"), -2), "records"),
 ]);
 lo.bindConstructorLayout(PhoenixEventsFromInstruction, phoenixEventsFromInstructionLayout);
+
+/// phoenix bid has its order seq number bits reversed
+/// https://ellipsis-labs.gitbook.io/phoenix-dex/tRIkEFlLUzWK9uKO3W2V/getting-started/technical-overview/key-structures
+export function isBid(orderSequenceNumber: bigint): boolean {
+  return (orderSequenceNumber & 2147483648n) > 0;
+}

@@ -3,12 +3,15 @@ import { BaseParser, ClobFillSchemaRows, DLQException, stringify } from "@lib/in
 import BigNumber from "bignumber.js";
 
 import type { MarketData } from "./layouts";
-import { FillEvent } from "./layouts";
+import { FillEvent, isBid } from "./layouts";
 import { deserializeMarketData, getPhoenixEventsFromTransactionData, PROGRAM_ID } from "./serialization";
 
 //database lookup table id for this program
 const PHOENIX_PROGRAM_DB_ID = 1;
 
+/// Phoenix dex publishes events via a dummy CPI instruction. We can easily grab fills from there
+/// and they also include the market account in all txs, which has a lot of useful info including
+/// the decimals we need and such.
 export class PhoenixParser extends BaseParser implements ITransactionParser {
   constructor() {
     super("Phoenix", [{ program: PROGRAM_ID }]);
@@ -68,6 +71,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
           throw new DLQException(`feeUnitsBN too large: ${feeUnitsBN.toString()}`);
         }
         const feeUnits = feeUnitsBN.toNumber();
+        const isBidSide = isBid(fill.orderSequenceNumber);
 
         data.push([
           PHOENIX_PROGRAM_DB_ID,
@@ -76,6 +80,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
           market.header.quoteParams.mintKey.toString(),
           group.header.signer.toString(),
           fill.makerId.toString(),
+          isBidSide,
           baseUnits,
           priceUnits,
           feeUnits,
