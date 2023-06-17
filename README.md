@@ -66,7 +66,11 @@ pnpm lint-diff-fix
 
 ## Getting Started
 
-TODO
+- Take a look at other parsers to get an idea of how to use the constructor and such.
+- You can implement only ITransactionParser right now.
+- The tx passed to you has methods to get all of its accounts and their full state if you need.  You should not call back to the RPC node.
+- You must minimize HTTP calls or other native blocking calls. Get creative, but blocking during transaction processing is a huge hit. Cache everything you can.
+- There is a cache and utility object provided to you (this.X). Use it.
 
 ## Best Practices
 
@@ -77,9 +81,11 @@ TODO
 
 # Future Improvements
 
-## Utils Object
+## Incoming Messages
 
-One thing I don't like at all is the utils/rpc class that grabs a connection every time its needed. I'm trying to keep Connection out of sight from the Parser implementations (particularly since its use is strongly discouraged). So not sure a better way to do that. Perhaps have a "Utils" object passed into the constructor of every parser that has methods like this?
+### Account data
+
+Currently the fetching of accounts for a tx is done async back to the rpc.  This should change to have the geyser node send the data. This is a ticket and should be done shortly.
 
 ## Data access
 
