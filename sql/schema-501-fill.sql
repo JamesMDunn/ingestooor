@@ -6,6 +6,7 @@ create table indexer.time_clob_fill(
   quote_mint_id integer,
   taker_account_id integer,
   maker_account_id integer,
+  buy_side boolean,
   base_qty double precision,
   price double precision,
   taker_fee double precision,
@@ -33,6 +34,7 @@ create type indexer.type_time_clob_fill as (
   quote_mint_pubkey text,
   taker_pubkey text,
   maker_pubkey text,
+  buy_side boolean,
   base_qty double precision,
   price double precision,
   taker_fee double precision,
@@ -103,7 +105,7 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.
     )
   on conflict do nothing;
 
- insert into indexer.time_clob_fill(time, program_id, market_id, base_mint_id, quote_mint_id, taker_account_id, maker_account_id, base_qty, price, taker_fee, maker_fee, referrer_account_id, referral_fee)
+ insert into indexer.time_clob_fill(time, program_id, market_id, base_mint_id, quote_mint_id, taker_account_id, maker_account_id, buy_side, base_qty, price, taker_fee, maker_fee, referrer_account_id, referral_fee)
  select fd.time,
     fd.program_id,
     lm.market_id,
@@ -111,12 +113,13 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_clob_fill (fill_data indexer.
     lqm.mint_id,
     ta.account_id,
     ma.account_id,
-    base_qty,
-    price,
-    taker_fee,
-    maker_fee,
+    fd.buy_side,
+    fd.base_qty,
+    fd.price,
+    fd.taker_fee,
+    fd.maker_fee,
     ra.account_id,
-    referral_fee
+    fd.referral_fee
   from unnest(fill_data) as fd
     inner join indexer.lookup_market lm
       on fd.market_pubkey = lm.market_pubkey

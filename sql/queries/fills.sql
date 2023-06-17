@@ -5,9 +5,12 @@ select
     case when b.symbol is null then substring(b.mint, 1, 4) || '?' else b.symbol end 
         || '/' || 
         case when q.symbol is null then substring(q.mint, 1, 4) || '?' else q.symbol end as symbols, 
+	case when f.buy_side then 'BUY' else 'SELL' end as side,
     f.base_qty, 
     f.price, 
     f.taker_fee, 
+    f.maker_fee, 
+	f.referral_fee,
     taker.account_pubkey as taker, 
     maker.account_pubkey as maker
 from indexer.time_clob_fill f
@@ -25,6 +28,8 @@ from indexer.time_clob_fill f
 		on f.program_id = p.program_id
 order by time desc
 limit 100;
+
+
 
 
 select count(*) from indexer.time_clob_fill

@@ -25,6 +25,13 @@ const coder = new BorshCoder(idl.IDL);
 
 const parser = new EventParser(new PublicKey(OPENBOOK_ID), coder);
 
+/// Openbook publishes events during the "ConsumerEvents" ix which we can easily grab. However,
+/// because it uses a seperate "settle" ix, we dont have mints in the tx - and the market account
+/// doesn't store those. So we do have to lookup the mint decimals from the chain - but using the utils
+/// function it caches and makes it easy.
+/// Where things got tough here is that each side of a fill is published independently, so we have to
+/// match them up. See `getBuySellPair` for that, but basically we have to fall back to caching
+/// to span the tx boundry.
 export class OpenbookParser extends BaseParser implements ITransactionParser {
   constructor() {
     super("Openbook", [{ program: OPENBOOK_ID }]);
@@ -55,16 +62,6 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       if (buy?.nativeQtyReceived?.toString() !== sell?.nativeQtyPaid?.toString()) {
         throw new DLQException(`buyer received does not match seller paid`);
       }
-
-      this.logger.debug(`Serum Fill nativeQtyPaid: ${buy?.nativeQtyPaid}`);
-      this.logger.debug(`Serum Fill nativeQtyReceived: ${buy?.nativeQtyReceived}`);
-      this.logger.debug(`Serum Fill nativeFeeOrRebate: ${buy?.nativeFeeOrRebate}`);
-      this.logger.debug(`Serum Fill referrerRebate: ${buy?.referrerRebate}`);
-
-      this.logger.debug(`Serum Fill nativeQtyPaid: ${sell?.nativeQtyPaid}`);
-      this.logger.debug(`Serum Fill nativeQtyReceived: ${sell?.nativeQtyReceived}`);
-      this.logger.debug(`Serum Fill nativeFeeOrRebate: ${sell?.nativeFeeOrRebate}`);
-      this.logger.debug(`Serum Fill referrerRebate: ${sell?.referrerRebate}`);
 
       //get general info
       const taker = buy.maker ? sell?.openOrdersOwner : buy?.openOrdersOwner;
@@ -130,7 +127,6 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
         } sell fee: ${sell.nativeFeeOrRebate} ref ${sell.referrerRebate}`,
       );
 
-      //test
       data.push([
         OPENBOOK_PID,
         buy.market,
@@ -138,6 +134,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
         quoteMintString,
         taker,
         maker,
+        buy.maker,
         size,
         price,
         takerFee,
@@ -154,6 +151,9 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
     }
   }
 
+  //we try and match fills by looking for the other side of the fill in the same tx
+  //when not found we check the cache for the other side of the fill
+  //when not found we add our side to the cache and return null
   async getBuySellPair(events: (FillEvent | null)[], i: number, txSig: string): Promise<[FillEvent, FillEvent] | null> {
     const fill1 = events[i];
     if (!fill1) {
