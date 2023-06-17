@@ -105,7 +105,7 @@ and
 
  ### Support "no memory cache" option
 
- Parsers may need to cache a large dataset as a ton of very keys. Perhaps even thousands. Our caching component should allow a parser to not use the in-memory cache in these cases.
+ Parsers may need to cache a large dataset as a lot of keys. Perhaps even thousands. Our caching component should allow a parser to **not** use the in-memory cache in these cases.
 
 ## Parsing
 
