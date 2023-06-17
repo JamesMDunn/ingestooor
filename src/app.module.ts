@@ -1,5 +1,5 @@
 import { AmqpConnection, RabbitMQModule } from "@golevelup/nestjs-rabbitmq";
-import { BaseCache } from "@lib/ingestor-sdk";
+import { BaseCache, Utility } from "@lib/ingestor-sdk";
 import { ALL_PARSERS } from "@lib/parsers";
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
@@ -7,12 +7,12 @@ import * as web3 from "@solana/web3.js";
 
 import { RedisOrMemoryCache } from "./caches";
 import { DataWriter } from "./data_writer";
-import { RabbitMQInit } from "./rmq_init";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
+import { RabbitMQInit } from "./rmq_init";
 import { StatusController } from "./status.controller";
-import { Utility } from "./utility";
+import { EngineUtility } from "./utility";
 
 @Module({
   imports: [
@@ -43,13 +43,13 @@ import { Utility } from "./utility";
     },
     {
       provide: ParserManager,
-      useFactory: async (cache: BaseCache) => {
-        const pm = new ParserManager(cache);
+      useFactory: async (cache: BaseCache, utility: Utility) => {
+        const pm = new ParserManager(cache, utility);
         //local dev could adjust this to load only a subset of parsers
         await pm.loadParsers(ALL_PARSERS);
         return pm;
       },
-      inject: [BaseCache],
+      inject: [BaseCache, Utility],
     },
     {
       provide: RabbitMQInit,
@@ -60,8 +60,11 @@ import { Utility } from "./utility";
       },
       inject: [AmqpConnection],
     },
+    {
+      provide: Utility,
+      useClass: EngineUtility,
+    },
     IngestooorService,
-    Utility,
     DataWriter,
   ],
 })

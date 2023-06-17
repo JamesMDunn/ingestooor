@@ -1,3 +1,3 @@
-export interface Utility {
-    getMintDecimals(mint: string): Promise<number>;
+export abstract class Utility {
+  abstract getMintDecimals(mint: string): Promise<number>;
 }

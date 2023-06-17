@@ -2,7 +2,7 @@ import type { BaseCache } from "./cache";
 import type { Column, SchemaRows } from "./data";
 import { ConsoleLogger, type ILogger } from "./log";
 import type { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
-import { Utility } from "./utility";
+import type { Utility } from "./utility";
 
 export type Filter = {
   program: string;
