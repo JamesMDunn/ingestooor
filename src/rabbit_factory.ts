@@ -132,7 +132,7 @@ export class RabbitFactory {
 
   ///used by the glue class DLQInit
   ///this just asserts the dlq and binds it to the exchange
-  static async wireDLQ(amqpConnection: AmqpConnection) {
+  static async postCreationAssertions(amqpConnection: AmqpConnection) {
     const debug = RabbitFactory.debug;
     const logger: Logger = RabbitFactory.logger;
 

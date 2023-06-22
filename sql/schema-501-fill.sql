@@ -1,19 +1,19 @@
 create table indexer.time_clob_fill(
   time timestamp without time zone not null,
-  program_id smallint,
-  market_id integer,
-  base_mint_id integer,
-  quote_mint_id integer,
-  taker_account_id integer,
-  maker_account_id integer,
-  buy_side boolean,
-  base_qty double precision,
-  price double precision,
-  taker_fee double precision,
-  maker_fee double precision,
+  program_id smallint not null,
+  market_id integer not null,
+  base_mint_id integer not null,
+  quote_mint_id integer not null,
+  taker_account_id integer not null,
+  maker_account_id integer not null,
+  buy_side boolean not null,
+  base_qty double precision not null,
+  price double precision not null,
+  taker_fee double precision not null,
+  maker_fee double precision not null,
   referrer_account_id text,
-  referral_fee double precision,
-  inserted_at timestamp without time zone default now()
+  referral_fee double precision not null,
+  inserted_at timestamp without time zone not null default now()
 );
 select create_hypertable('indexer.time_clob_fill', 'time', chunk_time_interval => INTERVAL '7 days');
 create index on indexer.time_clob_fill(market_id, time);

@@ -2,6 +2,7 @@ import type { BaseCache } from "./cache";
 import type { Column, SchemaRows } from "./data";
 import { ConsoleLogger, type ILogger } from "./log";
 import type { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
+import type { Utility } from "./utility";
 
 export type Filter = {
   program: string;
@@ -11,7 +12,7 @@ export interface IParser {
   name: string;
   filters: Filter[];
 
-  init(cache: BaseCache, logger: ILogger): Promise<void>;
+  init(cache: BaseCache, logger: ILogger, utility: Utility): Promise<void>;
 }
 
 //a simple abstract base that implements the IParser interface
@@ -21,10 +22,12 @@ export abstract class BaseParser implements IParser {
 
   cache?: BaseCache = undefined;
   logger: ILogger = new ConsoleLogger();
+  utility?: Utility = undefined;
 
-  init(cache: BaseCache, logger: ILogger): Promise<void> {
+  init(cache: BaseCache, logger: ILogger, utility: Utility): Promise<void> {
     this.cache = cache;
     this.logger = logger;
+    this.utility = utility;
     return Promise.resolve();
   }
 }

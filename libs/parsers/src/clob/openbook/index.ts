@@ -1,13 +1,6 @@
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
-import type {
-  BaseCache,
-  ClobFillRow,
-  Column,
-  ITransactionMessage,
-  ITransactionParser,
-  SchemaRows,
-} from "@lib/ingestor-sdk";
-import { BaseParser, ClobFillSchemaRows, DLQException, getMintDecimals, sleep, stringify } from "@lib/ingestor-sdk";
+import type { ClobFillRow, Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
+import { BaseParser, ClobFillSchemaRows, DLQException, sleep, stringify } from "@lib/ingestor-sdk";
 import { PublicKey } from "@solana/web3.js";
 import BigNumber from "bignumber.js";
 
@@ -90,9 +83,12 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
 
       //get token decimals
       const [baseDec, quoteDec] = await Promise.all([
-        getMintDecimals(baseMintString, this.cache as BaseCache),
-        getMintDecimals(quoteMintString, this.cache as BaseCache),
+        this.utility?.getMintDecimals(baseMintString),
+        this.utility?.getMintDecimals(quoteMintString),
       ]);
+      if (!baseDec || !quoteDec) {
+        throw new DLQException(`Mint decimals not found`);
+      }
 
       //compute amounts into data
       const size = BigNumber(buy.nativeQtyReceived.toString())

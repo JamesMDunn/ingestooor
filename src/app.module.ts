@@ -1,5 +1,5 @@
 import { AmqpConnection, RabbitMQModule } from "@golevelup/nestjs-rabbitmq";
-import { BaseCache } from "@lib/ingestor-sdk";
+import { BaseCache, Utility } from "@lib/ingestor-sdk";
 import { ALL_PARSERS } from "@lib/parsers";
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
@@ -7,11 +7,12 @@ import * as web3 from "@solana/web3.js";
 
 import { RedisOrMemoryCache } from "./caches";
 import { DataWriter } from "./data_writer";
-import { DLQInit } from "./dlq_init";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
+import { RabbitMQInit } from "./rmq_init";
 import { StatusController } from "./status.controller";
+import { EngineUtility } from "./utility";
 
 @Module({
   imports: [
@@ -24,7 +25,6 @@ import { StatusController } from "./status.controller";
   ],
   controllers: [StatusController],
   providers: [
-    IngestooorService,
     {
       provide: BaseCache,
       useFactory: (config: ConfigService) => RedisOrMemoryCache.create(config),
@@ -43,23 +43,28 @@ import { StatusController } from "./status.controller";
     },
     {
       provide: ParserManager,
-      useFactory: async (cache: BaseCache) => {
-        const pm = new ParserManager(cache);
+      useFactory: async (cache: BaseCache, utility: Utility) => {
+        const pm = new ParserManager(cache, utility);
         //local dev could adjust this to load only a subset of parsers
         await pm.loadParsers(ALL_PARSERS);
         return pm;
       },
-      inject: [BaseCache],
+      inject: [BaseCache, Utility],
     },
     {
-      provide: DLQInit,
+      provide: RabbitMQInit,
       useFactory: async (amqpConnection: AmqpConnection) => {
-        const dlqInit = new DLQInit(amqpConnection);
-        await dlqInit.init();
-        return dlqInit;
+        const rmqInit = new RabbitMQInit(amqpConnection);
+        await rmqInit.init();
+        return rmqInit;
       },
       inject: [AmqpConnection],
     },
+    {
+      provide: Utility,
+      useClass: EngineUtility,
+    },
+    IngestooorService,
     DataWriter,
   ],
 })
