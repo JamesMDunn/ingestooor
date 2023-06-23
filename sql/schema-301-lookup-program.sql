@@ -5,10 +5,3 @@ CREATE TABLE indexer.lookup_program (
   inserted_ts TIMESTAMP WITHOUT TIME ZONE NOT NULL default (now() at time zone 'utc')
 );
 create unique index on indexer.lookup_program (program_pubkey);
-
---one time
-insert into indexer.lookup_program (program_id, program_pubkey, program_name)
-values ('PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY', 'Phoenix');
-
-insert into indexer.lookup_program (program_id, program_pubkey, program_name)
-values ('srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX', 'Openbook');
