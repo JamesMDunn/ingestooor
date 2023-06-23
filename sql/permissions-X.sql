@@ -10,6 +10,8 @@ ALTER DEFAULT PRIVILEGES for role step_admin GRANT ALL PRIVILEGES ON types TO st
 ALTER DEFAULT PRIVILEGES for role step_admin GRANT ALL PRIVILEGES ON schemas TO step_admin;
 
 --our user, the writer
+--on live, this isn't used either - it uses step-index-step_index_writer
+--but I made this role anyhow, just with nologin and granted it to step_index_writer
 CREATE ROLE step_ingest_writer WITH
   LOGIN
   INHERIT
@@ -24,9 +26,6 @@ grant usage on schema indexer to step_ingest_writer;
 grant select, usage on all sequences in schema indexer to step_ingest_writer;
 grant select, update, insert on all tables in schema indexer to step_ingest_writer;
 grant execute on all routines in schema indexer to step_ingest_writer;
-
-grant select, update, insert on all tables in schema indexer to step_ingest_writer;
-grant select, usage on all sequences in schema indexer to step_ingest_writer;
 
 --default permissions for new objects
 ALTER DEFAULT PRIVILEGES IN SCHEMA indexer GRANT SELECT, update, INSERT ON TABLES TO step_ingest_writer;
