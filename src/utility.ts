@@ -20,12 +20,7 @@ export class EngineUtility implements Utility {
     const key = `common:mint:${mint}:decimals`;
     let dec = await this.cache.get(key);
     if (!dec) {
-      const rpcUrl = process.env.RPC_URL;
-      if (!rpcUrl) {
-        throw new Error("RPC_URL is not set");
-      }
-      const con = new Connection(rpcUrl);
-      const info = await con.getParsedAccountInfo(new PublicKey(mint));
+      const info = await this.rpcConnection.getParsedAccountInfo(new PublicKey(mint));
       dec = (info?.value as AccountInfo<ParsedAccountData>).data?.parsed?.info?.decimals;
       if (!dec) {
         throw new Error(`Failed to get decimals for mint ${mint}`);
