@@ -89,8 +89,8 @@ workflows:
           cluster: 'live-indexer-cluster'
           family: 'live-ingestooor'
           service-name: 'live-ingestooor-service'
-          container-env-var-updates: container=pre-ingestooor-container,name=STEP_VERSION,value=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
-          container-image-name-updates: container=pre-ingestooor-container,tag=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
+          container-env-var-updates: container=live-ingestooor-container,name=STEP_VERSION,value=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
+          container-image-name-updates: container=live-ingestooor-container,tag=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
           enable-circuit-breaker: true
           force-new-deployment: true
           context: aws-account
