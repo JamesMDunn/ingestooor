@@ -13,6 +13,7 @@ import { RabbitFactory } from "./rabbit_factory";
 import { RabbitMQInit } from "./rmq_init";
 import { StatusController } from "./status.controller";
 import { EngineUtility } from "./utility";
+import { DatabaseService } from "./database_service";
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { EngineUtility } from "./utility";
       useClass: EngineUtility,
     },
     IngestooorService,
+    DatabaseService,
     DataWriter,
   ],
 })

@@ -1,5 +1,5 @@
 CREATE TABLE indexer.lookup_program (
-  program_id INTEGER PRIMARY KEY,
+  program_id serial PRIMARY KEY,
   program_pubkey TEXT not null,
   program_name TEXT not null,
   inserted_ts TIMESTAMP WITHOUT TIME ZONE NOT NULL default (now() at time zone 'utc')
@@ -8,7 +8,7 @@ create unique index on indexer.lookup_program (program_pubkey);
 
 --one time
 insert into indexer.lookup_program (program_id, program_pubkey, program_name)
-values (1, 'PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY', 'Phoenix');
+values ('PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY', 'Phoenix');
 
 insert into indexer.lookup_program (program_id, program_pubkey, program_name)
-values (2, 'srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX', 'Openbook');
+values ('srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX', 'Openbook');

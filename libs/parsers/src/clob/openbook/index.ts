@@ -11,8 +11,6 @@ import type { FillEvent } from "./types";
 import { fromAnchorType, parseFillEvent } from "./types";
 
 export const OPENBOOK_ID = "srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX";
-//in database
-export const OPENBOOK_PID = 2;
 
 const coder = new BorshCoder(idl.IDL);
 
@@ -26,10 +24,17 @@ const parser = new EventParser(new PublicKey(OPENBOOK_ID), coder);
 /// match them up. See `getBuySellPair` for that, but basically we have to fall back to caching
 /// to span the tx boundry.
 export class OpenbookParser extends BaseParser implements ITransactionParser {
+  programId?: number;
+
   constructor() {
     super("Openbook", [{ program: OPENBOOK_ID }]);
   }
 
+  async startup() {
+    this.programId = await this.utility?.resolveProgramId(OPENBOOK_ID, "Openbook");
+    this.logger.log(`Openbook programId: ${this.programId}`);
+  }
+  
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
     const data: ClobFillRow[] = [];
 
@@ -124,7 +129,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       );
 
       data.push([
-        OPENBOOK_PID,
+        this.programId ?? -1,
         buy.market,
         baseMintString,
         quoteMintString,
