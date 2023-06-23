@@ -1,17 +1,19 @@
-import type { ParsedInstruction, ParsedTransaction } from "@solana/web3.js";
+import type * as web3 from "@solana/web3.js";
 
-import type { Account } from "./accounts";
+import type { Account, Instruction, Transaction } from "./solana_types";
+
+export type KeyAccountInfo = { account: web3.AccountInfo<Buffer> | null | undefined; key: string };
 
 export interface ITransactionMessage {
-  transaction: ParsedTransaction;
-  getAccountsDataBefore(): Promise<Account[]>;
-  getAccountsDataAfter(): Promise<Account[]>;
+  transaction: Transaction;
+  getAccountsDataBefore(): Promise<KeyAccountInfo[]>;
+  getAccountsDataAfter(): Promise<KeyAccountInfo[]>;
 }
 
 export interface IInstructionMessage {
-  instruction: ParsedInstruction;
-  getAccountsDataBefore(): Promise<Account[]>;
-  getAccountsDataAfter(): Promise<Account[]>;
+  instruction: Instruction;
+  getAccountsDataBefore(): Promise<KeyAccountInfo[]>;
+  getAccountsDataAfter(): Promise<KeyAccountInfo[]>;
 }
 
 export interface IAccountMessage {

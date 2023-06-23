@@ -1,9 +1,19 @@
+import type { LogLevel } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  await app.listen(3004);
+  console.log("Begin bootstrap");
+
+  const logLevels = (process.env.LOG_LEVELS?.split(",") ?? ["error", "warn", "log", "debug", "verbose"]) as LogLevel[];
+  console.log("Log levels: ", logLevels);
+
+  const app = await NestFactory.create(AppModule, {
+    logger: logLevels,
+    bufferLogs: true,
+  });
+  void app.listen(3000);
+  console.log("End bootstrap");
 }
 void bootstrap();

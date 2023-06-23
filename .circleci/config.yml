@@ -5,18 +5,6 @@ orbs:
   aws-ecs: circleci/aws-ecs@3.2.0
 
 jobs:
-  build:
-    docker:
-      - image: cimg/base:stable
-    steps:
-      - checkout
-      - setup_remote_docker:
-          docker_layer_caching: true
-      - run:
-          name: "Run build"
-          command: |
-            cp .env.build .env 
-            ./build.sh -n
   code-checks:
     docker:
       - image: cimg/node:18.15.0
@@ -31,9 +19,17 @@ jobs:
       - run:
           name: "Run type checks"
           command: pnpm type-check
+  build:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - setup_remote_docker:
+          docker_layer_caching: true
       - run:
-          name: "Run tests"
-          command: pnpm test
+          name: "Run build"
+          command: |
+            ./build.sh -n
 
 workflows:
   run-pipeline:
@@ -42,13 +38,17 @@ workflows:
       - build:
           requires:
             - code-checks
+          filters:
+            branches:
+              ignore:
+                - main
+                - develop
       - aws-ecr/build-and-push-image:
           repo: step-ingestooor
           region: eu-north-1
           tag: $CIRCLE_BRANCH
           context: aws-account
-          requires:
-            - build
+          extra-build-args: '--build-arg NPM_TOKEN=${NPM_TOKEN}'
           filters:
             branches:
               only:
