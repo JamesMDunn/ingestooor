@@ -7,8 +7,8 @@ import type {
   ITransactionParser,
   Transaction,
 } from "@lib/ingestor-sdk";
-import { BaseCache } from "@lib/ingestor-sdk";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { BaseCache, Utility } from "@lib/ingestor-sdk";
+import { Injectable, Logger } from "@nestjs/common";
 
 @Injectable()
 export class ParserManager {
@@ -21,9 +21,9 @@ export class ParserManager {
   private ixProgramParserMap: Map<string, IInstructionParser[]> = new Map<string, IInstructionParser[]>();
   private acctProgramParserMap: Map<string, IAccountParser[]> = new Map<string, IAccountParser[]>();
 
-  constructor(@Inject(BaseCache) public cache: BaseCache) {}
+  constructor(public cache: BaseCache, public utility: Utility) {}
 
-  async loadParsers(parsers: [new () => IParser]) {
+  async loadParsers(parsers: { new (): IParser }[]) {
     //clear everything
     this.allParsers = [];
     this.txParsers = [];
@@ -42,7 +42,7 @@ export class ParserManager {
     for (const parser of this.allParsers) {
       const parserLogger = new Logger(`${parser.name}`);
       this.logger.log(`initializing ${parser.name}`);
-      await parser.init(this.cache, parserLogger);
+      await parser.init(this.cache, parserLogger, this.utility);
       this.logger.log(`initialized ${parser.name}`);
     }
 
