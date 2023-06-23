@@ -116,7 +116,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
         .toNumber();
 
       this.logger.verbose(
-        `Serum Fill tx ${tx.transaction.transaction.signatures[0]}: ${
+        `Openbook Fill tx ${tx.transaction.transaction.signatures[0]}: ${
           sell.maker ? "BUY" : "SELL"
         } ${size} ${baseMintString} @ ${price} ${quoteMintString} buy fee: ${buy.nativeFeeOrRebate} ref ${
           buy.referrerRebate
@@ -177,7 +177,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
         await sleep(10000);
       }
       //we didn't find the other side of this fill, so we need to look in cache
-      //look in cache for fill with key serum-fill:<market>:<maker/taker>:<bid/ask>:<baseQty>
+      //look in cache for fill with key openbook:fill:<market>:<maker/taker>:<bid/ask>:<baseQty>
       const otherSideCacheKey = `openbook:fill:${fill1?.market}:${fill1?.maker ? "taker" : "maker"}:${
         fill1?.bid ? "ask" : "bid"
       }:${fill1?.bid ? fill1?.nativeQtyReceived?.toString() : fill1?.nativeQtyPaid?.toString()}`;
