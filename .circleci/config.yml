@@ -96,6 +96,7 @@ workflows:
           context: aws-account
           requires:
             - aws-ecr/build-and-push-image
+            - hold
           filters:
             branches:
               only:
