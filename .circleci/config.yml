@@ -84,7 +84,7 @@ workflows:
           filters:
             branches:
               only:
-                - master
+                - main
       - aws-ecs/deploy-service-update:
           cluster: 'live-indexer-cluster'
           family: 'live-ingestooor'
