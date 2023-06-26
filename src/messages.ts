@@ -14,7 +14,9 @@ export function createTxMessage(tx: Transaction, _con: web3.Connection): ITransa
     transaction: tx,
     getAccountsDataBefore: async () => {
       const datumP = tx.meta.preDatum.map(async (a) => {
-        if (a === null) return null;
+        if (a === null) {
+          return null;
+        }
         const b = Buffer.from(a, "base64");
         const c = await decompress({ input: b });
         return c;
@@ -30,7 +32,9 @@ export function createTxMessage(tx: Transaction, _con: web3.Connection): ITransa
     },
     getAccountsDataAfter: async () => {
       const datumP = tx.meta.postDatum.map(async (a) => {
-        if (a === null) return null;
+        if (a === null) {
+          return null;
+        }
         const b = Buffer.from(a, "base64");
         const c = await decompress({ input: b });
         return c;
