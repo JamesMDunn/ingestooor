@@ -27,5 +27,12 @@ export type Account = {
   blockTime: number;
 };
 
+type WithDatum = {
+  meta: {
+    preDatum: string[];
+    postDatum: string[];
+  }
+}
+
 //transaction is the one from web3.js
-export type Transaction = ParsedTransactionWithMeta;
+export type Transaction = ParsedTransactionWithMeta & WithDatum;
