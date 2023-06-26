@@ -51,7 +51,9 @@ export function createTxMessage(tx: Transaction, _con: web3.Connection): ITransa
     getAccountDataBefore: async (key: string) => {
       const idx = tx.transaction.message.accountKeys.findIndex((a) => a.pubkey.toString() === key);
       const rawData = tx.meta.preDatum[idx];
-      if (!rawData) return Promise.resolve(null);
+      if (!rawData) {
+        return Promise.resolve(null);
+      }
       const b = Buffer.from(rawData, "base64");
       const c = await decompress({ input: b });
       return c;
@@ -59,7 +61,9 @@ export function createTxMessage(tx: Transaction, _con: web3.Connection): ITransa
     getAccountDataAfter: async (key: string) => {
       const idx = tx.transaction.message.accountKeys.findIndex((a) => a.pubkey.toString() === key);
       const rawData = tx.meta.postDatum[idx];
-      if (!rawData) return Promise.resolve(null);
+      if (!rawData) {
+        return Promise.resolve(null);
+      }
       const b = Buffer.from(rawData, "base64");
       const c = await decompress({ input: b });
       return c;
