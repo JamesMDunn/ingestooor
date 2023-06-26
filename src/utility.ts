@@ -1,6 +1,6 @@
 import { AmqpConnection } from "@golevelup/nestjs-rabbitmq";
 import type { Utility } from "@lib/ingestor-sdk";
-import { BaseCache } from "@lib/ingestor-sdk";
+import { BaseCache, stringify } from "@lib/ingestor-sdk";
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AccountInfo, ParsedAccountData } from "@solana/web3.js";
@@ -28,6 +28,7 @@ export class EngineUtility implements Utility {
       const info = await this.rpcConnection.getParsedAccountInfo(new PublicKey(mint));
       dec = (info?.value as AccountInfo<ParsedAccountData>).data?.parsed?.info?.decimals;
       if (!dec) {
+        this.logger.error(`Failed to get decimals for mint ${mint}. info is ${stringify(info)}`);
         throw new Error(`Failed to get decimals for mint ${mint}`);
       }
       await this.cache.set(key, dec);
