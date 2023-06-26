@@ -34,7 +34,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
     this.programId = await this.utility?.resolveProgramId(OPENBOOK_ID, "Openbook");
     this.logger.log(`Openbook programId: ${this.programId}`);
   }
-  
+
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
     const data: ClobFillRow[] = [];
 

@@ -33,7 +33,9 @@ export abstract class BaseParser implements IParser {
 
   //any startup logic for parser
   //could override this
-  startup(): Promise<void> { return Promise.resolve(); };
+  startup(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 export interface ITransactionParser extends IParser {

@@ -4,14 +4,12 @@ import type {
   IInstructionMessage,
   Instruction,
   ITransactionMessage,
-  KeyAccountInfo,
   Transaction,
 } from "@lib/ingestor-sdk";
+import type * as web3 from "@solana/web3.js";
+import { decompress } from "zstd.ts";
 
-import * as web3 from "@solana/web3.js";
-import { decompress } from 'zstd.ts'
-
-export function createTxMessage(tx: Transaction, con: web3.Connection): ITransactionMessage {
+export function createTxMessage(tx: Transaction, _con: web3.Connection): ITransactionMessage {
   return {
     transaction: tx,
     getAccountsDataBefore: async () => {
@@ -26,7 +24,7 @@ export function createTxMessage(tx: Transaction, con: web3.Connection): ITransac
         return {
           key: a.pubkey.toString(),
           data: datum[i],
-        }
+        };
       });
       return resp;
     },
@@ -42,7 +40,7 @@ export function createTxMessage(tx: Transaction, con: web3.Connection): ITransac
         return {
           key: a.pubkey.toString(),
           data: datum[i],
-        }
+        };
       });
       return Promise.resolve(resp);
     },
@@ -75,10 +73,10 @@ export function createIxMessage(ix: Instruction, _con: web3.Connection): IInstru
     getAccountsDataAfter: () => {
       throw "not implemented";
     },
-    getAccountDataBefore: (key: string) => {
+    getAccountDataBefore: (_key: string) => {
       throw "not implemented";
     },
-    getAccountDataAfter: (key: string) => {
+    getAccountDataAfter: (_key: string) => {
       throw "not implemented";
     },
   };

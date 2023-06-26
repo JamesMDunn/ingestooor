@@ -1,17 +1,18 @@
 import { AmqpConnection } from "@golevelup/nestjs-rabbitmq";
 import type { Utility } from "@lib/ingestor-sdk";
-import { BaseCache, stringify } from "@lib/ingestor-sdk";
+import { BaseCache } from "@lib/ingestor-sdk";
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AccountInfo, ParsedAccountData } from "@solana/web3.js";
 import { Connection, PublicKey } from "@solana/web3.js";
+
 import { DatabaseService } from "./database_service";
 
 /// a class to provide common utility functions to parsers
 @Injectable()
 export class EngineUtility implements Utility {
   private logger: Logger = new Logger(EngineUtility.name);
-  
+
   constructor(
     private amqpConnection: AmqpConnection,
     private rpcConnection: Connection,
@@ -45,7 +46,7 @@ export class EngineUtility implements Utility {
         name: statementName,
         text: statement,
         values: [programPubkey, programName],
-        rowMode: 'array',
+        rowMode: "array",
       });
       if (!result?.rows[0]) {
         throw Error("Failed to resolve program id");
