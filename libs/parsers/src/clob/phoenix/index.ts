@@ -6,15 +6,19 @@ import type { MarketData } from "./layouts";
 import { FillEvent, isBid } from "./layouts";
 import { deserializeMarketData, getPhoenixEventsFromTransactionData, PROGRAM_ID } from "./serialization";
 
-//database lookup table id for this program
-const PHOENIX_PROGRAM_DB_ID = 1;
-
 /// Phoenix dex publishes events via a dummy CPI instruction. We can easily grab fills from there
 /// and they also include the market account in all txs, which has a lot of useful info including
 /// the decimals we need and such.
 export class PhoenixParser extends BaseParser implements ITransactionParser {
+  programId?: number;
+
   constructor() {
     super("Phoenix", [{ program: PROGRAM_ID }]);
+  }
+
+  async startup() {
+    this.programId = await this.utility?.resolveProgramId(PROGRAM_ID, "Phoenix");
+    this.logger.log(`Phoenix programId: ${this.programId}`);
   }
 
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
@@ -74,7 +78,7 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
         const isBidSide = isBid(fill.orderSequenceNumber);
 
         data.push([
-          PHOENIX_PROGRAM_DB_ID,
+          this.programId ?? -1,
           marketKey,
           market.header.baseParams.mintKey.toString(),
           market.header.quoteParams.mintKey.toString(),
