@@ -34,7 +34,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
     this.programId = await this.utility?.resolveProgramId(OPENBOOK_ID, "Openbook");
     this.logger.log(`Openbook programId: ${this.programId}`);
   }
-  
+
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
     const data: ClobFillRow[] = [];
 
@@ -70,12 +70,11 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       const market = await this.cache?.getOrSetObject<Market>(
         `openbook:market:${marketKey}`,
         async (): Promise<Market> => {
-          const accounts = await tx.getAccountsDataAfter();
-          const marketAccount = accounts.find((a) => a.key === marketKey);
-          if (!marketAccount?.account) {
+          const acctData = await tx.getAccountDataAfter(marketKey);
+          if (!acctData) {
             throw new Error(`Market account not found`);
           }
-          return marketLayout.decode(marketAccount.account?.data);
+          return marketLayout.decode(acctData);
         },
       );
 

@@ -19,6 +19,7 @@ FROM build_image as development-build
 WORKDIR /usr/app
 
 FROM node:18-alpine3.17 as development
+RUN apk update && apk add zstd
 WORKDIR /usr/app
 
 FROM build_image as production-build
@@ -35,6 +36,7 @@ RUN npx nest build && \
 
 FROM node:18-alpine3.17 as production
 EXPOSE 3000
+RUN apk update && apk add zstd
 WORKDIR /usr/app
 COPY --from=production-build /usr/app/node_modules ./node_modules
 COPY --from=production-build /usr/app/dist ./dist

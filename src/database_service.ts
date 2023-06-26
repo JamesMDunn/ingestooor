@@ -1,4 +1,3 @@
-import type { Column, QueryRowFromColumns, Schema } from "@lib/ingestor-sdk";
 import type { ILogger } from "@lib/ingestor-sdk/types/log";
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -6,7 +5,6 @@ import { Pool } from "pg";
 
 @Injectable()
 export class DatabaseService {
-
   pool: Pool;
   schemaName: string;
   private logger: ILogger = new Logger(DatabaseService.name);
@@ -61,5 +59,4 @@ export class DatabaseService {
 
     this.logger.verbose("testConnection fin");
   }
-
 }

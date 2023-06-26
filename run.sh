@@ -10,5 +10,5 @@ then
     docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
 else
     echo "Recreating volumes and containers"
-    docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --force-recreate --renew-anon-volumes
+    docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build --force-recreate --renew-anon-volumes
 fi

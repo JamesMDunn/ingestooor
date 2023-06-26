@@ -1,11 +1,12 @@
 import type { Column, QueryRowFromColumns, Schema } from "@lib/ingestor-sdk";
 import type { ILogger } from "@lib/ingestor-sdk/types/log";
 import { Injectable, Logger } from "@nestjs/common";
+
 import { DatabaseService } from "./database_service";
 
 @Injectable()
 export class DataWriter {
-  constructor(private db: DatabaseService) { }
+  constructor(private db: DatabaseService) {}
 
   logger: ILogger = new Logger(DataWriter.name);
 
