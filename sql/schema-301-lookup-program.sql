@@ -1,7 +1,7 @@
 CREATE TABLE indexer.lookup_program (
   program_id serial PRIMARY KEY,
   program_pubkey TEXT not null,
-  program_name TEXT not null,
+  program_name TEXT null,
   inserted_ts TIMESTAMP WITHOUT TIME ZONE NOT NULL default (now() at time zone 'utc')
 );
 create unique index on indexer.lookup_program (program_pubkey);
