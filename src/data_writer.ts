@@ -1,65 +1,14 @@
 import type { Column, QueryRowFromColumns, Schema } from "@lib/ingestor-sdk";
 import type { ILogger } from "@lib/ingestor-sdk/types/log";
 import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Pool } from "pg";
+
+import { DatabaseService } from "./database_service";
 
 @Injectable()
 export class DataWriter {
-  constructor(private config: ConfigService) {
-    const host = this.config.get("PG_HOST");
-    if (!host) {
-      throw new Error("PG_HOST not set");
-    }
-    const port = this.config.get("PG_PORT");
-    if (!port) {
-      throw new Error("PG_PORT not set");
-    }
-    const user = this.config.get("PG_USER");
-    if (!user) {
-      throw new Error("PG_USER not set");
-    }
-    const password = this.config.get("PG_PASSWORD");
-    if (!password) {
-      throw new Error("PG_PASSWORD not set");
-    }
-    const database = this.config.get("PG_DATABASE");
-    if (!database) {
-      throw new Error("PG_DATABASE not set");
-    }
+  constructor(private db: DatabaseService) {}
 
-    this.pool = new Pool({
-      host,
-      port,
-      user,
-      password,
-      database,
-    });
-
-    const schemaName = this.config.get("PG_SCHEMA");
-    if (!schemaName) {
-      throw new Error("PG_SCHEMA not set");
-    }
-    this.schemaName = schemaName;
-  }
-
-  pool: Pool;
-  schemaName: string;
   logger: ILogger = new Logger(DataWriter.name);
-
-  async testConnection() {
-    this.logger.verbose("testConnection");
-
-    try {
-      const _test = await this.pool.query(`SELECT 1`);
-    } catch (err) {
-      this.logger.error(`postgres test connection failed: ${err}`);
-      throw err;
-    }
-    this.logger.log(`postgres test connection success`);
-
-    this.logger.verbose("testConnection fin");
-  }
 
   async writeData(blockTime: Date, data: Map<Schema<Column[]>, QueryRowFromColumns<Column[]>[]>) {
     this.logger.verbose("writeData");
@@ -69,9 +18,9 @@ export class DataWriter {
 
       //prepare statement
       const statementName = `datawriter-${schema.tableName}-insert`;
-      const statement = `call ${this.schemaName}.fn_insert_${schema.tableName}($1)`;
+      const statement = `call ${this.db.schemaName}.fn_insert_${schema.tableName}($1)`;
       this.logger.debug(`${statementName}, ${statement}`);
-      const con = await this.pool.connect();
+      const con = await this.db.pool.connect();
       try {
         // await con.query('BEGIN');
 

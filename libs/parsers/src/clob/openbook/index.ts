@@ -11,8 +11,6 @@ import type { FillEvent } from "./types";
 import { fromAnchorType, parseFillEvent } from "./types";
 
 export const OPENBOOK_ID = "srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX";
-//in database
-export const OPENBOOK_PID = 2;
 
 const coder = new BorshCoder(idl.IDL);
 
@@ -26,8 +24,15 @@ const parser = new EventParser(new PublicKey(OPENBOOK_ID), coder);
 /// match them up. See `getBuySellPair` for that, but basically we have to fall back to caching
 /// to span the tx boundry.
 export class OpenbookParser extends BaseParser implements ITransactionParser {
+  programId?: number;
+
   constructor() {
     super("Openbook", [{ program: OPENBOOK_ID }]);
+  }
+
+  async startup() {
+    this.programId = await this.utility?.resolveProgramId(OPENBOOK_ID, "Openbook");
+    this.logger.log(`Openbook programId: ${this.programId}`);
   }
 
   async processTransaction(tx: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
@@ -65,12 +70,11 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       const market = await this.cache?.getOrSetObject<Market>(
         `openbook:market:${marketKey}`,
         async (): Promise<Market> => {
-          const accounts = await tx.getAccountsDataAfter();
-          const marketAccount = accounts.find((a) => a.key === marketKey);
-          if (!marketAccount?.account) {
+          const acctData = await tx.getAccountDataAfter(marketKey);
+          if (!acctData) {
             throw new Error(`Market account not found`);
           }
-          return marketLayout.decode(marketAccount.account?.data);
+          return marketLayout.decode(acctData);
         },
       );
 
@@ -124,7 +128,7 @@ export class OpenbookParser extends BaseParser implements ITransactionParser {
       );
 
       data.push([
-        OPENBOOK_PID,
+        this.programId ?? -1,
         buy.market,
         baseMintString,
         quoteMintString,

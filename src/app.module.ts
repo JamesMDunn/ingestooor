@@ -7,6 +7,7 @@ import * as web3 from "@solana/web3.js";
 
 import { RedisOrMemoryCache } from "./caches";
 import { DataWriter } from "./data_writer";
+import { DatabaseService } from "./database_service";
 import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
@@ -65,6 +66,7 @@ import { EngineUtility } from "./utility";
       useClass: EngineUtility,
     },
     IngestooorService,
+    DatabaseService,
     DataWriter,
   ],
 })

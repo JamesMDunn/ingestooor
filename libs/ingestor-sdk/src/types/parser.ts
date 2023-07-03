@@ -24,10 +24,16 @@ export abstract class BaseParser implements IParser {
   logger: ILogger = new ConsoleLogger();
   utility?: Utility = undefined;
 
-  init(cache: BaseCache, logger: ILogger, utility: Utility): Promise<void> {
+  async init(cache: BaseCache, logger: ILogger, utility: Utility): Promise<void> {
     this.cache = cache;
     this.logger = logger;
     this.utility = utility;
+    await this.startup();
+  }
+
+  //any startup logic for parser
+  //could override this
+  startup(): Promise<void> {
     return Promise.resolve();
   }
 }
