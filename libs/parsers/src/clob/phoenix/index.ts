@@ -60,7 +60,9 @@ export class PhoenixParser extends BaseParser implements ITransactionParser {
         const priceAtomsBN = new BigNumber(market.header.tickSizeInQuoteAtomsPerBaseUnit.toString()).times(
           new BigNumber(fill.priceInTicks.toString()),
         );
-        const priceUnitsBN = priceAtomsBN.dividedBy(quoteDecimalsDivisor);
+        const priceUnitsBN = priceAtomsBN
+          .dividedBy(quoteDecimalsDivisor)
+          .dividedBy(market.header.rawBaseUnitsPerBaseUnit);
         if (priceUnitsBN.gt(new BigNumber(Number.MAX_SAFE_INTEGER))) {
           throw new DLQException(`priceUnitsBN too large: ${priceUnitsBN.toString()}`);
         }

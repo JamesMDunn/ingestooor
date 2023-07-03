@@ -62,7 +62,7 @@ To fix lint issues for files only in the git diff
 pnpm lint-diff-fix
 ```
 
-# Developing Persers
+# Developing Parsers
 
 ## Getting Started
 
