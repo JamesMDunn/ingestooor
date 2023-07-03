@@ -23,6 +23,7 @@ RUN apk update && apk add zstd
 WORKDIR /usr/app
 
 FROM build_image as production-build
+RUN apk update && apk add zstd
 WORKDIR /usr/app
 COPY . .
 RUN pnpm install --frozen-lockfile

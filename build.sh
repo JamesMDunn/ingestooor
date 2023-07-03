@@ -23,7 +23,7 @@ do
     esac
 done
 
-Bring this back if we need NPM_TOKEN and add to docker build
+# Bring this back if we need NPM_TOKEN and add to docker build
 if [ -z $NPM_TOKEN ]
 then 
   echo "NPM_TOKEN must be set"
