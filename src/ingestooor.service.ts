@@ -30,13 +30,9 @@ export class IngestooorService {
     const id = tx?.transaction?.signatures[0] ?? "unknown";
 
     if (tx?.meta.err) {
-      return this.translateQueueExceptionToNack(
-        async () => {
-          throw new DLQException(`I didn't think errored txs hit geyser...  -Dana.  tx ${id} has err: ${tx.meta.err}`);
-        },
-        id,
-        false
-      );
+      //consume this message
+      this.logger.error(`I didn't think errored txs hit geyser...  -Dana.  tx ${id} has err: ${tx.meta.err}`);
+      return;
     }
 
     //result will be undefined on success or a Nack type
