@@ -27,7 +27,7 @@ export class EngineUtility implements Utility {
     if (!dec) {
       const info = await this.rpcConnection.getParsedAccountInfo(new PublicKey(mint));
       dec = (info?.value as AccountInfo<ParsedAccountData>).data?.parsed?.info?.decimals;
-      if (!dec) {
+      if (dec === undefined || dec === null) {
         this.logger.error(`Failed to get decimals for mint ${mint}. info is ${stringify(info)}`);
         throw new Error(`Failed to get decimals for mint ${mint}`);
       }
