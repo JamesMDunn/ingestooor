@@ -33,6 +33,7 @@ export class RabbitFactory {
     let queueTx = `${queuePrefix}.transaction`;
     let queueIx = `${queuePrefix}.instruction`;
     let queueAcct = `${queuePrefix}.account`;
+    let queueSlotStats = `${queuePrefix}.slot-stats`;
 
     RabbitFactory.queueDLQ = `${queuePrefix}.dead-letter`;
     RabbitFactory.debug = config.get("DEBUG_USER");
@@ -46,6 +47,7 @@ export class RabbitFactory {
       queueTx += `.debug.${debug}`;
       queueIx += `.debug.${debug}`;
       queueAcct += `.debug.${debug}`;
+      queueSlotStats += `.debug.${debug}`;
       RabbitFactory.queueDLQ += `.debug.${debug}`;
 
       if (debugExchange) {
@@ -60,14 +62,15 @@ export class RabbitFactory {
     logger.log(`queueTx: ${queueTx}`);
     logger.log(`queueIx: ${queueIx}`);
     logger.log(`queueAcct: ${queueAcct}`);
+    logger.log(`queueSlotStats: ${queueSlotStats}`);
     logger.log(`queueDLQ: ${RabbitFactory.queueDLQ}`);
 
     //more info:
     //https://github.com/golevelup/nestjs/tree/master/packages/rabbitmq
 
     //fn for easily creating these below
-    const createHandler = (name: string, queueName: string) => ({
-      [name]: {
+    const createHandler = (name: string, queueName: string, keyName: string | null = null) => ({
+      [keyName ?? name]: {
         exchange: exchange,
         queue: queueName,
         routingKey: [`defi.${name}`, `multi.${name}`],
@@ -92,6 +95,7 @@ export class RabbitFactory {
       createHandler("transaction", queueTx),
       createHandler("instruction", queueIx),
       createHandler("account", queueAcct),
+      createHandler("slot_statistics", queueSlotStats, "chain.slot_statistics"),
     );
     logger.verbose(`handlers: ${JSON.stringify(handlers, null, 2)}`);
 

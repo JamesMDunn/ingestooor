@@ -4,6 +4,7 @@ import type {
   IInstructionParser,
   Instruction,
   IParser,
+  ISlotStatisticsParser,
   ITransactionParser,
   Transaction,
 } from "@lib/ingestor-sdk";
@@ -15,6 +16,7 @@ export class ParserManager {
   private logger: Logger = new Logger(ParserManager.name);
   private allParsers: IParser[] = [];
   private txParsers: ITransactionParser[] = [];
+  private ssParsers: ISlotStatisticsParser[] = [];
   private ixParsers: IInstructionParser[] = [];
   private acctParsers: IAccountParser[] = [];
   private txProgramParserMap: Map<string, ITransactionParser[]> = new Map<string, ITransactionParser[]>();
@@ -27,6 +29,7 @@ export class ParserManager {
     //clear everything
     this.allParsers = [];
     this.txParsers = [];
+    this.ssParsers = [];
     this.ixParsers = [];
     this.acctParsers = [];
     this.txProgramParserMap.clear();
@@ -52,6 +55,12 @@ export class ParserManager {
     this.logger.log(`found ${this.txParsers.length} tx parsers`);
     this.logger.log(`tx parsers: ${this.txParsers.map((a) => `${a.name}`).join(", ")}`);
 
+    this.ssParsers = this.allParsers.filter(
+      (a) => (a as ISlotStatisticsParser).processSlotStatistics !== undefined,
+    ) as ISlotStatisticsParser[];
+    this.logger.log(`found ${this.ssParsers.length} tx parsers`);
+    this.logger.log(`ss parsers: ${this.ssParsers.map((a) => `${a.name}`).join(", ")}`);
+
     this.ixParsers = this.allParsers.filter(
       (a) => (a as IInstructionParser).processInstruction !== undefined,
     ) as IInstructionParser[];
@@ -71,6 +80,10 @@ export class ParserManager {
     this.logger.verbose(`ixProgramParserMap: ${JSON.stringify(this.ixProgramParserMap.entries())}`);
     this.createProgramMap(this.acctParsers, this.acctProgramParserMap);
     this.logger.verbose(`acctProgramParserMap: ${JSON.stringify(this.acctProgramParserMap.entries())}`);
+  }
+
+  getSlotStatisticsParsers(): ISlotStatisticsParser[] {
+    return this.ssParsers;
   }
 
   getByTransaction(tx: Transaction): ITransactionParser[] {

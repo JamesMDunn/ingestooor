@@ -1,12 +1,12 @@
 import { Nack, RabbitSubscribe } from "@golevelup/nestjs-rabbitmq";
 import type { Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
-import { Account, DLQException, Instruction, RequeueException, Transaction } from "@lib/ingestor-sdk";
+import { Account, DLQException, Instruction, RequeueException, Transaction, SlotStatistics } from "@lib/ingestor-sdk";
 import { Injectable, Logger } from "@nestjs/common";
 import * as web3 from "@solana/web3.js";
 import { ConsumeMessage } from "amqplib";
 
 import { DataWriter } from "./data_writer";
-import { createAcctMessage, createIxMessage, createTxMessage } from "./messages";
+import { createAcctMessage, createIxMessage, createSlotStatisticsMessage, createTxMessage } from "./messages";
 import { ParserManager } from "./parser_lookup";
 import { zip } from "./utils";
 
@@ -73,6 +73,49 @@ export class IngestooorService {
 
     this.logger.verbose("receiveTransaction fin");
     return result;
+  }
+
+  @RabbitSubscribe({ name: "slot_statistics" })
+  async receiveSlotStats(slotStats: SlotStatistics, amqpMsg: ConsumeMessage) {
+    this.logger.verbose("receiveSlotStats");
+
+    const id = slotStats.slot.toString();
+
+    //result will be undefined on success or a Nack type
+    const result = await this.translateQueueExceptionToNack(
+      async () => {
+        //validation
+        if (!slotStats.blockTime) {
+          this.logger.error(`slot ${id} has no blockTime`);
+          return new Nack(false);
+        }
+        const blockTime = new Date(slotStats.blockTime * 1_000);
+
+        //get parsers
+        const parsers = this.parserManager.getSlotStatisticsParsers();
+        this.logger.verbose(`parsers for slot ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`);
+        if (parsers.length === 0) {
+          this.logger.verbose(`no parsers for ${id}`);
+          return;
+        }
+
+        //create message
+        const msg = createSlotStatisticsMessage(slotStats);
+
+        //get the results
+        const dataResults = await this.getDataForMessage(
+          msg,
+          parsers,
+          (parser, msg) => parser.processSlotStatistics(msg),
+          id,
+        );
+
+        //write the data
+        await this.writeData(blockTime, dataResults, id);
+      },
+      id,
+      amqpMsg.fields.redelivered,
+    );
   }
 
   @RabbitSubscribe({ name: "instruction" })

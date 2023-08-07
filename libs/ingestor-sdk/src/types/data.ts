@@ -1,15 +1,15 @@
 type AsTSPrimitive<T extends string> = T extends "text" | "pubkey"
   ? string
-  : T extends "smallint" | "number" | "bigint" | "decimal"
+  : T extends "smallint" | "number" | "bigint" | "decimal" | "integer"
   ? number
   : T extends "boolean"
   ? boolean
-  : T extends `${infer U}[]`
-  ? AsTSPrimitive<U>[]
   : T extends "bytea"
   ? Buffer
   : T extends "date"
   ? Date
+  : T extends `${infer U}[]`
+  ? AsTSPrimitive<U>[]
   : never;
 
 type IsRequired<T, Required extends boolean> = Required extends false ? T | undefined : T;
