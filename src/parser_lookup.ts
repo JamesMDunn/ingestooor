@@ -58,7 +58,7 @@ export class ParserManager {
     this.ssParsers = this.allParsers.filter(
       (a) => (a as ISlotStatisticsParser).processSlotStatistics !== undefined,
     ) as ISlotStatisticsParser[];
-    this.logger.log(`found ${this.ssParsers.length} tx parsers`);
+    this.logger.log(`found ${this.ssParsers.length} ss parsers`);
     this.logger.log(`ss parsers: ${this.ssParsers.map((a) => `${a.name}`).join(", ")}`);
 
     this.ixParsers = this.allParsers.filter(

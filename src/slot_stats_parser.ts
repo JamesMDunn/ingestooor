@@ -1,4 +1,67 @@
-import { BaseParser, Column, ISlotStatisticsMessage, ISlotStatisticsParser, SchemaRows, QueryRowFromColumns, Schema } from "@lib/ingestor-sdk";
+import type {
+  Column,
+  ISlotStatisticsMessage,
+  ISlotStatisticsParser,
+  QueryRowFromColumns,
+  Schema,
+  SchemaRows,
+} from "@lib/ingestor-sdk";
+import { BaseParser } from "@lib/ingestor-sdk";
+
+export class SlotStatisticsParser extends BaseParser implements ISlotStatisticsParser {
+  constructor() {
+    super("SlotStatistics", []);
+  }
+
+  processSlotStatistics(slotStatisticsMessage: ISlotStatisticsMessage): Promise<SchemaRows<Column[]>[]> {
+    this.logger.verbose(`processSlotStatistics`);
+    const allData: SchemaRows<Column[]>[] = [];
+
+    const slotStatistics = slotStatisticsMessage.slotStatistics;
+
+    const programs = slotStatistics.programs ? Object.keys(slotStatistics.programs) : [];
+    const programCounts = slotStatistics.programs ? Object.values(slotStatistics.programs) : [];
+
+    const newTokenMints = slotStatistics.newTokenAccounts ? Object.keys(slotStatistics.newTokenAccounts) : [];
+    const newTokenCounts = slotStatistics.newTokenAccounts ? Object.values(slotStatistics.newTokenAccounts) : [];
+
+    const data: SlotStatisticsRow[] = [];
+    data.push([
+      slotStatistics.slot,
+      slotStatistics.txSuccess,
+      slotStatistics.txSuccessFees,
+      slotStatistics.txSuccessFeesPriority,
+      slotStatistics.txErr,
+      slotStatistics.txErr,
+      slotStatistics.txErrFeesPriority,
+      slotStatistics.txVote,
+      slotStatistics.txVoteFees,
+      slotStatistics.txVoteErr,
+      slotStatistics.txVoteErrFees,
+
+      programs,
+      programCounts.map((c) => c.success),
+      programCounts.map((c) => c.failed),
+
+      slotStatistics.payers,
+
+      newTokenMints,
+      newTokenCounts,
+
+      slotStatistics.mintsFungibleNew,
+      slotStatistics.mintsNonfungibleNew,
+      slotStatistics.info?.join("; "),
+    ]);
+    const ret = new SlotStatisticsSchemaRows(data);
+    allData.push(ret as SchemaRows<Column[]>);
+    return Promise.resolve(allData);
+  }
+
+  startup() {
+    this.logger.log(`SlotStatistics startup`);
+    return Promise.resolve();
+  }
+}
 
 export type SlotStatisticsColumns = [
   {
@@ -59,7 +122,7 @@ export type SlotStatisticsColumns = [
   {
     name: "programs";
     required: true;
-    type: "text[]";
+    type: "pubkey[]";
   },
   {
     name: "program_success_counts";
@@ -74,12 +137,12 @@ export type SlotStatisticsColumns = [
   {
     name: "payers";
     required: true;
-    type: "text[]";
+    type: "pubkey[]";
   },
   {
     name: "mints";
     required: true;
-    type: "text[]";
+    type: "pubkey[]";
   },
   {
     name: "mint_new_account_counts";
@@ -98,7 +161,7 @@ export type SlotStatisticsColumns = [
   },
   {
     name: "info";
-    required: true;
+    required: false;
     type: "text";
   },
 ];
@@ -162,7 +225,7 @@ const slotStatisticsColumns: SlotStatisticsColumns = [
   {
     name: "programs",
     required: true,
-    type: "text[]",
+    type: "pubkey[]",
   },
   {
     name: "program_success_counts",
@@ -177,12 +240,12 @@ const slotStatisticsColumns: SlotStatisticsColumns = [
   {
     name: "payers",
     required: true,
-    type: "text[]",
+    type: "pubkey[]",
   },
   {
     name: "mints",
     required: true,
-    type: "text[]",
+    type: "pubkey[]",
   },
   {
     name: "mint_new_account_counts",
@@ -201,7 +264,7 @@ const slotStatisticsColumns: SlotStatisticsColumns = [
   },
   {
     name: "info",
-    required: true,
+    required: false,
     type: "text",
   },
 ];
@@ -216,54 +279,4 @@ export class SlotStatisticsSchema implements Schema<SlotStatisticsColumns> {
 export class SlotStatisticsSchemaRows implements SchemaRows<SlotStatisticsColumns> {
   schema = new SlotStatisticsSchema();
   constructor(public rows: SlotStatisticsRow[]) {}
-}
-
-export class SlotStatisticsParser extends BaseParser implements ISlotStatisticsParser {
-
-  constructor() {
-    super("SlotStatistics", []);
-  }
-
-  async processSlotStatistics(slotStatistics: ISlotStatisticsMessage): Promise<SchemaRows<Column[]>[]> {
-    this.logger.verbose(`SlotStatistics processSlotStatistics`);
-    const allData: SchemaRows<Column[]>[] = [];
-
-    const programs = Object.keys(slotStatistics.slotStatistics.programs);
-    const programCounts = Object.values(slotStatistics?.slotStatistics?.programs);
-
-    const data: SlotStatisticsRow[] = [];
-    data.push([
-      slotStatistics.slotStatistics.slot,
-      slotStatistics.slotStatistics.txSuccessCount,
-      slotStatistics.slotStatistics.txSuccessFees,
-      slotStatistics.slotStatistics.txSuccessFeesPriority,
-      slotStatistics.slotStatistics.txErrorCount,
-      slotStatistics.slotStatistics.txErrorFees,
-      slotStatistics.slotStatistics.txErrorFeesPriority,
-      slotStatistics.slotStatistics.txVoteCount,
-      slotStatistics.slotStatistics.txVoteFees,
-      slotStatistics.slotStatistics.txVoteErrorCount,
-      slotStatistics.slotStatistics.txVoteErrorFees,
-
-      programs,
-      programCounts.map((c) => c.successCount),
-      programCounts.map((c) => c.errorCount),
-
-      slotStatistics.slotStatistics.payers,
-
-      Object.keys(slotStatistics.slotStatistics.newTokenAccountCount),
-      Object.values(slotStatistics.slotStatistics.newTokenAccountCount),
-
-      slotStatistics.slotStatistics.newMintsFungibleCount,
-      slotStatistics.slotStatistics.newMintsNonFungibleCount,
-      slotStatistics.slotStatistics.info.join("; "),
-    ]);
-    const ret = new SlotStatisticsSchemaRows(data);
-    allData.push(ret as SchemaRows<Column[]>);
-    return allData;
-  }
-
-  async startup() {
-    this.logger.log(`SlotStatistics startup`);
-  }
 }

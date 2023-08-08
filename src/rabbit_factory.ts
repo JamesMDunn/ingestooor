@@ -69,11 +69,11 @@ export class RabbitFactory {
     //https://github.com/golevelup/nestjs/tree/master/packages/rabbitmq
 
     //fn for easily creating these below
-    const createHandler = (name: string, queueName: string, keyName: string | null = null) => ({
-      [keyName ?? name]: {
+    const createHandler = (name: string, queueName: string, routingKey: string | null = null) => ({
+      [name]: {
         exchange: exchange,
         queue: queueName,
-        routingKey: [`defi.${name}`, `multi.${name}`],
+        routingKey: [`defi.${routingKey ?? name}`, `multi.${routingKey ?? name}`],
         createQueueIfNotExists: true,
         queueOptions: {
           durable: debug ? false : true,

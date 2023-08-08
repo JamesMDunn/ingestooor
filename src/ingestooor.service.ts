@@ -1,6 +1,6 @@
 import { Nack, RabbitSubscribe } from "@golevelup/nestjs-rabbitmq";
 import type { Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
-import { Account, DLQException, Instruction, RequeueException, Transaction, SlotStatistics } from "@lib/ingestor-sdk";
+import { Account, DLQException, Instruction, RequeueException, SlotStatistics, Transaction } from "@lib/ingestor-sdk";
 import { Injectable, Logger } from "@nestjs/common";
 import * as web3 from "@solana/web3.js";
 import { ConsumeMessage } from "amqplib";
@@ -116,6 +116,9 @@ export class IngestooorService {
       id,
       amqpMsg.fields.redelivered,
     );
+
+    this.logger.verbose("receiveSlotStats fin");
+    return result;
   }
 
   @RabbitSubscribe({ name: "instruction" })
@@ -273,7 +276,7 @@ export class IngestooorService {
     //check for errors
     const errs = results.filter((a) => a[1].status === "rejected") as RunError[];
     if (errs.length > 0) {
-      this.logger.error(`errors tx ${id}: ${errs.map((a) => a[1].reason).join(", ")}`);
+      this.logger.error(`errors id ${id}: ${errs.map((a) => a[1].reason).join(", ")}`);
 
       const requeueErrors = errs.filter((a) => a[1].reason instanceof RequeueException);
       if (requeueErrors.length > 0) {
@@ -309,7 +312,7 @@ export class IngestooorService {
   async writeData(blockTime: Date, dataResults: SchemaRows<Column[]>[], id: string): Promise<void> {
     //check if any results
     if (dataResults.length === 0 || dataResults.every((a) => a.rows.length === 0)) {
-      this.logger.debug(`no data for tx ${id}`);
+      this.logger.debug(`no data for id ${id}`);
       return undefined;
     }
 
@@ -323,13 +326,13 @@ export class IngestooorService {
     for (const [schema, rows] of schemaDataMap) {
       this.logger.debug(`schema ${schema.tableName} has ${rows.length} rows to write`);
     }
-    this.logger.log(`writing data for tx ${id} at blockTime ${blockTime.toISOString()}`);
+    this.logger.log(`writing data for id ${id} at blockTime ${blockTime.toISOString()}`);
 
     try {
       await this.dataWriter.writeData(blockTime, schemaDataMap);
     } catch (e) {
-      this.logger.error(`error writing data for tx ${id}: ${e}`);
-      throw new RequeueException(`error writing data for tx ${id}: ${e}`);
+      this.logger.error(`error writing data for id ${id}: ${e}`);
+      throw new RequeueException(`error writing data for id ${id}: ${e}`);
     }
   }
 }

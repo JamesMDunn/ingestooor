@@ -40,28 +40,28 @@ export type Transaction = ParsedTransactionWithMeta & WithDatum;
 export type SlotStatistics = {
   blockTime: number;
   slot: number;
-  txSuccessCount: number;
+  txSuccess: number;
   txSuccessFees: number;
   txSuccessFeesPriority: number;
-  txErrorCount: number;
-  txErrorFees: number;
-  txErrorFeesPriority: number;
-  txVoteCount: number
-  txVoteFees: number
-  txVoteErrorCount: number;
-  txVoteErrorFees: number;
+  txErr: number;
+  txErrFees: number;
+  txErrFeesPriority: number;
+  txVote: number;
+  txVoteFees: number;
+  txVoteErr: number;
+  txVoteErrFees: number;
 
   programs: Record<string, ProgramStatistics>;
   payers: string[];
-  newTokenAccountCount: Record<string, number>;
+  newTokenAccounts: Record<string, number>;
 
-  newMintsFungibleCount: number;
-  newMintsNonFungibleCount: number;
+  mintsFungibleNew: number;
+  mintsNonfungibleNew: number;
 
   info: string[];
-}
+};
 
 export type ProgramStatistics = {
-  successCount: number;
-  errorCount: number;
-}
+  success: number;
+  failed: number;
+};

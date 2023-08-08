@@ -70,47 +70,67 @@ create type indexer.type_time_slot_stats as (
   info text
 );
 
-CREATE OR REPLACE procedure indexer.fn_insert_time_slot_stats (slot_data indexer.type_time_slot_stats) AS $$ 
+CREATE OR REPLACE procedure indexer.fn_insert_time_slot_stats (slot_data indexer.type_time_slot_stats[]) AS $$ 
   BEGIN
 
   insert into indexer.lookup_mint(mint)
-  select sd
-  from unnest(slot_data.mints) as sd
+  select m
+  from unnest(slot_data) as sd
+  cross join unnest(sd.mints) as m
   on conflict do nothing;
 
   insert into indexer.lookup_account(account_pubkey)
-  select sd
-  from unnest(slot_data.payers) as sd
+  select p
+  from unnest(slot_data) as sd
+  cross join unnest(sd.payers) as p
   on conflict do nothing;
 
   insert into indexer.lookup_program(program_pubkey)
-  select sd
-  from unnest(slot_data.programs) as sd
+  select p
+  from unnest(slot_data) as sd
+  cross join unnest(sd.programs) as p
   on conflict do nothing;
 
  insert into indexer.time_slot_stats(time, slot, tx_success_count, tx_success_fees, tx_success_fees_priority, tx_error_count, tx_error_fees, tx_error_fees_priority, tx_vote_count, tx_vote_fees, tx_vote_error_count, tx_vote_error_fees, programs, payers, mints, new_mints_fungible_count, new_mints_nonfungible_count, info)
- values (
+ select 
     --we have to add microseconds to the time because 2 slots can be in the same second but
     --ultimately we want this over time. this logic is flawed if there is more than 1 slot per second
-    --on a millionth slot rollover (it'll reverse the order) but that's unlikely to matter at all
-    slot_data.time + (mod(slot_data.slot, 1000000) * interval '1 microsecond'),
-    slot_data.slot,
-    slot_data.tx_success_count,
-    slot_data.tx_success_fees,
-    slot_data.tx_success_fees_priority,
-    slot_data.tx_error_count,
-    slot_data.tx_error_fees,
-    slot_data.tx_error_fees_priority,
-    slot_data.tx_vote_count,
-    slot_data.tx_vote_fees,
-    slot_data.tx_vote_error_count,
-    slot_data.tx_vote_error_fees,
-    array[]::indexer.type_slot_stats_program_counts[],
-    array[]::integer[],
-    array[]::indexer.type_slot_stats_mint_counts[],
-    slot_data.new_mints_fungible_count,
-    slot_data.new_mints_nonfungible_count,
-    slot_data.info
- ) on conflict do nothing;
+    --on a 100kth slot rollover (it'll reverse the order) but that's unlikely to matter at all
+    sd.time + (mod(sd.slot, 100000) * interval '1 microsecond'),
+    sd.slot,
+    sd.tx_success_count,
+    sd.tx_success_fees,
+    sd.tx_success_fees_priority,
+    sd.tx_error_count,
+    sd.tx_error_fees,
+    sd.tx_error_fees_priority,
+    sd.tx_vote_count,
+    sd.tx_vote_fees,
+    sd.tx_vote_error_count,
+    sd.tx_vote_error_fees,
+    array(select (lp.program_id, (p.t).s, (p.t).e)::indexer.type_slot_stats_program_counts
+      from (select t
+        from unnest(sd.programs, sd.program_success_counts, sd.program_error_counts) t(p, s, e)
+      ) p
+        inner join indexer.lookup_program lp 
+          on lp.program_pubkey = (p.t).p
+    ),
+    array(select a.account_id
+      from unnest(sd.payers) as p
+        inner join indexer.lookup_account a
+          on a.account_pubkey = p
+    ),
+    array(select (lm.mint_id, (m.t).s)::indexer.type_slot_stats_mint_counts
+      from (select t
+        from unnest(sd.mints, sd.mint_new_account_counts) t(m, s)
+      ) m
+        inner join indexer.lookup_mint lm 
+          on lm.mint = (m.t).m
+    ),
+    sd.new_mints_fungible_count,
+    sd.new_mints_nonfungible_count,
+    sd.info
+ from unnest(slot_data) as sd
+ on conflict do nothing;
   END;
 $$ LANGUAGE plpgsql;
