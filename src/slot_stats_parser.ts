@@ -32,7 +32,7 @@ export class SlotStatisticsParser extends BaseParser implements ISlotStatisticsP
       slotStatistics.txSuccessFees,
       slotStatistics.txSuccessFeesPriority,
       slotStatistics.txErr,
-      slotStatistics.txErr,
+      slotStatistics.txErrFees,
       slotStatistics.txErrFeesPriority,
       slotStatistics.txVote,
       slotStatistics.txVoteFees,
