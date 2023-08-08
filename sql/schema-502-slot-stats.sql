@@ -1,5 +1,5 @@
 create type indexer.type_slot_stats_program_counts as (
-  program_id smallint,
+  program_id integer,
   tx_success_count integer,
   tx_error_count integer
 );
@@ -76,19 +76,22 @@ CREATE OR REPLACE procedure indexer.fn_insert_time_slot_stats (slot_data indexer
   insert into indexer.lookup_mint(mint)
   select m
   from unnest(slot_data) as sd
-  cross join unnest(sd.mints) as m
+    cross join unnest(sd.mints) as m
+  where not exists (select 1 from indexer.lookup_mint where mint = m)
   on conflict do nothing;
 
   insert into indexer.lookup_account(account_pubkey)
   select p
   from unnest(slot_data) as sd
-  cross join unnest(sd.payers) as p
+    cross join unnest(sd.payers) as p
+  where not exists (select 1 from indexer.lookup_account where account_pubkey = p)
   on conflict do nothing;
 
   insert into indexer.lookup_program(program_pubkey)
   select p
   from unnest(slot_data) as sd
-  cross join unnest(sd.programs) as p
+    cross join unnest(sd.programs) as p
+  where not exists (select 1 from indexer.lookup_program where program_pubkey = p)
   on conflict do nothing;
 
  insert into indexer.time_slot_stats(time, slot, tx_success_count, tx_success_fees, tx_success_fees_priority, tx_error_count, tx_error_fees, tx_error_fees_priority, tx_vote_count, tx_vote_fees, tx_vote_error_count, tx_vote_error_fees, programs, payers, mints, new_mints_fungible_count, new_mints_nonfungible_count, info)
