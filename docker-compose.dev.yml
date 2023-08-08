@@ -15,9 +15,13 @@ services:
     ports:
       - 9229:9229
       - 3000:3000
+    networks: 
+      - shared-backend
 
   redis:
     image: redis:latest
+    networks: 
+      - shared-backend
 
   redis-commander:
     image: rediscommander/redis-commander:latest
@@ -27,6 +31,8 @@ services:
       - REDIS_HOSTS=redis
     ports:
       - 8081:8081
+    networks: 
+      - shared-backend
 
   postgres:
     image: timescale/timescaledb:2.11.0-pg14
@@ -39,3 +45,10 @@ services:
       - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/777-init-db.sh
     ports:
       - 5432:5432
+    networks: 
+      - shared-backend
+
+networks:
+  shared-backend:
+    name: shared-backend
+    external: true
