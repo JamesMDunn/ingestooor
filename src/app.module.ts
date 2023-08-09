@@ -12,6 +12,7 @@ import { IngestooorService } from "./ingestooor.service";
 import { ParserManager } from "./parser_lookup";
 import { RabbitFactory } from "./rabbit_factory";
 import { RabbitMQInit } from "./rmq_init";
+import { SlotStatisticsParser } from "./slot_stats_parser";
 import { StatusController } from "./status.controller";
 import { EngineUtility } from "./utility";
 
@@ -47,7 +48,7 @@ import { EngineUtility } from "./utility";
       useFactory: async (cache: BaseCache, utility: Utility) => {
         const pm = new ParserManager(cache, utility);
         //local dev could adjust this to load only a subset of parsers
-        await pm.loadParsers(ALL_PARSERS);
+        await pm.loadParsers(ALL_PARSERS.concat(SlotStatisticsParser));
         return pm;
       },
       inject: [BaseCache, Utility],

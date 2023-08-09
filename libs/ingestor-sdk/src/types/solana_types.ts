@@ -36,3 +36,32 @@ type WithDatum = {
 
 //transaction is the one from web3.js
 export type Transaction = ParsedTransactionWithMeta & WithDatum;
+
+export type SlotStatistics = {
+  blockTime: number;
+  slot: number;
+  txSuccess: number;
+  txSuccessFees: number;
+  txSuccessFeesPriority: number;
+  txErr: number;
+  txErrFees: number;
+  txErrFeesPriority: number;
+  txVote: number;
+  txVoteFees: number;
+  txVoteErr: number;
+  txVoteErrFees: number;
+
+  programs: Record<string, ProgramStatistics>;
+  payers: string[];
+  newTokenAccounts: Record<string, number>;
+
+  mintsFungibleNew: number;
+  mintsNonfungibleNew: number;
+
+  info: string[];
+};
+
+export type ProgramStatistics = {
+  success: number;
+  failed: number;
+};

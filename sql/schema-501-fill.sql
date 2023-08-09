@@ -1,6 +1,6 @@
 create table indexer.time_clob_fill(
   time timestamp without time zone not null,
-  program_id smallint not null,
+  program_id integer not null,
   market_id integer not null,
   base_mint_id integer not null,
   quote_mint_id integer not null,
@@ -28,7 +28,7 @@ SELECT add_compression_policy('indexer.time_clob_fill', compress_after=>'8 days'
 
 create type indexer.type_time_clob_fill as (
   time timestamp without time zone,
-  program_id smallint,
+  program_id integer,
   market_pubkey text,
   base_mint_pubkey text,
   quote_mint_pubkey text,

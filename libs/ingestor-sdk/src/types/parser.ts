@@ -1,7 +1,7 @@
 import type { BaseCache } from "./cache";
 import type { Column, SchemaRows } from "./data";
 import { ConsoleLogger, type ILogger } from "./log";
-import type { IAccountMessage, IInstructionMessage, ITransactionMessage } from "./messages";
+import type { IAccountMessage, IInstructionMessage, ISlotStatisticsMessage, ITransactionMessage } from "./messages";
 import type { Utility } from "./utility";
 
 export type Filter = {
@@ -40,6 +40,10 @@ export abstract class BaseParser implements IParser {
 
 export interface ITransactionParser extends IParser {
   processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]>;
+}
+
+export interface ISlotStatisticsParser extends IParser {
+  processSlotStatistics(slotStatistics: ISlotStatisticsMessage): Promise<SchemaRows<Column[]>[]>;
 }
 
 export interface IInstructionParser extends IParser {

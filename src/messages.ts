@@ -3,7 +3,9 @@ import type {
   IAccountMessage,
   IInstructionMessage,
   Instruction,
+  ISlotStatisticsMessage,
   ITransactionMessage,
+  SlotStatistics,
   Transaction,
 } from "@lib/ingestor-sdk";
 import type * as web3 from "@solana/web3.js";
@@ -68,6 +70,12 @@ export function createTxMessage(tx: Transaction, _con: web3.Connection): ITransa
       const c = await decompress({ input: b });
       return c;
     },
+  };
+}
+
+export function createSlotStatisticsMessage(ss: SlotStatistics): ISlotStatisticsMessage {
+  return {
+    slotStatistics: ss,
   };
 }
 

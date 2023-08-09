@@ -24,10 +24,13 @@ export class DataWriter {
       try {
         // await con.query('BEGIN');
 
+        const rowsString = rows.map((a) => DataWriter.generateQueryRow([blockTime, ...a]));
+        this.logger.debug(`rowsString: ${rowsString}`);
+
         await con.query({
           name: statementName,
           text: statement,
-          values: [rows.map((a) => DataWriter.generateQueryRow([blockTime, ...a]))],
+          values: [rowsString],
         });
 
         this.logger.debug(`inserted ${schema.tableName}, rows ${rows.length}`);
@@ -56,26 +59,34 @@ export class DataWriter {
   static generateQueryRow = (row: any[]) => {
     const csv = row
       .map((a) => {
-        if (a === null || a === undefined) {
-          return "";
-        }
-        if (Number.isFinite(a)) {
-          return a;
-        }
-        if (a instanceof Date) {
-          return `"${a.toISOString()}"`;
-        }
-        const t = typeof a;
-        if (t === "string") {
-          return `"${a}"`;
-        }
-        if (t === "boolean") {
-          return a.toString();
-        }
-        throw new Error(`unknown type ${t} with value ${a} and tostring ${a.toString()}`);
+        return DataWriter.generateString(a);
       })
       .join(",");
     //wrap in parens
     return `(${csv})`;
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  static generateString = (a: any): string => {
+    if (a === null || a === undefined) {
+      return "";
+    }
+    if (Number.isFinite(a)) {
+      return a;
+    }
+    if (a instanceof Date) {
+      return `"${a.toISOString()}"`;
+    }
+    const t = typeof a;
+    if (t === "string") {
+      return `"${a}"`;
+    }
+    if (t === "boolean") {
+      return a.toString();
+    }
+    if (Array.isArray(a)) {
+      return `"{${a.map((b) => DataWriter.generateString(b)).join(",")}}"`;
+    }
+    throw new Error(`unknown type ${t} with value ${a} and tostring ${a.toString()}`);
   };
 }
