@@ -34,11 +34,8 @@ create table indexer.time_slot_stats(
   info text,
   inserted_at timestamp without time zone not null default now()
 );
-select create_hypertable('indexer.time_slot_stats', 'time', chunk_time_interval => INTERVAL '3 days');
-ALTER TABLE indexer.time_slot_stats SET (
-  timescaledb.compress
-);
-SELECT add_compression_policy('indexer.time_slot_stats', compress_after=>'4 days'::interval);
+select create_hypertable('indexer.time_slot_stats', 'time', chunk_time_interval => INTERVAL '1 days');
+select add_retention_policy('indexer.time_slot_stats', INTERVAL '4 days', true);
 
 --type and proc to insert
 create type indexer.type_time_slot_stats as (
