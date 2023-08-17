@@ -25,7 +25,7 @@ export class DataWriter {
         // await con.query('BEGIN');
 
         const rowsString = rows.map((a) => DataWriter.generateQueryRow([blockTime, ...a]));
-        this.logger.debug(`rowsString: ${rowsString}`);
+        // this.logger.debug(`rowsString: ${rowsString}`);
 
         await con.query({
           name: statementName,
@@ -33,7 +33,7 @@ export class DataWriter {
           values: [rowsString],
         });
 
-        this.logger.debug(`inserted ${schema.tableName}, rows ${rows.length}`);
+        // this.logger.debug(`inserted ${schema.tableName}, rows ${rows.length}`);
 
         // await con.query('COMMIT');
       } catch (err) {
