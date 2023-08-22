@@ -3,7 +3,13 @@ import type { IParser } from "@lib/ingestor-sdk";
 import { OpenbookParser } from "./clob/openbook";
 import { PhoenixParser } from "./clob/phoenix";
 import { SystemProgramParser } from "./solana/system-program";
+import { TokenProgramParser } from "./solana/token-program";
 
 //adding a parser? add it here!
 //all parsers must have an empty constructor!!
-export const ALL_PARSERS: { new (): IParser }[] = [PhoenixParser, OpenbookParser, SystemProgramParser];
+export const ALL_PARSERS: { new (): IParser }[] = [
+  PhoenixParser,
+  OpenbookParser,
+  SystemProgramParser,
+  TokenProgramParser,
+];

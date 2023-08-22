@@ -27,8 +27,8 @@ export class SystemProgramParser extends BaseParser implements ITransactionParse
       solTransfers.push([event.source, event.destination, event.lamports, event.parentProgramId]);
     }
 
-    const ret = new SOLTransferSchemaRows(solTransfers);
-    allData.push(ret as unknown as SchemaRows<Column[]>);
+    const transferSchemaRows = new SOLTransferSchemaRows(solTransfers);
+    allData.push(transferSchemaRows as SchemaRows<Column[]>);
 
     return allData;
   }
