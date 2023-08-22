@@ -14,8 +14,6 @@ type AsTSPrimitive<T extends string> = T extends "text" | "pubkey"
 
 type IsRequired<T, Required extends boolean> = Required extends false ? T | undefined : T;
 
-type O = QueryRowFromColumns<Column[]>;
-
 export type Column = {
   name: string;
   type: string;
@@ -25,7 +23,6 @@ export type Column = {
 export type QueryRowFromColumns<T extends Column[]> = {
   [K in keyof T]: IsRequired<AsTSPrimitive<T[K]["type"]>, T[K]["required"]>;
 };
-
 
 export type Schema<T extends Column[]> = {
   tableName: string;

@@ -22,9 +22,6 @@ export class SystemProgramParser extends BaseParser implements ITransactionParse
     for (const event of outerIxs) {
       solTransfers.push([event.source, event.destination, event.lamports, undefined]);
     }
-    if (outerIxs.length > 0) {
-      this.logger.error(`Got ${outerIxs.length} outers!`);
-    }
 
     for (const event of innerIxs) {
       solTransfers.push([event.source, event.destination, event.lamports, event.parentProgramId]);
