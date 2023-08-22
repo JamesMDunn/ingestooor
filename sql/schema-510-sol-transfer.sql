@@ -8,7 +8,7 @@ create table indexer.time_sol_transfer (
 
 select create_hypertable('indexer.time_sol_transfer', 'time', chunk_time_interval => INTERVAL '1 day');
 
-select add_reorder_policy('indexer.time_sol_transfer', 'time_sol_transfer_source_account_id_time_idx');
+-- select add_reorder_policy('indexer.time_sol_transfer', 'time_sol_transfer_source_account_id_time_idx');
 select add_retention_policy('indexer.time_sol_transfer', INTERVAL '4 days', true);
 
 create type indexer.type_time_sol_transfer as (
@@ -37,7 +37,8 @@ create or replace procedure indexer.fn_insert_time_sol_transfer (transfer_data i
       select *
       from indexer.lookup_account a
       where a.account_pubkey = td.destination_pubkey
-    );
+    )
+  on conflict do nothing;
 
   insert into indexer.time_sol_transfer(
     time,
