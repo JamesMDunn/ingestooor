@@ -7,10 +7,9 @@ create table indexer.time_sol_transfer (
 );
 
 select create_hypertable('indexer.time_sol_transfer', 'time', chunk_time_interval => INTERVAL '1 day');
-create index on indexer.time_sol_transfer(source_account_id, time);
-create index on indexer.time_sol_transfer(destination_account_id, time);
 
 select add_reorder_policy('indexer.time_sol_transfer', 'time_sol_transfer_source_account_id_time_idx');
+select add_retention_policy('indexer.time_sol_transfer', INTERVAL '4 days', true);
 
 create type indexer.type_time_sol_transfer as (
   time timestamp without time zone,
