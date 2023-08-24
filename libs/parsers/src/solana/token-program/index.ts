@@ -66,12 +66,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       return undefined;
     }
 
-    const preAndPostBalances = [
-      ...(tx.transaction.meta.preTokenBalances ?? []),
-      ...(tx.transaction.meta.postTokenBalances ?? []),
-    ];
+    const preAndPostBalances = tx.transaction.meta.preTokenBalances?.concat(
+      tx.transaction.meta.postTokenBalances ?? [],
+    );
 
-    const { mint } = preAndPostBalances.find((b) => b.accountIndex === acctIdx) ?? {};
+    const { mint } = preAndPostBalances?.find((b) => b.accountIndex === acctIdx) ?? {};
     return mint;
   }
 }
