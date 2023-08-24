@@ -42,7 +42,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       tokenTransfers.push([
         event.authority, // Source authority
         destinationAuthority,
-        mint.toString(),
+        mint,
         event.amount,
         undefined,
       ]);
@@ -65,7 +65,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       tokenTransfers.push([
         event.authority, // Source authority
         destinationAuthority,
-        mint.toString(),
+        mint,
         event.amount,
         event.parentProgramId,
       ]);
