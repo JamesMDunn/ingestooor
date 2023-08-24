@@ -1,6 +1,6 @@
 import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
 import { BaseParser } from "@lib/ingestor-sdk";
-import { AccountLayout as TokenAccountLayout, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 
 import { type TokenTransferRow, TokenTransferSchemaRows } from "./schema";
 import type { TokenProgramTransferEvent } from "./utils";
@@ -18,7 +18,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     ]);
   }
 
-  async processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
+  processTransaction(transaction: ITransactionMessage): SchemaRows<Column[]>[] {
     const allData: SchemaRows<Column[]>[] = [];
     const tokenTransfers: TokenTransferRow[] = [];
     const { innerIxs, outerIxs } = getTokenProgramEvents<TokenProgramTransferEvent>(transaction.transaction, [
@@ -26,43 +26,21 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     ]);
 
     for (const event of outerIxs) {
-      let tokenAccount = await this.getAccount(event.source, transaction);
-      if (!tokenAccount) {
-        tokenAccount = await this.getAccount(event.destination, transaction);
-      }
-      // Absolutely need the mint, so skip if not present
-      if (!tokenAccount) {
+      const mint = this.getMintForTokenAccountByKey(event.source, transaction);
+      if (!mint) {
         continue;
       }
-      const parsedTokenAccount = TokenAccountLayout.decode(tokenAccount);
 
-      tokenTransfers.push([
-        event.source,
-        event.destination,
-        parsedTokenAccount.mint.toString(),
-        event.amount,
-        undefined,
-      ]);
+      tokenTransfers.push([event.source, event.destination, mint.toString(), event.amount, undefined]);
     }
 
     for (const event of innerIxs) {
-      let tokenAccount = await this.getAccount(event.source, transaction);
-      if (!tokenAccount) {
-        tokenAccount = await this.getAccount(event.destination, transaction);
-      }
-      // Absolutely need the mint, so skip if not present
-      if (!tokenAccount) {
+      const mint = this.getMintForTokenAccountByKey(event.source, transaction);
+      if (!mint) {
         continue;
       }
-      const parsedTokenAccount = TokenAccountLayout.decode(tokenAccount);
 
-      tokenTransfers.push([
-        event.source,
-        event.destination,
-        parsedTokenAccount.mint.toString(),
-        event.amount,
-        event.parentProgramId,
-      ]);
+      tokenTransfers.push([event.source, event.destination, mint.toString(), event.amount, event.parentProgramId]);
     }
 
     const transferSchemaRows = new TokenTransferSchemaRows(tokenTransfers);
@@ -71,16 +49,14 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     return allData;
   }
 
-  /**
-   * Use for if you need an immutable value from the account, and don't care about the state before or after
-   *
-   * i.e. need the `mint` field from a token account
-   */
-  async getAccount(key: string, tx: ITransactionMessage): Promise<Buffer | null | undefined> {
-    let mintAccount = await tx.getAccountDataBefore(key);
-    if (!mintAccount) {
-      mintAccount = await tx.getAccountDataAfter(key);
+  getMintForTokenAccountByKey(key: string, tx: ITransactionMessage): string | undefined {
+    // Get index of the token account
+    const acctIdx = tx.transaction.transaction.message.accountKeys.findIndex((k) => k.pubkey.toString() === key);
+    if (acctIdx === -1) {
+      return undefined;
     }
-    return mintAccount;
+    // Find the account in token balances
+    const { mint } = tx.transaction.meta.postTokenBalances?.find((b) => b.accountIndex === acctIdx) ?? {};
+    return mint;
   }
 }
