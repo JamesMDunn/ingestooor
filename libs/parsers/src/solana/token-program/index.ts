@@ -26,7 +26,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     ]);
 
     for (const event of outerIxs) {
-      const mint = this.getMintForTokenAccountByKey(event.source, transaction);
+      let mint = this.getMintForTokenAccountByKey(event.source, transaction);
+      if (!mint) {
+        // Try to get mint from destination address... *someone* has to have received/sent the tokens
+        mint = this.getMintForTokenAccountByKey(event.destination, transaction);
+      }
       if (!mint) {
         this.logger.error(`Cannot find mint for token account: ${event.source}`);
         continue;
@@ -36,7 +40,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     }
 
     for (const event of innerIxs) {
-      const mint = this.getMintForTokenAccountByKey(event.source, transaction);
+      let mint = this.getMintForTokenAccountByKey(event.source, transaction);
+      if (!mint) {
+        // Try to get mint from destination address
+        mint = this.getMintForTokenAccountByKey(event.destination, transaction);
+      }
       if (!mint) {
         this.logger.error(`Cannot find mint for token account: ${event.source}`);
         continue;
@@ -58,11 +66,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       return undefined;
     }
 
-    const preAndPostBalances = [
-      ...(tx.transaction.meta.preTokenBalances ?? []),
-      ...(tx.transaction.meta.postTokenBalances ?? []),
-    ];
-    const { mint } = preAndPostBalances.find((b) => b.accountIndex === acctIdx) ?? {};
+    const preAndPostBalances = tx.transaction.meta.preTokenBalances?.concat(
+      tx.transaction.meta.postTokenBalances ?? [],
+    );
+
+    const { mint } = preAndPostBalances?.find((b) => b.accountIndex === acctIdx) ?? {};
     return mint;
   }
 }
