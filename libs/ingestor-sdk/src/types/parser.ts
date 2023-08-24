@@ -39,7 +39,7 @@ export abstract class BaseParser implements IParser {
 }
 
 export interface ITransactionParser extends IParser {
-  processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]>;
+  processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]> | SchemaRows<Column[]>[];
 }
 
 export interface ISlotStatisticsParser extends IParser {

@@ -246,7 +246,7 @@ export class IngestooorService {
   async getDataForMessage<T, U extends IParser>(
     msg: T,
     parsers: U[],
-    processor: (parser: U, msg: T) => Promise<SchemaRows<Column[]>[]>,
+    processor: (parser: U, msg: T) => Promise<SchemaRows<Column[]>[]> | SchemaRows<Column[]>[],
     id: string,
   ): Promise<SchemaRows<Column[]>[]> {
     const pendings = parsers.map((a) => {

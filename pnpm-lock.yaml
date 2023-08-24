@@ -12,6 +12,7 @@ specifiers:
   '@nestjs/testing': ^9.4.3
   '@solana/buffer-layout': ^4.0.1
   '@solana/buffer-layout-utils': ^0.2.0
+  '@solana/spl-token': ^0.3.8
   '@solana/web3.js': ^1.76.0
   '@stepfinance/nest-common': ^0.1.0
   '@types/amqplib': ^0.10.1
@@ -62,6 +63,7 @@ dependencies:
   '@nestjs/platform-express': 9.4.2_esprltrbpiguxawrkfzeze6eae
   '@solana/buffer-layout': 4.0.1
   '@solana/buffer-layout-utils': 0.2.0
+  '@solana/spl-token': 0.3.8_@solana+web3.js@1.77.1
   '@solana/web3.js': 1.77.1
   '@stepfinance/nest-common': 0.1.0_ln2g6zvlywh5euvbxty5gotd6e
   amqplib: 0.10.3
@@ -1385,6 +1387,23 @@ packages:
     engines: {node: '>=5.10'}
     dependencies:
       buffer: 6.0.3
+    dev: false
+
+  /@solana/spl-token/0.3.8_@solana+web3.js@1.77.1:
+    resolution: {integrity: sha512-ogwGDcunP9Lkj+9CODOWMiVJEdRtqHAtX2rWF62KxnnSWtMZtV9rDhTrZFshiyJmxDnRL/1nKE1yJHg4jjs3gg==}
+    engines: {node: '>=16'}
+    peerDependencies:
+      '@solana/web3.js': ^1.47.4
+    dependencies:
+      '@solana/buffer-layout': 4.0.1
+      '@solana/buffer-layout-utils': 0.2.0
+      '@solana/web3.js': 1.77.1
+      buffer: 6.0.3
+    transitivePeerDependencies:
+      - bufferutil
+      - encoding
+      - supports-color
+      - utf-8-validate
     dev: false
 
   /@solana/web3.js/1.77.1:
