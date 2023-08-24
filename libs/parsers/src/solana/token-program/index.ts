@@ -28,6 +28,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     for (const event of outerIxs) {
       const mint = this.getMintForTokenAccountByKey(event.source, transaction);
       if (!mint) {
+        this.logger.error(`Cannot find mint for token account: ${event.source}`);
         continue;
       }
 
@@ -37,6 +38,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     for (const event of innerIxs) {
       const mint = this.getMintForTokenAccountByKey(event.source, transaction);
       if (!mint) {
+        this.logger.error(`Cannot find mint for token account: ${event.source}`);
         continue;
       }
 
