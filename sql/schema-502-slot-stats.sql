@@ -1,4 +1,4 @@
--- Active: 1692653430923@@tsdb-pre.step.finance@42069@tsdb
+-- Active: 1692653470110@@tsdb.step.finance@42069@tsdb
 create type indexer.type_slot_stats_program_counts as (
   program_id integer,
   tx_success_count integer,
@@ -67,9 +67,6 @@ where (time, slot) in (
 	having count(*) > 1
 );
 alter table indexer.time_slot_stats add constraint time_slot_slot_stats_uniq primary key (time, slot);
--- alter table indexer.time_slot_stats drop column validator_id;
--- alter table indexer.time_slot_stats drop column is_confirmed;
--- alter table indexer.time_slot_stats drop constraint time_slot_stats_pk;
 
 --type and proc to insert
 create type indexer.type_time_slot_stats as (

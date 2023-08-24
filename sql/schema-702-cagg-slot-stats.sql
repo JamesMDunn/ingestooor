@@ -1,3 +1,4 @@
+-- Active: 1692653430923@@tsdb-pre.step.finance@42069@tsdb
 --heirarchical caggs, min, hour, daily
 --note that these include all payers and programs
 --which make them REALLY wide, but allow counts on distinct payers all the way up to daily
@@ -28,6 +29,7 @@ select time_bucket('1 minute', time) AS time_range,
     sum(new_mints_fungible_count) as new_mints_fungible_count,
     sum(new_mints_nonfungible_count) as new_mints_nonfungible_count    
 from indexer.time_slot_stats t
+where is_confirmed
 group by 1
 with no data;
 
