@@ -26,31 +26,39 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     ]);
 
     for (const event of outerIxs) {
-      let mint = this.getMintForTokenAccountByKey(event.source, transaction);
-      if (!mint) {
-        // Try to get mint from destination address... *someone* has to have received/sent the tokens
-        mint = this.getMintForTokenAccountByKey(event.destination, transaction);
-      }
-      if (!mint) {
-        this.logger.error(`Cannot find mint for token account: ${event.source}`);
+      const sourceAccountData = this.getTokenAccountDataByKey(event.source, transaction);
+      const destinationAccountData = this.getTokenAccountDataByKey(event.destination, transaction);
+      if (!sourceAccountData || !destinationAccountData) {
+        this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
       }
+      if (!destinationAccountData.owner || !sourceAccountData.owner) {
+        this.logger.error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
+        continue;
+      }
+      const mint = sourceAccountData.mint ?? destinationAccountData.mint;
+      const sourceAuthority = sourceAccountData.owner;
+      const destinationAuthority = destinationAccountData.owner;
 
-      tokenTransfers.push([event.source, event.destination, mint.toString(), event.amount, undefined]);
+      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, event.amount, undefined]);
     }
 
     for (const event of innerIxs) {
-      let mint = this.getMintForTokenAccountByKey(event.source, transaction);
-      if (!mint) {
-        // Try to get mint from destination address
-        mint = this.getMintForTokenAccountByKey(event.destination, transaction);
-      }
-      if (!mint) {
-        this.logger.error(`Cannot find mint for token account: ${event.source}`);
+      const sourceAccountData = this.getTokenAccountDataByKey(event.source, transaction);
+      const destinationAccountData = this.getTokenAccountDataByKey(event.destination, transaction);
+      if (!sourceAccountData || !destinationAccountData) {
+        this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
       }
+      if (!destinationAccountData.owner || !sourceAccountData.owner) {
+        this.logger.error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
+        continue;
+      }
+      const mint = sourceAccountData.mint ?? destinationAccountData.mint;
+      const sourceAuthority = sourceAccountData.owner;
+      const destinationAuthority = destinationAccountData.owner;
 
-      tokenTransfers.push([event.source, event.destination, mint.toString(), event.amount, event.parentProgramId]);
+      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, event.amount, event.parentProgramId]);
     }
 
     const transferSchemaRows = new TokenTransferSchemaRows(tokenTransfers);
@@ -59,7 +67,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     return allData;
   }
 
-  getMintForTokenAccountByKey(key: string, tx: ITransactionMessage): string | undefined {
+  getTokenAccountDataByKey(key: string, tx: ITransactionMessage) {
     // Get index of the token account
     const acctIdx = tx.transaction.transaction.message.accountKeys.findIndex((k) => k.pubkey.toString() === key);
     if (acctIdx === -1) {
@@ -70,7 +78,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       tx.transaction.meta.postTokenBalances ?? [],
     );
 
-    const { mint } = preAndPostBalances?.find((b) => b.accountIndex === acctIdx) ?? {};
-    return mint;
+    const accData = preAndPostBalances?.find((b) => b.accountIndex === acctIdx);
+    return accData;
   }
 }
