@@ -65,3 +65,7 @@ export type ProgramStatistics = {
   success: number;
   failed: number;
 };
+
+export type WithParentProgramId<T extends object> = T & {
+  parentProgramId: string;
+};

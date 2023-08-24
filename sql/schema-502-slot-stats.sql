@@ -1,3 +1,4 @@
+-- Active: 1692653470110@@tsdb.step.finance@42069@tsdb
 create type indexer.type_slot_stats_program_counts as (
   program_id integer,
   tx_success_count integer,
@@ -36,6 +37,36 @@ create table indexer.time_slot_stats(
 );
 select create_hypertable('indexer.time_slot_stats', 'time', chunk_time_interval => INTERVAL '1 days');
 select add_retention_policy('indexer.time_slot_stats', INTERVAL '4 days', true);
+
+--we should have created defaults
+alter table indexer.time_slot_stats alter column tx_success_count set default 0;
+alter table indexer.time_slot_stats alter column tx_success_fees set default 0;
+alter table indexer.time_slot_stats alter column tx_success_fees_priority set default 0;
+alter table indexer.time_slot_stats alter column tx_error_count set default 0;
+alter table indexer.time_slot_stats alter column tx_error_fees set default 0;
+alter table indexer.time_slot_stats alter column tx_error_fees_priority set default 0;
+alter table indexer.time_slot_stats alter column tx_vote_count set default 0;
+alter table indexer.time_slot_stats alter column tx_vote_fees set default 0;
+alter table indexer.time_slot_stats alter column tx_vote_error_count set default 0;
+alter table indexer.time_slot_stats alter column tx_vote_error_fees set default 0;
+alter table indexer.time_slot_stats alter column programs set default '{}';
+alter table indexer.time_slot_stats alter column payers set default '{}';
+alter table indexer.time_slot_stats alter column mints set default '{}';
+alter table indexer.time_slot_stats alter column new_mints_fungible_count set default 0;
+alter table indexer.time_slot_stats alter column new_mints_nonfungible_count set default 0;
+
+--we also use this table for validator and skipped slot purposes
+alter table indexer.time_slot_stats add column validator_id integer;
+alter table indexer.time_slot_stats add column is_confirmed boolean not null default true;
+--by having this constraint, we can use an upsert when adding validator detail
+delete from indexer.time_slot_stats
+where (time, slot) in (
+	select time, slot
+	from indexer.time_slot_stats ss
+	group by time, slot
+	having count(*) > 1
+);
+alter table indexer.time_slot_stats add constraint time_slot_slot_stats_uniq primary key (time, slot);
 
 --type and proc to insert
 create type indexer.type_time_slot_stats as (
