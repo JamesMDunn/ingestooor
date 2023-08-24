@@ -57,8 +57,12 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     if (acctIdx === -1) {
       return undefined;
     }
-    // Find the account in token balances
-    const { mint } = tx.transaction.meta.postTokenBalances?.find((b) => b.accountIndex === acctIdx) ?? {};
+
+    const preAndPostBalances = [
+      ...(tx.transaction.meta.preTokenBalances ?? []),
+      ...(tx.transaction.meta.postTokenBalances ?? []),
+    ];
+    const { mint } = preAndPostBalances.find((b) => b.accountIndex === acctIdx) ?? {};
     return mint;
   }
 }
