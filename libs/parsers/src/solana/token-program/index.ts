@@ -32,20 +32,15 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
         this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
       }
-      if (!destinationAccountData.owner) {
-        this.logger.error(`Cannot find token account owner for: ${event.destination}`);
+      if (!destinationAccountData.owner || !sourceAccountData.owner) {
+        this.logger.error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
         continue;
       }
       const mint = sourceAccountData.mint ?? destinationAccountData.mint;
+      const sourceAuthority = sourceAccountData.owner;
       const destinationAuthority = destinationAccountData.owner;
 
-      tokenTransfers.push([
-        event.authority, // Source authority
-        destinationAuthority,
-        mint,
-        event.amount,
-        undefined,
-      ]);
+      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, event.amount, undefined]);
     }
 
     for (const event of innerIxs) {
@@ -55,20 +50,15 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
         this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
       }
-      if (!destinationAccountData.owner) {
-        this.logger.error(`Cannot find token account owner for: ${event.destination}`);
+      if (!destinationAccountData.owner || !sourceAccountData.owner) {
+        this.logger.error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
         continue;
       }
       const mint = sourceAccountData.mint ?? destinationAccountData.mint;
+      const sourceAuthority = sourceAccountData.owner;
       const destinationAuthority = destinationAccountData.owner;
 
-      tokenTransfers.push([
-        event.authority, // Source authority
-        destinationAuthority,
-        mint,
-        event.amount,
-        event.parentProgramId,
-      ]);
+      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, event.amount, event.parentProgramId]);
     }
 
     const transferSchemaRows = new TokenTransferSchemaRows(tokenTransfers);
