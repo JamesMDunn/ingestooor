@@ -9,7 +9,6 @@ create table indexer.time_token_transfer (
 
 select create_hypertable('indexer.time_token_transfer', 'time', chunk_time_interval => INTERVAL '1 day');
 
--- select add_reorder_policy('indexer.time_token_transfer', 'time_token_transfer_source_account_id_time_idx');
 select add_retention_policy('indexer.time_token_transfer', INTERVAL '4 days', true);
 
 create type indexer.type_time_token_transfer as (
