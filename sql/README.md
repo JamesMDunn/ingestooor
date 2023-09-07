@@ -1,0 +1,1 @@
+## All sql moved to a [common repo](https://github.com/step-finance/step-tsdb)
