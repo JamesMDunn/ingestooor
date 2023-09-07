@@ -21,6 +21,8 @@ pnpm install
 
 Edit `.env` as appropriate.  Needs rabbit user/pass, rpc token, and and specific settings you want
 
+**NOTE: running the command below expects a valid postgres database in the `.env`. This repo no longer starts a `tsdb` instance - you should run that seperately from the [step-tsdb repo](https://github.com/step-finance/step-tsdb).**
+
 
 ```bash
 
@@ -28,7 +30,7 @@ Edit `.env` as appropriate.  Needs rabbit user/pass, rpc token, and and specific
 
 ```
 
-You can also give `./run.sh` the "refresh" arg to tell it to recreate the containers and volumes. This is needed when editing sql in particular. That will wipe any data in tsdb and redis tho, which is likely fine.
+You can also give `./run.sh` the `r` arg to tell it to recreate the containers and volumes. This is needed when editing sql in particular. That will wipe any data in tsdb and redis tho, which is likely fine.
 
 # Debugging
 
