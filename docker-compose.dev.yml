@@ -34,20 +34,6 @@ services:
     networks: 
       - shared-backend
 
-  postgres:
-    image: timescale/timescaledb:2.11.0-pg14
-    environment:
-      - POSTGRES_DB=app
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=supersecretpassword #this is postgres superuser pw, app uses the one created by permissions.sql
-    volumes:
-      - ./sql:/tmp/step-sql
-      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/777-init-db.sh
-    ports:
-      - 5432:5432
-    networks: 
-      - shared-backend
-
 networks:
   shared-backend:
     name: shared-backend
