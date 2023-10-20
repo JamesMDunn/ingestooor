@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.28.0",
+    "@coral-xyz/borsh": "^0.28.0",
     "@golevelup/nestjs-rabbitmq": "^3.6.0",
     "@nestjs/common": "^9.4.0",
     "@nestjs/config": "^2.3.2",
@@ -32,6 +33,7 @@
     "@solana/buffer-layout-utils": "^0.2.0",
     "@solana/spl-token": "^0.3.8",
     "@solana/web3.js": "^1.76.0",
+    "@stepfinance/common": "^0.13.2",
     "@stepfinance/nest-common": "^0.1.0",
     "amqplib": "^0.10.3",
     "bigint-buffer": "^1.1.5",
