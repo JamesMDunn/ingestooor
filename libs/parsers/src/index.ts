@@ -4,6 +4,7 @@ import { OpenbookParser } from "./clob/openbook";
 import { PhoenixParser } from "./clob/phoenix";
 import { SystemProgramParser } from "./solana/system-program";
 import { TokenProgramParser } from "./solana/token-program";
+import { XStepStyleStakingParser } from "./underlyings/xstepstylestaking";
 
 //adding a parser? add it here!
 //all parsers must have an empty constructor!!
@@ -12,4 +13,5 @@ export const ALL_PARSERS: { new (): IParser }[] = [
   OpenbookParser,
   SystemProgramParser,
   TokenProgramParser,
+  XStepStyleStakingParser,
 ];
