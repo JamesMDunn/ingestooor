@@ -54,7 +54,6 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
 
       // non stake/unstake action
       if (foundAccounts.length !== group.accounts.length) {
-        this.logger.warn("XStep Style Staking: non stake/unstake action");
         const { array } = await utility.getMultipleAccounts(group.accounts);
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         const vaultBuffer = array[0]!;
@@ -72,43 +71,40 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
         const schemaRows = new MintUnderlyingsSchemaRows(data);
         allData.push(schemaRows as unknown as SchemaRows<Column[]>);
       } else {
-        this.logger.warn("XStep Style Staking: stake/unstake action");
         const postTokenBalances = transaction.transaction.meta.postTokenBalances;
 
         if (!postTokenBalances) {
-          this.logger.warn("postTokenBalances is undefined");
+          this.logger.error("postTokenBalances is undefined");
           continue;
         }
 
         const vaultAccountIdx = transaction.transaction.transaction.message.accountKeys.findIndex(
-          (a) => a.pubkey.toBase58() === group.accounts[0],
+          (a) => a.pubkey.toString() === group.accounts[0],
         );
 
-        const vaultAccount = postTokenBalances[vaultAccountIdx];
+        const vaultAccount = postTokenBalances.find((a) => a.accountIndex === vaultAccountIdx);
 
         if (!vaultAccount) {
-          this.logger.warn("vaultAccount is undefined");
+          this.logger.error("vaultAccount is undefined");
           continue;
         }
 
         const mintAccount = foundAccounts.find((a) => a.key === group.accounts[1]);
 
         if (!mintAccount?.data) {
-          this.logger.warn("mintAccount is undefined", vaultAccount);
+          this.logger.error("mintAccount is undefined");
           continue;
         }
 
         const { supply } = unpackMintSupply(mintAccount.data);
 
-        const vaultAmount = new BigNumber(vaultAccount.uiTokenAmount.uiAmount ?? 0);
+        const vaultAmount = new BigNumber(vaultAccount.uiTokenAmount.amount ?? 0);
         const qtyPerOneParent = vaultAmount.div(supply).toNumber();
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         const underlyingMint = group.accounts[1]!;
 
         const data: MintUnderlyingsRow[] = [];
         data.push([group.parentMint, group.program, [underlyingMint], [qtyPerOneParent]]);
-
-        this.logger.warn("data", data);
 
         const schemaRows = new MintUnderlyingsSchemaRows(data);
         allData.push(schemaRows as unknown as SchemaRows<Column[]>);
