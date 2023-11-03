@@ -16,7 +16,6 @@ services:
       - 3004:3004
     networks: 
       - backend
-    restart: unless-stopped
 
   redis:
     image: redis:latest

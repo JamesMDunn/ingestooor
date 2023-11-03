@@ -6,7 +6,10 @@ services:
       target: development
     command: npx nest start --watch --debug 0.0.0.0:9229
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     volumes:
       - ./:/usr/app
     environment:
@@ -16,7 +19,6 @@ services:
       - 3004:3004
     networks: 
       - backend
-    restart: unless-stopped
 
   redis:
     image: redis:latest
@@ -41,11 +43,17 @@ services:
       - 15672:15672
     networks:
       - backend
+    healthcheck:
+      test: rabbitmq-diagnostics -q check_port_connectivity 
+      interval: 2s
+      timeout: 15s
+      retries: 5
 
   geyser-plugin:
-    image: stepfinance/geyser-plugin:latest
+    image: stepfinance/step-geyser-plugin:quellen-dockerize
     depends_on:
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
     networks:
       - backend
     restart: unless-stopped
