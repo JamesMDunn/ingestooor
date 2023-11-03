@@ -7,8 +7,8 @@ docker network create shared-backend
 if [ -z "$1" ]
 then
     echo "Reusing existing volumes and containers"
-    docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+    docker-compose -f docker-compose.dev.yml up
 else
     echo "Recreating volumes and containers"
-    docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build --force-recreate --renew-anon-volumes
+    docker-compose -f docker-compose.dev.yml up --build --force-recreate --renew-anon-volumes
 fi

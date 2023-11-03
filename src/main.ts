@@ -13,7 +13,7 @@ async function bootstrap() {
     logger: logLevels,
     bufferLogs: true,
   });
-  void app.listen(3000);
+  void app.listen(3004);
   console.log("End bootstrap");
 }
 void bootstrap();
