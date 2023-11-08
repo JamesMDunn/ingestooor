@@ -2,7 +2,7 @@ import { u64 } from "@coral-xyz/borsh";
 import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
 import { BaseParser } from "@lib/ingestor-sdk";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { XSTEP_MINT, XSTEP_PROGRAM_ID, XSTEP_TOKEN_VAULT } from "@stepfinance/common";
+import { STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID, XSTEP_TOKEN_VAULT } from "@stepfinance/common";
 import BigNumber from "bignumber.js";
 
 import {
@@ -41,6 +41,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
       {
         accounts: [XSTEP_TOKEN_VAULT.toBase58(), XSTEP_MINT.toBase58()],
         parentMint: XSTEP_MINT.toBase58(),
+        underlyingMint: STEP_MINT.toBase58(),
         program: XSTEP_PROGRAM_ID.toBase58(),
       },
     ];
@@ -62,11 +63,9 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
         const { supply } = unpackMintSupply(mintBuffer.data);
         const vaultAmount = unpackAccountValue(vaultBuffer.data);
         const qtyPerOneParent = vaultAmount.div(supply).toNumber();
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const underlyingMint = group.accounts[1]!;
 
         const data: MintUnderlyingsRow[] = [];
-        data.push([group.parentMint, group.program, [underlyingMint], [qtyPerOneParent]]);
+        data.push([group.parentMint, group.program, [group.underlyingMint], [qtyPerOneParent]]);
 
         const schemaRows = new MintUnderlyingsSchemaRows(data);
         allData.push(schemaRows as unknown as SchemaRows<Column[]>);
@@ -100,11 +99,9 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
 
         const vaultAmount = new BigNumber(vaultAccount.uiTokenAmount.amount ?? 0);
         const qtyPerOneParent = vaultAmount.div(supply).toNumber();
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const underlyingMint = group.accounts[1]!;
 
         const data: MintUnderlyingsRow[] = [];
-        data.push([group.parentMint, group.program, [underlyingMint], [qtyPerOneParent]]);
+        data.push([group.parentMint, group.program, [group.underlyingMint], [qtyPerOneParent]]);
 
         const schemaRows = new MintUnderlyingsSchemaRows(data);
         allData.push(schemaRows as unknown as SchemaRows<Column[]>);
