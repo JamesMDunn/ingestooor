@@ -38,20 +38,20 @@ export class IngestooorService {
     //result will be undefined on success or a Nack type
     const result = await this.translateQueueExceptionToNack(
       async () => {
+        //get parsers
+        const parsers = this.parserManager.getByTransaction(tx);
+        if (parsers.length === 0) {
+          this.logger.verbose(`no parsers for ${id}`);
+          return;
+        }
+        this.logger.verbose(`parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`);
+
         //validation
         if (!tx.blockTime) {
           this.logger.error(`tx ${id} has no blockTime`);
           return new Nack(false);
         }
         const blockTime = new Date(tx.blockTime * 1_000);
-
-        //get parsers
-        const parsers = this.parserManager.getByTransaction(tx);
-        this.logger.verbose(`parsers for ${id}: ${parsers.map((a) => `${a.name}`).join(", ")}`);
-        if (parsers.length === 0) {
-          this.logger.verbose(`no parsers for ${id}`);
-          return;
-        }
 
         //create message
         const msg = createTxMessage(tx, this.connection);
