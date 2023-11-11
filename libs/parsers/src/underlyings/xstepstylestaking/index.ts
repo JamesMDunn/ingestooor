@@ -35,7 +35,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
       return [];
     }
 
-    const pubkeys = transaction.transaction.transaction.message.accountKeys.map((a) => a.pubkey.toBase58());
+    const pubkeys = new Set(transaction.transaction.transaction.message.accountKeys.map((a) => a.pubkey.toBase58()));
 
     const REQUIRED_ACCOUNT_GROUPS = [
       {
@@ -50,7 +50,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
     let accountsDataBefore: KeyAccountInfo[] | null = null;
 
     for (const group of REQUIRED_ACCOUNT_GROUPS) {
-      const foundAccountsKeys = pubkeys.filter((a) => group.accounts.includes(a));
+      const foundAccountsKeys = group.accounts.filter((a) => pubkeys.has(a));
 
       if (foundAccountsKeys.length === 0) {
         continue;
