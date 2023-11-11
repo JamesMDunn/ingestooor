@@ -1,5 +1,5 @@
 import { u64 } from "@coral-xyz/borsh";
-import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
+import type { Column, ITransactionMessage, ITransactionParser, KeyAccountInfo, SchemaRows } from "@lib/ingestor-sdk";
 import { BaseParser } from "@lib/ingestor-sdk";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID, XSTEP_TOKEN_VAULT } from "@stepfinance/common";
@@ -35,7 +35,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
       return [];
     }
 
-    const accountsDataBefore = await transaction.getAccountsDataBefore();
+    const pubkeys = transaction.transaction.transaction.message.accountKeys.map((a) => a.pubkey.toBase58());
 
     const REQUIRED_ACCOUNT_GROUPS = [
       {
@@ -46,12 +46,21 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
       },
     ];
 
-    for (const group of REQUIRED_ACCOUNT_GROUPS) {
-      const foundAccounts = accountsDataBefore.filter((a) => group.accounts.includes(a.key));
+    //lazy load this
+    let accountsDataBefore: KeyAccountInfo[] | null = null;
 
-      if (foundAccounts.length === 0) {
+    for (const group of REQUIRED_ACCOUNT_GROUPS) {
+      const foundAccountsKeys = pubkeys.filter((a) => group.accounts.includes(a));
+
+      if (foundAccountsKeys.length === 0) {
         continue;
       }
+
+      if (accountsDataBefore === null) {
+        accountsDataBefore = await transaction.getAccountsDataBefore();
+      }
+      
+      const foundAccounts = accountsDataBefore.filter((a) => group.accounts.includes(a.key));
 
       // non stake/unstake action
       if (foundAccounts.length !== group.accounts.length) {
