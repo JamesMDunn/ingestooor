@@ -50,15 +50,17 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
     let accountsDataBefore: KeyAccountInfo[] | null = null;
 
     for (const group of REQUIRED_ACCOUNT_GROUPS) {
-      const foundAccounts = pubkeys.filter((a) => group.accounts.includes(a));
+      const foundAccountsKeys = pubkeys.filter((a) => group.accounts.includes(a));
 
-      if (foundAccounts.length === 0) {
+      if (foundAccountsKeys.length === 0) {
         continue;
       }
 
       if (accountsDataBefore === null) {
         accountsDataBefore = await transaction.getAccountsDataBefore();
       }
+      
+      const foundAccounts = accountsDataBefore.filter((a) => group.accounts.includes(a.key));
 
       // non stake/unstake action
       if (foundAccounts.length !== group.accounts.length) {
