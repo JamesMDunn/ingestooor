@@ -56,7 +56,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
         continue;
       }
 
-      if (accountsDataBefore == null) {
+      if (accountsDataBefore === null) {
         accountsDataBefore = await transaction.getAccountsDataBefore();
       }
 
