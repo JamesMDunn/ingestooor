@@ -43,7 +43,6 @@ export function getSystemProgramEvents<Event extends SystemProgramEvent = System
   };
   // Outers
   for (const outerIx of tx.transaction.message.instructions) {
-    // TODO: FIX TXN TYPES. `programId` is a STRING, not a PUBKEY! This goes for all `PublicKey`s in the ITransactionMessage
     if (outerIx.programId !== SYSTEM_PROGRAM_AS_STRING || !ixIsParsedIx(outerIx)) {
       continue;
     }
