@@ -69,7 +69,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
 
   getTokenAccountDataByKey(key: string, tx: ITransactionMessage) {
     // Get index of the token account
-    const acctIdx = tx.transaction.transaction.message.accountKeys.findIndex((k) => k.pubkey.toString() === key);
+    const acctIdx = tx.transaction.transaction.message.accountKeys.findIndex((k) => k.pubkey === key);
     if (acctIdx === -1) {
       return undefined;
     }
