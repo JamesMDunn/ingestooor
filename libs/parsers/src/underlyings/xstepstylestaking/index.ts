@@ -35,7 +35,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
       return [];
     }
 
-    const pubkeys = new Set(transaction.transaction.transaction.message.accountKeys.map((a) => a.pubkey.toString()));
+    const pubkeys = new Set(transaction.transaction.transaction.message.accountKeys.map((a) => a.pubkey));
 
     const REQUIRED_ACCOUNT_GROUPS = [
       {
@@ -59,7 +59,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
       if (accountsDataBefore === null) {
         accountsDataBefore = await transaction.getAccountsDataBefore();
       }
-      
+
       const foundAccounts = accountsDataBefore.filter((a) => group.accounts.includes(a.key));
 
       // non stake/unstake action
@@ -87,7 +87,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
         }
 
         const vaultAccountIdx = transaction.transaction.transaction.message.accountKeys.findIndex(
-          (a) => a.pubkey.toString() === group.accounts[0],
+          (a) => a.pubkey === group.accounts[0],
         );
 
         const vaultAccount = postTokenBalances.find((a) => a.accountIndex === vaultAccountIdx);

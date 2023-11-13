@@ -1,3 +1,5 @@
+import type { ParsedTransactionWithMetaPubkeyString } from "@lib/ingestor-sdk";
+import type { StringifyPubkeys } from "@lib/ingestor-sdk/utils/types";
 import type * as web3 from "@solana/web3.js";
 import * as bs58 from "bs58";
 
@@ -7,7 +9,7 @@ import { marketDataLayout, phoenixEventsFromInstructionLayout } from "./layouts"
 export const PROGRAM_ID = "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY";
 
 export function* getPhoenixEventsFromTransactionData(
-  txData: web3.ParsedTransactionWithMeta,
+  txData: ParsedTransactionWithMetaPubkeyString,
 ): Iterable<PhoenixEventsFromInstruction> {
   const meta = txData?.meta;
   if (meta === undefined) {
@@ -25,11 +27,11 @@ export function* getPhoenixEventsFromTransactionData(
 
   for (const ix of innerIxs) {
     for (const inner of ix.instructions) {
-      const innerPDI = inner as web3.PartiallyDecodedInstruction;
+      const innerPDI = inner as StringifyPubkeys<web3.PartiallyDecodedInstruction>;
       if (!innerPDI?.data) {
         continue;
       }
-      if (innerPDI.programId.toString() !== PROGRAM_ID) {
+      if (innerPDI.programId !== PROGRAM_ID) {
         continue;
       }
       const rawData = bs58.decode(innerPDI.data);
