@@ -35,7 +35,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
       return [];
     }
 
-    const pubkeys = new Set(transaction.transaction.transaction.message.accountKeys.map((a) => a.pubkey.toBase58()));
+    const pubkeys = new Set(transaction.transaction.transaction.message.accountKeys.map((a) => a.pubkey.toString()));
 
     const REQUIRED_ACCOUNT_GROUPS = [
       {
