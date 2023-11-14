@@ -2,6 +2,7 @@ import { Nack, RabbitSubscribe } from "@golevelup/nestjs-rabbitmq";
 import type { Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
 import { Account, DLQException, Instruction, RequeueException, SlotStatistics, Transaction } from "@lib/ingestor-sdk";
 import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import * as web3 from "@solana/web3.js";
 import { ConsumeMessage } from "amqplib";
 
@@ -9,7 +10,6 @@ import { DataWriter } from "./data_writer";
 import { createAcctMessage, createIxMessage, createSlotStatisticsMessage, createTxMessage } from "./messages";
 import { ParserManager } from "./parser_lookup";
 import { zip } from "./utils";
-import { ConfigService } from "@nestjs/config";
 
 type RunPending = [IParser, Promise<SchemaRows<Column[]>[]>];
 type RunResult = [IParser, PromiseSettledResult<SchemaRows<Column[]>[]>];
