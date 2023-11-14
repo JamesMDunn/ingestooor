@@ -28,6 +28,8 @@ export type SystemProgramEventMap<Event extends SystemProgramEvent = SystemProgr
   innerIxs: WithParentProgramId<Event>[];
 };
 
+const SYSTEM_PROGRAM_AS_STRING = SystemProgram.programId.toString();
+
 /**
  * Returns inner and outer instuctions
  */
@@ -41,8 +43,7 @@ export function getSystemProgramEvents<Event extends SystemProgramEvent = System
   };
   // Outers
   for (const outerIx of tx.transaction.message.instructions) {
-    // TODO: FIX TXN TYPES. `programId` is a STRING, not a PUBKEY! This goes for all `PublicKey`s in the ITransactionMessage
-    if (outerIx.programId.toString() !== SystemProgram.programId.toString() || !ixIsParsedIx(outerIx)) {
+    if (outerIx.programId !== SYSTEM_PROGRAM_AS_STRING || !ixIsParsedIx(outerIx)) {
       continue;
     }
     if (ixFilter && !ixFilter.includes(outerIx.parsed.type)) {
@@ -53,12 +54,11 @@ export function getSystemProgramEvents<Event extends SystemProgramEvent = System
       ...outerIx.parsed.info,
     });
   }
-
   // Inners
   if (tx.meta.innerInstructions) {
     for (const innerIx of tx.meta.innerInstructions) {
       for (const ix of innerIx.instructions) {
-        if (ix.programId.toString() !== SystemProgram.programId.toString() || !ixIsParsedIx(ix)) {
+        if (ix.programId !== SYSTEM_PROGRAM_AS_STRING || !ixIsParsedIx(ix)) {
           continue;
         }
         if (ixFilter && !ixFilter.includes(ix.parsed.type)) {

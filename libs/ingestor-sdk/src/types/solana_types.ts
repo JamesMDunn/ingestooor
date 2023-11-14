@@ -1,5 +1,7 @@
 import type { ParsedTransactionWithMeta } from "@solana/web3.js";
 
+import type { StringifyPubkeys } from "../utils/types";
+
 export type Instruction = {
   program: string;
   data: string;
@@ -34,8 +36,10 @@ type WithDatum = {
   };
 };
 
+export type ParsedTransactionWithMetaPubkeyString = StringifyPubkeys<ParsedTransactionWithMeta>;
+
 //transaction is the one from web3.js
-export type Transaction = ParsedTransactionWithMeta & WithDatum;
+export type Transaction = ParsedTransactionWithMetaPubkeyString & WithDatum;
 
 export type SlotStatistics = {
   blockTime: number;

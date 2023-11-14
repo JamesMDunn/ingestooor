@@ -1,6 +1,7 @@
 import type { ParsedInnerInstruction, ParsedInstruction, PartiallyDecodedInstruction } from "@solana/web3.js";
 
 import type { Transaction } from "../types/solana_types";
+import type { StringifyPubkeys } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function stringify(obj: any): string {
@@ -12,15 +13,17 @@ export function sleep(ms: number): Promise<void> {
 }
 
 export function ixIsPartiallyDecodedIx(
-  ix: PartiallyDecodedInstruction | ParsedInstruction,
-): ix is PartiallyDecodedInstruction {
-  return (ix as PartiallyDecodedInstruction).accounts !== undefined;
+  ix: StringifyPubkeys<PartiallyDecodedInstruction | ParsedInstruction>,
+): ix is StringifyPubkeys<PartiallyDecodedInstruction> {
+  return (ix as StringifyPubkeys<PartiallyDecodedInstruction>).accounts !== undefined;
 }
 
-export function ixIsParsedIx(ix: PartiallyDecodedInstruction | ParsedInstruction): ix is ParsedInstruction {
-  return (ix as ParsedInstruction).parsed !== undefined;
+export function ixIsParsedIx(
+  ix: StringifyPubkeys<PartiallyDecodedInstruction | ParsedInstruction>,
+): ix is StringifyPubkeys<ParsedInstruction> {
+  return (ix as StringifyPubkeys<ParsedInstruction>).parsed !== undefined;
 }
 
-export function getParentProgramIdOfInnerIx(tx: Transaction, innerIx: ParsedInnerInstruction) {
+export function getParentProgramIdOfInnerIx(tx: Transaction, innerIx: StringifyPubkeys<ParsedInnerInstruction>) {
   return tx.transaction.message.instructions[innerIx.index]?.programId;
 }

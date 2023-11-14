@@ -5,6 +5,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AccountInfo, ParsedAccountData } from "@solana/web3.js";
 import { Connection, PublicKey } from "@solana/web3.js";
+import { getMultipleAccounts } from "@stepfinance/common";
 
 import { DatabaseService } from "./database_service";
 
@@ -56,5 +57,12 @@ export class EngineUtility implements Utility {
       await this.cache.set(key, id);
     }
     return parseInt(id);
+  }
+
+  async getMultipleAccounts(keys: string[]): Promise<{
+    keys: string[];
+    array: AccountInfo<Buffer>[];
+  }> {
+    return await getMultipleAccounts(this.rpcConnection, keys, "confirmed");
   }
 }

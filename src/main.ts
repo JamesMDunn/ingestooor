@@ -13,7 +13,7 @@ async function bootstrap() {
     logger: logLevels,
     bufferLogs: true,
   });
-  void app.listen(3004);
+  void app.listen(process.env.PORT ?? 3004);
   console.log("End bootstrap");
 }
 void bootstrap();
