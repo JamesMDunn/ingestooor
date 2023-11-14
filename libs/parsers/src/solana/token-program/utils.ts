@@ -26,6 +26,9 @@ export type TokenProgramEventMap<Event extends TokenProgramEvent = TokenProgramE
   innerIxs: WithParentProgramId<Event>[];
 };
 
+const TOKEN_PROGRAM_ID_AS_STRING = TOKEN_PROGRAM_ID.toBase58();
+const TOKEN_2022_PROGRAM_ID_AS_STRING = TOKEN_2022_PROGRAM_ID.toBase58();
+
 export function getTokenProgramEvents<Event extends TokenProgramEvent = TokenProgramEvent>(
   tx: Transaction,
   ixFilter?: TokenProgramIxType[],
@@ -37,8 +40,7 @@ export function getTokenProgramEvents<Event extends TokenProgramEvent = TokenPro
 
   for (const outerIx of tx.transaction.message.instructions) {
     if (
-      (outerIx.programId.toString() !== TOKEN_PROGRAM_ID.toString() &&
-        outerIx.programId.toString() !== TOKEN_2022_PROGRAM_ID.toString()) ||
+      (outerIx.programId !== TOKEN_PROGRAM_ID_AS_STRING && outerIx.programId !== TOKEN_2022_PROGRAM_ID_AS_STRING) ||
       !ixIsParsedIx(outerIx)
     ) {
       continue;
@@ -57,8 +59,7 @@ export function getTokenProgramEvents<Event extends TokenProgramEvent = TokenPro
     for (const innerIx of tx.meta.innerInstructions) {
       for (const ix of innerIx.instructions) {
         if (
-          (ix.programId.toString() !== TOKEN_PROGRAM_ID.toString() &&
-            ix.programId.toString() !== TOKEN_2022_PROGRAM_ID.toString()) ||
+          (ix.programId !== TOKEN_PROGRAM_ID_AS_STRING && ix.programId !== TOKEN_2022_PROGRAM_ID_AS_STRING) ||
           !ixIsParsedIx(ix)
         ) {
           continue;
