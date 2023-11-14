@@ -36,7 +36,6 @@ RUN npx nest build && \
     pnpm install --production --prefer-offline
 
 FROM node:18-alpine3.17 as production
-EXPOSE 3000
 RUN apk update && apk add zstd
 WORKDIR /usr/app
 COPY --from=production-build /usr/app/node_modules ./node_modules

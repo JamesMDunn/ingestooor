@@ -13,14 +13,14 @@ services:
       - NODE_ENV=development
     ports:
       - 9229:9229
-      - 3000:3000
+      - 3004:3004
     networks: 
-      - shared-backend
+      - backend
 
   redis:
     image: redis:latest
     networks: 
-      - shared-backend
+      - backend
 
   redis-commander:
     image: rediscommander/redis-commander:latest
@@ -31,9 +31,9 @@ services:
     ports:
       - 8081:8081
     networks: 
-      - shared-backend
+      - backend
 
 networks:
-  shared-backend:
+  backend:
     name: shared-backend
     external: true
