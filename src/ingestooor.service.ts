@@ -9,6 +9,7 @@ import { DataWriter } from "./data_writer";
 import { createAcctMessage, createIxMessage, createSlotStatisticsMessage, createTxMessage } from "./messages";
 import { ParserManager } from "./parser_lookup";
 import { zip } from "./utils";
+import { ConfigService } from "@nestjs/config";
 
 type RunPending = [IParser, Promise<SchemaRows<Column[]>[]>];
 type RunResult = [IParser, PromiseSettledResult<SchemaRows<Column[]>[]>];
@@ -20,8 +21,12 @@ export class IngestooorService {
     private parserManager: ParserManager,
     private dataWriter: DataWriter,
     private connection: web3.Connection,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.noConfirmooor = config.get<boolean>("NO_CONFIRMOOOR") ?? false;
+  }
   private logger: Logger = new Logger(IngestooorService.name);
+  private noConfirmooor: boolean;
 
   @RabbitSubscribe({ name: "transaction" })
   async receiveTransaction(tx: Transaction, amqpMsg: ConsumeMessage) {
@@ -48,8 +53,12 @@ export class IngestooorService {
 
         //validation
         if (!tx.blockTime) {
-          this.logger.error(`tx ${id} has no blockTime`);
-          return new Nack(false);
+          if (this.noConfirmooor) {
+            tx.blockTime = Date.now() / 1_000;
+          } else {
+            this.logger.warn(`tx ${id} has no blockTime`);
+            return new Nack(false);
+          }
         }
         const blockTime = new Date(tx.blockTime * 1_000);
 
@@ -86,8 +95,12 @@ export class IngestooorService {
       async () => {
         //validation
         if (!slotStats.blockTime) {
-          this.logger.error(`slot ${id} has no blockTime`);
-          return new Nack(false);
+          if (this.noConfirmooor) {
+            slotStats.blockTime = Date.now() / 1_000;
+          } else {
+            this.logger.warn(`slot ${id} has no blockTime`);
+            return new Nack(false);
+          }
         }
         const blockTime = new Date(slotStats.blockTime * 1_000);
 

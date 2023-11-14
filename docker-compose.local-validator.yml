@@ -1,6 +1,6 @@
 version: "3.8"
 services:
-  ingestor:
+  ingestooor:
     build:
       context: .
       target: development
@@ -50,7 +50,7 @@ services:
       retries: 5
 
   geyser-plugin:
-    image: stepfinance/step-geyser-plugin:dev
+    image: stepfinance/step-geyser-plugin:step-release
     depends_on:
       rabbitmq:
         condition: service_healthy
