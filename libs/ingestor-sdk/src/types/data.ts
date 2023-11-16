@@ -1,13 +1,17 @@
 type AsTSPrimitive<T extends string> = T extends "text" | "pubkey"
   ? string
-  : T extends "smallint" | "number" | "bigint" | "decimal" | "integer"
+  : T extends "smallint" | "number" | "decimal" | "integer"
   ? number
+  : T extends "bigint"
+  ? string | number
   : T extends "boolean"
   ? boolean
   : T extends "bytea"
   ? Buffer
   : T extends "date"
   ? Date
+  : T extends "timestamp"
+  ? Date | number
   : T extends `${infer U}[]`
   ? AsTSPrimitive<U>[]
   : never;
@@ -27,6 +31,7 @@ export type QueryRowFromColumns<T extends Column[]> = {
 export type Schema<T extends Column[]> = {
   tableName: string;
   columns: T;
+  insertProcName?: string;
 };
 
 export type SchemaRows<T extends Column[]> = {
