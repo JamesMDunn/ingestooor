@@ -8,10 +8,8 @@ type AsTSPrimitive<T extends string> = T extends "text" | "pubkey"
   ? boolean
   : T extends "bytea"
   ? Buffer
-  : T extends "date"
+  : T extends "date" | "timestamp"
   ? Date
-  : T extends "timestamp"
-  ? Date | number
   : T extends `${infer U}[]`
   ? AsTSPrimitive<U>[]
   : never;
