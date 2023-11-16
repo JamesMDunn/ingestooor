@@ -5,10 +5,10 @@ import {
   type WithParentProgramId,
 } from "@lib/ingestor-sdk";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import type { TokenAmount } from "@solana/web3.js";
 
-// TODO: Add initializeMint, maybe mintTo?
-export type TokenProgramIxType = "transfer";
-
+// TODO: Add initializeMint?
+export type TokenProgramIxType = "transfer" | "transferChecked" | "mintTo" | "mintToChecked" | "burn" | "burnChecked";
 export interface TokenProgramEvent {
   type: TokenProgramIxType;
 }
@@ -19,6 +19,47 @@ export interface TokenProgramTransferEvent extends TokenProgramEvent {
   destination: string;
   authority: string;
   amount: number;
+}
+
+export interface TokenProgramTransferCheckedEvent extends TokenProgramEvent {
+  type: "transferChecked";
+  source: string;
+  destination: string;
+  authority: string;
+  mint: string;
+  tokenAmount: TokenAmount;
+}
+
+export interface TokenProgramMintToEvent extends TokenProgramEvent {
+  type: "mintTo";
+  account: string;
+  amount: string;
+  mint: string;
+  mintAuthority: string;
+}
+
+export interface TokenProgramMintToCheckedEvent extends TokenProgramEvent {
+  type: "mintToChecked";
+  account: string;
+  mint: string;
+  mintAuthority: string;
+  tokenAmount: TokenAmount;
+}
+
+export interface TokenProgramBurnEvent extends TokenProgramEvent {
+  type: "burn";
+  account: string;
+  amount: string;
+  authority: string;
+  mint: string;
+}
+
+export interface TokenProgramBurnCheckedEvent extends TokenProgramEvent {
+  type: "burnChecked";
+  mint: string;
+  account: string;
+  authority: string;
+  tokenAmount: TokenAmount;
 }
 
 export type TokenProgramEventMap<Event extends TokenProgramEvent = TokenProgramEvent> = {
@@ -78,4 +119,34 @@ export function getTokenProgramEvents<Event extends TokenProgramEvent = TokenPro
   }
 
   return result;
+}
+
+export function tokenEventIsInnerIx<T extends TokenProgramEvent = TokenProgramEvent>(
+  event: T,
+): event is WithParentProgramId<T> {
+  return "parentProgramId" in event;
+}
+
+export function eventIsTransferChecked(event: TokenProgramEvent): event is TokenProgramTransferCheckedEvent {
+  return event.type === "transferChecked";
+}
+
+export function eventIsTransfer(event: TokenProgramEvent): event is TokenProgramTransferEvent {
+  return event.type === "transfer";
+}
+
+export function eventIsMintToChecked(event: TokenProgramEvent): event is TokenProgramMintToCheckedEvent {
+  return event.type === "mintToChecked";
+}
+
+export function eventIsMintTo(event: TokenProgramEvent): event is TokenProgramMintToEvent {
+  return event.type === "mintTo";
+}
+
+export function eventIsBurnChecked(event: TokenProgramEvent): event is TokenProgramBurnCheckedEvent {
+  return event.type === "burnChecked";
+}
+
+export function eventIsBurn(event: TokenProgramEvent): event is TokenProgramBurnEvent {
+  return event.type === "burn";
 }
