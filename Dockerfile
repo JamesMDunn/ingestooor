@@ -10,7 +10,7 @@ FROM node:18-alpine3.17 as build_image
 #     alpine-sdk \
 #     && rm -rf /var/cache/apk/*
 
-RUN npm i -g pnpm@^7
+RUN npm i -g pnpm@^8
 
 ARG NPM_TOKEN
 ENV NPM_TOKEN=${NPM_TOKEN}
