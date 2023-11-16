@@ -2,7 +2,7 @@ type AsTSPrimitive<T extends string> = T extends "text" | "pubkey"
   ? string
   : T extends "smallint" | "number" | "decimal" | "integer"
   ? number
-  : T extends "bigint"
+  : T extends "bigint" | "numeric"
   ? string | number
   : T extends "boolean"
   ? boolean
