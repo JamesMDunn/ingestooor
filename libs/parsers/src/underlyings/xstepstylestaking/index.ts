@@ -47,7 +47,7 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
     ];
 
     //lazy load this
-    let accountsDataBefore: KeyAccountInfo[] | null = null;
+    let accountsDataAfter: KeyAccountInfo[] | null = null;
 
     for (const group of REQUIRED_ACCOUNT_GROUPS) {
       const foundAccountsKeys = group.accounts.filter((a) => pubkeys.has(a));
@@ -56,11 +56,11 @@ export class XStepStyleStakingParser extends BaseParser implements ITransactionP
         continue;
       }
 
-      if (accountsDataBefore === null) {
-        accountsDataBefore = await transaction.getAccountsDataBefore();
+      if (accountsDataAfter === null) {
+        accountsDataAfter = await transaction.getAccountsDataAfter();
       }
 
-      const foundAccounts = accountsDataBefore.filter((a) => group.accounts.includes(a.key));
+      const foundAccounts = accountsDataAfter.filter((a) => group.accounts.includes(a.key));
 
       // non stake/unstake action
       if (foundAccounts.length !== group.accounts.length) {
