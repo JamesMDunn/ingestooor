@@ -12,7 +12,6 @@ import type { RedisClientType } from "redis";
 export class RedisOrMemoryCache extends BaseCache {
   private static logger: ILogger = new Logger(RedisOrMemoryCache.name);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private constructor(private cache: CacheManager.MultiCache | CacheManager.MemoryCache, private defaultTtl: number) {
     super();
   }

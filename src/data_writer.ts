@@ -47,7 +47,8 @@ export class DataWriter {
         //     //kill off the connection, could be poisoned somehow
         //     con.release(true);
         // }
-        throw err;
+        // throw err;
+        continue;
       } finally {
         con.release();
       }

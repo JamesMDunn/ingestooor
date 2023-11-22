@@ -1,8 +1,6 @@
 import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
-import { BaseParser } from "@lib/ingestor-sdk";
-import type { StringifyPubkeys } from "@lib/ingestor-sdk/utils/types";
+import { BaseParser, getTokenAccountDataByKey } from "@lib/ingestor-sdk";
 import { MintLayout, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import type { TokenBalance } from "@solana/web3.js";
 
 import type { TokenSupplyRow } from "./schema.supply";
 import { TokenSupplySchemaRows } from "./schema.supply";
@@ -46,8 +44,8 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       TokenProgramTransferEvent | TokenProgramTransferCheckedEvent
     >(transaction.transaction, ["transfer", "transferChecked"]);
     for (const event of outerTransferIxs) {
-      const sourceAccountData = this.getTokenAccountDataByKey(event.source, transaction);
-      const destinationAccountData = this.getTokenAccountDataByKey(event.destination, transaction);
+      const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
+      const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
       if (!sourceAccountData || !destinationAccountData) {
         this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
@@ -71,8 +69,8 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     }
 
     for (const event of innerTransferIxs) {
-      const sourceAccountData = this.getTokenAccountDataByKey(event.source, transaction);
-      const destinationAccountData = this.getTokenAccountDataByKey(event.destination, transaction);
+      const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
+      const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
       if (!sourceAccountData || !destinationAccountData) {
         this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
@@ -122,7 +120,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       if (eventIsBurn(event) || eventIsBurnChecked(event)) {
         source = event.authority;
       } else if (eventIsMintTo(event) || eventIsMintToChecked(event)) {
-        const tokenAccountData = this.getTokenAccountDataByKey(event.account, transaction);
+        const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
         if (!tokenAccountData) {
           this.logger.error(`Cannot find token account data for: ${event.account}`);
           continue;
@@ -149,20 +147,5 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     allData.push(supplySchemaRows as SchemaRows<Column[]>);
 
     return allData;
-  }
-
-  getTokenAccountDataByKey(key: string, tx: ITransactionMessage): StringifyPubkeys<TokenBalance> | undefined {
-    // Get index of the token account
-    const acctIdx = tx.transaction.transaction.message.accountKeys.findIndex((k) => k.pubkey === key);
-    if (acctIdx === -1) {
-      return undefined;
-    }
-
-    const preAndPostBalances = tx.transaction.meta.preTokenBalances?.concat(
-      tx.transaction.meta.postTokenBalances ?? [],
-    );
-
-    const accData = preAndPostBalances?.find((b) => b.accountIndex === acctIdx);
-    return accData;
   }
 }

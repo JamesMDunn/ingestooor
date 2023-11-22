@@ -18,7 +18,7 @@ export interface TokenProgramTransferEvent extends TokenProgramEvent {
   source: string;
   destination: string;
   authority: string;
-  amount: number;
+  amount: string;
 }
 
 export interface TokenProgramTransferCheckedEvent extends TokenProgramEvent {
