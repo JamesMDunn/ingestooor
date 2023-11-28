@@ -17,7 +17,7 @@ export interface ITransactionMessage {
   getAccountDataBefore(key: string): Promise<Buffer | null | undefined>;
   getAccountDataAfter(key: string): Promise<Buffer | null | undefined>;
   /**
-   * Returns all instructions in a single array, inner and outer. (Inners will have their parent index in their data)
+   * Returns all instructions in a single array, both inner and outer. (Inners will have their parent index in their data)
    */
   getFlattenedInstructions(): FlattenedIxUnion[];
 }

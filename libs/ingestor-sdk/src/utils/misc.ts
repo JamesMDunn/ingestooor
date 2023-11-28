@@ -5,7 +5,7 @@ import type {
   TokenBalance,
 } from "@solana/web3.js";
 
-import type { ITransactionMessage } from "../types/messages";
+import type { FlattenedIxUnion, ITransactionMessage } from "../types/messages";
 import type { InnerIxWithIndex, Transaction } from "../types/solana_types";
 import type { StringifyPubkeys } from "./types";
 
@@ -18,9 +18,7 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function ixIsInnerIxWithIndex(
-  ix: StringifyPubkeys<PartiallyDecodedInstruction | ParsedInstruction> | InnerIxWithIndex,
-): ix is InnerIxWithIndex {
+export function ixIsInnerIxWithIndex(ix: FlattenedIxUnion): ix is InnerIxWithIndex {
   return (ix as InnerIxWithIndex).index !== undefined;
 }
 

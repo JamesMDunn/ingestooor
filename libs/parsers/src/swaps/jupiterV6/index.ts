@@ -18,7 +18,7 @@ import {
   getTokenAccountDatasByKeys,
   ixIsPartiallyDecodedIx,
 } from "@lib/ingestor-sdk";
-import { decodeInstruction, getAllRelatedInstructions } from "@lib/ingestor-sdk/utils/instructions";
+import { decodeInstruction, getGroupedInstructions } from "@lib/ingestor-sdk/utils/instructions";
 import type { StringifyPubkeys } from "@lib/ingestor-sdk/utils/types";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { type PartiallyDecodedInstruction } from "@solana/web3.js";
@@ -173,7 +173,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
 
   processTransaction(transaction: ITransactionMessage): SchemaRows<Column[]>[] {
     const allData: SchemaRows<Column[]>[] = [];
-    const relatedInstructions = getAllRelatedInstructions(transaction, (ix) => this.ixPredicate(ix));
+    const relatedInstructions = getGroupedInstructions(transaction, (ix) => this.ixPredicate(ix));
     const swapRows = this.parseSwapInstructions(transaction, relatedInstructions);
     const swapSchemaRows = new SwapSchemaRows(swapRows);
     allData.push(swapSchemaRows as SchemaRows<Column[]>);
@@ -202,10 +202,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
     const events: SwapEvent[] = [];
 
     for (const iix of ixs) {
-      if (iix.programId !== JUP_V6_PROGRAM_ID) {
-        continue;
-      }
-      if (!("data" in iix)) {
+      if (iix.programId !== JUP_V6_PROGRAM_ID || !("data" in iix)) {
         continue;
       }
 
@@ -226,10 +223,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
     const events: FeeEvent[] = [];
 
     for (const iix of ixs) {
-      if (iix.programId !== JUP_V6_PROGRAM_ID) {
-        continue;
-      }
-      if (!("data" in iix)) {
+      if (iix.programId !== JUP_V6_PROGRAM_ID || !("data" in iix)) {
         continue;
       }
 
@@ -250,8 +244,8 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
     const txSig = tx.transaction.transaction.signatures[0];
     const swapRows: SwapRow[] = [];
     for (const ixArr of ixs) {
-      const events = this.getSwapEvents(ixArr);
-      if (events.length === 0) {
+      const swapEvents = this.getSwapEvents(ixArr);
+      if (swapEvents.length === 0) {
         continue;
       }
       const feeEvents = this.getFeeEvents(ixArr);
@@ -305,7 +299,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           inMint = inATA.mint;
           outMint = partialDecodedSwapIx.accounts[5]!;
           inAmount = ix.inAmount.toString();
-          const outEvent = this.getOutSwapEvent(events, outMint);
+          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
           if (!outEvent) {
             this.logger.error("Failed to find out event for swap", txSig);
             break;
@@ -334,7 +328,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           outMint = partialDecodedSwapIx.accounts[5]!;
           const ix = decodedOuterIx.data as RouteWithTokenLedger;
           inAmount = ix.inAmount.toString();
-          const outEvent = this.getOutSwapEvent(events, outMint);
+          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
           if (!outEvent) {
             this.logger.error("Failed to find out event for swap", txSig);
             break;
@@ -360,7 +354,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           inMint = partialDecodedSwapIx.accounts[7]!;
           outMint = partialDecodedSwapIx.accounts[8]!;
           inAmount = ix.inAmount.toString();
-          const outEvent = this.getOutSwapEvent(events, outMint);
+          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
           if (!outEvent) {
             this.logger.error("Failed to find out event for swap", txSig);
             break;
@@ -386,7 +380,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           inMint = partialDecodedSwapIx.accounts[7]!;
           outMint = partialDecodedSwapIx.accounts[8]!;
           inAmount = ix.inAmount.toString();
-          const outEvent = this.getOutSwapEvent(events, outMint);
+          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
           if (!outEvent) {
             this.logger.error("Failed to find out event for swap", txSig);
             break;
@@ -412,7 +406,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           inMint = partialDecodedSwapIx.accounts[7]!;
           outMint = partialDecodedSwapIx.accounts[8]!;
           outAmount = ix.outAmount.toString();
-          const inEvent = this.getInSwapEvent(events, inMint);
+          const inEvent = this.getInSwapEvent(swapEvents, inMint);
           if (!inEvent) {
             this.logger.error("Failed to find in event for swap", txSig);
             break;

@@ -5,56 +5,70 @@ import type { BorshDecodedInstruction, InnerIxWithIndex } from "../types/solana_
 import { ixIsInnerIxWithIndex, ixIsPartiallyDecodedIx } from "./misc";
 
 /**
- * Loops through all instructions, finds one that satisfies the predicate. (Not included in return result)
+ * Finds all outer and inner instructions that satisfy the predicate,
+ * groups them by their respective inner instructions, and returns them in an array for each.
  *
- * Then gets all related instructions to each of those instructions.
+ * A secondary filter can be applied to the inner instructions
  *
- * Pseudocode example usage:
+ * @example
  * ```ts
- * // With this predicate, we can find all swap instructions, and therefore all spl-transfers made within it will be returned.
+ * // With this predicate, we can find all swap instructions, and therefore all spl-transfers (plus other ixs) made within each one
  * const predicate = (ix) => ix.programId === JUPITER_PROGRAM_ID && decodedIx.name === "swap";
  * ```
+ * See more example usages in the Jupiter V6 Parser, where this enables us to look for more than one swap per txn,
+ * then find all events for each swap instruction individually, as a simple scan for all events would be very difficult to parse
+ *
+ * @param transaction The transaction to search
+ * @param predicate A predicate function that returns true for instructions you want to find
+ * @param filter A secondary filter that can be applied to the inner instructions, defaults to ```() => true```
  */
-export function getAllRelatedInstructions(
-  transaction: ITransactionMessage,
+export function getGroupedInstructions(
+  tx: ITransactionMessage,
   predicate: (ix: FlattenedIxUnion) => boolean,
   filter: (ix: InnerIxWithIndex) => boolean = () => true,
 ) {
-  const result: InnerIxWithIndex[][] = [];
-  // Flattened: [outer, outer,..., inner, inner]
-  const flattenedIxs = transaction.getFlattenedInstructions();
-  // Get all outer instructions that satisfy the predicate, plus outers for inners that satisfy the predicate
-  const outerIxs = flattenedIxs.reduce<
-    {
-      ix: FlattenedIxUnion;
-      arrIndex: number;
-    }[]
-  >((acc, ix, idx, arr) => {
-    const outerIxIndex = (ix as InnerIxWithIndex).index ?? idx;
-    const outerIxAlreadyExists = acc.some((ix) => ix.arrIndex === outerIxIndex);
-    if (predicate(ix) && !outerIxAlreadyExists) {
-      acc.push({
-        // Guaranteed above
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        ix: arr[outerIxIndex]!,
-        arrIndex: outerIxIndex,
-      });
+  type SatisfyingIxs = {
+    ix: FlattenedIxUnion;
+    arrIdx: number;
+  };
+
+  const flattened = tx.getFlattenedInstructions();
+  const satisfyingIxs = flattened.reduce<SatisfyingIxs[]>((acc, ix, arrIdx) => {
+    if (!predicate(ix)) {
+      return acc;
     }
+    acc.push({
+      ix,
+      arrIdx,
+    });
     return acc;
   }, []);
 
-  for (const swapIx of outerIxs) {
-    // This will give us the outer instruction that relates to this
-    const thisIxIndex = (swapIx.ix as InnerIxWithIndex).index ?? swapIx.arrIndex;
-    const relatedIxs: InnerIxWithIndex[] = [];
-
-    for (const ix of flattenedIxs) {
-      if (ixIsInnerIxWithIndex(ix) && ix.index === thisIxIndex && filter(ix)) {
-        relatedIxs.push(ix);
+  const result: InnerIxWithIndex[][] = [];
+  for (const satisfyingIx of satisfyingIxs) {
+    const { arrIdx, ix } = satisfyingIx;
+    if (!ixIsInnerIxWithIndex(ix)) {
+      // If satisfyingIx is an outer, just grab every ix with the same arrIdx, and filter
+      result.push(
+        flattened.filter(
+          (flattenedIx): flattenedIx is InnerIxWithIndex =>
+            ixIsInnerIxWithIndex(flattenedIx) && flattenedIx.index === arrIdx && filter(flattenedIx),
+        ),
+      );
+    } else {
+      const ixsToPush: InnerIxWithIndex[] = [];
+      // Otherwise, walk through the flattened array, starting from arrIdx, until we find an inner ix with a stack height equal or greater
+      for (let i = arrIdx; i < flattened.length; i++) {
+        const innerIx = flattened[i] as InnerIxWithIndex;
+        if (innerIx.stackHeight >= ix.stackHeight) {
+          break;
+        }
+        if (filter(innerIx)) {
+          ixsToPush.push(innerIx);
+        }
       }
+      result.push(ixsToPush);
     }
-
-    result.push(relatedIxs);
   }
   return result;
 }
