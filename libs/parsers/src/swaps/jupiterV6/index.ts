@@ -421,7 +421,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           break;
         }
         default:
-          this.logger.error("Unknown jup v6 instruction:", decodedOuterIx.name);
+          this.logger.warn("Unknown jup v6 instruction:", decodedOuterIx.name);
           continue;
       }
 
