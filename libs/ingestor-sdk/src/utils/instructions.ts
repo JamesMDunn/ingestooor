@@ -57,8 +57,9 @@ export function getGroupedInstructions(
       );
     } else {
       const ixsToPush: InnerIxWithIndex[] = [];
-      // Otherwise, walk through the flattened array, starting from arrIdx, until we find an inner ix with a stack height less than or equal
-      for (let i = arrIdx; i < flattened.length; i++) {
+      // Otherwise, walk through the flattened array, starting from arrIdx + 1, until we find an inner ix with a stack height less than or equal
+      // to this satisfyingIx's stack height. Push all ixs that satisfy the filter
+      for (let i = arrIdx + 1; i < flattened.length; i++) {
         const innerIx = flattened[i] as InnerIxWithIndex;
         if (innerIx.stackHeight <= ix.stackHeight) {
           break;
