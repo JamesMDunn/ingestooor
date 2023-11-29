@@ -4,6 +4,11 @@ import type { FlattenedIxUnion, ITransactionMessage } from "../types/messages";
 import type { BorshDecodedInstruction, InnerIxWithIndex } from "../types/solana_types";
 import { ixIsInnerIxWithIndex, ixIsPartiallyDecodedIx } from "./misc";
 
+export type GroupedInstruction = {
+  parentIx: FlattenedIxUnion;
+  innerIxs: InnerIxWithIndex[];
+};
+
 /**
  * Finds all outer and inner instructions that satisfy the predicate,
  * groups them by their respective inner instructions, and returns them in an array for each.
@@ -44,19 +49,20 @@ export function getGroupedInstructions(
     return acc;
   }, []);
 
-  const result: InnerIxWithIndex[][] = [];
+  const result: GroupedInstruction[] = [];
   for (const satisfyingIx of satisfyingIxs) {
     const { arrIdx, ix } = satisfyingIx;
+    const groupedIx: GroupedInstruction = {
+      parentIx: ix,
+      innerIxs: [],
+    };
     if (!ixIsInnerIxWithIndex(ix)) {
       // If satisfyingIx is an outer, just grab every ix with the same arrIdx, and filter
-      result.push(
-        flattened.filter(
-          (flattenedIx): flattenedIx is InnerIxWithIndex =>
-            ixIsInnerIxWithIndex(flattenedIx) && flattenedIx.index === arrIdx && filter(flattenedIx),
-        ),
+      groupedIx.innerIxs = flattened.filter(
+        (flattenedIx): flattenedIx is InnerIxWithIndex =>
+          ixIsInnerIxWithIndex(flattenedIx) && flattenedIx.index === arrIdx && filter(flattenedIx),
       );
     } else {
-      const ixsToPush: InnerIxWithIndex[] = [];
       // Otherwise, walk through the flattened array, starting from arrIdx + 1, until we find an inner ix with a stack height less than or equal
       // to this satisfyingIx's stack height. Push all ixs that satisfy the filter
       for (let i = arrIdx + 1; i < flattened.length; i++) {
@@ -65,10 +71,10 @@ export function getGroupedInstructions(
           break;
         }
         if (filter(innerIx)) {
-          ixsToPush.push(innerIx);
+          groupedIx.innerIxs.push(innerIx);
         }
       }
-      result.push(ixsToPush);
+      result.push(groupedIx);
     }
   }
   return result;

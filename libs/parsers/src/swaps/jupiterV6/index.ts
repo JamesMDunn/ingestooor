@@ -18,6 +18,7 @@ import {
   getTokenAccountDatasByKeys,
   ixIsPartiallyDecodedIx,
 } from "@lib/ingestor-sdk";
+import type { GroupedInstruction } from "@lib/ingestor-sdk/utils/instructions";
 import { decodeInstruction, getGroupedInstructions } from "@lib/ingestor-sdk/utils/instructions";
 import type { StringifyPubkeys } from "@lib/ingestor-sdk/utils/types";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
@@ -240,20 +241,18 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
     return events;
   }
 
-  parseSwapInstructions(tx: ITransactionMessage, ixs: InnerIxWithIndex[][]): SwapRow[] {
+  parseSwapInstructions(tx: ITransactionMessage, ixs: GroupedInstruction[]): SwapRow[] {
     const txSig = tx.transaction.transaction.signatures[0];
     const swapRows: SwapRow[] = [];
-    for (const ixArr of ixs) {
-      const swapEvents = this.getSwapEvents(ixArr);
+    for (const groupedIx of ixs) {
+      const { innerIxs, parentIx } = groupedIx;
+      const swapEvents = this.getSwapEvents(innerIxs);
       if (swapEvents.length === 0) {
         continue;
       }
-      const feeEvents = this.getFeeEvents(ixArr);
+      const feeEvents = this.getFeeEvents(innerIxs);
 
-      const outerIxIdx = ixArr[0]!.index;
-      const partialDecodedSwapIx = tx.transaction.transaction.message.instructions[
-        outerIxIdx
-      ]! as StringifyPubkeys<PartiallyDecodedInstruction>;
+      const partialDecodedSwapIx = parentIx as StringifyPubkeys<PartiallyDecodedInstruction>;
       const decodedOuterIx = decodeInstruction<
         | RouteIx
         | RouteWithTokenLedger
