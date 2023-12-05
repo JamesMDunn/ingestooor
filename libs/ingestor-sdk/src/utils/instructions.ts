@@ -74,8 +74,8 @@ export function getGroupedInstructions(
           groupedIx.innerIxs.push(innerIx);
         }
       }
-      result.push(groupedIx);
     }
+    result.push(groupedIx);
   }
   return result;
 }
