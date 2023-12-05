@@ -39,9 +39,8 @@ export const tokenSupplyColumns: TokenSupplyColumns = [
 export type TokenSupplyRow = QueryRowFromColumns<TokenSupplyColumns>;
 
 export class TokenSupplySchema implements Schema<TokenSupplyColumns> {
-  tableName = "time_mint_pricing";
+  tableName = "time_mint_supply";
   columns = tokenSupplyColumns;
-  insertProcName = "indexer.fn_insert_time_mint_pricing_supply";
 }
 
 export class TokenSupplySchemaRows {
