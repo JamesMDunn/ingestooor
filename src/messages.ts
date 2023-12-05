@@ -70,6 +70,13 @@ export function createTxMessage(tx: Transaction, _con: web3.Connection): ITransa
       const c = await decompress({ input: b });
       return c;
     },
+    getFlattenedInstructions: () => {
+      const outerIxs = tx.transaction.message.instructions;
+      const innerIxs =
+        tx.meta.innerInstructions?.map((ix) => ix.instructions.map((ix2) => ({ ...ix2, index: ix.index }))).flat() ??
+        [];
+      return outerIxs.concat(innerIxs);
+    },
   };
 }
 
