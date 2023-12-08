@@ -47,11 +47,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
       const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
       if (!sourceAccountData || !destinationAccountData) {
-        this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
+        this.logger.warn(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
       }
       if (!destinationAccountData.owner || !sourceAccountData.owner) {
-        this.logger.error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
+        this.logger.warn(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
         continue;
       }
       const mint = sourceAccountData.mint ?? destinationAccountData.mint;
@@ -72,11 +72,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
       const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
       if (!sourceAccountData || !destinationAccountData) {
-        this.logger.error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
+        this.logger.warn(`Cannot find token account data for: ${event.source} or ${event.destination}`);
         continue;
       }
       if (!destinationAccountData.owner || !sourceAccountData.owner) {
-        this.logger.error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
+        this.logger.warn(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
         continue;
       }
       const mint = sourceAccountData.mint ?? destinationAccountData.mint;
@@ -122,7 +122,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       } else if (eventIsMintTo(event) || eventIsMintToChecked(event)) {
         const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
         if (!tokenAccountData) {
-          this.logger.error(`Cannot find token account data for: ${event.account}`);
+          this.logger.warn(`Cannot find token account data for: ${event.account}`);
           continue;
         }
         destination = tokenAccountData.owner;
