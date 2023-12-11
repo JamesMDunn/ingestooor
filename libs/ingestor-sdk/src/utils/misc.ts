@@ -1,3 +1,4 @@
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import type {
   ParsedInnerInstruction,
   ParsedInstruction,
@@ -38,6 +39,9 @@ export function getParentProgramIdOfInnerIx(tx: Transaction, innerIx: StringifyP
   return tx.transaction.message.instructions[innerIx.index]?.programId;
 }
 
+/**
+ * **Do not use this function to get token balances!!! These are only for mint and owner info**
+ */
 export function getTokenAccountDataByKey(
   key: string,
   tx: ITransactionMessage,
@@ -62,9 +66,39 @@ export function getTokenAccountDataByKey(
   const preAndPostBalances = firstIter.concat(lastIter);
 
   const accData = preAndPostBalances.find((b) => b.accountIndex === acctIdx);
-  return accData;
+  if (accData) {
+    return accData;
+  }
+
+  // Else search through tx for ata creation
+  for (const ix of tx.getFlattenedInstructions()) {
+    const isValidIx =
+      ixIsParsedIx(ix) &&
+      (ix.programId === TOKEN_PROGRAM_ID.toBase58() || ix.programId === TOKEN_2022_PROGRAM_ID.toBase58()) &&
+      ix.parsed.type.startsWith("initializeAccount");
+    if (!isValidIx) {
+      continue;
+    }
+
+    const { account, mint, owner } = ix.parsed.info;
+    if (account === key) {
+      return {
+        accountIndex: acctIdx,
+        mint,
+        owner,
+        uiTokenAmount: {
+          amount: "0",
+          decimals: 0,
+          uiAmount: 0,
+        },
+      };
+    }
+  }
 }
 
+/**
+ * **Do not use this function to get token balances!!! These are only for mint and owner info**
+ */
 export function getTokenAccountDatasByKeys(
   keys: string[],
   tx: ITransactionMessage,
@@ -89,12 +123,38 @@ export function getTokenAccountDatasByKeys(
       break;
   }
   const preAndPostBalances = firstIter.concat(lastIter);
+  const flattened = tx.getFlattenedInstructions();
   const accDatas = Object.entries(indicies).reduce<{
     [acct: string]: StringifyPubkeys<TokenBalance>;
   }>((acc, [key, idx]) => {
     const accData = preAndPostBalances.find((b) => b.accountIndex === idx);
     if (accData) {
       acc[key] = accData;
+    } else {
+      // Find ata creation
+      for (const ix of flattened) {
+        const isValidIx =
+          ixIsParsedIx(ix) &&
+          (ix.programId === TOKEN_PROGRAM_ID.toBase58() || ix.programId === TOKEN_2022_PROGRAM_ID.toBase58()) &&
+          ix.parsed.type.startsWith("initializeAccount");
+        if (!isValidIx) {
+          continue;
+        }
+
+        const { account, mint, owner } = ix.parsed.info;
+        if (account === key) {
+          acc[key] = {
+            accountIndex: idx,
+            mint,
+            owner,
+            uiTokenAmount: {
+              amount: "0",
+              decimals: 0,
+              uiAmount: 0,
+            },
+          };
+        }
+      }
     }
     return acc;
   }, {});
