@@ -18,7 +18,9 @@ export class DataWriter {
 
       //prepare statement
       const statementName = `datawriter-${schema.tableName}-insert`;
-      const statement = `call ${this.db.schemaName}.fn_insert_${schema.tableName}($1)`;
+
+      const insertProcName = schema.insertProcName ?? `${this.db.schemaName}.fn_insert_${schema.tableName}`;
+      const statement = `call ${insertProcName}($1)`;
       this.logger.debug(`${statementName}, ${statement}`);
       const con = await this.db.pool.connect();
       try {
@@ -45,7 +47,8 @@ export class DataWriter {
         //     //kill off the connection, could be poisoned somehow
         //     con.release(true);
         // }
-        throw err;
+        // throw err;
+        continue;
       } finally {
         con.release();
       }

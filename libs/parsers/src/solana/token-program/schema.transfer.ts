@@ -3,12 +3,12 @@ import type { QueryRowFromColumns } from "@lib/ingestor-sdk";
 export type TokenTransferColumns = [
   {
     name: "source_pubkey";
-    required: true;
+    required: false;
     type: "pubkey";
   },
   {
     name: "destination_pubkey";
-    required: true;
+    required: false;
     type: "pubkey";
   },
   {
@@ -31,12 +31,12 @@ export type TokenTransferColumns = [
 export const tokenTransferColumns: TokenTransferColumns = [
   {
     name: "source_pubkey",
-    required: true,
+    required: false,
     type: "pubkey",
   },
   {
     name: "destination_pubkey",
-    required: true,
+    required: false,
     type: "pubkey",
   },
   {

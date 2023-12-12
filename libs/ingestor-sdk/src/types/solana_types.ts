@@ -1,6 +1,19 @@
-import type { ParsedTransactionWithMeta } from "@solana/web3.js";
+import type { ParsedInstruction, ParsedTransactionWithMeta, PartiallyDecodedInstruction } from "@solana/web3.js";
 
 import type { StringifyPubkeys } from "../utils/types";
+
+export type BorshDecodedInstruction<T> = {
+  name: string;
+  data: T;
+};
+
+export type InnerIxWithIndex = StringifyPubkeys<PartiallyDecodedInstruction | ParsedInstruction> & {
+  index: number;
+  /**
+   * TODO: Add this directly to the txn message type
+   */
+  stackHeight: number;
+};
 
 export type Instruction = {
   program: string;

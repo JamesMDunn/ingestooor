@@ -1,0 +1,69 @@
+version: "3.8"
+services:
+  ingestooor:
+    build:
+      context: .
+      target: development
+    command: npx nest start --watch --debug 0.0.0.0:9229
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./:/usr/app
+    environment:
+      - NODE_ENV=development
+    ports:
+      - 9229:9229
+      - 3004:3004
+    networks: 
+      - backend
+
+  redis:
+    image: redis:latest
+    networks: 
+      - backend
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOSTS=redis
+    ports:
+      - 8081:8081
+    networks: 
+      - backend
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - 5672:5672
+      - 15672:15672
+    networks:
+      - backend
+    healthcheck:
+      test: rabbitmq-diagnostics -q check_port_connectivity 
+      interval: 2s
+      timeout: 15s
+      retries: 5
+
+  geyser-plugin:
+    image: stepfinance/step-geyser-plugin:step-release
+    ports:
+      - 8899:8899
+      - 8900:8900
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: unless-stopped
+    volumes:
+      - ./config/compose_config.json:/geyser/compose_config.json
+
+networks:
+  backend:
+    name: shared-backend
+    external: true

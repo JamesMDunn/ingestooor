@@ -2,6 +2,7 @@ import { Nack, RabbitSubscribe } from "@golevelup/nestjs-rabbitmq";
 import type { Column, IParser, QueryRowFromColumns, Schema, SchemaRows } from "@lib/ingestor-sdk";
 import { Account, DLQException, Instruction, RequeueException, SlotStatistics, Transaction } from "@lib/ingestor-sdk";
 import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import * as web3 from "@solana/web3.js";
 import { ConsumeMessage } from "amqplib";
 
@@ -20,8 +21,12 @@ export class IngestooorService {
     private parserManager: ParserManager,
     private dataWriter: DataWriter,
     private connection: web3.Connection,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.noConfirmooor = config.get<boolean>("NO_CONFIRMOOOR") ?? false;
+  }
   private logger: Logger = new Logger(IngestooorService.name);
+  private noConfirmooor: boolean;
 
   @RabbitSubscribe({ name: "transaction" })
   async receiveTransaction(tx: Transaction, amqpMsg: ConsumeMessage) {
@@ -48,8 +53,12 @@ export class IngestooorService {
 
         //validation
         if (!tx.blockTime) {
-          this.logger.error(`tx ${id} has no blockTime`);
-          return new Nack(false);
+          if (this.noConfirmooor) {
+            tx.blockTime = Date.now() / 1_000;
+          } else {
+            this.logger.warn(`tx ${id} has no blockTime`);
+            return new Nack(false);
+          }
         }
         const blockTime = new Date(tx.blockTime * 1_000);
 
@@ -86,8 +95,12 @@ export class IngestooorService {
       async () => {
         //validation
         if (!slotStats.blockTime) {
-          this.logger.error(`slot ${id} has no blockTime`);
-          return new Nack(false);
+          if (this.noConfirmooor) {
+            slotStats.blockTime = Date.now() / 1_000;
+          } else {
+            this.logger.warn(`slot ${id} has no blockTime`);
+            return new Nack(false);
+          }
         }
         const blockTime = new Date(slotStats.blockTime * 1_000);
 
@@ -243,15 +256,15 @@ export class IngestooorService {
 
   //a generic method for parsing and executing a message
   //so that this logic of error handling and retry is always consistent
-  async getDataForMessage<T, U extends IParser>(
-    msg: T,
-    parsers: U[],
-    processor: (parser: U, msg: T) => Promise<SchemaRows<Column[]>[]> | SchemaRows<Column[]>[],
+  async getDataForMessage<TMessage, TParser extends IParser>(
+    msg: TMessage,
+    parsers: TParser[],
+    processor: (parser: TParser, msg: TMessage) => Promise<SchemaRows<Column[]>[]> | SchemaRows<Column[]>[],
     id: string,
   ): Promise<SchemaRows<Column[]>[]> {
-    const pendings = parsers.map((a) => {
+    const pendings = parsers.map((parser) => {
       try {
-        return [a, processor(a, msg)] as RunPending;
+        return [parser, processor(parser, msg)] as RunPending;
         //even tho processTransaction is async, it can throw
         //before it returns a promise if the method isn't async
         //and instead returns a promise at the end!
@@ -262,7 +275,7 @@ export class IngestooorService {
           err = new Error(e?.toString());
         }
         //wrap any error in a promise (a RejectedPromiseResult)
-        return [a, Promise.reject(err)] as RunPending;
+        return [parser, Promise.reject(err)] as RunPending;
       }
     });
     this.logger.debug(`running parsers for id ${id}`);

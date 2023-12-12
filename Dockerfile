@@ -1,4 +1,4 @@
-FROM node:18-alpine3.17 as build_image
+FROM node:20-alpine3.18 as build_image
 
 # RUN apk update && apk upgrade && \
 #     apk add \
@@ -10,7 +10,7 @@ FROM node:18-alpine3.17 as build_image
 #     alpine-sdk \
 #     && rm -rf /var/cache/apk/*
 
-RUN npm i -g pnpm@^7
+RUN npm i -g pnpm@^8
 
 ARG NPM_TOKEN
 ENV NPM_TOKEN=${NPM_TOKEN}
@@ -18,7 +18,7 @@ ENV NPM_TOKEN=${NPM_TOKEN}
 FROM build_image as development-build
 WORKDIR /usr/app
 
-FROM node:18-alpine3.17 as development
+FROM node:20-alpine3.18 as development
 RUN apk update && apk add zstd
 WORKDIR /usr/app
 
@@ -35,8 +35,7 @@ RUN npx nest build && \
     rm -rf node_modules && \
     pnpm install --production --prefer-offline
 
-FROM node:18-alpine3.17 as production
-EXPOSE 3000
+FROM node:20-alpine3.18 as production
 RUN apk update && apk add zstd
 WORKDIR /usr/app
 COPY --from=production-build /usr/app/node_modules ./node_modules

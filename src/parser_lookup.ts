@@ -92,10 +92,8 @@ export class ParserManager {
     const programIds = [
       ...new Set( //set for distinct
         tx.transaction.message.instructions
-          .map((a) => a.programId?.toString())
-          .concat(
-            tx.meta?.innerInstructions?.flatMap((a) => a?.instructions?.map((b) => b?.programId?.toString())) ?? "",
-          )
+          .map((a) => a.programId.toString())
+          .concat(tx.meta.innerInstructions?.flatMap((a) => a.instructions.map((b) => b.programId.toString())) ?? "")
           .filter((a) => !!a && a !== ""),
       ),
     ];
