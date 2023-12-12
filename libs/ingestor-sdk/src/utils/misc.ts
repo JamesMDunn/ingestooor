@@ -10,6 +10,9 @@ import type { FlattenedIxUnion, ITransactionMessage } from "../types/messages";
 import type { InnerIxWithIndex, Transaction } from "../types/solana_types";
 import type { StringifyPubkeys } from "./types";
 
+export const TOKEN_PROGRAM_STRING = TOKEN_PROGRAM_ID.toBase58();
+export const TOKEN_2022_PROGRAM_STRING = TOKEN_2022_PROGRAM_ID.toBase58();
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function stringify(obj: any): string {
   return JSON.stringify(obj, (key, value) => (typeof value === "bigint" ? value.toString() : value), 2);
@@ -142,7 +145,7 @@ export function findTemporaryATADataByKey(flattenedIxs: FlattenedIxUnion[], key:
   for (const ix of flattenedIxs) {
     const isValidIx =
       ixIsParsedIx(ix) &&
-      (ix.programId === TOKEN_PROGRAM_ID.toBase58() || ix.programId === TOKEN_2022_PROGRAM_ID.toBase58()) &&
+      (ix.programId === TOKEN_PROGRAM_STRING || ix.programId === TOKEN_2022_PROGRAM_STRING) &&
       ix.parsed.type.startsWith("initializeAccount");
     if (!isValidIx) {
       continue;
