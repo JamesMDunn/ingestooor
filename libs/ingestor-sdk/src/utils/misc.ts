@@ -132,7 +132,6 @@ export function getTokenAccountDatasByKeys(
           },
         };
       }
-      return acc;
     }
     return acc;
   }, {});
