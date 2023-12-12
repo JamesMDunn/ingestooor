@@ -53,46 +53,35 @@ export function getTokenAccountDataByKey(
     return undefined;
   }
 
-  let firstIter = tx.transaction.meta.preTokenBalances ?? [];
-  let lastIter = tx.transaction.meta.postTokenBalances ?? [];
+  let preAndPostBalances: StringifyPubkeys<TokenBalance>[];
   switch (strategy) {
     case "preFirst":
+      preAndPostBalances =
+        tx.transaction.meta.preTokenBalances?.concat(tx.transaction.meta.postTokenBalances ?? []) ?? [];
       break;
     case "postFirst":
-      firstIter = tx.transaction.meta.postTokenBalances ?? [];
-      lastIter = tx.transaction.meta.preTokenBalances ?? [];
+      preAndPostBalances =
+        tx.transaction.meta.postTokenBalances?.concat(tx.transaction.meta.preTokenBalances ?? []) ?? [];
       break;
   }
-  const preAndPostBalances = firstIter.concat(lastIter);
 
   const accData = preAndPostBalances.find((b) => b.accountIndex === acctIdx);
   if (accData) {
     return accData;
   }
 
-  // Else search through tx for ata creation
-  for (const ix of tx.getFlattenedInstructions()) {
-    const isValidIx =
-      ixIsParsedIx(ix) &&
-      (ix.programId === TOKEN_PROGRAM_ID.toBase58() || ix.programId === TOKEN_2022_PROGRAM_ID.toBase58()) &&
-      ix.parsed.type.startsWith("initializeAccount");
-    if (!isValidIx) {
-      continue;
-    }
-
-    const { account, mint, owner } = ix.parsed.info;
-    if (account === key) {
-      return {
-        accountIndex: acctIdx,
-        mint,
-        owner,
-        uiTokenAmount: {
-          amount: "0",
-          decimals: 0,
-          uiAmount: 0,
-        },
-      };
-    }
+  const flattened = tx.getFlattenedInstructions();
+  const ixData = findTemporaryATADataByKey(flattened, key);
+  if (ixData) {
+    return {
+      ...ixData,
+      accountIndex: acctIdx,
+      uiTokenAmount: {
+        amount: "0",
+        decimals: 0,
+        uiAmount: 0,
+      },
+    };
   }
 }
 
@@ -112,17 +101,17 @@ export function getTokenAccountDatasByKeys(
     return acc;
   }, {});
 
-  let firstIter = tx.transaction.meta.preTokenBalances ?? [];
-  let lastIter = tx.transaction.meta.postTokenBalances ?? [];
+  let preAndPostBalances: StringifyPubkeys<TokenBalance>[];
   switch (strategy) {
     case "preFirst":
+      preAndPostBalances =
+        tx.transaction.meta.preTokenBalances?.concat(tx.transaction.meta.postTokenBalances ?? []) ?? [];
       break;
     case "postFirst":
-      firstIter = tx.transaction.meta.postTokenBalances ?? [];
-      lastIter = tx.transaction.meta.preTokenBalances ?? [];
+      preAndPostBalances =
+        tx.transaction.meta.postTokenBalances?.concat(tx.transaction.meta.preTokenBalances ?? []) ?? [];
       break;
   }
-  const preAndPostBalances = firstIter.concat(lastIter);
   const flattened = tx.getFlattenedInstructions();
   const accDatas = Object.entries(indicies).reduce<{
     [acct: string]: StringifyPubkeys<TokenBalance>;
@@ -131,32 +120,41 @@ export function getTokenAccountDatasByKeys(
     if (accData) {
       acc[key] = accData;
     } else {
-      // Find ata creation
-      for (const ix of flattened) {
-        const isValidIx =
-          ixIsParsedIx(ix) &&
-          (ix.programId === TOKEN_PROGRAM_ID.toBase58() || ix.programId === TOKEN_2022_PROGRAM_ID.toBase58()) &&
-          ix.parsed.type.startsWith("initializeAccount");
-        if (!isValidIx) {
-          continue;
-        }
-
-        const { account, mint, owner } = ix.parsed.info;
-        if (account === key) {
-          acc[key] = {
-            accountIndex: idx,
-            mint,
-            owner,
-            uiTokenAmount: {
-              amount: "0",
-              decimals: 0,
-              uiAmount: 0,
-            },
-          };
-        }
+      const ixData = findTemporaryATADataByKey(flattened, key);
+      if (ixData) {
+        acc[key] = {
+          ...ixData,
+          accountIndex: idx,
+          uiTokenAmount: {
+            amount: "0",
+            decimals: 0,
+            uiAmount: 0,
+          },
+        };
       }
+      return acc;
     }
     return acc;
   }, {});
   return accDatas;
+}
+
+export function findTemporaryATADataByKey(flattenedIxs: FlattenedIxUnion[], key: string) {
+  for (const ix of flattenedIxs) {
+    const isValidIx =
+      ixIsParsedIx(ix) &&
+      (ix.programId === TOKEN_PROGRAM_ID.toBase58() || ix.programId === TOKEN_2022_PROGRAM_ID.toBase58()) &&
+      ix.parsed.type.startsWith("initializeAccount");
+    if (!isValidIx) {
+      continue;
+    }
+
+    const { account, mint, owner } = ix.parsed.info;
+    if (account === key) {
+      return {
+        mint,
+        owner,
+      };
+    }
+  }
 }
