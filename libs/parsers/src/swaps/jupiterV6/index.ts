@@ -119,7 +119,6 @@ type RouteIx = {
 
 type RouteWithTokenLedger = {
   routePlan: RoutePlanStep[];
-  inAmount: BN;
   quotedOutAmount: BN;
   slippageBps: number;
   platformFeeBps: number;
@@ -137,7 +136,6 @@ type SharedAccountsRoute = {
 type SharedAccountsRouteWithTokenLedger = {
   id: number;
   routePlan: RoutePlanStep[];
-  inAmount: BN;
   quotedOutAmount: BN;
   slippageBps: number;
   platformFeeBps: number;
@@ -325,13 +323,13 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           authority = authATA.owner!;
           inMint = inTokenAccount.mint;
           outMint = partialDecodedSwapIx.accounts[5]!;
-          const ix = decodedOuterIx.data as RouteWithTokenLedger;
-          inAmount = ix.inAmount.toString();
+          const inEvent = this.getInSwapEvent(swapEvents, inMint);
           const outEvent = this.getOutSwapEvent(swapEvents, outMint);
-          if (!outEvent) {
-            this.logger.error("Failed to find out event for swap", txSig);
+          if (!outEvent || !inEvent) {
+            this.logger.error("Failed to find in or out event for swap", txSig);
             break;
           }
+          inAmount = inEvent.data.inputAmount.toString();
           outAmount = outEvent.data.outputAmount.toString();
           referring_platform = partialDecodedSwapIx.accounts[6];
           const feeEvent = feeEvents.find((e) => e.data.account.toBase58() === referring_platform);
@@ -342,7 +340,6 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           break;
         }
         case "sharedAccountsRouteWithTokenLedger": {
-          const ix = decodedOuterIx.data as SharedAccountsRouteWithTokenLedger;
           const destinationATA = partialDecodedSwapIx.accounts[6]!;
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
@@ -352,12 +349,13 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           authority = tokenAccountData.owner!;
           inMint = partialDecodedSwapIx.accounts[7]!;
           outMint = partialDecodedSwapIx.accounts[8]!;
-          inAmount = ix.inAmount.toString();
+          const inEvent = this.getInSwapEvent(swapEvents, inMint);
           const outEvent = this.getOutSwapEvent(swapEvents, outMint);
-          if (!outEvent) {
-            this.logger.error("Failed to find out event for swap", txSig);
+          if (!outEvent || !inEvent) {
+            this.logger.error("Failed to find in or out event for swap", txSig);
             break;
           }
+          inAmount = inEvent.data.inputAmount.toString();
           outAmount = outEvent.data.outputAmount.toString();
           referring_platform = partialDecodedSwapIx.accounts[9];
           const feeEvent = feeEvents.find((e) => e.data.account.toBase58() === referring_platform);
