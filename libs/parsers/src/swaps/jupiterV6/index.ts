@@ -198,27 +198,6 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
     return false;
   }
 
-  getSwapEvents(ixs: InnerIxWithIndex[]): SwapEvent[] {
-    const events: SwapEvent[] = [];
-
-    for (const iix of ixs) {
-      if (iix.programId !== JUP_V6_PROGRAM_ID || !("data" in iix)) {
-        continue;
-      }
-
-      const ixData = anchorUtils.bytes.bs58.decode(iix.data);
-      const eventData = anchorUtils.bytes.base64.encode(ixData.subarray(8));
-      const event = this.coder.events.decode(eventData) as SwapEvent | FeeEvent;
-
-      if (!event || !("amm" in event.data)) {
-        continue;
-      }
-
-      events.push(event as SwapEvent);
-    }
-    return events;
-  }
-
   getFeeEvents(ixs: InnerIxWithIndex[]): FeeEvent[] {
     const events: FeeEvent[] = [];
 
@@ -245,10 +224,6 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
     const swapRows: SwapRow[] = [];
     for (const groupedIx of ixs) {
       const { innerIxs, parentIx } = groupedIx;
-      const swapEvents = this.getSwapEvents(innerIxs);
-      if (swapEvents.length === 0) {
-        continue;
-      }
       const feeEvents = this.getFeeEvents(innerIxs);
 
       const partialDecodedSwapIx = parentIx as StringifyPubkeys<PartiallyDecodedInstruction>;
@@ -408,21 +383,5 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
     }
 
     return swapRows;
-  }
-
-  getOutSwapEvent(events: SwapEvent[], outMint: string): SwapEvent | undefined {
-    // Search backwards and find the SwapEvent that has outputMint = outMint
-    for (let i = events.length - 1; i >= 0; i--) {
-      const e = events[i]!;
-      if (e.data.outputMint.toBase58() === outMint) {
-        return e;
-      }
-    }
-    return undefined;
-  }
-
-  getInSwapEvent(events: SwapEvent[], inMint: string): SwapEvent | undefined {
-    // Find the SwapEvent that has inputMint = inMint
-    return events.find((e) => e.data.inputMint.toBase58() === inMint);
   }
 }
