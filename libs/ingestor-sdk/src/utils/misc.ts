@@ -14,6 +14,8 @@ import type { StringifyPubkeys } from "./types";
 export const TOKEN_PROGRAM_STRING = TOKEN_PROGRAM_ID.toBase58();
 export const TOKEN_2022_PROGRAM_STRING = TOKEN_2022_PROGRAM_ID.toBase58();
 
+const transferTypes = ["transfer", "transferChecked", "mintTo", "mintToChecked", "burn", "burnChecked"] as const;
+
 export function getTotalTransferAmountsForPubkey(
   ixs: FlattenedIxUnion[],
   txn: ITransactionMessage,
@@ -21,8 +23,6 @@ export function getTotalTransferAmountsForPubkey(
   mint: string,
   direction: "received" | "sent",
 ) {
-  const transferTypes = ["transfer", "transferChecked", "mintTo", "mintToChecked", "burn", "burnChecked"] as const;
-
   let tokenBalance = new BigNumber(0);
   for (const ix of ixs) {
     if (!ixIsParsedIx(ix) || !transferTypes.includes(ix.parsed.type)) {
@@ -43,15 +43,10 @@ export function getTotalTransferAmountsForPubkey(
     const sourceATA = source ? getTokenAccountDataByKey(source, txn) : undefined;
     const destinationATA = destination ? getTokenAccountDataByKey(destination, txn) : undefined;
     const mintCompareAcct = sourceATA ?? destinationATA;
-    if (
-      mintCompareAcct?.mint !== mint ||
-      (sourceATA && sourceATA.owner === undefined) ||
-      (destinationATA && destinationATA.owner === undefined)
-    ) {
+    if (mintCompareAcct?.mint !== mint) {
       continue;
     }
 
-    let transferAmount: BigNumber.Value = 0;
     let amount: BigNumber.Value = 0;
     switch (ix.parsed.type as (typeof transferTypes)[number]) {
       case "transfer": {
@@ -84,10 +79,8 @@ export function getTotalTransferAmountsForPubkey(
       (direction === "received" && destinationATA?.owner === key) ||
       (direction === "sent" && sourceATA?.owner === key)
     ) {
-      transferAmount = BigNumber(amount);
+      tokenBalance = tokenBalance.plus(amount);
     }
-
-    tokenBalance = tokenBalance.plus(transferAmount);
   }
   return tokenBalance;
 }
