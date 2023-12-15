@@ -16,6 +16,7 @@ import {
   BaseParser,
   getTokenAccountDataByKey,
   getTokenAccountDatasByKeys,
+  getTotalTransferAmountsForPubkey,
   ixIsPartiallyDecodedIx,
 } from "@lib/ingestor-sdk";
 import type { GroupedInstruction } from "@lib/ingestor-sdk/utils/instructions";
@@ -262,11 +263,12 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
         this.logger.error("Failed to decode jup v6 instruction", partialDecodedSwapIx.data);
         continue;
       }
-      let authority: string | undefined;
+      // The signer of txn can be different than the swapper (i.e. Jup DCA program signs off on swaps on behalf of user)
+      let transferSigner: string | undefined;
+      let swapper: string | undefined;
+
       let inMint: string | undefined;
       let outMint: string | undefined;
-      let inAmount: string | undefined;
-      let outAmount: string | undefined;
 
       let referring_platform: string | undefined;
       let referral_fee: string | undefined;
@@ -280,8 +282,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           | "sharedAccountsExactOutRoute"
       ) {
         case "route": {
-          const ix = decodedOuterIx.data as RouteIx;
-
+          transferSigner = partialDecodedSwapIx.accounts[1]!;
           const destinationATA = partialDecodedSwapIx.accounts[3]!;
           const inTokenAccount = partialDecodedSwapIx.accounts[2]!;
           const tokenAccountDatas = getTokenAccountDatasByKeys([destinationATA, inTokenAccount], tx, "preFirst");
@@ -291,17 +292,9 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
             break;
           }
-
-          authority = authATA.owner!;
+          swapper = authATA.owner!;
           inMint = inATA.mint;
           outMint = partialDecodedSwapIx.accounts[5]!;
-          inAmount = ix.inAmount.toString();
-          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
-          if (!outEvent) {
-            this.logger.error("Failed to find out event for swap", txSig);
-            break;
-          }
-          outAmount = outEvent.data.outputAmount.toString();
           referring_platform = partialDecodedSwapIx.accounts[6];
           const feeEvent = feeEvents.find((e) => e.data.account.toBase58() === referring_platform);
           if (!feeEvent) {
@@ -311,6 +304,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           break;
         }
         case "routeWithTokenLedger": {
+          transferSigner = partialDecodedSwapIx.accounts[1]!;
           const destinationATA = partialDecodedSwapIx.accounts[4]!;
           const inATA = partialDecodedSwapIx.accounts[2]!;
           const tokenAccountDatas = getTokenAccountDatasByKeys([destinationATA, inATA], tx, "preFirst");
@@ -320,17 +314,9 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
             break;
           }
-          authority = authATA.owner!;
+          swapper = authATA.owner!;
           inMint = inTokenAccount.mint;
           outMint = partialDecodedSwapIx.accounts[5]!;
-          const inEvent = this.getInSwapEvent(swapEvents, inMint);
-          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
-          if (!outEvent || !inEvent) {
-            this.logger.error("Failed to find in or out event for swap", txSig);
-            break;
-          }
-          inAmount = inEvent.data.inputAmount.toString();
-          outAmount = outEvent.data.outputAmount.toString();
           referring_platform = partialDecodedSwapIx.accounts[6];
           const feeEvent = feeEvents.find((e) => e.data.account.toBase58() === referring_platform);
           if (!feeEvent) {
@@ -340,23 +326,16 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           break;
         }
         case "sharedAccountsRouteWithTokenLedger": {
+          transferSigner = partialDecodedSwapIx.accounts[2]!;
           const destinationATA = partialDecodedSwapIx.accounts[6]!;
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
             break;
           }
-          authority = tokenAccountData.owner!;
+          swapper = tokenAccountData.owner!;
           inMint = partialDecodedSwapIx.accounts[7]!;
           outMint = partialDecodedSwapIx.accounts[8]!;
-          const inEvent = this.getInSwapEvent(swapEvents, inMint);
-          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
-          if (!outEvent || !inEvent) {
-            this.logger.error("Failed to find in or out event for swap", txSig);
-            break;
-          }
-          inAmount = inEvent.data.inputAmount.toString();
-          outAmount = outEvent.data.outputAmount.toString();
           referring_platform = partialDecodedSwapIx.accounts[9];
           const feeEvent = feeEvents.find((e) => e.data.account.toBase58() === referring_platform);
           if (!feeEvent) {
@@ -366,23 +345,16 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           break;
         }
         case "sharedAccountsRoute": {
-          const ix = decodedOuterIx.data as SharedAccountsRoute;
+          transferSigner = partialDecodedSwapIx.accounts[2]!;
           const destinationATA = partialDecodedSwapIx.accounts[6]!;
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
             break;
           }
-          authority = tokenAccountData.owner!;
+          swapper = tokenAccountData.owner!;
           inMint = partialDecodedSwapIx.accounts[7]!;
           outMint = partialDecodedSwapIx.accounts[8]!;
-          inAmount = ix.inAmount.toString();
-          const outEvent = this.getOutSwapEvent(swapEvents, outMint);
-          if (!outEvent) {
-            this.logger.error("Failed to find out event for swap", txSig);
-            break;
-          }
-          outAmount = outEvent.data.outputAmount.toString();
           referring_platform = partialDecodedSwapIx.accounts[9];
           const feeEvent = feeEvents.find((e) => e.data.account.toBase58() === referring_platform);
           if (!feeEvent) {
@@ -392,23 +364,15 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           break;
         }
         case "sharedAccountsExactOutRoute": {
-          const ix = decodedOuterIx.data as SharedAccountsExactOutRoute;
           const destinationATA = partialDecodedSwapIx.accounts[6]!;
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
             break;
           }
-          authority = tokenAccountData.owner!;
+          swapper = tokenAccountData.owner!;
           inMint = partialDecodedSwapIx.accounts[7]!;
           outMint = partialDecodedSwapIx.accounts[8]!;
-          outAmount = ix.outAmount.toString();
-          const inEvent = this.getInSwapEvent(swapEvents, inMint);
-          if (!inEvent) {
-            this.logger.error("Failed to find in event for swap", txSig);
-            break;
-          }
-          inAmount = inEvent.data.inputAmount.toString();
           referring_platform = partialDecodedSwapIx.accounts[9];
           const feeEvent = feeEvents.find((e) => e.data.account.toBase58() === referring_platform);
           if (!feeEvent) {
@@ -422,14 +386,17 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           continue;
       }
 
-      if (!authority || !inMint || !outMint || !inAmount || !outAmount) {
+      if (!transferSigner || !inMint || !outMint || !swapper) {
         this.logger.error("Failed to parse jup v6 instruction", decodedOuterIx);
         continue;
       }
 
+      const inAmount = getTotalTransferAmountsForPubkey(innerIxs, tx, transferSigner, inMint, "sent").toString();
+      const outAmount = getTotalTransferAmountsForPubkey(innerIxs, tx, swapper, outMint, "received").toString();
+
       swapRows.push([
         JUP_V6_PROGRAM_ID,
-        authority,
+        swapper,
         inMint,
         outMint,
         inAmount,
