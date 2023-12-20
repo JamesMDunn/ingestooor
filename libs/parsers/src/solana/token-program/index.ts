@@ -2,6 +2,7 @@ import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from
 import { BaseParser, getTokenAccountDataByKey } from "@lib/ingestor-sdk";
 import { MintLayout, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 
+import { type TokenMissingOwnerRow, TokenMissingOwnerSchemaRows } from "./schema.missing-owner";
 import type { TokenSupplyRow } from "./schema.supply";
 import { TokenSupplySchemaRows } from "./schema.supply";
 import { type TokenTransferRow, TokenTransferSchemaRows } from "./schema.transfer";
@@ -38,6 +39,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
   async processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
     const allData: SchemaRows<Column[]>[] = [];
 
+    //keep track of token destination owner pubkeys which aren't in the tx
+    const missingOwnerSet = new Set<string>();
+    // put these in a set for fast lookup
+    const accounts = new Set<string>(transaction.transaction.transaction.message.accountKeys.map((k) => k.pubkey));
+
     // Transfer events
     const tokenTransfers: TokenTransferRow[] = [];
     const { innerIxs: innerTransferIxs, outerIxs: outerTransferIxs } = getTokenProgramEvents<
@@ -66,6 +72,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       }
 
       tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, undefined]);
+
+      //check if owner is missing from tx's accounts
+      if (!accounts.has(destinationAuthority)) {
+        missingOwnerSet.add(destinationAuthority);
+      }
     }
 
     for (const event of innerTransferIxs) {
@@ -92,6 +103,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       }
 
       tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, event.parentProgramId]);
+
+      //check if owner is missing from tx's accounts
+      if (!accounts.has(destinationAuthority)) {
+        missingOwnerSet.add(destinationAuthority);
+      }
     }
 
     // Supply changing events
@@ -145,6 +161,16 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
 
     const supplySchemaRows = new TokenSupplySchemaRows(supplyRows);
     allData.push(supplySchemaRows as SchemaRows<Column[]>);
+
+    // missing owner events
+    if (missingOwnerSet.size > 0) {
+      const missingOwnerRows: TokenMissingOwnerRow[] = Array.from(missingOwnerSet.values()).map(
+        (a) => [a, transaction.transaction.transaction.signatures[0] ?? "unknown"] as TokenMissingOwnerRow,
+      );
+      const missingOwnerSchemaRows = new TokenMissingOwnerSchemaRows(missingOwnerRows);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      allData.push(missingOwnerSchemaRows as any as SchemaRows<Column[]>);
+    }
 
     return allData;
   }
