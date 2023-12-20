@@ -2,6 +2,7 @@ import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from
 import { BaseParser, getTokenAccountDataByKey } from "@lib/ingestor-sdk";
 import { MintLayout, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 
+import type { TokenMissingOwnerRow } from "./schema.missing-owner";
 import type { TokenSupplyRow } from "./schema.supply";
 import { TokenSupplySchemaRows } from "./schema.supply";
 import { type TokenTransferRow, TokenTransferSchemaRows } from "./schema.transfer";
@@ -22,7 +23,6 @@ import {
   getTokenProgramEvents,
   tokenEventIsInnerIx,
 } from "./utils";
-import { TokenMissingOwnerRow } from "./schema.missing-owner";
 
 export class TokenProgramParser extends BaseParser implements ITransactionParser {
   constructor() {
