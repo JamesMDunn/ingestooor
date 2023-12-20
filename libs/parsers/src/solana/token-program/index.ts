@@ -22,6 +22,7 @@ import {
   getTokenProgramEvents,
   tokenEventIsInnerIx,
 } from "./utils";
+import { TokenMissingOwnerRow } from "./schema.missing-owner";
 
 export class TokenProgramParser extends BaseParser implements ITransactionParser {
   constructor() {
@@ -37,6 +38,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
 
   async processTransaction(transaction: ITransactionMessage): Promise<SchemaRows<Column[]>[]> {
     const allData: SchemaRows<Column[]>[] = [];
+
+    // missing owner events
+    const missingOwnerRows: TokenMissingOwnerRow[] = [];
+    // put these in a set for fast lookup
+    const accounts = new Set<string>(transaction.transaction.transaction.message.accountKeys.map((k) => k.pubkey));
 
     // Transfer events
     const tokenTransfers: TokenTransferRow[] = [];
@@ -66,6 +72,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       }
 
       tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, undefined]);
+
+      //check if owner is missing from tx's accounts
+      if (!accounts.has(destinationAuthority)) {
+        missingOwnerRows.push([destinationAuthority, transaction.transaction.transaction.signatures[0] ?? "unknown"]);
+      }
     }
 
     for (const event of innerTransferIxs) {
@@ -92,6 +103,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       }
 
       tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, event.parentProgramId]);
+
+      //check if owner is missing from tx's accounts
+      if (!accounts.has(destinationAuthority)) {
+        missingOwnerRows.push([destinationAuthority, transaction.transaction.transaction.signatures[0] ?? "unknown"]);
+      }
     }
 
     // Supply changing events
