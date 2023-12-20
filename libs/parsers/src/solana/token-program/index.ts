@@ -168,7 +168,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
         (a) => [a, transaction.transaction.transaction.signatures[0] ?? "unknown"] as TokenMissingOwnerRow,
       );
       const missingOwnerSchemaRows = new TokenMissingOwnerSchemaRows(missingOwnerRows);
-      /* tslint:disable-next-line */
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       allData.push(missingOwnerSchemaRows as any as SchemaRows<Column[]>);
     }
 
