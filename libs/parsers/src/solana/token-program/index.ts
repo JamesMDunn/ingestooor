@@ -2,7 +2,7 @@ import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from
 import { BaseParser, getTokenAccountDataByKey } from "@lib/ingestor-sdk";
 import { MintLayout, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 
-import { TokenMissingOwnerSchemaRows, type TokenMissingOwnerRow } from "./schema.missing-owner";
+import { type TokenMissingOwnerRow, TokenMissingOwnerSchemaRows } from "./schema.missing-owner";
 import type { TokenSupplyRow } from "./schema.supply";
 import { TokenSupplySchemaRows } from "./schema.supply";
 import { type TokenTransferRow, TokenTransferSchemaRows } from "./schema.transfer";
@@ -164,8 +164,11 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
 
     // missing owner events
     if (missingOwnerSet.size > 0) {
-      const missingOwnerRows: TokenMissingOwnerRow[] = Array.from(missingOwnerSet.values()).map((a) => [a, transaction.transaction.transaction.signatures[0] ?? "unknown"] as TokenMissingOwnerRow) as TokenMissingOwnerRow[];
+      const missingOwnerRows: TokenMissingOwnerRow[] = Array.from(missingOwnerSet.values()).map(
+        (a) => [a, transaction.transaction.transaction.signatures[0] ?? "unknown"] as TokenMissingOwnerRow,
+      );
       const missingOwnerSchemaRows = new TokenMissingOwnerSchemaRows(missingOwnerRows);
+      /* tslint:disable-next-line */
       allData.push(missingOwnerSchemaRows as any as SchemaRows<Column[]>);
     }
 
