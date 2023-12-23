@@ -240,10 +240,10 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
       }
       // The signer of txn can be different than the swapper (i.e. Jup DCA program signs off on swaps on behalf of user)
       let transferSigner: string;
-      let swapper: string | undefined;
+      let swapper: string;
 
-      let inMint: string | undefined;
-      let outMint: string | undefined;
+      let inMint: string;
+      let outMint: string;
 
       let referring_platform: string | undefined;
       let referral_fee: string | undefined;
@@ -265,7 +265,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           const inATA = tokenAccountDatas[inTokenAccount];
           if (!authATA || !inATA || !authATA.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
-            break;
+            continue;
           }
           swapper = authATA.owner!;
           inMint = inATA.mint;
@@ -287,7 +287,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           const inTokenAccount = tokenAccountDatas[inATA];
           if (!authATA || !inTokenAccount || !authATA.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
-            break;
+            continue;
           }
           swapper = authATA.owner!;
           inMint = inTokenAccount.mint;
@@ -306,7 +306,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
-            break;
+            continue;
           }
           swapper = tokenAccountData.owner!;
           inMint = partialDecodedSwapIx.accounts[7]!;
@@ -325,7 +325,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
-            break;
+            continue;
           }
           swapper = tokenAccountData.owner!;
           inMint = partialDecodedSwapIx.accounts[7]!;
@@ -344,7 +344,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
             this.logger.error("Missing token account data for jup v6 instruction", txSig);
-            break;
+            continue;
           }
           swapper = tokenAccountData.owner!;
           inMint = partialDecodedSwapIx.accounts[7]!;
@@ -360,11 +360,6 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
         default:
           this.logger.warn("Unknown jup v6 instruction:", decodedOuterIx.name);
           continue;
-      }
-
-      if (!transferSigner || !inMint || !outMint || !swapper) {
-        this.logger.error("Failed to parse jup v6 instruction", decodedOuterIx);
-        continue;
       }
 
       const inAmount = getTotalTransferAmountsForPubkey(innerIxs, tx, transferSigner, inMint, "sent").toString();
