@@ -239,7 +239,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
         continue;
       }
       // The signer of txn can be different than the swapper (i.e. Jup DCA program signs off on swaps on behalf of user)
-      let transferSigner: string | undefined;
+      let transferSigner: string;
       let swapper: string | undefined;
 
       let inMint: string | undefined;
@@ -339,6 +339,7 @@ export class JupiterV6Parser extends BaseParser implements ITransactionParser {
           break;
         }
         case "sharedAccountsExactOutRoute": {
+          transferSigner = partialDecodedSwapIx.accounts[2]!;
           const destinationATA = partialDecodedSwapIx.accounts[6]!;
           const tokenAccountData = getTokenAccountDataByKey(destinationATA, tx, "postFirst");
           if (!tokenAccountData || !tokenAccountData.owner) {
