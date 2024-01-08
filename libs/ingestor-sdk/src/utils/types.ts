@@ -1,4 +1,4 @@
-import type { PublicKey } from "@solana/web3.js";
+import type { PublicKey, TokenBalance } from "@solana/web3.js";
 
 /**
  * this type is used to correct the transaction data coming from geyser
@@ -12,3 +12,7 @@ export type StringifyPubkeys<T extends object | object[] | null | undefined> = {
     ? StringifyPubkeys<T[K]>
     : T[K];
 };
+
+export interface TokenBalanceWithProgram extends TokenBalance {
+  programId: string;
+}

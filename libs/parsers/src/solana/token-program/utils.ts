@@ -1,5 +1,7 @@
 import {
   getParentProgramIdOfInnerIx,
+  getTokenAccountDataByKey,
+  ITransactionMessage,
   ixIsParsedIx,
   type Transaction,
   type WithParentProgramId,
@@ -119,6 +121,38 @@ export function getTokenProgramEvents<Event extends TokenProgramEvent = TokenPro
   }
 
   return result;
+}
+
+export function getTokenDataFromEvent(
+  event: TokenProgramTransferEvent | TokenProgramTransferCheckedEvent,
+  transaction: ITransactionMessage,
+) {
+  const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
+  const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
+  if (!sourceAccountData || !destinationAccountData) {
+    throw new Error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
+  }
+  if (!destinationAccountData.owner || !sourceAccountData.owner) {
+    throw new Error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
+  }
+  const mint = sourceAccountData.mint ?? destinationAccountData.mint;
+  const sourceAuthority = sourceAccountData.owner;
+  const destinationAuthority = destinationAccountData.owner;
+  let amount: number | string;
+  if (eventIsTransfer(event)) {
+    amount = event.amount;
+  } else {
+    // transferChecked
+    amount = event.tokenAmount.amount;
+  }
+
+  return {
+    sourceAuthority,
+    destinationAuthority,
+    mint,
+    amount,
+    programId: sourceAccountData.programId,
+  };
 }
 
 export function tokenEventIsInnerIx<T extends TokenProgramEvent = TokenProgramEvent>(
