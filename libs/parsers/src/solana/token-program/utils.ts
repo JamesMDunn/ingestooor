@@ -15,6 +15,11 @@ export interface TokenProgramEvent {
   type: TokenProgramIxType;
 }
 
+export enum SplVersion {
+  V1 = 1,
+  V2 = 2,
+}
+
 export interface TokenProgramTransferEvent extends TokenProgramEvent {
   type: "transfer";
   source: string;
@@ -153,6 +158,17 @@ export function getTokenDataFromEvent(
     amount,
     programId: sourceAccountData.programId,
   };
+}
+
+export function getSplVersionFromProgram(programId: string): number {
+  switch (programId) {
+    case TOKEN_PROGRAM_ID_AS_STRING:
+      return SplVersion.V1;
+    case TOKEN_2022_PROGRAM_ID_AS_STRING:
+      return SplVersion.V2;
+    default:
+      return SplVersion.V1; //fallback to v1 if we don't know the program
+  }
 }
 
 export function tokenEventIsInnerIx<T extends TokenProgramEvent = TokenProgramEvent>(

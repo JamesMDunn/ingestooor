@@ -19,6 +19,7 @@ import {
   eventIsBurnChecked,
   eventIsMintTo,
   eventIsMintToChecked,
+  getSplVersionFromProgram,
   getTokenDataFromEvent,
   getTokenProgramEvents,
   tokenEventIsInnerIx,
@@ -57,8 +58,9 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
           event,
           transaction,
         );
+        const splVersion = getSplVersionFromProgram(programId);
 
-        tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, parentProgramId, programId]);
+        tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, parentProgramId, splVersion]);
 
         //check if owner is missing from tx's accounts
         if (!accounts.has(destinationAuthority)) {
@@ -92,17 +94,17 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       let destination: string | undefined;
       let parentProgramId: string | undefined;
       let amount: string;
-      let programId: string | undefined;
+      const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
+      const splVersion = tokenAccountData ? getSplVersionFromProgram(tokenAccountData.programId) : 1;
+
       if (eventIsBurn(event) || eventIsBurnChecked(event)) {
         source = event.authority;
       } else if (eventIsMintTo(event) || eventIsMintToChecked(event)) {
-        const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
         if (!tokenAccountData) {
           this.logger.warn(`Cannot find token account data for: ${event.account}`);
           continue;
         }
         destination = tokenAccountData.owner;
-        programId = tokenAccountData.programId;
       }
 
       if (eventIsBurnChecked(event) || eventIsMintToChecked(event)) {
@@ -114,7 +116,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       if (tokenEventIsInnerIx(event)) {
         parentProgramId = event.parentProgramId;
       }
-      tokenTransfers.push([source, destination, mint, amount, parentProgramId, programId]);
+      tokenTransfers.push([source, destination, mint, amount, parentProgramId, splVersion]);
     }
 
     const transferSchemaRows = new TokenTransferSchemaRows(tokenTransfers);

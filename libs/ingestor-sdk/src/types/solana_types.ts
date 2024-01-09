@@ -1,4 +1,9 @@
-import type { ParsedInstruction, ParsedTransactionWithMeta, PartiallyDecodedInstruction } from "@solana/web3.js";
+import type {
+  ParsedInstruction,
+  ParsedTransactionWithMeta,
+  PartiallyDecodedInstruction,
+  TokenBalance,
+} from "@solana/web3.js";
 
 import type { StringifyPubkeys } from "../utils/types";
 
@@ -86,3 +91,8 @@ export type ProgramStatistics = {
 export type WithParentProgramId<T extends object> = T & {
   parentProgramId: string;
 };
+
+// Solana's TokenBalance doesn't include programId, so we added it here manually
+export interface TokenBalanceWithProgram extends TokenBalance {
+  programId: string;
+}

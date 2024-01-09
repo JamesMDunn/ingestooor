@@ -8,9 +8,8 @@ import type {
 import BigNumber from "bignumber.js";
 
 import type { FlattenedIxUnion, ITransactionMessage } from "../types/messages";
-import type { InnerIxWithIndex, Transaction } from "../types/solana_types";
+import type { InnerIxWithIndex, TokenBalanceWithProgram, Transaction } from "../types/solana_types";
 import type { StringifyPubkeys } from "./types";
-import { TokenBalanceWithProgram } from "./types";
 
 export const TOKEN_PROGRAM_STRING = TOKEN_PROGRAM_ID.toBase58();
 export const TOKEN_2022_PROGRAM_STRING = TOKEN_2022_PROGRAM_ID.toBase58();

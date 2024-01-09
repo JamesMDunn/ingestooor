@@ -27,9 +27,9 @@ export type TokenTransferColumns = [
     type: "pubkey";
   },
   {
-    name: "program_id";
+    name: "spl_version";
     required: false;
-    type: "pubkey";
+    type: "number";
   },
 ];
 
@@ -60,9 +60,9 @@ export const tokenTransferColumns: TokenTransferColumns = [
     type: "pubkey",
   },
   {
-    name: "program_id",
+    name: "spl_version",
     required: false,
-    type: "pubkey",
+    type: "number",
   },
 ];
 
