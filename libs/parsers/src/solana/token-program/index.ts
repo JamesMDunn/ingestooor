@@ -80,22 +80,22 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     for (const event of allEvents) {
       // get amount from the instruction
       const { mint } = event;
+      const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
+      const splVersion = tokenAccountData ? getSplVersionFromProgram(tokenAccountData.programId) : 1;
       const dataAfter = await transaction.getAccountDataAfter(mint);
       if (!dataAfter) {
-        supplyRows.push([mint, 0, undefined]);
+        supplyRows.push([mint, 0, undefined, splVersion]);
         continue;
       }
       const mintAccountDecoded = MintLayout.decode(dataAfter);
       const { supply } = mintAccountDecoded;
-      supplyRows.push([mint, supply.toString(), undefined]);
+      supplyRows.push([mint, supply.toString(), undefined, splVersion]);
 
       // Add extra transfer events to and from `null`
       let source: string | undefined;
       let destination: string | undefined;
       let parentProgramId: string | undefined;
       let amount: string;
-      const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
-      const splVersion = tokenAccountData ? getSplVersionFromProgram(tokenAccountData.programId) : 1;
 
       if (eventIsBurn(event) || eventIsBurnChecked(event)) {
         source = event.authority;
