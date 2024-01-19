@@ -22,6 +22,16 @@ export type TokenTransferColumns = [
     type: "bigint";
   },
   {
+    name: "source_balance";
+    required: false;
+    type: "numeric";
+  },
+  {
+    name: "destination_balance";
+    required: false;
+    type: "numeric";
+  },
+  {
     name: "parent_program";
     required: false;
     type: "pubkey";
@@ -53,6 +63,16 @@ export const tokenTransferColumns: TokenTransferColumns = [
     name: "amount",
     required: true,
     type: "bigint",
+  },
+  {
+    name: "source_balance",
+    required: false,
+    type: "numeric",
+  },
+  {
+    name: "destination_balance",
+    required: false,
+    type: "numeric",
   },
   {
     name: "parent_program",
