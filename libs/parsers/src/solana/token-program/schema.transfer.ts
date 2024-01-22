@@ -26,6 +26,11 @@ export type TokenTransferColumns = [
     required: false;
     type: "pubkey";
   },
+  {
+    name: "spl_version";
+    required: false;
+    type: "number";
+  },
 ];
 
 export const tokenTransferColumns: TokenTransferColumns = [
@@ -53,6 +58,11 @@ export const tokenTransferColumns: TokenTransferColumns = [
     name: "parent_program",
     required: false,
     type: "pubkey",
+  },
+  {
+    name: "spl_version",
+    required: false,
+    type: "number",
   },
 ];
 

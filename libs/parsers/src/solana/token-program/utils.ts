@@ -1,9 +1,5 @@
-import {
-  getParentProgramIdOfInnerIx,
-  ixIsParsedIx,
-  type Transaction,
-  type WithParentProgramId,
-} from "@lib/ingestor-sdk";
+import type { ITransactionMessage, Transaction, WithParentProgramId } from "@lib/ingestor-sdk";
+import { getParentProgramIdOfInnerIx, getTokenAccountDataByKey, ixIsParsedIx } from "@lib/ingestor-sdk";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import type { TokenAmount } from "@solana/web3.js";
 
@@ -11,6 +7,11 @@ import type { TokenAmount } from "@solana/web3.js";
 export type TokenProgramIxType = "transfer" | "transferChecked" | "mintTo" | "mintToChecked" | "burn" | "burnChecked";
 export interface TokenProgramEvent {
   type: TokenProgramIxType;
+}
+
+export enum SplVersion {
+  V1 = 1,
+  V2 = 2,
 }
 
 export interface TokenProgramTransferEvent extends TokenProgramEvent {
@@ -119,6 +120,49 @@ export function getTokenProgramEvents<Event extends TokenProgramEvent = TokenPro
   }
 
   return result;
+}
+
+export function getTokenDataFromEvent(
+  event: TokenProgramTransferEvent | TokenProgramTransferCheckedEvent,
+  transaction: ITransactionMessage,
+) {
+  const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
+  const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
+  if (!sourceAccountData || !destinationAccountData) {
+    throw new Error(`Cannot find token account data for: ${event.source} or ${event.destination}`);
+  }
+  if (!destinationAccountData.owner || !sourceAccountData.owner) {
+    throw new Error(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
+  }
+  const mint = sourceAccountData.mint ?? destinationAccountData.mint;
+  const sourceAuthority = sourceAccountData.owner;
+  const destinationAuthority = destinationAccountData.owner;
+  let amount: number | string;
+  if (eventIsTransfer(event)) {
+    amount = event.amount;
+  } else {
+    // transferChecked
+    amount = event.tokenAmount.amount;
+  }
+
+  return {
+    sourceAuthority,
+    destinationAuthority,
+    mint,
+    amount,
+    programId: sourceAccountData.programId,
+  };
+}
+
+export function getSplVersionFromProgram(programId: string): number {
+  switch (programId) {
+    case TOKEN_PROGRAM_ID_AS_STRING:
+      return SplVersion.V1;
+    case TOKEN_2022_PROGRAM_ID_AS_STRING:
+      return SplVersion.V2;
+    default:
+      return SplVersion.V1; //fallback to v1 if we don't know the program
+  }
 }
 
 export function tokenEventIsInnerIx<T extends TokenProgramEvent = TokenProgramEvent>(

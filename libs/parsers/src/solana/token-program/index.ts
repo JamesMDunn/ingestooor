@@ -19,7 +19,8 @@ import {
   eventIsBurnChecked,
   eventIsMintTo,
   eventIsMintToChecked,
-  eventIsTransfer,
+  getSplVersionFromProgram,
+  getTokenDataFromEvent,
   getTokenProgramEvents,
   tokenEventIsInnerIx,
 } from "./utils";
@@ -49,60 +50,16 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     const { innerIxs: innerTransferIxs, outerIxs: outerTransferIxs } = getTokenProgramEvents<
       TokenProgramTransferEvent | TokenProgramTransferCheckedEvent
     >(transaction.transaction, ["transfer", "transferChecked"]);
-    for (const event of outerTransferIxs) {
-      const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
-      const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
-      if (!sourceAccountData || !destinationAccountData) {
-        this.logger.warn(`Cannot find token account data for: ${event.source} or ${event.destination}`);
-        continue;
-      }
-      if (!destinationAccountData.owner || !sourceAccountData.owner) {
-        this.logger.warn(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
-        continue;
-      }
-      const mint = sourceAccountData.mint ?? destinationAccountData.mint;
-      const sourceAuthority = sourceAccountData.owner;
-      const destinationAuthority = destinationAccountData.owner;
-      let amount: number | string;
-      if (eventIsTransfer(event)) {
-        amount = event.amount;
-      } else {
-        // transferChecked
-        amount = event.tokenAmount.amount;
-      }
+    const allTransferEvents = outerTransferIxs.concat(innerTransferIxs);
+    for (const event of allTransferEvents) {
+      const parentProgramId = tokenEventIsInnerIx(event) ? event.parentProgramId : undefined;
+      const { sourceAuthority, destinationAuthority, mint, amount, programId } = getTokenDataFromEvent(
+        event,
+        transaction,
+      );
+      const splVersion = getSplVersionFromProgram(programId);
 
-      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, undefined]);
-
-      //check if owner is missing from tx's accounts
-      if (!accounts.has(destinationAuthority)) {
-        missingOwnerSet.add(destinationAuthority);
-      }
-    }
-
-    for (const event of innerTransferIxs) {
-      const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
-      const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
-      if (!sourceAccountData || !destinationAccountData) {
-        this.logger.warn(`Cannot find token account data for: ${event.source} or ${event.destination}`);
-        continue;
-      }
-      if (!destinationAccountData.owner || !sourceAccountData.owner) {
-        this.logger.warn(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
-        continue;
-      }
-      const mint = sourceAccountData.mint ?? destinationAccountData.mint;
-      const sourceAuthority = sourceAccountData.owner;
-      const destinationAuthority = destinationAccountData.owner;
-
-      let amount: number | string;
-      if (eventIsTransfer(event)) {
-        amount = event.amount;
-      } else {
-        // transferChecked
-        amount = event.tokenAmount.amount;
-      }
-
-      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, event.parentProgramId]);
+      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, parentProgramId, splVersion]);
 
       //check if owner is missing from tx's accounts
       if (!accounts.has(destinationAuthority)) {
@@ -119,24 +76,26 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     for (const event of allEvents) {
       // get amount from the instruction
       const { mint } = event;
+      const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
+      const splVersion = tokenAccountData ? getSplVersionFromProgram(tokenAccountData.programId) : 1;
       const dataAfter = await transaction.getAccountDataAfter(mint);
       if (!dataAfter) {
-        supplyRows.push([mint, 0, undefined]);
+        supplyRows.push([mint, 0, undefined, splVersion]);
         continue;
       }
       const mintAccountDecoded = MintLayout.decode(dataAfter);
       const { supply } = mintAccountDecoded;
-      supplyRows.push([mint, supply.toString(), undefined]);
+      supplyRows.push([mint, supply.toString(), undefined, splVersion]);
 
       // Add extra transfer events to and from `null`
       let source: string | undefined;
       let destination: string | undefined;
       let parentProgramId: string | undefined;
       let amount: string;
+
       if (eventIsBurn(event) || eventIsBurnChecked(event)) {
         source = event.authority;
       } else if (eventIsMintTo(event) || eventIsMintToChecked(event)) {
-        const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
         if (!tokenAccountData) {
           this.logger.warn(`Cannot find token account data for: ${event.account}`);
           continue;
@@ -153,7 +112,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       if (tokenEventIsInnerIx(event)) {
         parentProgramId = event.parentProgramId;
       }
-      tokenTransfers.push([source, destination, mint, amount, parentProgramId]);
+      tokenTransfers.push([source, destination, mint, amount, parentProgramId, splVersion]);
     }
 
     const transferSchemaRows = new TokenTransferSchemaRows(tokenTransfers);
