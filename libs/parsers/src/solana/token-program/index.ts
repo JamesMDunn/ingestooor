@@ -51,24 +51,20 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       TokenProgramTransferEvent | TokenProgramTransferCheckedEvent
     >(transaction.transaction, ["transfer", "transferChecked"]);
     const allTransferEvents = outerTransferIxs.concat(innerTransferIxs);
-    try {
-      for (const event of allTransferEvents) {
-        const parentProgramId = tokenEventIsInnerIx(event) ? event.parentProgramId : undefined;
-        const { sourceAuthority, destinationAuthority, mint, amount, programId } = getTokenDataFromEvent(
-          event,
-          transaction,
-        );
-        const splVersion = getSplVersionFromProgram(programId);
+    for (const event of allTransferEvents) {
+      const parentProgramId = tokenEventIsInnerIx(event) ? event.parentProgramId : undefined;
+      const { sourceAuthority, destinationAuthority, mint, amount, programId } = getTokenDataFromEvent(
+        event,
+        transaction,
+      );
+      const splVersion = getSplVersionFromProgram(programId);
 
-        tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, parentProgramId, splVersion]);
+      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, parentProgramId, splVersion]);
 
-        //check if owner is missing from tx's accounts
-        if (!accounts.has(destinationAuthority)) {
-          missingOwnerSet.add(destinationAuthority);
-        }
+      //check if owner is missing from tx's accounts
+      if (!accounts.has(destinationAuthority)) {
+        missingOwnerSet.add(destinationAuthority);
       }
-    } catch (error) {
-      this.logger.warn(error);
     }
 
     // Supply changing events
