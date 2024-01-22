@@ -1,4 +1,4 @@
-import type { ITransactionMessage, type Transaction, type WithParentProgramId } from "@lib/ingestor-sdk";
+import type { ITransactionMessage, Transaction, WithParentProgramId } from "@lib/ingestor-sdk";
 import { getParentProgramIdOfInnerIx, getTokenAccountDataByKey, ixIsParsedIx } from "@lib/ingestor-sdk";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import type { TokenAmount } from "@solana/web3.js";
