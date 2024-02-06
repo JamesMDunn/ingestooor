@@ -41,6 +41,11 @@ export type TokenTransferColumns = [
     required: false;
     type: "number";
   },
+  {
+    name: "tx_id";
+    required: false;
+    type: "text";
+  },
 ];
 
 export const tokenTransferColumns: TokenTransferColumns = [
@@ -83,6 +88,11 @@ export const tokenTransferColumns: TokenTransferColumns = [
     name: "spl_version",
     required: false,
     type: "number",
+  },
+  {
+    name: "tx_id",
+    required: false,
+    type: "text",
   },
 ];
 
