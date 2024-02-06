@@ -71,6 +71,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
         destinationBalance,
         parentProgramId,
         splVersion,
+        transaction.transaction.transaction.signatures[0],
       ]);
 
       //check if owner is missing from tx's accounts
@@ -141,6 +142,7 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
         destinationBalance,
         parentProgramId,
         splVersion,
+        transaction.transaction.transaction.signatures[0],
       ]);
     }
 
