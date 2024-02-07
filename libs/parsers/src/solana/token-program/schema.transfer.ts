@@ -22,9 +22,29 @@ export type TokenTransferColumns = [
     type: "bigint";
   },
   {
+    name: "source_balance";
+    required: false;
+    type: "numeric";
+  },
+  {
+    name: "destination_balance";
+    required: false;
+    type: "numeric";
+  },
+  {
     name: "parent_program";
     required: false;
     type: "pubkey";
+  },
+  {
+    name: "spl_version";
+    required: false;
+    type: "number";
+  },
+  {
+    name: "tx_id";
+    required: false;
+    type: "text";
   },
 ];
 
@@ -50,9 +70,29 @@ export const tokenTransferColumns: TokenTransferColumns = [
     type: "bigint",
   },
   {
+    name: "source_balance",
+    required: false,
+    type: "numeric",
+  },
+  {
+    name: "destination_balance",
+    required: false,
+    type: "numeric",
+  },
+  {
     name: "parent_program",
     required: false,
     type: "pubkey",
+  },
+  {
+    name: "spl_version",
+    required: false,
+    type: "number",
+  },
+  {
+    name: "tx_id",
+    required: false,
+    type: "text",
   },
 ];
 

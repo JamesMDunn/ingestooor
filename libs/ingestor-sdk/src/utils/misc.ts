@@ -8,7 +8,7 @@ import type {
 import BigNumber from "bignumber.js";
 
 import type { FlattenedIxUnion, ITransactionMessage } from "../types/messages";
-import type { InnerIxWithIndex, Transaction } from "../types/solana_types";
+import type { InnerIxWithIndex, TokenBalanceWithProgram, Transaction } from "../types/solana_types";
 import type { StringifyPubkeys } from "./types";
 
 export const TOKEN_PROGRAM_STRING = TOKEN_PROGRAM_ID.toBase58();
@@ -121,22 +121,26 @@ export function getTokenAccountDataByKey(
   key: string,
   tx: ITransactionMessage,
   strategy: "preFirst" | "postFirst" = "preFirst",
-): StringifyPubkeys<TokenBalance> | undefined {
+): StringifyPubkeys<TokenBalanceWithProgram> | undefined {
   // Get index of the token account
   const acctIdx = tx.transaction.transaction.message.accountKeys.findIndex((k) => k.pubkey === key);
   if (acctIdx === -1) {
     return undefined;
   }
 
-  let preAndPostBalances: StringifyPubkeys<TokenBalance>[];
+  let preAndPostBalances: StringifyPubkeys<TokenBalanceWithProgram>[];
   switch (strategy) {
     case "preFirst":
       preAndPostBalances =
-        tx.transaction.meta.preTokenBalances?.concat(tx.transaction.meta.postTokenBalances ?? []) ?? [];
+        (tx.transaction.meta.preTokenBalances?.concat(
+          tx.transaction.meta.postTokenBalances ?? [],
+        ) as TokenBalanceWithProgram[]) ?? [];
       break;
     case "postFirst":
       preAndPostBalances =
-        tx.transaction.meta.postTokenBalances?.concat(tx.transaction.meta.preTokenBalances ?? []) ?? [];
+        (tx.transaction.meta.postTokenBalances?.concat(
+          tx.transaction.meta.preTokenBalances ?? [],
+        ) as TokenBalanceWithProgram[]) ?? [];
       break;
   }
 
@@ -228,6 +232,7 @@ export function findTemporaryATADataByKey(flattenedIxs: FlattenedIxUnion[], key:
       return {
         mint,
         owner,
+        programId: ix.programId,
       };
     }
   }

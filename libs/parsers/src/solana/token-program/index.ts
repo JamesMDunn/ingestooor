@@ -1,5 +1,5 @@
 import type { Column, ITransactionMessage, ITransactionParser, SchemaRows } from "@lib/ingestor-sdk";
-import { BaseParser, getTokenAccountDataByKey } from "@lib/ingestor-sdk";
+import { BaseParser, DLQException, getTokenAccountDataByKey } from "@lib/ingestor-sdk";
 import { MintLayout, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 
 import { type TokenMissingOwnerRow, TokenMissingOwnerSchemaRows } from "./schema.missing-owner";
@@ -19,7 +19,8 @@ import {
   eventIsBurnChecked,
   eventIsMintTo,
   eventIsMintToChecked,
-  eventIsTransfer,
+  getSplVersionFromProgram,
+  getTokenDataFromEvent,
   getTokenProgramEvents,
   tokenEventIsInnerIx,
 } from "./utils";
@@ -49,60 +50,29 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     const { innerIxs: innerTransferIxs, outerIxs: outerTransferIxs } = getTokenProgramEvents<
       TokenProgramTransferEvent | TokenProgramTransferCheckedEvent
     >(transaction.transaction, ["transfer", "transferChecked"]);
-    for (const event of outerTransferIxs) {
-      const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
-      const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
-      if (!sourceAccountData || !destinationAccountData) {
-        this.logger.warn(`Cannot find token account data for: ${event.source} or ${event.destination}`);
-        continue;
-      }
-      if (!destinationAccountData.owner || !sourceAccountData.owner) {
-        this.logger.warn(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
-        continue;
-      }
-      const mint = sourceAccountData.mint ?? destinationAccountData.mint;
-      const sourceAuthority = sourceAccountData.owner;
-      const destinationAuthority = destinationAccountData.owner;
-      let amount: number | string;
-      if (eventIsTransfer(event)) {
-        amount = event.amount;
-      } else {
-        // transferChecked
-        amount = event.tokenAmount.amount;
-      }
+    const allTransferEvents = outerTransferIxs.concat(innerTransferIxs);
+    for (const event of allTransferEvents) {
+      const parentProgramId = tokenEventIsInnerIx(event) ? event.parentProgramId : undefined;
+      const { sourceAuthority, destinationAuthority, mint, amount, programId } = getTokenDataFromEvent(
+        event,
+        transaction,
+      );
+      const splVersion = getSplVersionFromProgram(programId);
 
-      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, undefined]);
+      const sourceBalance = this.getPostTokenBalance(transaction, event.source);
+      const destinationBalance = this.getPostTokenBalance(transaction, event.destination);
 
-      //check if owner is missing from tx's accounts
-      if (!accounts.has(destinationAuthority)) {
-        missingOwnerSet.add(destinationAuthority);
-      }
-    }
-
-    for (const event of innerTransferIxs) {
-      const sourceAccountData = getTokenAccountDataByKey(event.source, transaction);
-      const destinationAccountData = getTokenAccountDataByKey(event.destination, transaction);
-      if (!sourceAccountData || !destinationAccountData) {
-        this.logger.warn(`Cannot find token account data for: ${event.source} or ${event.destination}`);
-        continue;
-      }
-      if (!destinationAccountData.owner || !sourceAccountData.owner) {
-        this.logger.warn(`Cannot find token account owner for: ${event.destination} or ${event.source}`);
-        continue;
-      }
-      const mint = sourceAccountData.mint ?? destinationAccountData.mint;
-      const sourceAuthority = sourceAccountData.owner;
-      const destinationAuthority = destinationAccountData.owner;
-
-      let amount: number | string;
-      if (eventIsTransfer(event)) {
-        amount = event.amount;
-      } else {
-        // transferChecked
-        amount = event.tokenAmount.amount;
-      }
-
-      tokenTransfers.push([sourceAuthority, destinationAuthority, mint, amount, event.parentProgramId]);
+      tokenTransfers.push([
+        sourceAuthority,
+        destinationAuthority,
+        mint,
+        amount,
+        sourceBalance,
+        destinationBalance,
+        parentProgramId,
+        splVersion,
+        transaction.transaction.transaction.signatures[0],
+      ]);
 
       //check if owner is missing from tx's accounts
       if (!accounts.has(destinationAuthority)) {
@@ -119,26 +89,33 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     for (const event of allEvents) {
       // get amount from the instruction
       const { mint } = event;
+      const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
+      const splVersion = tokenAccountData ? getSplVersionFromProgram(tokenAccountData.programId) : 1;
       const dataAfter = await transaction.getAccountDataAfter(mint);
       if (!dataAfter) {
-        supplyRows.push([mint, 0, undefined]);
+        supplyRows.push([mint, 0, undefined, splVersion]);
         continue;
       }
       const mintAccountDecoded = MintLayout.decode(dataAfter);
       const { supply } = mintAccountDecoded;
-      supplyRows.push([mint, supply.toString(), undefined]);
+      supplyRows.push([mint, supply.toString(), undefined, splVersion]);
 
       // Add extra transfer events to and from `null`
       let source: string | undefined;
       let destination: string | undefined;
+      let sourceATA: string | undefined;
+      let destinationATA: string | undefined;
       let parentProgramId: string | undefined;
       let amount: string;
+
       if (eventIsBurn(event) || eventIsBurnChecked(event)) {
         source = event.authority;
+        sourceATA = event.account;
       } else if (eventIsMintTo(event) || eventIsMintToChecked(event)) {
-        const tokenAccountData = getTokenAccountDataByKey(event.account, transaction);
+        destinationATA = event.account;
+        const tokenAccountData = getTokenAccountDataByKey(destinationATA, transaction);
         if (!tokenAccountData) {
-          this.logger.warn(`Cannot find token account data for: ${event.account}`);
+          this.logger.warn(`Cannot find token account data for: ${destinationATA}`);
           continue;
         }
         destination = tokenAccountData.owner;
@@ -153,7 +130,20 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
       if (tokenEventIsInnerIx(event)) {
         parentProgramId = event.parentProgramId;
       }
-      tokenTransfers.push([source, destination, mint, amount, parentProgramId]);
+
+      const sourceBalance = this.getPostTokenBalance(transaction, sourceATA);
+      const destinationBalance = this.getPostTokenBalance(transaction, destinationATA);
+      tokenTransfers.push([
+        source,
+        destination,
+        mint,
+        amount,
+        sourceBalance,
+        destinationBalance,
+        parentProgramId,
+        splVersion,
+        transaction.transaction.transaction.signatures[0],
+      ]);
     }
 
     const transferSchemaRows = new TokenTransferSchemaRows(tokenTransfers);
@@ -173,5 +163,17 @@ export class TokenProgramParser extends BaseParser implements ITransactionParser
     }
 
     return allData;
+  }
+
+  getPostTokenBalance(tx: ITransactionMessage, tokenAccount?: string) {
+    if (!tokenAccount) {
+      return undefined;
+    }
+    const acctIdx = tx.transaction.transaction.message.accountKeys.findIndex((k) => k.pubkey === tokenAccount);
+    if (acctIdx === -1) {
+      throw new DLQException("Cannot find token account in tx");
+    }
+
+    return tx.transaction.meta.postTokenBalances?.[acctIdx]?.uiTokenAmount.amount ?? "0";
   }
 }

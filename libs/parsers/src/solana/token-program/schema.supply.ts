@@ -16,6 +16,11 @@ export type TokenSupplyColumns = [
     required: false;
     type: "bigint";
   },
+  {
+    name: "spl_version";
+    required: false;
+    type: "number";
+  },
 ];
 
 export const tokenSupplyColumns: TokenSupplyColumns = [
@@ -33,6 +38,11 @@ export const tokenSupplyColumns: TokenSupplyColumns = [
     name: "circulating_supply",
     required: false,
     type: "bigint",
+  },
+  {
+    name: "spl_version",
+    required: false,
+    type: "number",
   },
 ];
 

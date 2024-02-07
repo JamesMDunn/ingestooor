@@ -13,18 +13,18 @@ export class DataWriter {
   async writeData(blockTime: Date, data: Map<Schema<Column[]>, QueryRowFromColumns<Column[]>[]>) {
     this.logger.verbose("writeData");
 
-    for (const [schema, rows] of data.entries()) {
-      this.logger.debug(`inserting ${schema.tableName}, rows ${rows.length}`);
+    const con = await this.db.pool.connect();
+    await con.query("BEGIN");
+    try {
+      for (const [schema, rows] of data.entries()) {
+        this.logger.debug(`inserting ${schema.tableName}, rows ${rows.length}`);
 
-      //prepare statement
-      const statementName = `datawriter-${schema.tableName}-insert`;
+        //prepare statement
+        const statementName = `datawriter-${schema.tableName}-insert`;
 
-      const insertProcName = schema.insertProcName ?? `${this.db.schemaName}.fn_insert_${schema.tableName}`;
-      const statement = `call ${insertProcName}($1)`;
-      this.logger.debug(`${statementName}, ${statement}`);
-      const con = await this.db.pool.connect();
-      try {
-        // await con.query('BEGIN');
+        const insertProcName = schema.insertProcName ?? `${this.db.schemaName}.fn_insert_${schema.tableName}`;
+        const statement = `call ${insertProcName}($1)`;
+        this.logger.debug(`${statementName}, ${statement}`);
 
         const rowsString = rows.map((a) => DataWriter.generateQueryRow([blockTime, ...a]));
         // this.logger.debug(`rowsString: ${rowsString}`);
@@ -36,21 +36,23 @@ export class DataWriter {
         });
 
         // this.logger.debug(`inserted ${schema.tableName}, rows ${rows.length}`);
-
-        // await con.query('COMMIT');
-      } catch (err) {
-        this.logger.error(`query error: ${err}`);
-        // try {
-        //     await con.query('ROLLBACK');
-        // } catch (err2) {
-        //     this.logger.error(`error rolling back: ${err2}`);
-        //     //kill off the connection, could be poisoned somehow
-        //     con.release(true);
-        // }
-        // throw err;
-        continue;
-      } finally {
+      }
+      await con.query("COMMIT");
+    } catch (err) {
+      this.logger.error(`query error: ${err}`);
+      try {
+        await con.query("ROLLBACK");
+      } catch (err2) {
+        this.logger.error(`error rolling back: ${err2}`);
+        //kill off the connection, could be poisoned somehow
+        con.release(true);
+      }
+      throw err;
+    } finally {
+      try {
         con.release();
+      } catch {
+        // ignore
       }
     }
 
