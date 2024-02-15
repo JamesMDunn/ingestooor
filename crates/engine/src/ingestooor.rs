@@ -1,0 +1,424 @@
+use std::future::IntoFuture;
+use std::pin::Pin;
+use std::rc::Rc;
+
+use super::parser_manager::ParserManager;
+use anyhow::Result;
+use futures_util::{Future, FutureExt, StreamExt};
+use lapin::message::Delivery;
+use lapin::{
+    acker::Acker,
+    options::{BasicAckOptions, BasicConsumeOptions, BasicNackOptions, BasicQosOptions},
+    types::FieldTable,
+    Consumer,
+};
+use log::{debug, info};
+use solana_transaction_status::{
+    EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
+};
+use step_ingestooor_sdk::cache::CacheInstance;
+use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::{
+    decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
+    schema::Schema,
+};
+use tokio::sync::mpsc::Receiver;
+
+use indexer_rabbitmq::geyser::{Message, TransactionNotify};
+use step_ingestooor_parsers::TransactionParserTrait;
+
+use crate::data_access::DataWriter;
+use crate::rabbit_factory::UserRabbitQueueInfo;
+
+pub struct Ingestooor {
+    rabbit: lapin::Connection,
+    rpc_client: RpcInstance,
+    cache_manager: CacheInstance,
+    queue_info: UserRabbitQueueInfo,
+    data_writer: Option<DataWriter>,
+    debug_user: Option<String>,
+    prefetch: u16,
+}
+
+impl Ingestooor {
+    pub fn new(
+        rabbit: lapin::Connection,
+        rpc_client: RpcInstance,
+        cache_manager: CacheInstance,
+        queue_info: UserRabbitQueueInfo,
+        data_writer: Option<DataWriter>,
+        debug_user: Option<String>,
+        prefetch: u16,
+    ) -> Result<Ingestooor> {
+        let ingestooor = Ingestooor {
+            rabbit,
+            rpc_client,
+            cache_manager,
+            queue_info,
+            data_writer,
+            debug_user,
+            prefetch,
+        };
+
+        Ok(ingestooor)
+    }
+
+    pub async fn run(&self, consume_parse: bool, write_db: bool) -> Result<()> {
+        debug!("running ingestooor with prefetch {}", self.prefetch);
+
+        let mut futures: Vec<Pin<Box<dyn Future<Output = Result<()>>>>> = vec![];
+
+        if consume_parse {
+            let (consumer_task, schema_receiver) = self.create_message_consumer().await?;
+            info!("created consumer task");
+            let schema_writer_task = self.create_schema_writer(schema_receiver);
+            info!("created schema writer task");
+            futures.push(Box::pin(consumer_task));
+            futures.push(Box::pin(schema_writer_task));
+        }
+        if write_db {
+            if self.data_writer.is_some() {
+                let db_writer_task = self.create_schema_consumer();
+                info!("created db writer task");
+                futures.push(Box::pin(db_writer_task));
+            } else {
+                info!("no db writer task created as no PG_HOST is defined");
+            }
+        }
+        let (r, _, _) = futures::future::select_all(futures).await;
+        r?;
+        log::error!("ingestooor has ended");
+        Ok(())
+    }
+
+    async fn create_consumer(&self, name: String, queue_name: String) -> Result<Consumer> {
+        let recv_channel = self.rabbit.create_channel().await?;
+        recv_channel
+            .basic_qos(self.prefetch, BasicQosOptions::default())
+            .await?;
+        let consumer_tag = format!(
+            "ingestooor-{}{}",
+            name,
+            self.debug_user
+                .clone()
+                .map(|s| format!("-{}", s))
+                .unwrap_or("".into())
+        );
+        let consumer = recv_channel
+            .basic_consume(
+                &queue_name,
+                &consumer_tag,
+                BasicConsumeOptions::default(),
+                FieldTable::default(),
+            )
+            .await?;
+        Ok(consumer)
+    }
+
+    /// Create a consumer task that reads from the transaction queue and sends schema vectors to a local channel
+    async fn create_message_consumer(
+        &self,
+    ) -> Result<(
+        impl Future<Output = Result<()>> + '_,
+        Receiver<(Acker, Vec<Schema>)>,
+    )> {
+        let consumer = self
+            .create_consumer(
+                "message".to_string(),
+                self.queue_info.incoming_queue_name.clone(),
+            )
+            .await?;
+        // schema sender
+        // todo: make this channel size configurable
+        let (schema_sender, schema_receiver) = tokio::sync::mpsc::channel(1_000);
+
+        //spawn a thread to read from rabbit and write to the channel
+        //create a shared parser manager
+        let parser_manager: Rc<ParserManager> = Rc::new(ParserManager::default());
+        let read_task = consumer
+            //pop a clone of the sender and the parser manager onto the stream
+            .map(move |a| {
+                (
+                    a,
+                    schema_sender.clone(),
+                    parser_manager.clone(), //create another reference to the parser manager
+                    self.cache_manager.clone(),
+                    self.rpc_client.clone(),
+                )
+            })
+            //for each message, spawn a new task to process it
+            .for_each_concurrent(
+                None,
+                |(delivery, schema_sender, parser_manager, redis_conn, rpc_client)| async move {
+                    //a message was received
+
+                    // multithreading this doesn't really do much
+                    // would likely have to use threadlocal rabbit channels for receiving
+                    // to get real multithreaded performance
+
+                    // if uncommenting below to multithread, you have to change
+                    // ParserManager and Cache reference above to be in an Arc instead of an Rc.
+
+                    // tokio::spawn(async move {
+                    Self::process_delivery(
+                        delivery,
+                        schema_sender,
+                        parser_manager,
+                        redis_conn,
+                        rpc_client,
+                    )
+                    .await;
+                    // }).await
+                    //     .map_err(anyhow::Error::from)
+                    //     .expect("failed to join process_delivery task");
+                },
+            )
+            .map(|_| Ok(()));
+
+        Ok((read_task, schema_receiver))
+    }
+
+    async fn process_delivery(
+        delivery: lapin::Result<Delivery>,
+        schema_sender: tokio::sync::mpsc::Sender<(Acker, Vec<Schema>)>,
+        parser_manager: Rc<ParserManager>,
+        cache: CacheInstance,
+        rpc_client: RpcInstance,
+    ) {
+        match delivery {
+            Ok(delivery) => {
+                let message = serde_json::from_slice(delivery.data.as_slice());
+                match message {
+                    Ok(message) => {
+                        let schema =
+                            Self::parser_entrypoint(&parser_manager, message, cache, rpc_client)
+                                .await;
+                        match schema {
+                            Ok(schema) => {
+                                if !schema.is_empty() {
+                                    //send the schema to the schema sender task
+                                    schema_sender
+                                        .send((delivery.acker, schema))
+                                        .await
+                                        .expect("failed to send schema to schema sender");
+                                } else {
+                                    //ack the no schema message
+                                    delivery
+                                        .ack(BasicAckOptions::default())
+                                        .await
+                                        .expect("failed to ack message");
+                                }
+                            }
+                            Err(e) => {
+                                log::error!("failed to parse message: {e:#?}");
+                                delivery
+                                    .nack(BasicNackOptions::default())
+                                    .await
+                                    .expect("failed to nack message");
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        log::error!("failed to deserialize message: {e:#?}");
+                        delivery
+                            .nack(BasicNackOptions::default())
+                            .await
+                            .expect("failed to nack message");
+                    }
+                }
+            }
+            Err(e) => {
+                log::error!("failed to receive message: {e:#?}");
+                panic!("failed to receive message: {e:#?}")
+            }
+        }
+    }
+
+    /// Create a writer task that sends schema vectors to the schema exchange
+    async fn create_schema_writer(
+        &self,
+        mut schema_receiver: Receiver<(Acker, Vec<Schema>)>,
+    ) -> Result<()> {
+        let send_channel = self.rabbit.create_channel().await?;
+        let schema_exchange_name = self.queue_info.schema_queue_name.clone();
+
+        let mut recv_buffer = Vec::with_capacity(1000);
+
+        // Will be emptied on every loop, so use up to capacity
+        let recv_without_realloc = recv_buffer.capacity();
+        loop {
+            schema_receiver
+                .recv_many(&mut recv_buffer, recv_without_realloc)
+                .await;
+
+            log::debug!("received {} schema vectors", recv_buffer.len());
+
+            //per docs, if 0 is recieved, this means the sender has been dropped
+            if recv_buffer.is_empty() {
+                log::error!("no schema vectors received");
+                return Err(anyhow::anyhow!("no schema vectors received"));
+            }
+
+            for (delivery, schema) in recv_buffer.drain(..) {
+                let bytes = serde_json::to_vec(&schema).unwrap();
+                log::debug!(
+                    "sending schema message with {} schemas to {schema_exchange_name}",
+                    schema.len()
+                );
+                let send_result = send_channel
+                    .basic_publish(
+                        &schema_exchange_name,
+                        "",
+                        lapin::options::BasicPublishOptions::default(),
+                        bytes.as_slice(),
+                        lapin::BasicProperties::default(),
+                    )
+                    .await;
+                match send_result {
+                    Ok(_) => {
+                        log::trace!("acked message after sending schema message");
+                        delivery
+                            .ack(lapin::options::BasicAckOptions::default())
+                            .await
+                            .unwrap();
+                    }
+                    Err(e) => {
+                        log::error!("failed to send schema message: {e:#?}");
+                        delivery
+                            .nack(lapin::options::BasicNackOptions::default())
+                            .await
+                            .unwrap();
+                    }
+                }
+            }
+        }
+    }
+
+    async fn create_schema_consumer(&self) -> Result<()> {
+        let consumer = self
+            .create_consumer(
+                "schema".to_string(),
+                self.queue_info.schema_queue_name.clone(),
+            )
+            .await?;
+        let data_writer = self.data_writer.as_ref().unwrap();
+        let read_task = consumer
+            // .chunks(500) //todo make this configurable
+            .for_each_concurrent(None, move |delivery| async move {
+                log::debug!("received schema message");
+                // let delivery: Result<Vec<Delivery>, lapin::Error> = delivery.into_iter().collect();
+                let delivery = delivery.expect("failed to receive schema message");
+                let message: Result<Vec<Schema>> =
+                    serde_json::from_slice(delivery.data.as_slice()).map_err(|e| e.into());
+                match message {
+                    Ok(schemas) => {
+                        log::debug!("received schemas of length: {:#?}", schemas.len());
+                        let result = data_writer.write_many(&schemas).await;
+                        match result {
+                            Ok(_) => {
+                                log::trace!("acked message after writing schemas");
+                                delivery
+                                    .ack(BasicAckOptions::default())
+                                    .await
+                                    .expect("failed to ack message");
+                            }
+                            Err(e) => {
+                                log::error!("failed to write schemas; nacking messages: {e}");
+                                delivery
+                                    .nack(BasicNackOptions::default())
+                                    .await
+                                    .expect("failed to nack message");
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        log::error!("failed to deserialize schema message: {e:#?}");
+                        delivery
+                            .nack(BasicNackOptions::default())
+                            .await
+                            .expect("failed to nack message");
+                    }
+                }
+            })
+            .into_future();
+        read_task.await;
+        Ok(())
+    }
+
+    async fn parser_entrypoint(
+        parser_manager: &ParserManager,
+        message: Message,
+        redis_conn: CacheInstance,
+        rpc_client: RpcInstance,
+    ) -> Result<Vec<Schema>> {
+        // Initialize return value
+        let mut schema: Vec<Schema> = vec![];
+
+        match message {
+            Message::TransactionNotify(tx) => {
+                let TransactionNotify {
+                    transaction:
+                        EncodedConfirmedTransactionWithStatusMeta {
+                            slot: _,
+                            block_time,
+                            transaction:
+                                EncodedTransactionWithStatusMeta {
+                                    transaction,
+                                    meta,
+                                    version: _,
+                                },
+                        },
+                } = *tx;
+
+                // Decode transaction.
+                // This was done in this way so that any base58/base64 decoding
+                // that needs to get done on binary only gets done once per transaction.
+                //
+                // This essentially standardizes all the different transaction types
+                let decoded_transaction: DecodedTransaction = match standardized_decoded_transaction(
+                    block_time.expect("tx has no block time"),
+                    transaction,
+                    meta.unwrap(),
+                ) {
+                    Ok(value) => value,
+
+                    // May not be able to standardize or decode transaction.
+                    // Not parsable, so return empty schema.
+                    Err(_empty_schema) => {
+                        return Err(anyhow::anyhow!("failed to decode transaction"))
+                    }
+                };
+
+                log::trace!(
+                    "decoded transaction: {}",
+                    decoded_transaction.signature.as_str()
+                );
+                for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
+                    let redis_conn_copy = redis_conn.clone();
+                    let rpc_copy = rpc_client.clone();
+                    parser
+                        .invoke(&decoded_transaction, &mut schema, redis_conn_copy, rpc_copy)
+                        .await?;
+                }
+            }
+
+            // TODO
+            Message::SlotStatisticsNotify(ss) => {
+                log::trace!("received SlotStatisticsNotify");
+                parser_manager
+                    .get_slot_stats_parser()
+                    .invoke(ss, &mut schema)?
+            }
+
+            // Other message types
+            Message::BlockMetadataNotify(_)
+            | Message::SlotStatusNotify(_)
+            | Message::InstructionNotify(_)
+            | Message::AccountUpdate(_) => {
+                log::error!("ignoring other");
+            }
+        }
+
+        Ok(schema)
+    }
+}

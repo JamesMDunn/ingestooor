@@ -1,0 +1,57 @@
+use chrono::NaiveDateTime;
+use postgres_types::ToSql;
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
+#[postgres(name = "type_time_sol_transfer")]
+pub struct SolTransferSchema {
+    pub time: NaiveDateTime,
+    pub source_pubkey: String,
+    pub destination_pubkey: String,
+    pub amount: i64,
+    pub parent_program: Option<String>,
+}
+
+impl super::SchemaTrait for SolTransferSchema {
+    fn get_proc_name(&self) -> &'static str {
+        "indexer.fn_insert_time_sol_transfer"
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
+#[postgres(name = "type_time_token_transfer")]
+pub struct SplTransferSchema {
+    pub time: NaiveDateTime,
+    pub source_pubkey: Option<String>,
+    pub destination_pubkey: Option<String>,
+    pub mint_pubkey: String,
+    pub amount: i64, //todo needs to change!
+    pub source_balance: Decimal,
+    pub destination_balance: Decimal,
+    pub parent_program: Option<String>,
+    pub spl_version: Decimal, //todo is numeric in proc, but i8 in table
+    pub tx_id: String,
+}
+
+impl super::SchemaTrait for SplTransferSchema {
+    fn get_proc_name(&self) -> &'static str {
+        "indexer.fn_insert_time_token_transfer"
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
+#[postgres(name = "type_mint_supply_data")]
+pub struct SupplySchema {
+    pub block_time: NaiveDateTime,
+    pub mint: String,
+    pub total_supply: Decimal,
+    pub circulating_supply: Option<Decimal>,
+    pub spl_version: Decimal, //is numeric in proc, but i8 in table
+}
+
+impl super::SchemaTrait for SupplySchema {
+    fn get_proc_name(&self) -> &'static str {
+        "indexer.fn_insert_time_mint_supply"
+    }
+}

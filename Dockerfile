@@ -1,42 +1,30 @@
-FROM node:20-alpine3.18 as build_image
+FROM rust:1.76-slim-bullseye as build
 
-# RUN apk update && apk upgrade && \
-#     apk add \
-#     bash \
-#     git \
-#     openssh \
-#     py3-pip \
-#     shadow \
-#     alpine-sdk \
-#     && rm -rf /var/cache/apk/*
+# Create a new empty shell project
+WORKDIR /app/crates
+RUN cargo new --bin temp
 
-RUN npm i -g pnpm@^8
+# Copy over the manifests
+WORKDIR /app
+COPY ./Cargo.lock ./Cargo.lock
+COPY ./Cargo.toml ./Cargo.toml
 
-ARG NPM_TOKEN
-ENV NPM_TOKEN=${NPM_TOKEN}
+# Build the dependencies
+# TODO this actually doesn't work because the dummy project
+#      doesn't imclude the crates. Need to find a better way.
+RUN cargo build --release
 
-FROM build_image as development-build
-WORKDIR /usr/app
+# Remove the dummy project
+RUN rm -r /app/crates
+RUN rm -r /app/target/release/temp
 
-FROM node:20-alpine3.18 as development
-RUN apk update && apk add zstd
-WORKDIR /usr/app
+# Copy the source tree
+COPY ./crates /app/crates
 
-FROM build_image as production-build
-RUN apk update && apk add zstd
-WORKDIR /usr/app
-COPY . .
-RUN pnpm install --frozen-lockfile
+# Build for release
+RUN cargo build --release
 
-ARG NODE_ENV=production
-ENV NODE_ENV=${NODE_ENV}
-
-RUN npx nest build && \
-    rm -rf node_modules && \
-    pnpm install --production --prefer-offline
-
-FROM node:20-alpine3.18 as production
-RUN apk update && apk add zstd
-WORKDIR /usr/app
-COPY --from=production-build /usr/app/node_modules ./node_modules
-COPY --from=production-build /usr/app/dist ./dist
+FROM debian:bullseye-slim
+RUN apt update && apt-get install -y ca-certificates
+COPY --from=build /app/target/release/step-ingestooor-engine .
+CMD ["./step-ingestooor-engine"]

@@ -1,0 +1,146 @@
+use anyhow::{anyhow, Result};
+
+use serde::Serialize;
+
+use solana_sdk::pubkey::Pubkey;
+use solana_transaction_status::{
+    option_serializer::OptionSerializer, parse_accounts::ParsedAccount,
+    parse_instruction::ParsedInstruction, EncodedTransaction, UiInnerInstructions, UiInstruction,
+    UiMessage, UiParsedInstruction,
+};
+
+use crate::transaction::TransactionLike;
+
+pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
+
+#[derive(Serialize)]
+pub enum ParserInstruction {
+    Compiled {
+        program: Pubkey,
+        accounts: Vec<Pubkey>,
+        data: Vec<u8>,
+    },
+    Parsed {
+        parsed: ParsedInstruction,
+    },
+}
+
+#[derive(Serialize)]
+pub struct DecodedTransaction {
+    pub block_time: i64,
+    pub meta: InnerMeta,
+    pub instructions: Vec<UiInstruction>,
+    pub accounts: Vec<ParsedAccount>,
+    pub signature: String,
+}
+
+pub trait ProgramAndAccountIdsProvider {
+    fn get_program_ids(&self) -> Vec<&str>;
+    fn get_account_ids(&self) -> Vec<&str>;
+}
+
+impl ProgramAndAccountIdsProvider for DecodedTransaction {
+    fn get_program_ids(&self) -> Vec<&str> {
+        self.get_flattened_ixs()
+            .map(|a| match a.instruction {
+                UiInstruction::Compiled(ix) => {
+                    self.accounts[ix.program_id_index as usize].pubkey.as_str()
+                }
+                UiInstruction::Parsed(ix) => match ix {
+                    UiParsedInstruction::Parsed(ix) => ix.program_id.as_str(),
+                    UiParsedInstruction::PartiallyDecoded(ix) => ix.program_id.as_str(),
+                },
+            })
+            .collect()
+    }
+
+    fn get_account_ids(&self) -> Vec<&str> {
+        self.accounts.iter().map(|a| a.pubkey.as_str()).collect()
+    }
+}
+
+impl TransactionLike for DecodedTransaction {
+    fn get_block_time(&self) -> i64 {
+        self.block_time
+    }
+
+    fn get_signature(&self) -> &str {
+        &self.signature
+    }
+
+    fn get_outer_instructions(&self) -> &Vec<UiInstruction> {
+        &self.instructions
+    }
+
+    fn get_inner_instructions(&self) -> &OptionSerializer<Vec<UiInnerInstructions>> {
+        &self.meta.inner_instructions
+    }
+
+    fn get_account_keys(&self) -> &Vec<ParsedAccount> {
+        &self.accounts
+    }
+
+    fn get_pre_token_balances(
+        &self,
+    ) -> &OptionSerializer<Vec<solana_transaction_status::UiTransactionTokenBalance>> {
+        &self.meta.pre_token_balances
+    }
+
+    fn get_post_token_balances(
+        &self,
+    ) -> &OptionSerializer<Vec<solana_transaction_status::UiTransactionTokenBalance>> {
+        &self.meta.post_token_balances
+    }
+
+    fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
+        &self.meta.pre_datum
+    }
+
+    fn get_post_datums(&self) -> &Option<Vec<Option<String>>> {
+        &self.meta.post_datum
+    }
+
+    fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
+        &self.meta.log_messages
+    }
+}
+
+pub fn standardized_decoded_transaction(
+    block_time: i64,
+    transaction: EncodedTransaction,
+    meta: InnerMeta,
+) -> Result<DecodedTransaction> {
+    let decoded_transaction: DecodedTransaction = match transaction {
+        EncodedTransaction::Json(ui_tx) => match ui_tx.message {
+            UiMessage::Parsed(parsed) => {
+                // Get all accounts
+                let accounts = parsed.account_keys;
+
+                let signature = ui_tx
+                    .signatures
+                    .get(0)
+                    .ok_or(anyhow!("No signature found for txn"))?
+                    .to_string();
+
+                DecodedTransaction {
+                    meta,
+                    instructions: parsed.instructions,
+                    accounts,
+                    signature,
+                    block_time,
+                }
+            }
+
+            UiMessage::Raw(_raw) => {
+                // log::warn!("ignoring UiMessage::Raw");
+                return Err(anyhow!("ignoring UiMessage::Raw"));
+            }
+        },
+
+        tx_type => {
+            // log::warn!("Ignoring non-JSON transaction type: {:?}", tx_type);
+            return Err(anyhow!("Ignoring non-JSON transaction type: {:?}", tx_type));
+        }
+    };
+    Ok(decoded_transaction)
+}
