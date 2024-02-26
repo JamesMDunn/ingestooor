@@ -58,7 +58,9 @@ pub fn get_spl_version_from_program_id(program_id: &str) -> u8 {
 ///
 /// Will fail if the slice is too small, of course
 pub fn unpack_mint_any_size(data: &[u8]) -> Result<Mint> {
-    let first_82 = data.get(0..82).ok_or(anyhow!("Slice too small for mint"))?;
+    let first_82 = data
+        .get(0..82)
+        .ok_or_else(|| anyhow!("Slice too small for mint"))?;
     Ok(Mint::unpack_unchecked(first_82)?)
 }
 

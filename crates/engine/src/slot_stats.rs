@@ -17,7 +17,7 @@ impl SlotStatsParser {
     ) -> anyhow::Result<()> {
         let block_time = slot_stats
             .block_time
-            .ok_or(anyhow!("missing block time in slot stats"))?;
+            .ok_or_else(|| anyhow!("missing block time in slot stats"))?;
         let slot_stats_schema = SlotStatsSchema {
             time: NaiveDateTime::from_timestamp_opt(block_time, 0)
                 .ok_or_else(|| anyhow!("invalid block time in slot {} stats", slot_stats.slot))?,

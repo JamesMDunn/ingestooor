@@ -183,7 +183,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                         decoded_transaction.get_block_time(),
                         0,
                     )
-                    .ok_or(anyhow::anyhow!("Invalid block time"))?,
+                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
                 }));
             }
         }
