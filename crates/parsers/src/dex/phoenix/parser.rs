@@ -47,7 +47,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                 .get_or_set(&market_cache_key, txn.get_block_time(), || async {
                     let market_data = txn
                         .get_account_data_after(&group.market)?
-                        .ok_or(anyhow!("Market data not found: {}", &group.market))?;
+                        .ok_or_else(|| anyhow!("Market data not found: {}", &group.market))?;
 
                     Ok(RedisValueBorshWrapper(PhoenixMarket::try_from_slice(
                         &market_data[..MARKET_LEN],
@@ -62,7 +62,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .header
                     .base_lot_size
                     .checked_mul(fill_event.base_lots_filled)
-                    .ok_or(anyhow!("Overflow {}", txn.get_signature()))?;
+                    .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
                 let base_units = base_atoms as f64 / base_decimals_divisor as f64;
 
                 let quote_decimals_divisor = 10u64.pow(market.header.quote_params.decimals);
@@ -70,7 +70,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .header
                     .tick_size_in_quote_atoms_per_base_unit
                     .checked_mul(fill_event.price_in_ticks)
-                    .ok_or(anyhow!("Overflow {}", txn.get_signature()))?;
+                    .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
                 let price_units = (price_atoms as f64)
                     .div(quote_decimals_divisor as f64)
                     .div(market.header.raw_base_units_per_base_unit as f64);
@@ -82,7 +82,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
 
                 schema.push(Schema::ClobFill(ClobFillSchema {
                     time: NaiveDateTime::from_timestamp_opt(txn.get_block_time(), 0)
-                        .ok_or(anyhow!("invalid block time {}", txn.get_signature()))?,
+                        .ok_or_else(|| anyhow!("invalid block time {}", txn.get_signature()))?,
                     program_id: 1,
                     market_pubkey: group.market.clone(),
                     base_mint_pubkey: market.header.base_params.mint_key.to_string(),

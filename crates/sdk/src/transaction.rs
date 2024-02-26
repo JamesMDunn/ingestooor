@@ -133,7 +133,7 @@ pub trait TransactionLike: Send + Sync {
             .get_account_keys()
             .iter()
             .position(|x| x.pubkey == *token_account)
-            .ok_or(anyhow!("Token account not found in account keys"))?;
+            .ok_or_else(|| anyhow!("Token account not found in account keys"))?;
         let mut post_balances = &vec![];
         if let OptionSerializer::Some(balances) = self.get_post_token_balances() {
             post_balances = balances;
@@ -250,10 +250,10 @@ where
             for future_inner_ix in txn.get_flattened_ixs().skip(idx + 1) {
                 let this_stack_height = ix
                     .stack_height
-                    .ok_or(anyhow!("No stack height present on inner ix???"))?;
+                    .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
                 let stack_height_cmp = future_inner_ix
                     .stack_height
-                    .ok_or(anyhow!("No stack height present on inner ix???"))?;
+                    .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
                 if stack_height_cmp <= this_stack_height {
                     break;
                 }
@@ -407,7 +407,7 @@ fn get_missing_ata_info(
             let auth = auth.unwrap_or(
                 acct_data
                     .owner
-                    .ok_or(anyhow!("Missing owner for token account {acct} in tx"))?,
+                    .ok_or_else(|| anyhow!("Missing owner for token account {acct} in tx"))?,
             );
 
             let cmp_mint = cmp_mint.unwrap_or(acct_data.mint);

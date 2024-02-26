@@ -233,7 +233,7 @@ impl TransactionParserTrait for JupV6 {
                 referring_platform_account_pubkey: referring_platform,
                 swap_auth_pubkey: swapper,
                 time: NaiveDateTime::from_timestamp_opt(decoded_transaction.get_block_time(), 0)
-                    .ok_or(anyhow::anyhow!("Invalid block time"))?,
+                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
             });
 
             schema.push(swap_schema);

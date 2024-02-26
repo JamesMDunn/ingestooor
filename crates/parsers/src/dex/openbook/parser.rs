@@ -107,7 +107,7 @@ impl crate::TransactionParserTrait for Openbook {
                     || async {
                         let market_data = decoded_transaction
                             .get_account_data_after(&market_key)?
-                            .ok_or(anyhow!("Market data not found: {}", market_key))?;
+                            .ok_or_else(|| anyhow!("Market data not found: {}", market_key))?;
                         let market_slice = &market_data[..];
                         Ok(RedisValueBorshWrapper(OBMarket::try_from_slice(
                             &market_slice[..MARKET_LEN],

@@ -83,7 +83,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
                         let destination_auth = token_account_data
                             .owner
-                            .ok_or(anyhow!("Token account owner not found"))?;
+                            .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         source = Some(transfer_ix.info.authority.clone());
                         amount = transfer_ix.info.amount;
@@ -96,7 +96,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
                         let destination_auth = token_account_data
                             .owner
-                            .ok_or(anyhow!("Token account owner not found"))?;
+                            .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         source = Some(transfer_ix.info.authority.clone());
                         amount = transfer_ix.info.token_amount.amount.parse::<u64>()?;
@@ -109,7 +109,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
                         let destination_auth = token_account_data
                             .owner
-                            .ok_or(anyhow!("Token account owner not found"))?;
+                            .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         amount = mint_ix.info.amount;
                         source = None;
@@ -122,7 +122,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
                         let destination_auth = token_account_data
                             .owner
-                            .ok_or(anyhow!("Token account owner not found"))?;
+                            .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         amount = mint_checked.info.token_amount.amount.parse::<u64>()?;
                         source = None;
@@ -135,7 +135,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .get_token_account_data_by_key(source_ata.unwrap())?;
                         let source_auth = token_account_data
                             .owner
-                            .ok_or(anyhow!("Token account owner not found"))?;
+                            .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         source = Some(source_auth);
                         destination = None;
                         amount = burn_ix.info.amount;
@@ -148,7 +148,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .get_token_account_data_by_key(source_ata.unwrap())?;
                         let source_auth = token_account_data
                             .owner
-                            .ok_or(anyhow!("Token account owner not found"))?;
+                            .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         source = Some(source_auth);
                         destination = None;
                         amount = burn_ix.info.token_amount.amount.parse::<u64>()?;
@@ -203,7 +203,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                         decoded_transaction.get_block_time(),
                         0,
                     )
-                    .ok_or(anyhow::anyhow!("Invalid block time"))?,
+                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
                 });
 
                 schema.push(transfer_schema_rows);
@@ -238,7 +238,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                         decoded_transaction.get_block_time(),
                         0,
                     )
-                    .ok_or(anyhow::anyhow!("Invalid block time"))?,
+                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
                 });
 
                 schema.push(supply_schema_rows);

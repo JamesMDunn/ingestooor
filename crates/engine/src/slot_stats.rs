@@ -15,8 +15,11 @@ impl SlotStatsParser {
         slot_stats: SlotStatistics,
         schemas: &mut Vec<Schema>,
     ) -> anyhow::Result<()> {
+        let block_time = slot_stats
+            .block_time
+            .ok_or_else(|| anyhow!("missing block time in slot stats"))?;
         let slot_stats_schema = SlotStatsSchema {
-            time: NaiveDateTime::from_timestamp_opt(slot_stats.block_time.unwrap(), 0)
+            time: NaiveDateTime::from_timestamp_opt(block_time, 0)
                 .ok_or_else(|| anyhow!("invalid block time in slot {} stats", slot_stats.slot))?,
             slot: slot_stats.slot as i64,
             tx_success_count: slot_stats.tx_success as i32,
