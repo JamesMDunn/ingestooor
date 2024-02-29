@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use serde_with::{serde_as, DisplayFromStr};
 use solana_account_decoder::parse_token::UiTokenAmount;
 
 #[derive(Deserialize)]
@@ -29,12 +30,14 @@ pub struct SOLTransferInfo {
     pub source: String,
 }
 
+#[serde_as]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenTransferIx {
     pub source: String,
     pub destination: String,
     pub authority: String,
+    #[serde_as(as = "DisplayFromStr")]
     pub amount: u64,
 }
 
@@ -47,10 +50,12 @@ pub struct TokenTransferCheckedIx {
     pub token_amount: UiTokenAmount,
 }
 
+#[serde_as]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenMintToIx {
     pub account: String,
+    #[serde_as(as = "DisplayFromStr")]
     pub amount: u64,
     pub mint: String,
     pub mint_authority: String,
@@ -65,10 +70,12 @@ pub struct TokenMintToCheckedIx {
     pub token_amount: UiTokenAmount,
 }
 
+#[serde_as]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenBurnIx {
     pub account: String,
+    #[serde_as(as = "DisplayFromStr")]
     pub amount: u64,
     pub authority: String,
     pub mint: String,
