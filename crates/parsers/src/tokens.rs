@@ -99,7 +99,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         source = Some(transfer_ix.info.authority.clone());
-                        amount = transfer_ix.info.token_amount.amount.parse::<u64>()?;
+                        amount = transfer_ix.info.token_amount.amount.parse()?;
                         mint = token_account_data.mint;
                     }
                     SPLParsedInstruction::TokenMintTo(mint_ix) => {
@@ -124,7 +124,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
-                        amount = mint_checked.info.token_amount.amount.parse::<u64>()?;
+                        amount = mint_checked.info.token_amount.amount.parse()?;
                         source = None;
                         mint = mint_checked.info.mint.clone();
                     }
@@ -151,7 +151,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         source = Some(source_auth);
                         destination = None;
-                        amount = burn_ix.info.token_amount.amount.parse::<u64>()?;
+                        amount = burn_ix.info.token_amount.amount.parse()?;
                         mint = burn_ix.info.mint.clone();
                     }
                     _ => {
@@ -160,7 +160,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                 }
 
                 // Assign `parent_program` if inner
-                if parsed.stack_height.is_some() {
+                if ix.is_inner {
                     let parent_ix = decoded_transaction
                         .get_outer_instructions()
                         .get(ix.index as usize);
@@ -227,7 +227,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                     _ => {
                         continue;
                     }
-                }
+                };
 
                 let supply_schema_rows = Schema::SupplyChange(SupplySchema {
                     mint,
