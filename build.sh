@@ -23,14 +23,8 @@ do
     esac
 done
 
-# Bring this back if we need NPM_TOKEN and add to docker build
-if [ -z $NPM_TOKEN ]
-then 
-  echo "NPM_TOKEN must be set"
-  exit 1
-fi
 echo "Building Base Image"
-docker build -t step-ingestooor --build-arg NPM_TOKEN=${NPM_TOKEN} . || { echo "Build services docker failed"; exit 3; }
+docker build -t step-ingestooor . || { echo "Build services docker failed"; exit 3; }
 
 if [ $prune -eq 1 ] 
 then

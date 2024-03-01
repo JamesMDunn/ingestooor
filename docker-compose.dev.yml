@@ -1,16 +1,11 @@
 version: "3.8"
 services:
   ingestor:
-    build:
-      context: .
-      target: development
-    command: npx nest start --watch --debug 0.0.0.0:9229
+    build: .
     depends_on:
       - redis
     volumes:
-      - ./:/usr/app
-    environment:
-      - NODE_ENV=development
+      - ./.env:/usr/app/.env
     ports:
       - 9229:9229
       - 3004:3004

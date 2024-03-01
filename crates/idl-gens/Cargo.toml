@@ -1,0 +1,12 @@
+[package]
+name = "step-ingestooor-idl-gens"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+edition.workspace = true
+
+[dependencies]
+anchor-gen = { workspace = true }
+anchor-lang = { workspace = true }
+anyhow = { workspace = true }

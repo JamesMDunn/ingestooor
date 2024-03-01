@@ -1,0 +1,19 @@
+use chrono::NaiveDateTime;
+use postgres_types::ToSql;
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
+#[postgres(name = "type_time_mint_underlyings")]
+pub struct MintUnderlyingSchema {
+    pub time: NaiveDateTime,
+    pub mint_pubkey: String,
+    pub platform_program_pubkey: String,
+    pub mints: Vec<String>,
+    pub mints_qty_per_one_parent: Vec<f64>,
+}
+
+impl super::SchemaTrait for MintUnderlyingSchema {
+    fn get_proc_name(&self) -> &'static str {
+        "indexer.fn_insert_time_mint_underlyings"
+    }
+}
