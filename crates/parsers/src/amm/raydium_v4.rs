@@ -4,7 +4,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
-use log::{debug, error, info};
+use log::{debug, error, info, trace};
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
@@ -301,13 +301,8 @@ async fn get_underlying_info(
             }
             res.unwrap()
         }
-        //not found, so look it up
-        Ok(None) => {
-            error!(
-                "Failed to find LP mint account for Raydium AMM V4 pool {}",
-                pool.lp_mint_address
-            );
-            //swaps don't have the mint, so we look it up
+        _ => {
+            //swaps don't have the lp mint, so we look it up
             debug!(
                 "Looking up LP mint account {} in rpc/cache for Raydium AMM V4 pool {}",
                 pool.lp_mint_address, pool_pubkey
@@ -315,19 +310,21 @@ async fn get_underlying_info(
             let mut cache_instance = cache.lock().await;
             get_mint(&pool.lp_mint_address, &mut cache_instance, &connection).await?
         }
-        Err(e) => {
-            error!(
-                "Failed to get LP mint account balance for Raydium AMM V4 pool {}: {e}",
-                pool.lp_mint_address
-            );
-            return Ok(None);
-        }
     };
+    if lp_mint.supply == 0 {
+        debug!("Raydium AMM V4 pool {} has 0 LP mint supply", pool_pubkey);
+        return Ok(None);
+    }
 
     //now convert atoms to units
     let lp_token_supply = lp_mint.supply as f64 / 10u64.pow(lp_mint.decimals as u32) as f64;
     let base_token_total = base_token_total as f64 / 10u64.pow(pool.coin_decimals as u32) as f64;
     let quote_token_total = quote_token_total as f64 / 10u64.pow(pool.pc_decimals as u32) as f64;
+
+    debug!(
+        "Raydium AMM V4 pool {} has LP token supply of {}",
+        pool_pubkey, lp_token_supply
+    );
 
     let mints = vec![
         pool.coin_mint_address.to_string(),
@@ -338,11 +335,17 @@ async fn get_underlying_info(
         quote_token_total / lp_token_supply,
     ];
 
-    Ok(Some(MintUnderlyingSchema {
+    let schema = MintUnderlyingSchema {
         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
         mint_pubkey: pool.lp_mint_address.to_string(),
         platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
         mints,
         mints_qty_per_one_parent,
-    }))
+    };
+    trace!(
+        "Raydium AMM V4 pool {} has underlying schema: {:#?}",
+        pool_pubkey,
+        schema
+    );
+    Ok(Some(schema))
 }
