@@ -11,7 +11,8 @@ use step_ingestooor_sdk::{
     cache::CacheInstance,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
-    transaction::TransactionLike, utils::util_fns::unpack_mint_any_size,
+    transaction::TransactionLike,
+    utils::util_fns::unpack_mint_any_size,
 };
 
 #[derive(BorshDeserialize)]
@@ -170,11 +171,14 @@ impl RaydiumAmmV4 {
         };
 
         //get the amount of token in the pool
-        let pool_base_token_total = match decoded_transaction.get_post_token_account_balance(pool.pool_coin_token_account.to_string().as_str()) {
+        let pool_base_token_total = match decoded_transaction
+            .get_post_token_account_balance(pool.pool_coin_token_account.to_string().as_str())
+        {
             Ok(Some(b)) => b,
             Ok(None) => {
                 error!(
-                    "Failed to find pool coin token account for Raydium AMM V4 pool {}", pool.pool_coin_token_account
+                    "Failed to find pool coin token account for Raydium AMM V4 pool {}",
+                    pool.pool_coin_token_account
                 );
                 return Ok(None);
             }
@@ -186,11 +190,14 @@ impl RaydiumAmmV4 {
                 return Ok(None);
             }
         };
-        let pool_quote_token_total = match decoded_transaction.get_post_token_account_balance(pool.pool_pc_token_account.to_string().as_str()) {
+        let pool_quote_token_total = match decoded_transaction
+            .get_post_token_account_balance(pool.pool_pc_token_account.to_string().as_str())
+        {
             Ok(Some(b)) => b,
             Ok(None) => {
                 error!(
-                    "Failed to find pool pc token account for Raydium AMM V4 pool {}", pool.pool_pc_token_account
+                    "Failed to find pool pc token account for Raydium AMM V4 pool {}",
+                    pool.pool_pc_token_account
                 );
                 return Ok(None);
             }
@@ -208,19 +215,21 @@ impl RaydiumAmmV4 {
             decoded_transaction.get_account_data_after(pool.amm_open_orders.to_string().as_str());
         if open_orders_bytes.is_err() {
             error!(
-                "Failed to decode open orders account for Raydium AMM V4 pool {}", pool.amm_open_orders
+                "Failed to decode open orders account for Raydium AMM V4 pool {}",
+                pool.amm_open_orders
             );
             return Ok(None);
         }
         let open_orders_bytes = open_orders_bytes.unwrap();
         if open_orders_bytes.is_none() {
             error!(
-                "Failed to find open orders account for Raydium AMM V4 pool {}", pool.amm_open_orders
+                "Failed to find open orders account for Raydium AMM V4 pool {}",
+                pool.amm_open_orders
             );
             return Ok(None);
         }
         let open_orders_bytes = open_orders_bytes.unwrap();
-        
+
         //serum v1 program has 1 less header byte than v2, v3, and ob
         let header_byte_count = if pool.serum_program_id.to_string()
             == "4ckmDgGdxQoPDLUkDT3vHgSAkzA3QRdNq5ywwY4sUSJn"
@@ -229,14 +238,23 @@ impl RaydiumAmmV4 {
         } else {
             6
         };
-        let oo_base_token_total = u64::from_le_bytes(open_orders_bytes[header_byte_count+80..header_byte_count+88].try_into().unwrap());
-        let oo_quote_token_total = u64::from_le_bytes(open_orders_bytes[header_byte_count+96..header_byte_count+104].try_into().unwrap());
+        let oo_base_token_total = u64::from_le_bytes(
+            open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
+                .try_into()
+                .unwrap(),
+        );
+        let oo_quote_token_total = u64::from_le_bytes(
+            open_orders_bytes[header_byte_count + 96..header_byte_count + 104]
+                .try_into()
+                .unwrap(),
+        );
 
         let mut quote_token_total = pool_quote_token_total + oo_quote_token_total;
         let mut base_token_total = pool_base_token_total + oo_base_token_total;
         if quote_token_total == 0 || base_token_total == 0 {
             info!(
-                "Raydium AMM V4 pool {} has 0 base or quote token total", pool.amm_open_orders
+                "Raydium AMM V4 pool {} has 0 base or quote token total",
+                pool.amm_open_orders
             );
             return Ok(None);
         }
@@ -245,7 +263,9 @@ impl RaydiumAmmV4 {
         base_token_total -= pool.need_take_pnl_coin;
         quote_token_total -= pool.need_take_pnl_pc;
 
-        let lp_mint = match decoded_transaction.get_account_data_after(pool.lp_mint_address.to_string().as_str()) {
+        let lp_mint = match decoded_transaction
+            .get_account_data_after(pool.lp_mint_address.to_string().as_str())
+        {
             Ok(Some(data)) => {
                 let res = unpack_mint_any_size(data.as_slice());
                 if res.is_err() {
@@ -257,10 +277,11 @@ impl RaydiumAmmV4 {
                     return Ok(None);
                 }
                 res.unwrap()
-            },
+            }
             Ok(None) => {
                 error!(
-                    "Failed to find LP mint account for Raydium AMM V4 pool {}", pool.lp_mint_address
+                    "Failed to find LP mint account for Raydium AMM V4 pool {}",
+                    pool.lp_mint_address
                 );
                 return Ok(None);
             }
@@ -275,8 +296,10 @@ impl RaydiumAmmV4 {
         debug!("system decimals value is {}", pool.system_decimals_value);
 
         let lp_token_supply = lp_mint.supply as f64 / 10u64.pow(lp_mint.decimals as u32) as f64;
-        let base_token_total = base_token_total as f64 / 10u64.pow(pool.coin_decimals as u32) as f64;
-        let quote_token_total = quote_token_total as f64 / 10u64.pow(pool.pc_decimals as u32) as f64;
+        let base_token_total =
+            base_token_total as f64 / 10u64.pow(pool.coin_decimals as u32) as f64;
+        let quote_token_total =
+            quote_token_total as f64 / 10u64.pow(pool.pc_decimals as u32) as f64;
 
         let mints = vec![
             pool.coin_mint_address.to_string(),

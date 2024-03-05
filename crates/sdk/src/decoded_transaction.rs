@@ -68,11 +68,8 @@ impl TransactionLike for DecodedTransaction {
 
     #[inline]
     fn get_blocktime_as_naive_datetime(&self) -> Result<chrono::NaiveDateTime> {
-        NaiveDateTime::from_timestamp_opt(
-            self.get_block_time(),
-            0,
-        )
-        .ok_or_else(|| anyhow::anyhow!("Invalid block time"))
+        NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
+            .ok_or_else(|| anyhow::anyhow!("Invalid block time"))
     }
 
     #[inline]
