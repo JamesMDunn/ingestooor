@@ -12,7 +12,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     transaction::TransactionLike,
-    utils::util_fns::{get_mint_decimals, unpack_mint_any_size},
+    utils::util_fns::{get_mint, unpack_mint_any_size},
 };
 
 #[derive(BorshDeserialize)]
@@ -32,7 +32,7 @@ struct RaydiumAmmPoolV4 {
     pub _pc_lot_size: u64,
     pub _min_price_multiplier: u64,
     pub _max_price_multiplier: u64,
-    pub system_decimals_value: u64,
+    pub _system_decimals_value: u64,
     // Fees
     pub _min_separate_numerator: u64,
     pub _min_separate_denominator: u64,
@@ -105,7 +105,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
             .filter_map(|a| {
                 match a.instruction {
                     UiInstruction::Parsed(UiParsedInstruction::Parsed(_)) => {
-                        None //raydium txs aren't parsed
+                        None //raydium ixs aren't parsed
                     }
                     UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(partial_dec)) => {
                         if partial_dec.program_id == RAYDIUM_AMM_V4_PROGRAM {
@@ -136,7 +136,9 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                     error!("Failed to decode Raydium AMM V4 pool data for {pool_pubkey}: {e}");
                 }
                 Some(Ok(pool)) => {
+                    //get the underlying info
                     let u = get_underlying_info(
+                        pool_pubkey,
                         &pool,
                         cache.clone(),
                         connection.clone(),
@@ -156,6 +158,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
 }
 
 async fn get_underlying_info(
+    pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
     cache: CacheInstance,
     connection: RpcInstance,
@@ -182,15 +185,15 @@ async fn get_underlying_info(
         Ok(Some(b)) => b,
         Ok(None) => {
             error!(
-                "Failed to find pool coin token account for Raydium AMM V4 pool {}",
-                pool.pool_coin_token_account
+                "Failed to find pool coin token account {} for Raydium AMM V4 pool {}",
+                pool.pool_coin_token_account, pool_pubkey,
             );
             return Ok(None);
         }
         Err(e) => {
             error!(
-                "Failed to get pool coin token account balance for Raydium AMM V4 pool {}: {e}",
-                pool.pool_coin_token_account
+                "Failed to get pool coin token account {} balance for Raydium AMM V4 pool {}: {e}",
+                pool.pool_coin_token_account, pool_pubkey,
             );
             return Ok(None);
         }
@@ -201,47 +204,54 @@ async fn get_underlying_info(
         Ok(Some(b)) => b,
         Ok(None) => {
             error!(
-                "Failed to find pool pc token account for Raydium AMM V4 pool {}",
-                pool.pool_pc_token_account
+                "Failed to find pool pc token account {} for Raydium AMM V4 pool {}",
+                pool.pool_pc_token_account, pool_pubkey,
             );
             return Ok(None);
         }
         Err(e) => {
             error!(
-                "Failed to get pool pc token account balance for Raydium AMM V4 pool {}: {e}",
-                pool.pool_pc_token_account
+                "Failed to get pool pc token account {} balance for Raydium AMM V4 pool {}: {e}",
+                pool.pool_pc_token_account, pool_pubkey,
             );
             return Ok(None);
         }
     };
+    debug!(
+        "Raydium AMM V4 pool {} has base token total of {} and quote token total of {}",
+        pool_pubkey, pool_base_token_total, pool_quote_token_total
+    );
 
     //get the amount of token in open orders
     let open_orders_bytes =
         decoded_transaction.get_account_data_after(pool.amm_open_orders.to_string().as_str());
     if open_orders_bytes.is_err() {
         error!(
-            "Failed to decode open orders account for Raydium AMM V4 pool {}",
-            pool.amm_open_orders
+            "Failed to decode open orders account {} for Raydium AMM V4 pool {}",
+            pool.amm_open_orders, pool_pubkey,
         );
         return Ok(None);
     }
     let open_orders_bytes = open_orders_bytes.unwrap();
     if open_orders_bytes.is_none() {
         error!(
-            "Failed to find open orders account for Raydium AMM V4 pool {}",
-            pool.amm_open_orders
+            "Failed to find open orders account {} for Raydium AMM V4 pool {}",
+            pool.amm_open_orders, pool_pubkey,
         );
         return Ok(None);
     }
     let open_orders_bytes = open_orders_bytes.unwrap();
 
     //serum v1 program has 1 less header byte than v2, v3, and ob
+    //tbh dont think this is relevant because serumv1 is long gone
+    //but perhaps we'll replay sometime
     let header_byte_count =
         if pool.serum_program_id.to_string() == "4ckmDgGdxQoPDLUkDT3vHgSAkzA3QRdNq5ywwY4sUSJn" {
             5
         } else {
             6
         };
+    //instead of deser an entire struct, just grab the fields we care about directly
     let oo_base_token_total = u64::from_le_bytes(
         open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
             .try_into()
@@ -252,13 +262,17 @@ async fn get_underlying_info(
             .try_into()
             .unwrap(),
     );
+    debug!(
+        "Raydium AMM V4 pool {} has oo base token total of {} and oo quote token total of {}",
+        pool_pubkey, oo_base_token_total, oo_quote_token_total
+    );
 
     let mut quote_token_total = pool_quote_token_total + oo_quote_token_total;
     let mut base_token_total = pool_base_token_total + oo_base_token_total;
     if quote_token_total == 0 || base_token_total == 0 {
         info!(
             "Raydium AMM V4 pool {} has 0 base or quote token total",
-            pool.amm_open_orders
+            pool_pubkey
         );
         return Ok(None);
     }
@@ -266,6 +280,10 @@ async fn get_underlying_info(
     //subtract out the pnl
     base_token_total -= pool.need_take_pnl_coin;
     quote_token_total -= pool.need_take_pnl_pc;
+    debug!(
+        "Raydium AMM V4 pool {} has base token total of {} and quote token total of {} after pnl",
+        pool_pubkey, base_token_total, quote_token_total
+    );
 
     let lp_mint = match decoded_transaction
         .get_account_data_after(pool.lp_mint_address.to_string().as_str())
@@ -274,23 +292,28 @@ async fn get_underlying_info(
             let res = unpack_mint_any_size(data.as_slice());
             if res.is_err() {
                 error!(
-                    "Failed to decode LP mint account for Raydium AMM V4 pool {}: {}",
+                    "Failed to decode LP mint account {} for Raydium AMM V4 pool {}: {}",
                     pool.lp_mint_address,
+                    pool_pubkey,
                     res.err().unwrap()
                 );
                 return Ok(None);
             }
             res.unwrap()
         }
+        //not found, so look it up
         Ok(None) => {
             error!(
                 "Failed to find LP mint account for Raydium AMM V4 pool {}",
                 pool.lp_mint_address
             );
             //swaps don't have the mint, so we look it up
+            debug!(
+                "Looking up LP mint account {} in rpc/cache for Raydium AMM V4 pool {}",
+                pool.lp_mint_address, pool_pubkey
+            );
             let mut cache_instance = cache.lock().await;
-            get_mint_decimals(&pool.lp_mint_address, &mut cache_instance, &connection).await?;
-            return Ok(None);
+            get_mint(&pool.lp_mint_address, &mut cache_instance, &connection).await?
         }
         Err(e) => {
             error!(
@@ -300,8 +323,8 @@ async fn get_underlying_info(
             return Ok(None);
         }
     };
-    debug!("system decimals value is {}", pool.system_decimals_value);
 
+    //now convert atoms to units
     let lp_token_supply = lp_mint.supply as f64 / 10u64.pow(lp_mint.decimals as u32) as f64;
     let base_token_total = base_token_total as f64 / 10u64.pow(pool.coin_decimals as u32) as f64;
     let quote_token_total = quote_token_total as f64 / 10u64.pow(pool.pc_decimals as u32) as f64;

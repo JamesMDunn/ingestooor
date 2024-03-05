@@ -97,3 +97,19 @@ pub async fn get_mint_decimals(
         })
         .await
 }
+
+pub async fn get_mint(
+    mint: &Pubkey,
+    cache: &mut MutexGuard<'_, CacheManager>,
+    connection: &RpcInstance,
+) -> Result<Mint> {
+    let cache_key = format!("common:mint:{mint}:object");
+    let mint_data = cache
+        .get_or_set_basic(&cache_key, || async {
+            let mint_data = connection.get_account_data(mint).await?;
+            Ok(mint_data)
+        })
+        .await?;
+    let mint_acct = unpack_mint_any_size(&mint_data)?;
+    Ok(mint_acct)
+}
