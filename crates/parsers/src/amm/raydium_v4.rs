@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use chrono::NaiveDateTime;
+
 use log::{debug, error, info};
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
@@ -17,43 +17,43 @@ use step_ingestooor_sdk::{
 #[derive(BorshDeserialize)]
 struct RaydiumAmmPoolV4 {
     pub status: u64,
-    pub nonce: u64,
-    pub order_num: u64,
-    pub depth: u64,
+    pub _nonce: u64,
+    pub _order_num: u64,
+    pub _depth: u64,
     pub coin_decimals: u64,
     pub pc_decimals: u64,
-    pub state: u64,
-    pub reset_flag: u64,
-    pub min_size: u64,
-    pub vol_max_cut_ratio: u64,
-    pub amount_wave_ratio: u64,
-    pub coin_lot_size: u64,
-    pub pc_lot_size: u64,
-    pub min_price_multiplier: u64,
-    pub max_price_multiplier: u64,
+    pub _state: u64,
+    pub _reset_flag: u64,
+    pub _min_size: u64,
+    pub _vol_max_cut_ratio: u64,
+    pub _amount_wave_ratio: u64,
+    pub _coin_lot_size: u64,
+    pub _pc_lot_size: u64,
+    pub _min_price_multiplier: u64,
+    pub _max_price_multiplier: u64,
     pub system_decimals_value: u64,
     // Fees
-    pub min_separate_numerator: u64,
-    pub min_separate_denominator: u64,
-    pub trade_fee_numerator: u64,
-    pub trade_fee_denominator: u64,
-    pub pnl_numerator: u64,
-    pub pnl_denominator: u64,
-    pub swap_fee_numerator: u64,
-    pub swap_fee_denominator: u64,
+    pub _min_separate_numerator: u64,
+    pub _min_separate_denominator: u64,
+    pub _trade_fee_numerator: u64,
+    pub _trade_fee_denominator: u64,
+    pub _pnl_numerator: u64,
+    pub _pnl_denominator: u64,
+    pub _swap_fee_numerator: u64,
+    pub _swap_fee_denominator: u64,
     // OutPutData
     pub need_take_pnl_coin: u64,
     pub need_take_pnl_pc: u64,
-    pub total_pnl_pc: u64,
-    pub total_pnl_coin: u64,
-    pub pool_total_deposit_pc: u128,
-    pub pool_total_deposit_coin: u128,
-    pub swap_coin_in_amount: u128,
-    pub swap_pc_out_amount: u128,
-    pub swap_coin2_pc_fee: u64,
-    pub swap_pc_in_amount: u128,
-    pub swap_coin_out_amount: u128,
-    pub swap_pc2_coin_fee: u64,
+    pub _total_pnl_pc: u64,
+    pub _total_pnl_coin: u64,
+    pub _pool_total_deposit_pc: u128,
+    pub _pool_total_deposit_coin: u128,
+    pub _swap_coin_in_amount: u128,
+    pub _swap_pc_out_amount: u128,
+    pub _swap_coin2_pc_fee: u64,
+    pub _swap_pc_in_amount: u128,
+    pub _swap_coin_out_amount: u128,
+    pub _swap_pc2_coin_fee: u64,
     // Accounts
     pub pool_coin_token_account: Pubkey,
     pub pool_pc_token_account: Pubkey,
@@ -63,21 +63,21 @@ struct RaydiumAmmPoolV4 {
     pub amm_open_orders: Pubkey,
     pub serum_market: Pubkey,
     pub serum_program_id: Pubkey,
-    pub amm_target_orders: Pubkey,
-    pub pool_withdraw_queue: Pubkey,
-    pub pool_temp_lp_token_account: Pubkey,
-    pub amm_owner: Pubkey,
-    pub pnl_owner: Pubkey,
+    pub _amm_target_orders: Pubkey,
+    pub _pool_withdraw_queue: Pubkey,
+    pub _pool_temp_lp_token_account: Pubkey,
+    pub _amm_owner: Pubkey,
+    pub _pnl_owner: Pubkey,
 }
 enum LiquidityPoolStatus {
     Uninitialized,
-    Initialized,
+    _Initialized,
     Disabled,
-    RemoveLiquidityOnly,
-    LiquidityOnly,
-    OrderBook,
-    Swap,
-    WaitingForStart,
+    _RemoveLiquidityOnly,
+    _LiquidityOnly,
+    _OrderBook,
+    _Swap,
+    _WaitingForStart,
 }
 pub struct RaydiumAmmV4;
 
@@ -152,7 +152,7 @@ impl RaydiumAmmV4 {
     fn get_underlying_info(
         &self,
         pool: &RaydiumAmmPoolV4,
-        cache: CacheInstance,
+        _cache: CacheInstance,
         decoded_transaction: &impl TransactionLike,
     ) -> Result<Option<MintUnderlyingSchema>> {
         //some invalid state checks
