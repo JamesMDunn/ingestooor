@@ -42,6 +42,7 @@ pub enum TxAccountInfoStage {
 pub trait TransactionLike: Send + Sync {
     // Basic getters for txn objects
     fn get_block_time(&self) -> i64;
+    fn get_blocktime_as_naive_datetime(&self) -> Result<chrono::NaiveDateTime>;
     fn get_signature(&self) -> &str;
     fn get_outer_instructions(&self) -> &Vec<UiInstruction>;
     fn get_inner_instructions(&self) -> &OptionSerializer<Vec<UiInnerInstructions>>;

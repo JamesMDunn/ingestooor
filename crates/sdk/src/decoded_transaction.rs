@@ -1,5 +1,6 @@
 use anyhow::{anyhow, Result};
 
+use chrono::NaiveDateTime;
 use serde::Serialize;
 
 use solana_sdk::pubkey::Pubkey;
@@ -60,46 +61,65 @@ impl ProgramAndAccountIdsProvider for DecodedTransaction {
 }
 
 impl TransactionLike for DecodedTransaction {
+    #[inline]
     fn get_block_time(&self) -> i64 {
         self.block_time
     }
 
+    #[inline]
+    fn get_blocktime_as_naive_datetime(&self) -> Result<chrono::NaiveDateTime> {
+        NaiveDateTime::from_timestamp_opt(
+            self.get_block_time(),
+            0,
+        )
+        .ok_or_else(|| anyhow::anyhow!("Invalid block time"))
+    }
+
+    #[inline]
     fn get_signature(&self) -> &str {
         &self.signature
     }
 
+    #[inline]
     fn get_outer_instructions(&self) -> &Vec<UiInstruction> {
         &self.instructions
     }
 
+    #[inline]
     fn get_inner_instructions(&self) -> &OptionSerializer<Vec<UiInnerInstructions>> {
         &self.meta.inner_instructions
     }
 
+    #[inline]
     fn get_account_keys(&self) -> &Vec<ParsedAccount> {
         &self.accounts
     }
 
+    #[inline]
     fn get_pre_token_balances(
         &self,
     ) -> &OptionSerializer<Vec<solana_transaction_status::UiTransactionTokenBalance>> {
         &self.meta.pre_token_balances
     }
 
+    #[inline]
     fn get_post_token_balances(
         &self,
     ) -> &OptionSerializer<Vec<solana_transaction_status::UiTransactionTokenBalance>> {
         &self.meta.post_token_balances
     }
 
+    #[inline]
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
         &self.meta.pre_datum
     }
 
+    #[inline]
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>> {
         &self.meta.post_datum
     }
 
+    #[inline]
     fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
         &self.meta.log_messages
     }
