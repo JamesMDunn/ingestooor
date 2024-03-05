@@ -12,7 +12,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     transaction::TransactionLike,
-    utils::util_fns::unpack_mint_any_size,
+    utils::util_fns::{get_mint_decimals, unpack_mint_any_size},
 };
 
 #[derive(BorshDeserialize)]
@@ -96,7 +96,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
         cache: CacheInstance,
-        _connection: RpcInstance,
+        connection: RpcInstance,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
         let ixs = decoded_transaction.get_flattened_ixs();
@@ -136,7 +136,13 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                     error!("Failed to decode Raydium AMM V4 pool data for {pool_pubkey}: {e}");
                 }
                 Some(Ok(pool)) => {
-                    let u = self.get_underlying_info(&pool, cache.clone(), decoded_transaction);
+                    let u = get_underlying_info(
+                        &pool,
+                        cache.clone(),
+                        connection.clone(),
+                        decoded_transaction,
+                    )
+                    .await;
                     if let Ok(Some(u)) = u {
                         schema.push(Schema::MintUnderlyings(u));
                     } else if let Err(e) = u {
@@ -149,173 +155,171 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
     }
 }
 
-impl RaydiumAmmV4 {
-    fn get_underlying_info(
-        &self,
-        pool: &RaydiumAmmPoolV4,
-        _cache: CacheInstance,
-        decoded_transaction: &impl TransactionLike,
-    ) -> Result<Option<MintUnderlyingSchema>> {
-        //some invalid state checks
-        if pool.status == LiquidityPoolStatus::Disabled as u64 {
-            return Ok(None);
-        };
-        if pool.status == LiquidityPoolStatus::Uninitialized as u64 {
-            return Ok(None);
-        };
-        if pool.lp_mint_address == Pubkey::default() {
-            return Ok(None);
-        };
-        if pool.pc_mint_address == pool.serum_market {
-            return Ok(None);
-        };
+async fn get_underlying_info(
+    pool: &RaydiumAmmPoolV4,
+    cache: CacheInstance,
+    connection: RpcInstance,
+    decoded_transaction: &impl TransactionLike,
+) -> Result<Option<MintUnderlyingSchema>> {
+    //some invalid state checks
+    if pool.status == LiquidityPoolStatus::Disabled as u64 {
+        return Ok(None);
+    };
+    if pool.status == LiquidityPoolStatus::Uninitialized as u64 {
+        return Ok(None);
+    };
+    if pool.lp_mint_address == Pubkey::default() {
+        return Ok(None);
+    };
+    if pool.pc_mint_address == pool.serum_market {
+        return Ok(None);
+    };
 
-        //get the amount of token in the pool
-        let pool_base_token_total = match decoded_transaction
-            .get_post_token_account_balance(pool.pool_coin_token_account.to_string().as_str())
-        {
-            Ok(Some(b)) => b,
-            Ok(None) => {
-                error!(
-                    "Failed to find pool coin token account for Raydium AMM V4 pool {}",
-                    pool.pool_coin_token_account
-                );
-                return Ok(None);
-            }
-            Err(e) => {
-                error!(
-                    "Failed to get pool coin token account balance for Raydium AMM V4 pool {}: {e}",
-                    pool.pool_coin_token_account
-                );
-                return Ok(None);
-            }
-        };
-        let pool_quote_token_total = match decoded_transaction
-            .get_post_token_account_balance(pool.pool_pc_token_account.to_string().as_str())
-        {
-            Ok(Some(b)) => b,
-            Ok(None) => {
-                error!(
-                    "Failed to find pool pc token account for Raydium AMM V4 pool {}",
-                    pool.pool_pc_token_account
-                );
-                return Ok(None);
-            }
-            Err(e) => {
-                error!(
-                    "Failed to get pool pc token account balance for Raydium AMM V4 pool {}: {e}",
-                    pool.pool_pc_token_account
-                );
-                return Ok(None);
-            }
-        };
-
-        //get the amount of token in open orders
-        let open_orders_bytes =
-            decoded_transaction.get_account_data_after(pool.amm_open_orders.to_string().as_str());
-        if open_orders_bytes.is_err() {
+    //get the amount of token in the pool
+    let pool_base_token_total = match decoded_transaction
+        .get_post_token_account_balance(pool.pool_coin_token_account.to_string().as_str())
+    {
+        Ok(Some(b)) => b,
+        Ok(None) => {
             error!(
-                "Failed to decode open orders account for Raydium AMM V4 pool {}",
-                pool.amm_open_orders
+                "Failed to find pool coin token account for Raydium AMM V4 pool {}",
+                pool.pool_coin_token_account
             );
             return Ok(None);
         }
-        let open_orders_bytes = open_orders_bytes.unwrap();
-        if open_orders_bytes.is_none() {
+        Err(e) => {
             error!(
-                "Failed to find open orders account for Raydium AMM V4 pool {}",
-                pool.amm_open_orders
+                "Failed to get pool coin token account balance for Raydium AMM V4 pool {}: {e}",
+                pool.pool_coin_token_account
             );
             return Ok(None);
         }
-        let open_orders_bytes = open_orders_bytes.unwrap();
+    };
+    let pool_quote_token_total = match decoded_transaction
+        .get_post_token_account_balance(pool.pool_pc_token_account.to_string().as_str())
+    {
+        Ok(Some(b)) => b,
+        Ok(None) => {
+            error!(
+                "Failed to find pool pc token account for Raydium AMM V4 pool {}",
+                pool.pool_pc_token_account
+            );
+            return Ok(None);
+        }
+        Err(e) => {
+            error!(
+                "Failed to get pool pc token account balance for Raydium AMM V4 pool {}: {e}",
+                pool.pool_pc_token_account
+            );
+            return Ok(None);
+        }
+    };
 
-        //serum v1 program has 1 less header byte than v2, v3, and ob
-        let header_byte_count = if pool.serum_program_id.to_string()
-            == "4ckmDgGdxQoPDLUkDT3vHgSAkzA3QRdNq5ywwY4sUSJn"
-        {
+    //get the amount of token in open orders
+    let open_orders_bytes =
+        decoded_transaction.get_account_data_after(pool.amm_open_orders.to_string().as_str());
+    if open_orders_bytes.is_err() {
+        error!(
+            "Failed to decode open orders account for Raydium AMM V4 pool {}",
+            pool.amm_open_orders
+        );
+        return Ok(None);
+    }
+    let open_orders_bytes = open_orders_bytes.unwrap();
+    if open_orders_bytes.is_none() {
+        error!(
+            "Failed to find open orders account for Raydium AMM V4 pool {}",
+            pool.amm_open_orders
+        );
+        return Ok(None);
+    }
+    let open_orders_bytes = open_orders_bytes.unwrap();
+
+    //serum v1 program has 1 less header byte than v2, v3, and ob
+    let header_byte_count =
+        if pool.serum_program_id.to_string() == "4ckmDgGdxQoPDLUkDT3vHgSAkzA3QRdNq5ywwY4sUSJn" {
             5
         } else {
             6
         };
-        let oo_base_token_total = u64::from_le_bytes(
-            open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
-                .try_into()
-                .unwrap(),
-        );
-        let oo_quote_token_total = u64::from_le_bytes(
-            open_orders_bytes[header_byte_count + 96..header_byte_count + 104]
-                .try_into()
-                .unwrap(),
-        );
+    let oo_base_token_total = u64::from_le_bytes(
+        open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
+            .try_into()
+            .unwrap(),
+    );
+    let oo_quote_token_total = u64::from_le_bytes(
+        open_orders_bytes[header_byte_count + 96..header_byte_count + 104]
+            .try_into()
+            .unwrap(),
+    );
 
-        let mut quote_token_total = pool_quote_token_total + oo_quote_token_total;
-        let mut base_token_total = pool_base_token_total + oo_base_token_total;
-        if quote_token_total == 0 || base_token_total == 0 {
-            info!(
-                "Raydium AMM V4 pool {} has 0 base or quote token total",
-                pool.amm_open_orders
+    let mut quote_token_total = pool_quote_token_total + oo_quote_token_total;
+    let mut base_token_total = pool_base_token_total + oo_base_token_total;
+    if quote_token_total == 0 || base_token_total == 0 {
+        info!(
+            "Raydium AMM V4 pool {} has 0 base or quote token total",
+            pool.amm_open_orders
+        );
+        return Ok(None);
+    }
+
+    //subtract out the pnl
+    base_token_total -= pool.need_take_pnl_coin;
+    quote_token_total -= pool.need_take_pnl_pc;
+
+    let lp_mint = match decoded_transaction
+        .get_account_data_after(pool.lp_mint_address.to_string().as_str())
+    {
+        Ok(Some(data)) => {
+            let res = unpack_mint_any_size(data.as_slice());
+            if res.is_err() {
+                error!(
+                    "Failed to decode LP mint account for Raydium AMM V4 pool {}: {}",
+                    pool.lp_mint_address,
+                    res.err().unwrap()
+                );
+                return Ok(None);
+            }
+            res.unwrap()
+        }
+        Ok(None) => {
+            error!(
+                "Failed to find LP mint account for Raydium AMM V4 pool {}",
+                pool.lp_mint_address
+            );
+            //swaps don't have the mint, so we look it up
+            let mut cache_instance = cache.lock().await;
+            get_mint_decimals(&pool.lp_mint_address, &mut cache_instance, &connection).await?;
+            return Ok(None);
+        }
+        Err(e) => {
+            error!(
+                "Failed to get LP mint account balance for Raydium AMM V4 pool {}: {e}",
+                pool.lp_mint_address
             );
             return Ok(None);
         }
+    };
+    debug!("system decimals value is {}", pool.system_decimals_value);
 
-        //subtract out the pnl
-        base_token_total -= pool.need_take_pnl_coin;
-        quote_token_total -= pool.need_take_pnl_pc;
+    let lp_token_supply = lp_mint.supply as f64 / 10u64.pow(lp_mint.decimals as u32) as f64;
+    let base_token_total = base_token_total as f64 / 10u64.pow(pool.coin_decimals as u32) as f64;
+    let quote_token_total = quote_token_total as f64 / 10u64.pow(pool.pc_decimals as u32) as f64;
 
-        let lp_mint = match decoded_transaction
-            .get_account_data_after(pool.lp_mint_address.to_string().as_str())
-        {
-            Ok(Some(data)) => {
-                let res = unpack_mint_any_size(data.as_slice());
-                if res.is_err() {
-                    error!(
-                        "Failed to decode LP mint account for Raydium AMM V4 pool {}: {}",
-                        pool.lp_mint_address,
-                        res.err().unwrap()
-                    );
-                    return Ok(None);
-                }
-                res.unwrap()
-            }
-            Ok(None) => {
-                error!(
-                    "Failed to find LP mint account for Raydium AMM V4 pool {}",
-                    pool.lp_mint_address
-                );
-                return Ok(None);
-            }
-            Err(e) => {
-                error!(
-                    "Failed to get LP mint account balance for Raydium AMM V4 pool {}: {e}",
-                    pool.lp_mint_address
-                );
-                return Ok(None);
-            }
-        };
-        debug!("system decimals value is {}", pool.system_decimals_value);
+    let mints = vec![
+        pool.coin_mint_address.to_string(),
+        pool.pc_mint_address.to_string(),
+    ];
+    let mints_qty_per_one_parent = vec![
+        base_token_total / lp_token_supply,
+        quote_token_total / lp_token_supply,
+    ];
 
-        let lp_token_supply = lp_mint.supply as f64 / 10u64.pow(lp_mint.decimals as u32) as f64;
-        let base_token_total =
-            base_token_total as f64 / 10u64.pow(pool.coin_decimals as u32) as f64;
-        let quote_token_total =
-            quote_token_total as f64 / 10u64.pow(pool.pc_decimals as u32) as f64;
-
-        let mints = vec![
-            pool.coin_mint_address.to_string(),
-            pool.pc_mint_address.to_string(),
-        ];
-        let mints_qty_per_one_parent = vec![
-            base_token_total / lp_token_supply,
-            quote_token_total / lp_token_supply,
-        ];
-
-        Ok(Some(MintUnderlyingSchema {
-            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-            mint_pubkey: pool.lp_mint_address.to_string(),
-            platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
-            mints,
-            mints_qty_per_one_parent,
-        }))
-    }
+    Ok(Some(MintUnderlyingSchema {
+        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+        mint_pubkey: pool.lp_mint_address.to_string(),
+        platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
+        mints,
+        mints_qty_per_one_parent,
+    }))
 }

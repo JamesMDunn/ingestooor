@@ -65,7 +65,7 @@ pub trait TransactionLike: Send + Sync {
     ///     }
     /// }
     /// ```
-    fn get_flattened_ixs(&self) -> Box<dyn Iterator<Item = FlattenedIxWithIndex> + '_> {
+    fn get_flattened_ixs(&self) -> Box<dyn Iterator<Item = FlattenedIxWithIndex> + Send + '_> {
         let outer_ixs = self
             .get_outer_instructions()
             .iter()
