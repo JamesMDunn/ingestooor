@@ -199,7 +199,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                     destination_pubkey: destination,
                     mint_pubkey: mint.clone(),
                     parent_program,
-                    spl_version: spl_version,
+                    spl_version,
                     tx_id: decoded_transaction.get_signature().to_owned(),
                     time: NaiveDateTime::from_timestamp_opt(
                         decoded_transaction.get_block_time(),
