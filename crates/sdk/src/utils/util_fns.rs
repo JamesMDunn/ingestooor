@@ -46,7 +46,7 @@ pub fn get_parsed_variant(ix: &UiInstruction) -> Option<&ParsedInstruction> {
     }
 }
 
-pub fn get_spl_version_from_program_id(program_id: &str) -> u8 {
+pub fn get_spl_version_from_program_id(program_id: &str) -> i16 {
     if program_id == TOKEN_2022_PROGRAM_ID {
         2
     } else {

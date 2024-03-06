@@ -25,12 +25,14 @@ pub struct SplTransferSchema {
     pub time: NaiveDateTime,
     pub source_pubkey: Option<String>,
     pub destination_pubkey: Option<String>,
+    pub source_token_account_pubkey: Option<String>,
+    pub destination_token_account_pubkey: Option<String>,
     pub mint_pubkey: String,
-    pub amount: i64, //todo needs to change!
+    pub amount: Decimal,
     pub source_balance: Decimal,
     pub destination_balance: Decimal,
     pub parent_program: Option<String>,
-    pub spl_version: Decimal, //todo is numeric in proc, but i8 in table
+    pub spl_version: i16,
     pub tx_id: String,
 }
 

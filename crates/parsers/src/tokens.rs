@@ -63,7 +63,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                     };
 
                 // Transfer values
-                let amount: u64;
+                let amount: Decimal;
                 let source_ata: Option<&String>;
                 let destination_ata: Option<&String>;
                 let source: Option<String>;
@@ -86,7 +86,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         source = Some(transfer_ix.info.authority.clone());
-                        amount = transfer_ix.info.amount;
+                        amount = transfer_ix.info.amount.into();
                         mint = token_account_data.mint;
                     }
                     SPLParsedInstruction::TokenTransferChecked(transfer_ix) => {
@@ -111,7 +111,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
-                        amount = mint_ix.info.amount;
+                        amount = mint_ix.info.amount.into();
                         source = None;
                         mint = mint_ix.info.mint.clone();
                     }
@@ -138,7 +138,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         source = Some(source_auth);
                         destination = None;
-                        amount = burn_ix.info.amount;
+                        amount = burn_ix.info.amount.into();
                         mint = burn_ix.info.mint.clone();
                     }
                     SPLParsedInstruction::TokenBurnChecked(burn_ix) => {
@@ -190,14 +190,16 @@ impl super::TransactionParserTrait for TokenTransfer {
                 }
 
                 let transfer_schema_rows = Schema::SplTransfer(SplTransferSchema {
-                    amount: amount.try_into()?,
+                    amount,
                     source_pubkey: source,
+                    source_token_account_pubkey: source_ata.cloned(),
                     destination_balance,
+                    destination_token_account_pubkey: destination_ata.cloned(),
                     source_balance,
                     destination_pubkey: destination,
                     mint_pubkey: mint.clone(),
                     parent_program,
-                    spl_version: spl_version.into(), //todo fix type in db
+                    spl_version: spl_version,
                     tx_id: decoded_transaction.get_signature().to_owned(),
                     time: NaiveDateTime::from_timestamp_opt(
                         decoded_transaction.get_block_time(),
