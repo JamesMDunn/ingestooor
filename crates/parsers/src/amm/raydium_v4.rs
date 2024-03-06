@@ -2,9 +2,11 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 use async_trait::async_trait;
+use base64::Engine;
 use borsh::BorshDeserialize;
 
 use log::{debug, error, info, trace};
+use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
@@ -12,17 +14,16 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     transaction::TransactionLike,
-    utils::util_fns::{get_mint, unpack_mint_any_size},
 };
 
-#[derive(BorshDeserialize)]
+#[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {
     pub status: u64,
     pub _nonce: u64,
     pub _order_num: u64,
     pub _depth: u64,
-    pub coin_decimals: u64,
-    pub pc_decimals: u64,
+    pub _coin_decimals: u64,
+    pub _pc_decimals: u64,
     pub _state: u64,
     pub _reset_flag: u64,
     pub _min_size: u64,
@@ -68,7 +69,8 @@ struct RaydiumAmmPoolV4 {
     pub _pool_withdraw_queue: Pubkey,
     pub _pool_temp_lp_token_account: Pubkey,
     pub _amm_owner: Pubkey,
-    pub _pnl_owner: Pubkey,
+    pub lp_reserve: u64,
+    pub _padding: [u64; 3],
 }
 enum LiquidityPoolStatus {
     Uninitialized,
@@ -160,8 +162,8 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
 async fn get_underlying_info(
     pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
-    cache: CacheInstance,
-    connection: RpcInstance,
+    _cache: CacheInstance,
+    _connection: RpcInstance,
     decoded_transaction: &impl TransactionLike,
 ) -> Result<Option<MintUnderlyingSchema>> {
     //some invalid state checks
@@ -242,15 +244,15 @@ async fn get_underlying_info(
     }
     let open_orders_bytes = open_orders_bytes.unwrap();
 
-    //serum v1 program has 1 less header byte than v2, v3, and ob
-    //tbh dont think this is relevant because serumv1 is long gone
-    //but perhaps we'll replay sometime
-    let header_byte_count =
-        if pool.serum_program_id.to_string() == "4ckmDgGdxQoPDLUkDT3vHgSAkzA3QRdNq5ywwY4sUSJn" {
-            5
-        } else {
-            6
-        };
+    debug!("Raydium AMM V4 pool {} has open orders account data: {:#?}", 
+        pool_pubkey, 
+        base64::engine::general_purpose::STANDARD.encode(open_orders_bytes.as_slice()),
+    );
+
+    //in code this appears to just be the text "serum", but also in code
+    //raydium sets it to 6 from what I could see.  but makes no sense like that.
+    let header_byte_count = 5;
+
     //instead of deser an entire struct, just grab the fields we care about directly
     let oo_base_token_total = u64::from_le_bytes(
         open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
@@ -270,7 +272,7 @@ async fn get_underlying_info(
     let mut quote_token_total = pool_quote_token_total + oo_quote_token_total;
     let mut base_token_total = pool_base_token_total + oo_base_token_total;
     if quote_token_total == 0 || base_token_total == 0 {
-        info!(
+        debug!(
             "Raydium AMM V4 pool {} has 0 base or quote token total",
             pool_pubkey
         );
@@ -285,45 +287,11 @@ async fn get_underlying_info(
         pool_pubkey, base_token_total, quote_token_total
     );
 
-    let lp_mint = match decoded_transaction
-        .get_account_data_after(pool.lp_mint_address.to_string().as_str())
-    {
-        Ok(Some(data)) => {
-            let res = unpack_mint_any_size(data.as_slice());
-            if res.is_err() {
-                error!(
-                    "Failed to decode LP mint account {} for Raydium AMM V4 pool {}: {}",
-                    pool.lp_mint_address,
-                    pool_pubkey,
-                    res.err().unwrap()
-                );
-                return Ok(None);
-            }
-            res.unwrap()
-        }
-        _ => {
-            //swaps don't have the lp mint, so we look it up
-            debug!(
-                "Looking up LP mint account {} in rpc/cache for Raydium AMM V4 pool {}",
-                pool.lp_mint_address, pool_pubkey
-            );
-            let mut cache_instance = cache.lock().await;
-            get_mint(&pool.lp_mint_address, &mut cache_instance, &connection).await?
-        }
-    };
-    if lp_mint.supply == 0 {
-        debug!("Raydium AMM V4 pool {} has 0 LP mint supply", pool_pubkey);
-        return Ok(None);
-    }
-
-    //now convert atoms to units
-    let lp_token_supply = lp_mint.supply as f64 / 10u64.pow(lp_mint.decimals as u32) as f64;
-    let base_token_total = base_token_total as f64 / 10u64.pow(pool.coin_decimals as u32) as f64;
-    let quote_token_total = quote_token_total as f64 / 10u64.pow(pool.pc_decimals as u32) as f64;
+    let lp_supply = pool.lp_reserve;
 
     debug!(
         "Raydium AMM V4 pool {} has LP token supply of {}",
-        pool_pubkey, lp_token_supply
+        pool_pubkey, lp_supply
     );
 
     let mints = vec![
@@ -331,8 +299,12 @@ async fn get_underlying_info(
         pool.pc_mint_address.to_string(),
     ];
     let mints_qty_per_one_parent = vec![
-        base_token_total / lp_token_supply,
-        quote_token_total / lp_token_supply,
+        base_token_total as f64 / lp_supply as f64,
+        quote_token_total as f64 / lp_supply as f64,
+    ];
+    let total_underlying_amounts = vec![
+        Decimal::from(base_token_total),
+        Decimal::from(quote_token_total),
     ];
 
     let schema = MintUnderlyingSchema {
@@ -341,6 +313,7 @@ async fn get_underlying_info(
         platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
         mints,
         mints_qty_per_one_parent,
+        total_underlying_amounts,
     };
     trace!(
         "Raydium AMM V4 pool {} has underlying schema: {:#?}",

@@ -3,6 +3,7 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
 use log::warn;
+use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
@@ -184,6 +185,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                         0,
                     )
                     .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                    total_underlying_amounts: vec![Decimal::from(vault_balance)],
                 }));
             }
         }
