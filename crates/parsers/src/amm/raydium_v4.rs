@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use base64::Engine;
 use borsh::BorshDeserialize;
 
-use log::{debug, error, info, trace};
+use log::{debug, error, trace};
 use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
@@ -64,7 +64,7 @@ struct RaydiumAmmPoolV4 {
     pub lp_mint_address: Pubkey,
     pub amm_open_orders: Pubkey,
     pub serum_market: Pubkey,
-    pub serum_program_id: Pubkey,
+    pub _serum_program_id: Pubkey,
     pub _amm_target_orders: Pubkey,
     pub _pool_withdraw_queue: Pubkey,
     pub _pool_temp_lp_token_account: Pubkey,
@@ -244,8 +244,9 @@ async fn get_underlying_info(
     }
     let open_orders_bytes = open_orders_bytes.unwrap();
 
-    debug!("Raydium AMM V4 pool {} has open orders account data: {:#?}", 
-        pool_pubkey, 
+    debug!(
+        "Raydium AMM V4 pool {} has open orders account data: {:#?}",
+        pool_pubkey,
         base64::engine::general_purpose::STANDARD.encode(open_orders_bytes.as_slice()),
     );
 
