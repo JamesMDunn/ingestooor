@@ -7,7 +7,7 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{Schema, SplTransferSchema, SupplySchema},
+    schema::{Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema},
     transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -19,6 +19,11 @@ use step_ingestooor_sdk::{
 use crate::CacheInstance;
 
 pub struct TokenTransfer;
+
+/// Multiple balance changes for one token account in one transaciton would
+/// normally be inserted with the exact same timestamp,
+/// so we offset each row by a small amount of microseconds to have proper line series data
+const BALANCE_TIME_NUDGE_FACTOR_MICS: i64 = 10; // in microseconds
 
 #[async_trait]
 impl super::TransactionParserTrait for TokenTransfer {
@@ -36,7 +41,7 @@ impl super::TransactionParserTrait for TokenTransfer {
         _cache: CacheInstance,
         _connection: RpcInstance,
     ) -> Result<()> {
-        for ix in decoded_transaction.get_flattened_ixs() {
+        for (idx, ix) in decoded_transaction.get_flattened_ixs().enumerate() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {
                 if parsed.program_id != TOKEN_PROGRAM_ID
                     && parsed.program_id != TOKEN_2022_PROGRAM_ID
@@ -174,29 +179,10 @@ impl super::TransactionParserTrait for TokenTransfer {
                 }
 
                 let spl_version = get_spl_version_from_program_id(&parsed.program_id);
-                let mut source_balance = Decimal::from(0);
-                if let Some(src) = source_ata {
-                    source_balance = decoded_transaction
-                        .get_post_token_account_balance(src)?
-                        .unwrap_or(0)
-                        .into();
-                }
-                let mut destination_balance = Decimal::from(0);
-                if let Some(dest) = destination_ata {
-                    destination_balance = decoded_transaction
-                        .get_post_token_account_balance(dest)?
-                        .unwrap_or(0)
-                        .into();
-                }
-
                 let transfer_schema_rows = Schema::SplTransfer(SplTransferSchema {
                     amount,
-                    source_pubkey: source,
-                    source_token_account_pubkey: source_ata.cloned(),
-                    destination_balance,
-                    destination_token_account_pubkey: destination_ata.cloned(),
-                    source_balance,
-                    destination_pubkey: destination,
+                    source_pubkey: source.clone(),
+                    destination_pubkey: destination.clone(),
                     mint_pubkey: mint.clone(),
                     parent_program,
                     spl_version,
@@ -209,6 +195,44 @@ impl super::TransactionParserTrait for TokenTransfer {
                 });
 
                 schema.push(transfer_schema_rows);
+
+                // Record balance values
+                let balance_nudge_us = BALANCE_TIME_NUDGE_FACTOR_MICS * idx as i64;
+                if let (Some(ata), Some(owner)) = (source_ata, source) {
+                    let balance: Decimal = decoded_transaction
+                        .get_post_token_account_balance(ata)?
+                        .unwrap_or(0)
+                        .into();
+
+                    let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
+                        balance,
+                        time: decoded_transaction
+                            .get_blocktime_as_naive_datetime_with_nudge(balance_nudge_us)?,
+                        mint_pubkey: mint.clone(),
+                        owner_pubkey: owner,
+                        token_account_pubkey: ata.clone(),
+                    });
+
+                    schema.push(balance_schema_rows);
+                }
+
+                if let (Some(ata), Some(owner)) = (destination_ata, destination) {
+                    let balance: Decimal = decoded_transaction
+                        .get_post_token_account_balance(ata)?
+                        .unwrap_or(0)
+                        .into();
+
+                    let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
+                        balance,
+                        time: decoded_transaction
+                            .get_blocktime_as_naive_datetime_with_nudge(balance_nudge_us)?,
+                        mint_pubkey: mint.clone(),
+                        owner_pubkey: owner,
+                        token_account_pubkey: ata.clone(),
+                    });
+
+                    schema.push(balance_schema_rows);
+                }
 
                 // Do supply change checks
                 match &des_ix {
@@ -235,7 +259,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                     mint,
                     total_supply,
                     circulating_supply,
-                    spl_version: spl_version.into(), //todo fix type in db
+                    spl_version,
                     block_time: NaiveDateTime::from_timestamp_opt(
                         decoded_transaction.get_block_time(),
                         0,

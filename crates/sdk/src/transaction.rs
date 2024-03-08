@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Result};
+use chrono::{NaiveDateTime, TimeDelta};
 use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiTransactionTokenBalance,
@@ -41,6 +42,7 @@ pub enum TxAccountInfoStage {
 
 pub trait TransactionLike: Send + Sync {
     // Basic getters for txn objects
+    /// In secconds
     fn get_block_time(&self) -> i64;
     fn get_signature(&self) -> &str;
     fn get_outer_instructions(&self) -> &Vec<UiInstruction>;
@@ -51,6 +53,23 @@ pub trait TransactionLike: Send + Sync {
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
+
+    fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
+        NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
+            .ok_or_else(|| anyhow!("Invalid block time"))
+    }
+
+    /// Can apply a nudge in microseconds
+    fn get_blocktime_as_naive_datetime_with_nudge(
+        &self,
+        nudge_microsecs: i64,
+    ) -> Result<NaiveDateTime> {
+        let date_time = self.get_blocktime_as_naive_datetime()?;
+        let offset = TimeDelta::microseconds(nudge_microsecs);
+        Ok(date_time
+            .checked_add_signed(offset)
+            .expect("Nudge caused the datetime to overflow... Ingestooor is still running "))
+    }
 
     /// Returns an iterator over every instruction in the transaction.
     /// First iterates through the outer instructions, then the inner instructions.

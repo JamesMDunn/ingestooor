@@ -25,12 +25,8 @@ pub struct SplTransferSchema {
     pub time: NaiveDateTime,
     pub source_pubkey: Option<String>,
     pub destination_pubkey: Option<String>,
-    pub source_token_account_pubkey: Option<String>,
-    pub destination_token_account_pubkey: Option<String>,
     pub mint_pubkey: String,
     pub amount: Decimal,
-    pub source_balance: Decimal,
-    pub destination_balance: Decimal,
     pub parent_program: Option<String>,
     pub spl_version: i16,
     pub tx_id: String,
@@ -43,13 +39,29 @@ impl super::SchemaTrait for SplTransferSchema {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
+#[postgres(name = "type_time_token_balance")]
+pub struct SplTokenBalanceSchema {
+    pub time: NaiveDateTime,
+    pub owner_pubkey: String,
+    pub token_account_pubkey: String,
+    pub mint_pubkey: String,
+    pub balance: Decimal,
+}
+
+impl super::SchemaTrait for SplTokenBalanceSchema {
+    fn get_proc_name(&self) -> &'static str {
+        "indexer.fn_insert_time_token_balance"
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
 #[postgres(name = "type_mint_supply_data")]
 pub struct SupplySchema {
     pub block_time: NaiveDateTime,
     pub mint: String,
     pub total_supply: Decimal,
     pub circulating_supply: Option<Decimal>,
-    pub spl_version: Decimal, //is numeric in proc, but i8 in table
+    pub spl_version: i16,
 }
 
 impl super::SchemaTrait for SupplySchema {

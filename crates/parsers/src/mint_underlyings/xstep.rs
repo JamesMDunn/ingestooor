@@ -168,12 +168,12 @@ impl crate::TransactionParserTrait for XStepStaking {
         if let Some(supply) = supply {
             if let Some(vault_balance) = vault_balance {
                 let amt_per_parent = (vault_balance as f64) / (supply as f64);
-                warn!(
-                    "Got xSTEP supply: {}, vault balance: {} for sig: {}",
-                    supply,
-                    vault_balance,
-                    decoded_transaction.get_signature()
-                );
+                // warn!(
+                //     "Got xSTEP supply: {}, vault balance: {} for sig: {}",
+                //     supply,
+                //     vault_balance,
+                //     decoded_transaction.get_signature()
+                // );
                 schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
                     mint_pubkey: XSTEP_MINT.to_owned(),
                     platform_program_pubkey: XSTEP_PROGRAM_ID.to_owned(),
