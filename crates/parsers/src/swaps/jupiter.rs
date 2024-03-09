@@ -284,7 +284,8 @@ impl JupV6 {
                     return None;
                 };
 
-                let Ok(EventUnion::FeeEvent(event)) = EventUnion::try_from_slice(&decoded[8..]) else {
+                let Ok(EventUnion::FeeEvent(event)) = EventUnion::try_from_slice(&decoded[8..])
+                else {
                     return None;
                 };
 
