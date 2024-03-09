@@ -94,6 +94,11 @@ impl TransactionParserTrait for JupV6 {
                     let in_ata_data = decoded_transaction.get_token_account_data_by_key(in_ata)?;
                     if auth_ata_data.owner.is_none() {
                         // Missing owner
+                        log::warn!(
+                            "Missing owner for {} in {}",
+                            destination_ata,
+                            decoded_transaction.get_signature()
+                        );
                         continue;
                     }
                     swapper = auth_ata_data.owner.unwrap();
@@ -117,6 +122,11 @@ impl TransactionParserTrait for JupV6 {
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     let in_ata_data = decoded_transaction.get_token_account_data_by_key(in_ata)?;
                     if auth_ata_data.owner.is_none() {
+                        log::warn!(
+                            "Missing owner for {} in {}",
+                            destination_ata,
+                            decoded_transaction.get_signature()
+                        );
                         // Missing owner
                         continue;
                     }
@@ -139,6 +149,11 @@ impl TransactionParserTrait for JupV6 {
                     let destination_acct_data =
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     if destination_acct_data.owner.is_none() {
+                        log::warn!(
+                            "Missing owner for {} in {}",
+                            destination_ata,
+                            decoded_transaction.get_signature()
+                        );
                         // Missing owner
                         continue;
                     }
@@ -161,6 +176,11 @@ impl TransactionParserTrait for JupV6 {
                     let destination_acct_data =
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     if destination_acct_data.owner.is_none() {
+                        log::warn!(
+                            "Missing owner for {} in {}",
+                            destination_ata,
+                            decoded_transaction.get_signature()
+                        );
                         // Missing owner
                         continue;
                     }
@@ -183,6 +203,11 @@ impl TransactionParserTrait for JupV6 {
                     let destination_acct_data =
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     if destination_acct_data.owner.is_none() {
+                        log::warn!(
+                            "Missing owner for {} in {}",
+                            destination_ata,
+                            decoded_transaction.get_signature()
+                        );
                         // Missing owner
                         continue;
                     }
@@ -245,19 +270,27 @@ impl TransactionParserTrait for JupV6 {
 
 impl JupV6 {
     pub fn get_fee_events(ixs: &[FlattenedIxWithIndex]) -> Vec<FeeEvent> {
-        ixs.iter().fold(vec![], |mut acc, ix| {
-            if let Some(ix) = get_partially_decoded_variant(ix.instruction) {
+        ixs.iter()
+            .filter_map(|ix| {
+                let Some(ix) = get_partially_decoded_variant(ix.instruction) else {
+                    return None;
+                };
+
                 if ix.program_id != JUP_V6_PROGRAM {
-                    return acc;
+                    return None;
                 }
 
-                if let Ok(decoded) = bs58::decode(&ix.data).into_vec() {
-                    if let Ok(EventUnion::FeeEvent(event)) = EventUnion::try_from_slice(&decoded) {
-                        acc.push(event);
-                    }
-                }
-            }
-            acc
-        })
+                let Ok(decoded) = bs58::decode(&ix.data).into_vec() else {
+                    return None;
+                };
+
+                let Ok(EventUnion::FeeEvent(event)) = EventUnion::try_from_slice(&decoded[8..])
+                else {
+                    return None;
+                };
+
+                Some(event)
+            })
+            .collect()
     }
 }
