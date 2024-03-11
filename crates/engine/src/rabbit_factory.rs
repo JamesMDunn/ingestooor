@@ -212,7 +212,11 @@ pub async fn assert_rabbit_schema<'a>(
 
     log::info!("Declaring schema queue: {schema_queue_name}");
     schema_publish_channel
-        .queue_declare(&schema_queue_name, queue_options, incoming_schema_queue_args)
+        .queue_declare(
+            &schema_queue_name,
+            queue_options,
+            incoming_schema_queue_args,
+        )
         .await?;
 
     log::info!(
