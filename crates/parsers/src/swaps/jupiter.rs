@@ -1,6 +1,7 @@
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
+use log::warn;
 use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
 
@@ -281,6 +282,7 @@ impl JupV6 {
                 }
 
                 let Ok(decoded) = bs58::decode(&ix.data).into_vec() else {
+                    warn!("Invalid base58 in an instruction: {:?}", ix);
                     return None;
                 };
 

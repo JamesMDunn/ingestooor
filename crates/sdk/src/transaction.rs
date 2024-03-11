@@ -248,10 +248,10 @@ where
 
         let mut matching_ixs: Vec<FlattenedIxWithIndex> = vec![];
         if ix.is_inner {
+            let this_stack_height = ix
+                .stack_height
+                .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
             for future_inner_ix in txn.get_flattened_ixs().skip(idx + 1) {
-                let this_stack_height = ix
-                    .stack_height
-                    .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
                 let stack_height_cmp = future_inner_ix
                     .stack_height
                     .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
