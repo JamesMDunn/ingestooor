@@ -244,12 +244,6 @@ async fn get_underlying_info(
     }
     let open_orders_bytes = open_orders_bytes.unwrap();
 
-    debug!(
-        "Raydium AMM V4 pool {} has open orders account data: {:#?}",
-        pool_pubkey,
-        base64::engine::general_purpose::STANDARD.encode(open_orders_bytes.as_slice()),
-    );
-
     //in code this appears to just be the text "serum", but also in code
     //raydium sets it to 6 from what I could see.  but makes no sense like that.
     let header_byte_count = 5;
