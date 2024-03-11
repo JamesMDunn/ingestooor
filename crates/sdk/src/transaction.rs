@@ -11,7 +11,7 @@ use crate::utils::{
     util_fns::{decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix},
 };
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FlattenedIxWithIndex<'a> {
     pub instruction: &'a UiInstruction,
     pub is_inner: bool,
@@ -19,6 +19,7 @@ pub struct FlattenedIxWithIndex<'a> {
     pub index: u8,
 }
 
+#[derive(Debug)]
 pub struct GroupedInstruction<'a> {
     pub parent_instruction: FlattenedIxWithIndex<'a>,
     pub involved_instructions: Vec<FlattenedIxWithIndex<'a>>,
@@ -266,10 +267,10 @@ where
 
         let mut matching_ixs: Vec<FlattenedIxWithIndex> = vec![];
         if ix.is_inner {
+            let this_stack_height = ix
+                .stack_height
+                .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
             for future_inner_ix in txn.get_flattened_ixs().skip(idx + 1) {
-                let this_stack_height = ix
-                    .stack_height
-                    .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
                 let stack_height_cmp = future_inner_ix
                     .stack_height
                     .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
