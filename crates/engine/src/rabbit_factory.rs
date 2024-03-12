@@ -204,9 +204,19 @@ pub async fn assert_rabbit_schema<'a>(
         )
         .await?;
 
+    let mut incoming_schema_queue_args = FieldTable::default();
+    incoming_schema_queue_args.insert(
+        "x-dead-letter-exchange".into(),
+        AMQPValue::LongString(schema_dlq_name.clone().into()),
+    );
+
     log::info!("Declaring schema queue: {schema_queue_name}");
     schema_publish_channel
-        .queue_declare(&schema_queue_name, queue_options, FieldTable::default())
+        .queue_declare(
+            &schema_queue_name,
+            queue_options,
+            incoming_schema_queue_args,
+        )
         .await?;
 
     log::info!(

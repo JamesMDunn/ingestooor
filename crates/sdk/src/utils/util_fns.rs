@@ -76,8 +76,9 @@ pub async fn get_mint_decimals(
     connection: &RpcInstance,
 ) -> Result<u8> {
     let cache_key = format!("common:mint:{mint}:decimals");
+    let ttl = None;
     cache
-        .get_or_set_basic(&cache_key, || async {
+        .get_or_set_basic(&cache_key, ttl, || async {
             let mint_data = connection.get_account_data(mint).await?;
             let mint_acct = unpack_mint_any_size(&mint_data)?;
             Ok(mint_acct.decimals)
