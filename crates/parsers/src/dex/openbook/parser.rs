@@ -104,6 +104,7 @@ impl crate::TransactionParserTrait for Openbook {
                 .get_or_set(
                     &market_cache_key,
                     decoded_transaction.get_block_time(),
+                    Some(60), // 1 minute
                     || async {
                         let market_data = decoded_transaction
                             .get_account_data_after(&market_key)?
@@ -197,17 +198,21 @@ impl Openbook {
                 let mut other_event: Option<OBFillEvent> = None;
 
                 let this_idx = idx;
-                let other_side_event_info = events.iter().enumerate().skip(idx + 1).find(|(_, e)| {
-                    let is_different_side = e.bid != this_event.bid;
-                    let is_different_maker = e.maker != this_event.maker;
-                    let is_same_market = e.market == this_event.market;
-                    let matching_amounts = if e.bid {
-                        e.native_quantity_received == this_event.native_quantity_paid
-                    } else {
-                        e.native_quantity_paid == this_event.native_quantity_received
-                    };
-                    is_different_side && is_different_maker && is_same_market && matching_amounts
-                });
+                let other_side_event_info =
+                    events.iter().enumerate().skip(idx + 1).find(|(_, e)| {
+                        let is_different_side = e.bid != this_event.bid;
+                        let is_different_maker = e.maker != this_event.maker;
+                        let is_same_market = e.market == this_event.market;
+                        let matching_amounts = if e.bid {
+                            e.native_quantity_received == this_event.native_quantity_paid
+                        } else {
+                            e.native_quantity_paid == this_event.native_quantity_received
+                        };
+                        is_different_side
+                            && is_different_maker
+                            && is_same_market
+                            && matching_amounts
+                    });
 
                 if let Some((other_side_idx, event)) = other_side_event_info {
                     // Found the other side of the trade within this txn
@@ -243,6 +248,7 @@ impl Openbook {
                             .basic_set(
                                 &this_side_cache_key,
                                 RedisValueBorshWrapper((*this_event).clone()),
+                                Some(60),
                             )
                             .await?;
                     }

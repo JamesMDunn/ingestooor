@@ -23,19 +23,37 @@ impl CacheManager {
         self.cache.get(key).await
     }
 
+    /// Set a value in the cache
+    ///
+    /// Set ttl to None to disable expiration
     pub async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Send + Sync>(
         &mut self,
         key: K,
         value: V,
+        ttl: Option<u64>,
     ) -> Result<(), RedisError> {
-        self.cache.set(key, value).await
+        let mut pipe = redis::pipe();
+        pipe.atomic().set(&key, value).ignore();
+        if let Some(ttl) = ttl {
+            let ttl_converted = ttl
+                .try_into()
+                .expect(format!("TTL is wayyy to high: {ttl} seconds").as_str());
+
+            pipe.expire(&key, ttl_converted).ignore();
+        }
+
+        pipe.query_async(&mut self.cache).await
     }
 
+    /// Set a value in the cache, if the cache is newer than the blocktime, don't insert
+    ///
+    /// Set ttl to None to disable expiration
     pub async fn set<V: ToRedisArgs + Send + Sync>(
         &mut self,
         key: &str,
         value: V,
         associated_blocktime: i64,
+        ttl: Option<u64>,
     ) -> Result<(), RedisError> {
         let time_key = key.to_owned() + ":time";
         let time_val: Option<i64> = self.cache.get(&time_key).await?;
@@ -47,22 +65,39 @@ impl CacheManager {
             }
         }
         debug!("Inserting into cache");
-        redis::cmd("MSET")
-            .arg(key)
-            .arg(value)
-            .arg(time_key)
-            .arg(associated_blocktime)
-            .query_async(&mut self.cache)
-            .await
+
+        let mut redis_cmd_pipe = redis::pipe();
+
+        // Do normal sets, then check ttl to set expiry
+        redis_cmd_pipe
+            .atomic()
+            .set(key, value)
+            .ignore()
+            .set(&time_key, associated_blocktime)
+            .ignore();
+
+        if let Some(ttl) = ttl {
+            // Set expirations for both the value and the time if ttl is set
+            let ttl_converted = ttl
+                .try_into()
+                .expect(format!("TTL is wayyy to high: {ttl} seconds").as_str());
+            redis_cmd_pipe.expire(key, ttl_converted).ignore();
+            redis_cmd_pipe.expire(&time_key, ttl_converted).ignore();
+        }
+
+        redis_cmd_pipe.query_async(&mut self.cache).await
     }
 
     /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result
     ///
     /// This is checked using the associated blocktime, see [CacheManager::set] for more information
+    ///
+    /// Set ttl to None to disable expiration
     pub async fn get_or_set<V, F, Fut>(
         &mut self,
         key: &str,
         associated_blocktime: i64,
+        ttl: Option<u64>,
         get_value_callback: F,
     ) -> anyhow::Result<V>
     where
@@ -75,15 +110,21 @@ impl CacheManager {
             Ok(value)
         } else {
             let value = get_value_callback().await?;
-            self.set(key, value.clone(), associated_blocktime).await?;
+            self.set(key, value.clone(), associated_blocktime, ttl)
+                .await?;
             Ok(value)
         }
     }
 
     /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result
+    ///
+    /// This does not use the associated blocktime, see [CacheManager::basic_set] for more information
+    ///
+    /// Set ttl to None to disable expiration
     pub async fn get_or_set_basic<V, F, Fut>(
         &mut self,
         key: &str,
+        ttl: Option<u64>,
         get_value_callback: F,
     ) -> anyhow::Result<V>
     where
@@ -96,7 +137,7 @@ impl CacheManager {
             Ok(value)
         } else {
             let value = get_value_callback().await?;
-            self.basic_set(key, value.clone()).await?;
+            self.basic_set(key, value.clone(), ttl).await?;
             Ok(value)
         }
     }
