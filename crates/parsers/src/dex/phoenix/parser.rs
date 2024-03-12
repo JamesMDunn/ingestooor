@@ -44,7 +44,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
         for group in fill_events {
             let market_cache_key = format!("phoenix:market:{}", &group.market);
             let market: PhoenixMarket = cache
-                .get_or_set(&market_cache_key, txn.get_block_time(), || async {
+                .get_or_set(&market_cache_key, txn.get_block_time(), None, || async {
                     let market_data = txn
                         .get_account_data_after(&group.market)?
                         .ok_or_else(|| anyhow!("Market data not found: {}", &group.market))?;

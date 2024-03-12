@@ -63,6 +63,8 @@ pub struct OBFillEvent {
 
 type OBFillEventPairs = Vec<(OBFillEvent, OBFillEvent)>;
 
+const FILL_EVENT_EXPIRATION_SECS: Option<u64> = Some(60);
+
 #[async_trait]
 impl crate::TransactionParserTrait for Openbook {
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
@@ -104,6 +106,7 @@ impl crate::TransactionParserTrait for Openbook {
                 .get_or_set(
                     &market_cache_key,
                     decoded_transaction.get_block_time(),
+                    None,
                     || async {
                         let market_data = decoded_transaction
                             .get_account_data_after(&market_key)?
@@ -189,24 +192,34 @@ impl Openbook {
         loop {
             let mut idxs_to_remove = vec![];
             for (idx, this_event) in events.iter().enumerate() {
+                if idxs_to_remove.contains(&idx) {
+                    // Already found the other side of this trade
+                    continue;
+                }
+
                 let mut other_event: Option<OBFillEvent> = None;
 
                 let this_idx = idx;
-                let other_side_idx = events.iter().skip(idx + 1).position(|e| {
-                    let is_different_side = e.bid != this_event.bid;
-                    let is_different_maker = e.maker != this_event.maker;
-                    let is_same_market = e.market == this_event.market;
-                    let matching_amounts = if e.bid {
-                        e.native_quantity_received == this_event.native_quantity_paid
-                    } else {
-                        e.native_quantity_paid == this_event.native_quantity_received
-                    };
-                    is_different_side && is_different_maker && is_same_market && matching_amounts
-                });
+                let other_side_event_info =
+                    events.iter().enumerate().skip(idx + 1).find(|(_, e)| {
+                        let is_different_side = e.bid != this_event.bid;
+                        let is_different_maker = e.maker != this_event.maker;
+                        let is_same_market = e.market == this_event.market;
+                        let matching_amounts = if e.bid {
+                            e.native_quantity_received == this_event.native_quantity_paid
+                        } else {
+                            e.native_quantity_paid == this_event.native_quantity_received
+                        };
+                        is_different_side
+                            && is_different_maker
+                            && is_same_market
+                            && matching_amounts
+                    });
 
-                if let Some(other_side_idx) = other_side_idx {
-                    // Found the other side of the trade
-                    other_event = Some(events[other_side_idx].clone());
+                if let Some((other_side_idx, event)) = other_side_event_info {
+                    // Found the other side of the trade within this txn
+                    other_event = Some(event.clone());
+                    idxs_to_remove.push(other_side_idx);
                 } else {
                     let mut cache_lock = cache.lock().await;
                     let market = this_event.market.to_string();
@@ -227,7 +240,6 @@ impl Openbook {
                         cache_lock.del(&other_side_cache_key).await?;
                     } else {
                         // New cache key, but flipped to our side
-                        let market = this_event.market.to_string();
                         let maker_taker = if this_event.maker { "maker" } else { "taker" };
                         let side = if this_event.bid { "bid" } else { "ask" };
                         // Same qty
@@ -238,6 +250,7 @@ impl Openbook {
                             .basic_set(
                                 &this_side_cache_key,
                                 RedisValueBorshWrapper((*this_event).clone()),
+                                FILL_EVENT_EXPIRATION_SECS,
                             )
                             .await?;
                     }
@@ -246,11 +259,9 @@ impl Openbook {
                 if let Some(other_event) = other_event {
                     pairs.push((this_event.clone(), other_event));
                     idxs_to_remove.push(this_idx);
-                    if let Some(other_side_idx) = other_side_idx {
-                        idxs_to_remove.push(other_side_idx);
-                    }
                 }
             }
+
             // Create new vec of events with all idxs in the list removed
             let mut new_events = vec![];
             for (idx, event) in events.iter().enumerate() {
@@ -269,3 +280,92 @@ impl Openbook {
         }
     }
 }
+
+// #[cfg(test)]
+// mod tests {
+//     use std::sync::Arc;
+
+//     use step_ingestooor_sdk::cache::CacheManager;
+//     use tokio::sync::Mutex;
+
+//     use super::*;
+
+//     fn make_two_fills() -> (OBFillEvent, OBFillEvent) {
+//         let market_id = Pubkey::new_unique();
+//         let alice = Pubkey::new_unique();
+//         let bob = Pubkey::new_unique();
+
+//         let event_1 = OBFillEvent {
+//             bid: true,
+//             maker: true,
+//             open_orders_owner: alice,
+//             market: market_id,
+//             native_quantity_paid: 69,
+//             native_quantity_received: 420,
+//             // Doesn't matter
+//             client_order_id: None,
+//             discriminator: [0; 8],
+//             fee_tier: 1,
+//             native_fee_or_rebate: 0,
+//             open_orders: Pubkey::new_unique(),
+//             order_id: 0,
+//             owner_slot: 0,
+//             referrer_rebate: None,
+//         };
+
+//         let event_2 = OBFillEvent {
+//             bid: false,
+//             maker: false,
+//             open_orders_owner: bob,
+//             market: market_id,
+//             native_quantity_paid: 420,
+//             native_quantity_received: 69,
+//             // Doesn't matter
+//             client_order_id: None,
+//             discriminator: [0; 8],
+//             fee_tier: 1,
+//             native_fee_or_rebate: 0,
+//             open_orders: Pubkey::new_unique(),
+//             order_id: 0,
+//             owner_slot: 0,
+//             referrer_rebate: None,
+//         };
+
+//         (event_1, event_2)
+//     }
+
+//     async fn get_cache() -> CacheInstance {
+//         let cache = Arc::new(Mutex::new(
+//             CacheManager::new("redis://localhost:6379".into()).await,
+//         ));
+//         cache
+//     }
+
+//     #[tokio::test]
+//     async fn same_vec_pairs() {
+//         let cache = get_cache().await;
+//         let (event_1, event_2) = make_two_fills();
+//         let events = vec![event_1.clone(), event_2.clone()];
+//         let pairs = Openbook::get_buy_sell_pairs(events, cache).await.unwrap();
+//         assert_eq!(pairs.len(), 1);
+//     }
+
+//     #[tokio::test]
+//     async fn different_txs() {
+//         let cache = get_cache().await;
+//         let (event_1, event_2) = make_two_fills();
+
+//         let v1 = vec![event_1.clone()];
+//         let v2 = vec![event_2.clone()];
+
+//         let pairs_none = Openbook::get_buy_sell_pairs(v1, cache.clone())
+//             .await
+//             .unwrap();
+//         assert_eq!(pairs_none.len(), 0);
+
+//         let pairs_one = Openbook::get_buy_sell_pairs(v2, cache.clone())
+//             .await
+//             .unwrap();
+//         assert_eq!(pairs_one.len(), 1);
+//     }
+// }
