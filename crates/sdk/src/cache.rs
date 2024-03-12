@@ -37,7 +37,7 @@ impl CacheManager {
         if let Some(ttl) = ttl {
             let ttl_converted = ttl
                 .try_into()
-                .expect(format!("TTL is wayyy to high: {ttl} seconds").as_str());
+                .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
 
             pipe.expire(&key, ttl_converted).ignore();
         }
@@ -80,7 +80,7 @@ impl CacheManager {
             // Set expirations for both the value and the time if ttl is set
             let ttl_converted = ttl
                 .try_into()
-                .expect(format!("TTL is wayyy to high: {ttl} seconds").as_str());
+                .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
             redis_cmd_pipe.expire(key, ttl_converted).ignore();
             redis_cmd_pipe.expire(&time_key, ttl_converted).ignore();
         }
