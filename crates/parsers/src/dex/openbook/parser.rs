@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
-use chrono::NaiveDateTime;
+
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     cache::CacheInstance,
@@ -168,11 +168,7 @@ impl crate::TransactionParserTrait for Openbook {
                 maker_fee,
                 referrer_pubkey: None,
                 referral_fee: referrer_fee,
-                time: NaiveDateTime::from_timestamp_opt(decoded_transaction.get_block_time(), 0)
-                    .ok_or(anyhow!(
-                        "invalid block time {}",
-                        decoded_transaction.get_signature()
-                    ))?,
+                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
             }))
         }
 

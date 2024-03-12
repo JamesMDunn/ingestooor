@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Result};
-use chrono::{NaiveDateTime, TimeDelta};
+use chrono::NaiveDateTime;
 use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiTransactionTokenBalance,
@@ -58,18 +58,6 @@ pub trait TransactionLike: Send + Sync {
     fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
         NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
             .ok_or_else(|| anyhow!("Invalid block time"))
-    }
-
-    /// Can apply a nudge in microseconds
-    fn get_blocktime_as_naive_datetime_with_nudge(
-        &self,
-        nudge_microsecs: i64,
-    ) -> Result<NaiveDateTime> {
-        let date_time = self.get_blocktime_as_naive_datetime()?;
-        let offset = TimeDelta::microseconds(nudge_microsecs);
-        Ok(date_time
-            .checked_add_signed(offset)
-            .expect("Nudge caused the datetime to overflow... Ingestooor is still running "))
     }
 
     /// Returns an iterator over every instruction in the transaction.

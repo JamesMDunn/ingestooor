@@ -1,7 +1,6 @@
 use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
@@ -20,11 +19,6 @@ use crate::CacheInstance;
 
 pub struct TokenTransfer;
 
-/// Multiple balance changes for one token account in one transaciton would
-/// normally be inserted with the exact same timestamp,
-/// so we offset each row by a small amount of microseconds to have proper line series data
-const BALANCE_TIME_NUDGE_FACTOR_MICS: i64 = 10; // in microseconds
-
 #[async_trait]
 impl super::TransactionParserTrait for TokenTransfer {
     fn get_filters(&self) -> Vec<super::TransactionParserFilter> {
@@ -41,7 +35,7 @@ impl super::TransactionParserTrait for TokenTransfer {
         _cache: CacheInstance,
         _connection: RpcInstance,
     ) -> Result<()> {
-        for (idx, ix) in decoded_transaction.get_flattened_ixs().enumerate() {
+        for ix in decoded_transaction.get_flattened_ixs() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {
                 if parsed.program_id != TOKEN_PROGRAM_ID
                     && parsed.program_id != TOKEN_2022_PROGRAM_ID
@@ -187,17 +181,12 @@ impl super::TransactionParserTrait for TokenTransfer {
                     parent_program,
                     spl_version,
                     tx_id: decoded_transaction.get_signature().to_owned(),
-                    time: NaiveDateTime::from_timestamp_opt(
-                        decoded_transaction.get_block_time(),
-                        0,
-                    )
-                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 });
 
                 schema.push(transfer_schema_rows);
 
                 // Record balance values
-                let balance_nudge_us = BALANCE_TIME_NUDGE_FACTOR_MICS * idx as i64;
                 if let (Some(ata), Some(owner)) = (source_ata, source) {
                     let balance: Decimal = decoded_transaction
                         .get_post_token_account_balance(ata)?
@@ -206,8 +195,7 @@ impl super::TransactionParserTrait for TokenTransfer {
 
                     let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
                         balance,
-                        time: decoded_transaction
-                            .get_blocktime_as_naive_datetime_with_nudge(balance_nudge_us)?,
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
@@ -224,8 +212,7 @@ impl super::TransactionParserTrait for TokenTransfer {
 
                     let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
                         balance,
-                        time: decoded_transaction
-                            .get_blocktime_as_naive_datetime_with_nudge(balance_nudge_us)?,
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
@@ -260,11 +247,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                     total_supply,
                     circulating_supply,
                     spl_version,
-                    block_time: NaiveDateTime::from_timestamp_opt(
-                        decoded_transaction.get_block_time(),
-                        0,
-                    )
-                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                    block_time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 });
 
                 schema.push(supply_schema_rows);

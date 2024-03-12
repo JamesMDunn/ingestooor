@@ -4,7 +4,6 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
-use chrono::NaiveDateTime;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
     cache::CacheInstance,
@@ -81,8 +80,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                 let buy_side = fill_event.order_sequence_number.to_le_bytes()[0] == 1;
 
                 schema.push(Schema::ClobFill(ClobFillSchema {
-                    time: NaiveDateTime::from_timestamp_opt(txn.get_block_time(), 0)
-                        .ok_or_else(|| anyhow!("invalid block time {}", txn.get_signature()))?,
+                    time: txn.get_blocktime_as_naive_datetime()?,
                     program_id: 1,
                     market_pubkey: group.market.clone(),
                     base_mint_pubkey: market.header.base_params.mint_key.to_string(),
