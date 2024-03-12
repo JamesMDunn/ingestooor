@@ -63,6 +63,8 @@ pub struct OBFillEvent {
 
 type OBFillEventPairs = Vec<(OBFillEvent, OBFillEvent)>;
 
+const FILL_EVENT_EXPIRATION_SECS: Option<u64> = Some(60);
+
 #[async_trait]
 impl crate::TransactionParserTrait for Openbook {
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
@@ -104,7 +106,7 @@ impl crate::TransactionParserTrait for Openbook {
                 .get_or_set(
                     &market_cache_key,
                     decoded_transaction.get_block_time(),
-                    Some(60), // 1 minute
+                    None,
                     || async {
                         let market_data = decoded_transaction
                             .get_account_data_after(&market_key)?
@@ -248,7 +250,7 @@ impl Openbook {
                             .basic_set(
                                 &this_side_cache_key,
                                 RedisValueBorshWrapper((*this_event).clone()),
-                                Some(60),
+                                FILL_EVENT_EXPIRATION_SECS,
                             )
                             .await?;
                     }
