@@ -33,7 +33,7 @@ regex = "1.10.2"
 spl-token-2022 = "1.0.0"
 zstd = "0.13.0"
 base64 = "0.21.7"
-anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "2f355e3a1960603ab02bca53e30d574fd9a64d50" }
+anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "8d74ff2ff439caef54650d1bb808137770f76b91" }
 anchor-lang = "0.29.0"
 solana-client = "=1.17.16"
 solana-sdk = "=1.17.16"
@@ -53,6 +53,7 @@ redis = { version = "0.24.0", features = ["tokio-comp"] }
 deadpool-postgres = "0.12.1"
 borsh = "=0.10.3"
 async-trait = "0.1.77"
+serde_with = "3.6.1"
 
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "10fdb0ca1cc402ca614dba7cff7e06ef87768f62" }
 
