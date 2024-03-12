@@ -2,7 +2,6 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use base64::Engine;
 use borsh::BorshDeserialize;
 
 use log::{debug, error, trace};
