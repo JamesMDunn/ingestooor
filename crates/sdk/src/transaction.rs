@@ -100,6 +100,9 @@ pub trait TransactionLike: Send + Sync {
     }
 
     /// Returns a tree of the transaction's instructions.
+    /// 
+    /// This includes the full nested tree structure of inner txs with the proper
+    /// parents using their call stacks.
     /// The root node is None, and the children are all Some(_).
     fn get_ix_tree(&self) -> Result<Tree<Option<&UiInstruction>>> {
         let mut tree = TreeBuilder::new().with_root(None).build();
