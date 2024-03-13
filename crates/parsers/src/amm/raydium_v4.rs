@@ -124,7 +124,9 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                 UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) => {
                     //raydium ixs aren't parsed
                     if parsed.program_id == RAYDIUM_AMM_V4_PROGRAM {
-                        return Err(anyhow::anyhow!("Raydium AMM V4 instruction was fully parsed?!"));
+                        return Err(anyhow::anyhow!(
+                            "Raydium AMM V4 instruction was fully parsed?!"
+                        ));
                     }
                 }
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(partial_dec)) => {
