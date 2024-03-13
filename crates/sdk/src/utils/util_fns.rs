@@ -51,7 +51,7 @@ pub fn get_parsed_variant(ix: &UiInstruction) -> Option<&ParsedInstruction> {
 }
 
 #[inline]
-pub fn get_spl_version_from_program_id(program_id: &str) -> u8 {
+pub fn get_spl_version_from_program_id(program_id: &str) -> i16 {
     if program_id == TOKEN_2022_PROGRAM_ID {
         2
     } else {
@@ -89,8 +89,9 @@ pub async fn get_mint_decimals(
     connection: &RpcInstance,
 ) -> Result<u8> {
     let cache_key = format!("common:mint:{mint}:decimals");
+    let ttl = None;
     cache
-        .get_or_set_basic(&cache_key, || async {
+        .get_or_set_basic(&cache_key, ttl, || async {
             let mint_data = connection.get_account_data(mint).await?;
             let mint_acct = unpack_mint_any_size(&mint_data)?;
             Ok(mint_acct.decimals)

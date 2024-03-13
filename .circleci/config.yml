@@ -64,8 +64,8 @@ jobs:
           keys:
             - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
       - run:
-          name: "Build"
-          command: "cargo build"
+          name: "Build check"
+          command: "cargo check --release"
       - save_cache:
           paths:
             - /usr/local/cargo/registry

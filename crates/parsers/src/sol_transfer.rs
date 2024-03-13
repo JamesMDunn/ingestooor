@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
+
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
@@ -79,11 +79,7 @@ impl TransactionParserTrait for SolTransfer {
                         destination_pubkey: sol_transfer_ix.info.destination,
                         source_pubkey: sol_transfer_ix.info.source,
                         parent_program,
-                        time: NaiveDateTime::from_timestamp_opt(
-                            decoded_transaction.get_block_time(),
-                            0,
-                        )
-                        .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                     });
 
                     schema.push(sol_schema);

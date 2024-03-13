@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
-use log::info;
+use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -152,6 +152,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                         XSTEP_SUPPLY_CACHE_KEY,
                         supply,
                         decoded_transaction.get_block_time(),
+                        None,
                     )
                     .await?;
             }
@@ -161,6 +162,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                         VAULT_BALANCE_CACHE_KEY,
                         vault_balance,
                         decoded_transaction.get_block_time(),
+                        None,
                     )
                     .await?;
             }
@@ -169,7 +171,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         if let Some(supply) = supply {
             if let Some(vault_balance) = vault_balance {
                 let amt_per_parent = (vault_balance as f64) / (supply as f64);
-                info!(
+                debug!(
                     "Got xSTEP supply: {}, vault balance: {} for sig: {}",
                     supply,
                     vault_balance,
@@ -180,11 +182,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     platform_program_pubkey: XSTEP_PROGRAM_ID.to_owned(),
                     mints: vec![STEP_MINT.to_owned()],
                     mints_qty_per_one_parent: vec![amt_per_parent],
-                    time: NaiveDateTime::from_timestamp_opt(
-                        decoded_transaction.get_block_time(),
-                        0,
-                    )
-                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                     total_underlying_amounts: vec![Decimal::from(vault_balance)],
                 }));
             }

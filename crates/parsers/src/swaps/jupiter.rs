@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
+
 use log::warn;
 use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
@@ -258,8 +258,7 @@ impl TransactionParserTrait for JupV6 {
                 platform_referral_fee: referral_fee,
                 referring_platform_account_pubkey: Some(referring_platform),
                 swap_auth_pubkey: swapper,
-                time: NaiveDateTime::from_timestamp_opt(decoded_transaction.get_block_time(), 0)
-                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
             });
 
             schema.push(swap_schema);
