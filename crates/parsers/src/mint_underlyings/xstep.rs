@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
-use log::warn;
+use log::info;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -169,7 +169,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         if let Some(supply) = supply {
             if let Some(vault_balance) = vault_balance {
                 let amt_per_parent = (vault_balance as f64) / (supply as f64);
-                warn!(
+                info!(
                     "Got xSTEP supply: {}, vault balance: {} for sig: {}",
                     supply,
                     vault_balance,

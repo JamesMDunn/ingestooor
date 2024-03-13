@@ -100,10 +100,10 @@ pub trait TransactionLike: Send + Sync {
     }
 
     /// Returns a tree of the transaction's instructions.
-    /// 
+    ///
     /// This includes the full nested tree structure of inner txs with the proper
     /// parents using their call stacks.
-    /// The root node is None, and the children are all Some(_).
+    /// The root node is None, and the children are all Some(_). Thus, you can safely unwrap any node that has a parent.
     fn get_ix_tree(&self) -> Result<Tree<Option<&UiInstruction>>> {
         let mut tree = TreeBuilder::new().with_root(None).build();
         let mut root = tree.root_mut().unwrap();
@@ -156,8 +156,9 @@ pub trait TransactionLike: Send + Sync {
             Ok(())
         }
 
-        //manually iterate the inners
+        //setup to manually iterate the inners
         let mut curr_inners = inner_ixs.next();
+        //loop
         for (idx, ix) in outer_ixs {
             let mut node = root.append(Some(ix));
             if curr_inners.is_some_and(|a| a.index == idx as u8) {
