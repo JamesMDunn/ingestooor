@@ -105,8 +105,9 @@ pub async fn get_mint(
     connection: &RpcInstance,
 ) -> Result<Mint> {
     let cache_key = format!("common:mint:{mint}:object");
+    let ttl = None;
     let mint_data = cache
-        .get_or_set_basic(&cache_key, || async {
+        .get_or_set_basic(&cache_key, ttl, || async {
             let mint_data = connection.get_account_data(mint).await?;
             Ok(mint_data)
         })
