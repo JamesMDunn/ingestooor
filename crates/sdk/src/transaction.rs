@@ -99,6 +99,8 @@ pub trait TransactionLike: Send + Sync {
         }
     }
 
+    /// Returns a tree of the transaction's instructions.
+    /// The root node is None, and the children are all Some(_).
     fn get_ix_tree(&self) -> Result<Tree<Option<&UiInstruction>>> {
         let mut tree = TreeBuilder::new().with_root(None).build();
         let mut root = tree.root_mut().unwrap();
@@ -107,11 +109,10 @@ pub trait TransactionLike: Send + Sync {
 
         let mut inner_ixs = match self.get_inner_instructions() {
             OptionSerializer::Some(inner_ixs_vec) => inner_ixs_vec.iter(),
-            OptionSerializer::None => [].iter(),
-            OptionSerializer::Skip => [].iter(),
+            _ => [].iter(),
         };
 
-        #[inline]
+        //popped out into a function to allow recursion
         fn process_inner<'a>(
             node: &mut NodeMut<Option<&'a UiInstruction>>,
             stack_depth: u32,
@@ -130,20 +131,23 @@ pub trait TransactionLike: Send + Sync {
                         anyhow!("Raydium process_inner - No stack height present on inner ix?")
                     })?;
                 match curr_ix_stack_depth.cmp(&stack_depth_to_process) {
+                    //this is a child, so we append it
                     std::cmp::Ordering::Equal => {
                         //actually iterate the inner because we're consuming it
                         let curr_ix = inner_ixs.next();
                         _ = node.append(curr_ix);
-                    },
+                    }
+                    //this is a grandchild, so we recurse
                     std::cmp::Ordering::Greater => {
                         //unwrap is safe because we know we have a child
                         let mut last_node = node.last_child().unwrap();
                         //recurse
                         process_inner(&mut last_node, stack_depth_to_process, inner_ixs)?;
-                    },
+                    }
+                    //this is a sibling or uncle, so we break
                     std::cmp::Ordering::Less => {
                         break;
-                    },
+                    }
                 }
             }
             Ok(())

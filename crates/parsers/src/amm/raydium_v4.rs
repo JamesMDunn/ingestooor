@@ -6,15 +6,14 @@ use borsh::BorshDeserialize;
 
 use log::{debug, error, trace};
 use rust_decimal::Decimal;
+use slab_tree::NodeRef;
 use solana_sdk::pubkey::Pubkey;
-use solana_transaction_status::{
-    UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction,
-};
+use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     cache::CacheInstance,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema, SwapSchema},
-    transaction::{FlattenedIxWithIndex, TransactionLike},
+    transaction::TransactionLike,
 };
 
 #[derive(BorshDeserialize, Debug)]
@@ -102,14 +101,16 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         connection: RpcInstance,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
-        let ixs: Vec<FlattenedIxWithIndex> = decoded_transaction.get_flattened_ixs().collect();
+        let ixs = decoded_transaction.get_ix_tree()?;
 
         debug!(
             "Raydium AMM V4 reviewing {} ixs in {}",
-            ixs.len(),
+            ixs.root().iter().len(),
             decoded_transaction.get_signature()
         );
-        // trace!("Raydium AMM V4 ixs: {:#?}", ixs);
+
+        // let test = decoded_transaction.get_ix_tree()?;
+        // trace!("Raydium AMM V4 ix tree: {:#?}", test);
 
         //the pubkeys of affected pools
         let mut pool_pubkeys = HashSet::new();
@@ -117,12 +118,13 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         let mut ray_ixs = vec![];
 
         //iterate the ixs and build our 2 lists
-        for a in ixs.iter() {
-            match a.instruction {
+        let root = ixs.root().unwrap();
+        for a in root.traverse_level_order().skip(1) {
+            match a.data().unwrap() {
                 UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) => {
                     //raydium ixs aren't parsed
                     if parsed.program_id == RAYDIUM_AMM_V4_PROGRAM {
-                        return Err(anyhow::anyhow!("Raydium AMM V4 instruction was compiled?!"));
+                        return Err(anyhow::anyhow!("Raydium AMM V4 instruction was fully parsed?!"));
                     }
                 }
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(partial_dec)) => {
@@ -130,12 +132,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                         //pool accounts are the 2nd account in any ray v4 instruction
                         pool_pubkeys.insert(&partial_dec.accounts[1]);
                         //add the ix and its parent program id
-                        ray_ixs.push((
-                            partial_dec,
-                            a.index,
-                            a.stack_height.unwrap_or(&1),
-                            ixs[a.index as usize].get_ix_parent_program_id(decoded_transaction),
-                        ));
+                        ray_ixs.push(a);
                     }
                 }
                 UiInstruction::Compiled(comp) => {
@@ -178,15 +175,8 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         }
 
         //create the token swap for any swap ixs
-        for (ix, idx, stack_height, parent_program_id) in ray_ixs {
-            let swap = get_token_swap(
-                decoded_transaction,
-                idx,
-                ix,
-                stack_height,
-                parent_program_id,
-                &ixs,
-            );
+        for node in ray_ixs {
+            let swap = get_token_swap(decoded_transaction, &node);
             if let Ok(Some(swap)) = swap {
                 schema.push(Schema::Swap(swap));
             } else if let Err(e) = swap {
@@ -200,12 +190,17 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
 
 fn get_token_swap(
     decoded_transaction: &impl TransactionLike,
-    idx: u8,
-    ix: &UiPartiallyDecodedInstruction,
-    _stack_height: &u32,
-    parent: Option<&String>,
-    all_ixs: &[FlattenedIxWithIndex],
+    node: &NodeRef<Option<&UiInstruction>>,
 ) -> Result<Option<SwapSchema>> {
+    let ix = match node.data().unwrap() {
+        UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(a)) => a,
+        _ => {
+            return Err(anyhow::anyhow!(
+                "Raydium AMM V4 swap instruction was not partially decoded"
+            ))
+        }
+    };
+
     trace!("Raydium AMM V4 swap decoding {}", ix.data);
 
     let ix_bytes = bs58::decode(&ix.data).into_vec()?;
@@ -219,11 +214,7 @@ fn get_token_swap(
             let accts = decoded_transaction.get_account_keys();
             //get the child ixs (same index, not raydium)
             //these will be the token account transfers
-            let child_ixs: Vec<_> = all_ixs
-                .iter()
-                .filter(|a| a.is_inner && a.index == idx)
-                .map(|a| a.instruction)
-                .collect();
+            let child_ixs: Vec<_> = node.children().map(|a| a.data().unwrap()).collect();
             debug!(
                 "Raydium AMM V4 swap instruction  in {} has {} child ixs",
                 decoded_transaction.get_signature(),
@@ -301,6 +292,17 @@ fn get_token_swap(
                 "Raydium AMM V4 swap instruction has in amount: {:#?}",
                 in_amt
             );
+            let parent = node
+                .parent()
+                .and_then(|a| {
+                    a.data().map(|a| match a {
+                        UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(a)) => {
+                            Some(a.program_id.clone())
+                        }
+                        _ => None,
+                    })
+                })
+                .flatten();
             let swap = SwapSchema {
                 time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
@@ -309,7 +311,7 @@ fn get_token_swap(
                 out_mint_pubkey: "todo".to_string(),
                 in_amount: Decimal::from(in_amt),
                 out_amount: Decimal::from(out_amt),
-                parent_amm_program_pubkey: parent.cloned(),
+                parent_amm_program_pubkey: parent,
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
             };
@@ -317,6 +319,11 @@ fn get_token_swap(
         }
         _ => None,
     };
+    trace!(
+        "Raydium AMM V4 tx {} has swap schema: {:#?}",
+        decoded_transaction.get_signature(),
+        swap,
+    );
     Ok(swap)
 }
 

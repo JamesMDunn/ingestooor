@@ -5400,6 +5400,7 @@ dependencies = [
  "redis",
  "rust_decimal",
  "serde_json",
+ "slab_tree",
  "solana-sdk",
  "solana-transaction-status",
  "spl-token",
