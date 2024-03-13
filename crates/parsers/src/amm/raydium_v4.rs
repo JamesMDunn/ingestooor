@@ -104,7 +104,11 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         let accts = decoded_transaction.get_account_keys();
         let ixs: Vec<FlattenedIxWithIndex> = decoded_transaction.get_flattened_ixs().collect();
 
-        debug!("Raydium AMM V4 reviewing {} ixs in {}", ixs.len(), decoded_transaction.get_signature());
+        debug!(
+            "Raydium AMM V4 reviewing {} ixs in {}",
+            ixs.len(),
+            decoded_transaction.get_signature()
+        );
         // trace!("Raydium AMM V4 ixs: {:#?}", ixs);
 
         //the pubkeys of affected pools
@@ -175,7 +179,14 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
 
         //create the token swap for any swap ixs
         for (ix, idx, stack_height, parent_program_id) in ray_ixs {
-            let swap = get_token_swap(decoded_transaction, idx, ix, stack_height, parent_program_id, &ixs);
+            let swap = get_token_swap(
+                decoded_transaction,
+                idx,
+                ix,
+                stack_height,
+                parent_program_id,
+                &ixs,
+            );
             if let Ok(Some(swap)) = swap {
                 schema.push(Schema::Swap(swap));
             } else if let Err(e) = swap {
@@ -191,12 +202,12 @@ fn get_token_swap(
     decoded_transaction: &impl TransactionLike,
     idx: u8,
     ix: &UiPartiallyDecodedInstruction,
-    stack_height: &u32,
+    _stack_height: &u32,
     parent: Option<&String>,
-    all_ixs: &Vec<FlattenedIxWithIndex>,
+    all_ixs: &[FlattenedIxWithIndex],
 ) -> Result<Option<SwapSchema>> {
     trace!("Raydium AMM V4 swap decoding {}", ix.data);
-    
+
     let ix_bytes = bs58::decode(&ix.data).into_vec()?;
     trace!(
         "Raydium AMM V4 swap instruction has discriminator: {}",
@@ -210,11 +221,7 @@ fn get_token_swap(
             //these will be the token account transfers
             let child_ixs: Vec<_> = all_ixs
                 .iter()
-                .filter(|a| {
-                    a.is_inner
-                        && a.index == idx
-                })
-                .take_while(predicate)
+                .filter(|a| a.is_inner && a.index == idx)
                 .map(|a| a.instruction)
                 .collect();
             debug!(
@@ -302,7 +309,7 @@ fn get_token_swap(
                 out_mint_pubkey: "todo".to_string(),
                 in_amount: Decimal::from(in_amt),
                 out_amount: Decimal::from(out_amt),
-                parent_amm_program_pubkey: parent.map(|a| a.clone()),
+                parent_amm_program_pubkey: parent.cloned(),
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
             };

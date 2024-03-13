@@ -1,4 +1,4 @@
-use std::{iter::Peekable, ops::Deref, os::unix::process};
+use std::iter::Peekable;
 
 use anyhow::{anyhow, Result};
 use slab_tree::{NodeMut, Tree, TreeBuilder};
@@ -103,10 +103,7 @@ pub trait TransactionLike: Send + Sync {
         let mut tree = TreeBuilder::new().with_root(None).build();
         let mut root = tree.root_mut().unwrap();
 
-        let outer_ixs = self
-            .get_outer_instructions()
-            .iter()
-            .enumerate();
+        let outer_ixs = self.get_outer_instructions().iter().enumerate();
 
         let mut inner_ixs = match self.get_inner_instructions() {
             OptionSerializer::Some(inner_ixs_vec) => inner_ixs_vec.iter(),
@@ -115,7 +112,11 @@ pub trait TransactionLike: Send + Sync {
         };
 
         #[inline]
-        fn process_inner<'a>(node: &mut NodeMut<Option<&'a UiInstruction>>, stack_depth: u32, inner_ixs: &mut Peekable<impl Iterator<Item=&'a UiInstruction>>) -> Result<()> {
+        fn process_inner<'a>(
+            node: &mut NodeMut<Option<&'a UiInstruction>>,
+            stack_depth: u32,
+            inner_ixs: &mut Peekable<impl Iterator<Item = &'a UiInstruction>>,
+        ) -> Result<()> {
             let stack_depth_to_process = stack_depth + 1;
             loop {
                 let curr_ix = inner_ixs.peek();
@@ -124,18 +125,25 @@ pub trait TransactionLike: Send + Sync {
                     _ = inner_ixs.next();
                     break;
                 }
-                let curr_ix_stack_depth = *get_stack_height_of_ix(curr_ix.unwrap()).ok_or_else(|| anyhow!("Raydium process_inner - No stack height present on inner ix?"))?;
-                if stack_depth_to_process == curr_ix_stack_depth {
-                    //actually iterate the inner because we're consuming it
-                    let curr_ix = inner_ixs.next();
-                    _ = node.append(curr_ix);
-                } else if curr_ix_stack_depth > stack_depth_to_process {
-                    //unwrap is safe because we know we have a child
-                    let mut last_node = node.last_child().unwrap(); 
-                    //recurse
-                    process_inner(&mut last_node, stack_depth_to_process, inner_ixs)?;
-                } else {
-                    break;
+                let curr_ix_stack_depth =
+                    *get_stack_height_of_ix(curr_ix.unwrap()).ok_or_else(|| {
+                        anyhow!("Raydium process_inner - No stack height present on inner ix?")
+                    })?;
+                match curr_ix_stack_depth.cmp(&stack_depth_to_process) {
+                    std::cmp::Ordering::Equal => {
+                        //actually iterate the inner because we're consuming it
+                        let curr_ix = inner_ixs.next();
+                        _ = node.append(curr_ix);
+                    },
+                    std::cmp::Ordering::Greater => {
+                        //unwrap is safe because we know we have a child
+                        let mut last_node = node.last_child().unwrap();
+                        //recurse
+                        process_inner(&mut last_node, stack_depth_to_process, inner_ixs)?;
+                    },
+                    std::cmp::Ordering::Less => {
+                        break;
+                    },
                 }
             }
             Ok(())
@@ -145,8 +153,12 @@ pub trait TransactionLike: Send + Sync {
         let mut curr_inners = inner_ixs.next();
         for (idx, ix) in outer_ixs {
             let mut node = root.append(Some(ix));
-            if curr_inners.is_some_and(|a|a.index == idx as u8) {
-                process_inner(&mut node, 1, &mut curr_inners.unwrap().instructions.iter().peekable())?;
+            if curr_inners.is_some_and(|a| a.index == idx as u8) {
+                process_inner(
+                    &mut node,
+                    1,
+                    &mut curr_inners.unwrap().instructions.iter().peekable(),
+                )?;
                 //inner processed, iterate to next one
                 curr_inners = inner_ixs.next();
             }
@@ -299,7 +311,7 @@ impl FlattenedIxWithIndex<'_> {
             UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(part_deco)) => {
                 &part_deco.program_id
             }
-            &UiInstruction::Compiled(ref ix) => {
+            UiInstruction::Compiled(ref ix) => {
                 &parent_tx.get_account_keys()[ix.program_id_index as usize].pubkey
             }
         }
