@@ -83,22 +83,6 @@ pub fn decode_base64_compressed_data(data: &str) -> Result<Vec<u8>> {
     Ok(decompressed)
 }
 
-pub async fn get_mint_decimals(
-    mint: &Pubkey,
-    cache: &mut MutexGuard<'_, CacheManager>,
-    connection: &RpcInstance,
-) -> Result<u8> {
-    let cache_key = format!("common:mint:{mint}:decimals");
-    let ttl = None;
-    cache
-        .get_or_set_basic(&cache_key, ttl, || async {
-            let mint_data = connection.get_account_data(mint).await?;
-            let mint_acct = unpack_mint_any_size(&mint_data)?;
-            Ok(mint_acct.decimals)
-        })
-        .await
-}
-
 pub async fn get_mint(
     mint: &Pubkey,
     cache: &mut MutexGuard<'_, CacheManager>,
