@@ -7,12 +7,14 @@ use borsh::BorshDeserialize;
 use log::{debug, error, trace};
 use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use solana_transaction_status::{
+    UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction,
+};
 use step_ingestooor_sdk::{
     cache::CacheInstance,
     rpc::RpcInstance,
-    schema::{MintUnderlyingSchema, Schema},
-    transaction::TransactionLike,
+    schema::{MintUnderlyingSchema, Schema, SwapSchema},
+    transaction::{FlattenedIxWithIndex, TransactionLike},
 };
 
 #[derive(BorshDeserialize, Debug)]
@@ -100,31 +102,47 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         connection: RpcInstance,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
-        let ixs = decoded_transaction.get_flattened_ixs();
-        //pool accounts are the 2nd account in any ray v4 instruction
-        let pool_pubkeys = ixs
-            .filter_map(|a| {
-                match a.instruction {
-                    UiInstruction::Parsed(UiParsedInstruction::Parsed(_)) => {
-                        None //raydium ixs aren't parsed
-                    }
-                    UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(partial_dec)) => {
-                        if partial_dec.program_id == RAYDIUM_AMM_V4_PROGRAM {
-                            Some(&partial_dec.accounts[1])
-                        } else {
-                            None
-                        }
-                    }
-                    UiInstruction::Compiled(comp) => {
-                        if accts[comp.program_id_index as usize].pubkey == RAYDIUM_AMM_V4_PROGRAM {
-                            Some(&accts[comp.accounts[1] as usize].pubkey)
-                        } else {
-                            None
-                        }
+        let ixs: Vec<FlattenedIxWithIndex> = decoded_transaction.get_flattened_ixs().collect();
+
+        debug!("Raydium AMM V4 reviewing {} ixs in {}", ixs.len(), decoded_transaction.get_signature());
+        // trace!("Raydium AMM V4 ixs: {:#?}", ixs);
+
+        //the pubkeys of affected pools
+        let mut pool_pubkeys = HashSet::new();
+        //the raydium ixs, and their parent program id
+        let mut ray_ixs = vec![];
+
+        //iterate the ixs and build our 2 lists
+        for a in ixs.iter() {
+            match a.instruction {
+                UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) => {
+                    //raydium ixs aren't parsed
+                    if parsed.program_id == RAYDIUM_AMM_V4_PROGRAM {
+                        return Err(anyhow::anyhow!("Raydium AMM V4 instruction was compiled?!"));
                     }
                 }
-            })
-            .collect::<HashSet<_>>();
+                UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(partial_dec)) => {
+                    if partial_dec.program_id == RAYDIUM_AMM_V4_PROGRAM {
+                        //pool accounts are the 2nd account in any ray v4 instruction
+                        pool_pubkeys.insert(&partial_dec.accounts[1]);
+                        //add the ix and its parent program id
+                        ray_ixs.push((
+                            partial_dec,
+                            a.index,
+                            a.stack_height.unwrap_or(&1),
+                            ixs[a.index as usize].get_ix_parent_program_id(decoded_transaction),
+                        ));
+                    }
+                }
+                UiInstruction::Compiled(comp) => {
+                    if accts[comp.program_id_index as usize].pubkey == RAYDIUM_AMM_V4_PROGRAM {
+                        return Err(anyhow::anyhow!("Raydium AMM V4 instruction was compiled?!"));
+                    }
+                }
+            }
+        }
+
+        //create the underlyings for each pool
         for pool_pubkey in pool_pubkeys {
             let pool = decoded_transaction
                 .get_account_data_after(pool_pubkey.as_str())?
@@ -154,8 +172,145 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                 }
             }
         }
+
+        //create the token swap for any swap ixs
+        for (ix, idx, stack_height, parent_program_id) in ray_ixs {
+            let swap = get_token_swap(decoded_transaction, idx, ix, stack_height, parent_program_id, &ixs);
+            if let Ok(Some(swap)) = swap {
+                schema.push(Schema::Swap(swap));
+            } else if let Err(e) = swap {
+                error!("Failed to get token swap for Raydium AMM V4 instruction: {e}");
+            }
+        }
+
         Ok(())
     }
+}
+
+fn get_token_swap(
+    decoded_transaction: &impl TransactionLike,
+    idx: u8,
+    ix: &UiPartiallyDecodedInstruction,
+    stack_height: &u32,
+    parent: Option<&String>,
+    all_ixs: &Vec<FlattenedIxWithIndex>,
+) -> Result<Option<SwapSchema>> {
+    trace!("Raydium AMM V4 swap decoding {}", ix.data);
+    
+    let ix_bytes = bs58::decode(&ix.data).into_vec()?;
+    trace!(
+        "Raydium AMM V4 swap instruction has discriminator: {}",
+        ix_bytes[0],
+    );
+    let swap = match ix_bytes[0] {
+        9 | 11 => {
+            //these are the 2 discriminators for swapping
+            let accts = decoded_transaction.get_account_keys();
+            //get the child ixs (same index, not raydium)
+            //these will be the token account transfers
+            let child_ixs: Vec<_> = all_ixs
+                .iter()
+                .filter(|a| {
+                    a.is_inner
+                        && a.index == idx
+                })
+                .take_while(predicate)
+                .map(|a| a.instruction)
+                .collect();
+            debug!(
+                "Raydium AMM V4 swap instruction  in {} has {} child ixs",
+                decoded_transaction.get_signature(),
+                child_ixs.len()
+            );
+            if child_ixs.len() != 2 {
+                return Err(anyhow::anyhow!(
+                    "Raydium AMM V4 swap instruction has invalid number of child ixs: {}",
+                    child_ixs.len()
+                ));
+            }
+            let out_xfer = match child_ixs[0] {
+                UiInstruction::Parsed(UiParsedInstruction::Parsed(a)) => Some(a),
+                _ => None,
+            }
+            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child out ix"))?
+            .parsed
+            .as_object()
+            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child object out ix"))?
+            .get("info")
+            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child out ix info"))?
+            .as_object()
+            .ok_or_else(|| {
+                anyhow::anyhow!("Raydium Failed to get parsed child out ix info as obj")
+            })?;
+            trace!(
+                "Raydium AMM V4 swap instruction has out xfer: {:#?}",
+                out_xfer
+            );
+            let in_xfer = match child_ixs[1] {
+                UiInstruction::Parsed(UiParsedInstruction::Parsed(a)) => Some(a),
+                _ => None,
+            }
+            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child in ix"))?
+            .parsed
+            .as_object()
+            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child object in ix"))?
+            .get("info")
+            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child in ix info"))?
+            .as_object()
+            .ok_or_else(|| {
+                anyhow::anyhow!("Raydium Failed to get parsed child in ix info as obj")
+            })?;
+            trace!(
+                "Raydium AMM V4 swap instruction has in xfer: {:#?}",
+                in_xfer
+            );
+            let out_amt: u64 = out_xfer
+                .get("amount")
+                .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child out ix amount"))?
+                .as_str()
+                .ok_or_else(|| {
+                    anyhow::anyhow!("Raydium Failed to get parsed child out ix amount as str")
+                })?
+                .parse()
+                .map_err(|_| {
+                    anyhow::anyhow!("Raydium Failed to parse parsed child out ix amount")
+                })?;
+            trace!(
+                "Raydium AMM V4 swap instruction has out amount: {:#?}",
+                out_amt
+            );
+            let in_amt: u64 = in_xfer
+                .get("amount")
+                .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child in ix amount"))?
+                .as_str()
+                .ok_or_else(|| {
+                    anyhow::anyhow!("Raydium Failed to get parsed child in ix amount as str")
+                })?
+                .parse()
+                .map_err(|_| {
+                    anyhow::anyhow!("Raydium Failed to parse parsed child in ix amount")
+                })?;
+            trace!(
+                "Raydium AMM V4 swap instruction has in amount: {:#?}",
+                in_amt
+            );
+            let swap = SwapSchema {
+                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
+                swap_auth_pubkey: accts[0].pubkey.clone(),
+                in_mint_pubkey: "todo".to_string(),
+                out_mint_pubkey: "todo".to_string(),
+                in_amount: Decimal::from(in_amt),
+                out_amount: Decimal::from(out_amt),
+                parent_amm_program_pubkey: parent.map(|a| a.clone()),
+                platform_referral_fee: None,
+                referring_platform_account_pubkey: None,
+            };
+            Some(swap)
+        }
+        _ => None,
+    };
+    Ok(swap)
 }
 
 async fn get_underlying_info(
