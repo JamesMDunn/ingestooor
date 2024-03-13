@@ -232,16 +232,10 @@ fn get_token_swap(
                 UiInstruction::Parsed(UiParsedInstruction::Parsed(a)) => Some(a),
                 _ => None,
             }
-            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child out ix"))?
-            .parsed
-            .as_object()
-            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child object out ix"))?
-            .get("info")
-            .ok_or_else(|| anyhow::anyhow!("Raydium Failed to get parsed child out ix info"))?
-            .as_object()
-            .ok_or_else(|| {
-                anyhow::anyhow!("Raydium Failed to get parsed child out ix info as obj")
-            })?;
+            .and_then(|p| p.parsed.get("info"))
+            .and_then(|info| info.get("amount"))
+            .and_then(|amt| amt.as_u64())
+            .ok_or_else(|| anyhow!("Cannot get amount from parsed ix"))?;
             trace!(
                 "Raydium AMM V4 swap instruction has out xfer: {:#?}",
                 out_xfer
