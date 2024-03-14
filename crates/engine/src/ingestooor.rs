@@ -332,7 +332,8 @@ impl Ingestooor {
                         }
                     }
                     Err(e) => {
-                        log::error!("failed to deserialize schema message: {e:#?}");
+                        let msg_string = String::from_utf8(delivery.data.clone()).unwrap_or_else(|_|"cant parse".to_string());
+                        log::error!("failed to deserialize schema message: {e:#?}. Msg value is {msg_string}");
                         delivery
                             .nack(BasicNackOptions::default())
                             .await

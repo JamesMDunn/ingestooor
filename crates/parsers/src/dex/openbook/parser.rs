@@ -9,8 +9,7 @@ use step_ingestooor_sdk::{
     schema::{ClobFillSchema, Schema},
     transaction::TransactionLike,
     utils::{
-        events::get_program_events_from_logs, types::RedisValueBorshWrapper,
-        util_fns::get_mint_decimals,
+        events::get_program_events_from_logs, types::RedisValueBorshWrapper, util_fns::get_mint,
     },
 };
 
@@ -122,8 +121,12 @@ impl crate::TransactionParserTrait for Openbook {
 
             let base_mint = market.base_mint;
             let quote_mint = market.quote_mint;
-            let base_decimals = get_mint_decimals(&base_mint, &mut cache, &connection).await?;
-            let quote_decimals = get_mint_decimals(&quote_mint, &mut cache, &connection).await?;
+            let base_decimals = get_mint(&base_mint, &mut cache, &connection)
+                .await?
+                .decimals;
+            let quote_decimals = get_mint(&quote_mint, &mut cache, &connection)
+                .await?
+                .decimals;
 
             let base_divisor = 10u64.pow(base_decimals as u32) as f64;
             let quote_divisor = 10u64.pow(quote_decimals as u32) as f64;
