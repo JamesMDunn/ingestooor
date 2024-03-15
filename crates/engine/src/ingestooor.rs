@@ -195,12 +195,18 @@ impl Ingestooor {
                                 .await;
                         match schema {
                             Ok(schema) => {
+                                metrics::counter!("ingestooor.messages_processed").increment(1);
+
                                 if !schema.is_empty() {
+                                    let schema_count = schema.len();
                                     //send the schema to the schema sender task
                                     schema_sender
                                         .send((delivery.acker, schema))
                                         .await
                                         .expect("failed to send schema to schema sender");
+
+                                    metrics::counter!("ingestooor.schemas_sent")
+                                        .increment(schema_count as u64);
                                 } else {
                                     //ack the no schema message
                                     delivery
