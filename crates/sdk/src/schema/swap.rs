@@ -22,4 +22,7 @@ impl super::SchemaTrait for SwapSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_token_swaps"
     }
+    fn get_schema_name(&self) -> &'static str {
+        "Swap"
+    }
 }

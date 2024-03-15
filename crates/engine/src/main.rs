@@ -179,7 +179,8 @@ async fn init_metrics() {
                                             );
                                             let metrics = metrics_cloudwatch::Builder::new()
                                                 .await
-                                                .cloudwatch_namespace(c.to_string())
+                                                .cloudwatch_namespace("Ingestooor")
+                                                .default_dimension("Task Family", c.to_string())
                                                 .init_thread(
                                                     metrics_cloudwatch::metrics::set_boxed_recorder,
                                                 );

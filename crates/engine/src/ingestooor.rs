@@ -19,6 +19,7 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::cache::CacheInstance;
 use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::schema::SchemaTrait;
 use step_ingestooor_sdk::{
     decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
     schema::Schema,
@@ -196,20 +197,12 @@ impl Ingestooor {
                                 .await;
                         match schema {
                             Ok(schema) => {
-                                metrics::counter!("ingestooor.messages_processed", 1);
-
                                 if !schema.is_empty() {
-                                    let schema_count = schema.len();
                                     //send the schema to the schema sender task
                                     schema_sender
                                         .send((delivery.acker, schema))
                                         .await
                                         .expect("failed to send schema to schema sender");
-
-                                    metrics::counter!(
-                                        "ingestooor.schemas_sent",
-                                        schema_count as u64
-                                    );
                                 } else {
                                     //ack the no schema message
                                     delivery
@@ -406,15 +399,26 @@ impl Ingestooor {
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
                     let redis_conn_copy = redis_conn.clone();
                     let rpc_copy = rpc_client.clone();
+                    let parser_name = parser.get_name();
+
+                    metrics::increment_counter!("parser_invoked", "parser" => parser_name);
+
                     let parser_result = parser
                         .invoke(&decoded_transaction, &mut schema, redis_conn_copy, rpc_copy)
                         .await;
                     match parser_result {
-                        Ok(_) => {}
+                        Ok(_) => {
+
+                            //metrics for each schema generated
+                            for s in schema.iter() {
+                                metrics::increment_counter!("schema_generated", "parser" => parser_name, "schema" => s.get_schema_name());
+                            }
+
+                        }
                         Err(e) => {
                             log::error!(
                                 "parser {} failed on tx: {} with error: {:#?}",
-                                parser.get_name(),
+                                parser_name,
                                 decoded_transaction.signature,
                                 e
                             );

@@ -17,6 +17,9 @@ impl super::SchemaTrait for SolTransferSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_sol_transfer"
     }
+    fn get_schema_name(&self) ->  &'static str {
+        "SolTransfer"
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
@@ -36,6 +39,9 @@ impl super::SchemaTrait for SplTransferSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_token_transfer"
     }
+    fn get_schema_name(&self) ->  &'static str {
+        "SplTransfer"
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
@@ -52,6 +58,9 @@ impl super::SchemaTrait for SplTokenBalanceSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_token_balance"
     }
+    fn get_schema_name(&self) ->  &'static str {
+        "SplTokenBalance"
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
@@ -67,5 +76,8 @@ pub struct SupplySchema {
 impl super::SchemaTrait for SupplySchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_mint_supply"
+    }
+    fn get_schema_name(&self) ->  &'static str {
+        "Supply"
     }
 }

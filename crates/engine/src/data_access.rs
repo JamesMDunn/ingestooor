@@ -3,6 +3,7 @@ use deadpool_postgres::{Config, Pool, Runtime};
 use itertools::Itertools;
 use step_ingestooor_sdk::schema::SchemaTrait;
 use tokio_postgres::{types::ToSql, NoTls};
+use metrics_cloudwatch::metrics;
 
 #[derive(Clone)]
 pub struct DataWriter {
@@ -35,6 +36,8 @@ impl DataWriter {
             //prepare the statement or get from cache
             let statement = transaction.prepare_cached(&stmt_string).await?;
             transaction.execute(&statement, &[&schemas]).await?;
+
+            metrics::counter!("database_write", schemas.len() as u64, "proc" => proc_name);
         }
         transaction.commit().await?;
         Ok(())

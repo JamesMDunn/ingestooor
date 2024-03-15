@@ -57,6 +57,7 @@ serde_with = "3.6.1"
 slab_tree = "0.3.2"
 metrics_cloudwatch = "2.0.1"
 reqwest = "0.11.26"
+lazy-st = "1.0.0"
 
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "10fdb0ca1cc402ca614dba7cff7e06ef87768f62" }
 

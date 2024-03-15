@@ -20,6 +20,7 @@ use self::slot_stats::SlotStatsSchema;
 #[enum_dispatch]
 pub trait SchemaTrait {
     fn get_proc_name(&self) -> &'static str;
+    fn get_schema_name(&self) -> &'static str;
 }
 
 #[enum_dispatch(SchemaTrait)]
