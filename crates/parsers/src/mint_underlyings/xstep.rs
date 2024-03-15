@@ -25,6 +25,9 @@ const XSTEP_SUPPLY_CACHE_KEY: &str = "xstep_supply";
 
 #[async_trait]
 impl crate::TransactionParserTrait for XStepStaking {
+    fn get_name(&self) -> &'static str {
+        "xStep staking"
+    }
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
         vec![
             crate::TransactionParserFilter::AccountId(XSTEP_MINT.to_string()),

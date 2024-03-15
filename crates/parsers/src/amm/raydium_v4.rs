@@ -91,6 +91,9 @@ const RAYDIUM_AMM_V4_PROGRAM: &str = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1M
 
 #[async_trait]
 impl crate::TransactionParserTrait for RaydiumAmmV4 {
+    fn get_name(&self) -> &'static str {
+        "Raydium AMM V4"
+    }
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
         vec![crate::TransactionParserFilter::AccountId(
             RAYDIUM_AMM_V4_PROGRAM.to_string(),

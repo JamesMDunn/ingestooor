@@ -33,6 +33,7 @@ pub enum TransactionParserFilter {
 #[async_trait]
 #[enum_dispatch]
 pub trait TransactionParserTrait {
+    fn get_name(&self) -> &'static str;
     fn get_filters(&self) -> Vec<TransactionParserFilter>;
     /// Given a [DecodedTransaction], this function should parse the inner instructions and
     /// append any [Schema] to the input `schema` vector.
@@ -54,12 +55,6 @@ pub enum TransactionParser {
     XStepStaking,
     Openbook,
     RaydiumAmmV4,
-}
-
-impl TransactionParser {
-    pub fn get_name(&self) -> &'static str {
-        std::any::type_name::<Self>()
-    }
 }
 
 impl Clone for TransactionParser {

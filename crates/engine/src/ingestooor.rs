@@ -210,7 +210,7 @@ impl Ingestooor {
                                 }
                             }
                             Err(e) => {
-                                log::error!("failed to parse message: {e:#?}");
+                                log::error!("failed to parse message; nacking: {e:#?}");
                                 delivery
                                     .nack(BasicNackOptions::default())
                                     .await
@@ -397,13 +397,24 @@ impl Ingestooor {
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
                     let redis_conn_copy = redis_conn.clone();
                     let rpc_copy = rpc_client.clone();
-                    parser
+                    let parser_result = parser
                         .invoke(&decoded_transaction, &mut schema, redis_conn_copy, rpc_copy)
-                        .await?;
+                        .await;
+                    match parser_result {
+                        Ok(_) => {}
+                        Err(e) => {
+                            log::error!(
+                                "parser {} failed on tx: {} with error: {:#?}",
+                                parser.get_name(),
+                                decoded_transaction.signature,
+                                e
+                            );
+                            return Err(e);
+                        }
+                    }
                 }
             }
 
-            // TODO
             Message::SlotStatisticsNotify(ss) => {
                 log::trace!("received SlotStatisticsNotify");
                 parser_manager

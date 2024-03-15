@@ -21,6 +21,9 @@ pub struct SolTransfer;
 
 #[async_trait]
 impl TransactionParserTrait for SolTransfer {
+    fn get_name(&self) -> &'static str {
+        "SOL transfer"
+    }
     fn get_filters(&self) -> Vec<super::TransactionParserFilter> {
         vec![super::TransactionParserFilter::ProgramId(
             SYSTEM_PROGRAM_ID.to_string(),
