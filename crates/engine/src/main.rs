@@ -164,25 +164,19 @@ async fn init_metrics() {
                             let m_obj = j
                                 .as_object()
                                 .and_then(|v| v.get("Labels"))
-                                .and_then(|v| v.as_object())
-                                .and_then(|v| v.get("metrics"))
                                 .and_then(|v| v.as_object());
                             match m_obj {
                                 Some(m) => {
                                     log::debug!("Metrics: {:?}", m);
                                     let cluster_name =
                                         m.get("com.amazonaws.ecs.cluster").and_then(|v| v.as_str());
-                                    let task_arn = m
-                                        .get("com.amazonaws.ecs.task-arn")
-                                        .and_then(|v| v.as_str());
-                                    match (cluster_name, task_arn) {
-                                        (Some(c), Some(t)) => {
-                                            log::info!("Setting up AWS logging with dimensions cluster: {} and task: {}", c, t);
+                                    match cluster_name {
+                                        Some(c) => {
+                                            log::info!("Setting up AWS logging with dimensions cluster: {}", c);
                                             let metrics =
                                                 metrics_cloudwatch_embedded::Builder::new()
                                                     .cloudwatch_namespace("Ingestooor")
                                                     .with_dimension("cluster", c.to_string())
-                                                    .with_dimension("task", t.to_string())
                                                     .init();
                                             match metrics {
                                                 Ok(_m) => {
