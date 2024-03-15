@@ -177,8 +177,7 @@ async fn init_metrics() {
                                         .and_then(|v| v.as_str());
                                     match (cluster_name, task_arn) {
                                         (Some(c), Some(t)) => {
-                                            log::warn!("Cluster: {}", c);
-                                            log::warn!("Task: {}", t);
+                                            log::info!("Setting up AWS logging with dimensions cluster: {} and task: {}", c, t);
                                             let metrics =
                                                 metrics_cloudwatch_embedded::Builder::new()
                                                     .cloudwatch_namespace("Ingestooor")
@@ -187,7 +186,7 @@ async fn init_metrics() {
                                                     .init();
                                             match metrics {
                                                 Ok(_m) => {
-                                                    log::warn!("Cloudwatch collector initialized");
+                                                    log::info!("Cloudwatch collector initialized");
                                                 }
                                                 Err(e) => {
                                                     log::error!("Error initializing cloudwatch collector: {}", e);
