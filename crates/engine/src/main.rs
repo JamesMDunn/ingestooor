@@ -168,11 +168,15 @@ async fn init_metrics() {
                             match m_obj {
                                 Some(m) => {
                                     log::debug!("Metrics: {:?}", m);
-                                    let task_name =
-                                        m.get("com.amazonaws.ecs.task-definition-family").and_then(|v| v.as_str());
+                                    let task_name = m
+                                        .get("com.amazonaws.ecs.task-definition-family")
+                                        .and_then(|v| v.as_str());
                                     match task_name {
                                         Some(c) => {
-                                            log::info!("Setting up AWS logging with namespace: {}", c);
+                                            log::info!(
+                                                "Setting up AWS logging with namespace: {}",
+                                                c
+                                            );
                                             let metrics = metrics_cloudwatch::Builder::new()
                                                 .await
                                                 .cloudwatch_namespace(c.to_string())
