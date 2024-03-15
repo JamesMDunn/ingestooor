@@ -26,6 +26,9 @@ pub struct PhoenixV1;
 
 #[async_trait]
 impl crate::TransactionParserTrait for PhoenixV1 {
+    fn get_name(&self) -> &'static str {
+        "Phoenix v1"
+    }
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
         vec![crate::TransactionParserFilter::ProgramId(
             PHOENIX_V1_PROGRAM.to_string(),

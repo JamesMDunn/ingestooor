@@ -66,6 +66,9 @@ const FILL_EVENT_EXPIRATION_SECS: Option<u64> = Some(60);
 
 #[async_trait]
 impl crate::TransactionParserTrait for Openbook {
+    fn get_name(&self) -> &'static str {
+        "Openbook v1"
+    }
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
         vec![crate::TransactionParserFilter::ProgramId(
             OPENBOOK_PROGRAM.to_string(),

@@ -21,6 +21,9 @@ pub struct TokenTransfer;
 
 #[async_trait]
 impl super::TransactionParserTrait for TokenTransfer {
+    fn get_name(&self) -> &'static str {
+        "Token transfer"
+    }
     fn get_filters(&self) -> Vec<super::TransactionParserFilter> {
         vec![
             super::TransactionParserFilter::ProgramId(TOKEN_PROGRAM_ID.to_string()),
