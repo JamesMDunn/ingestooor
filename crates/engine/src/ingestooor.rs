@@ -408,12 +408,10 @@ impl Ingestooor {
                         .await;
                     match parser_result {
                         Ok(_) => {
-
                             //metrics for each schema generated
                             for s in schema.iter() {
                                 metrics::increment_counter!("schema_generated", "parser" => parser_name, "schema" => s.get_schema_name());
                             }
-
                         }
                         Err(e) => {
                             log::error!(

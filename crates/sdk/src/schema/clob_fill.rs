@@ -26,7 +26,7 @@ impl super::SchemaTrait for ClobFillSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_clob_fill"
     }
-    fn get_schema_name(&self) ->  &'static str {
+    fn get_schema_name(&self) -> &'static str {
         "ClobFill"
     }
 }

@@ -1,9 +1,9 @@
 use anyhow::Result;
 use deadpool_postgres::{Config, Pool, Runtime};
 use itertools::Itertools;
+use metrics_cloudwatch::metrics;
 use step_ingestooor_sdk::schema::SchemaTrait;
 use tokio_postgres::{types::ToSql, NoTls};
-use metrics_cloudwatch::metrics;
 
 #[derive(Clone)]
 pub struct DataWriter {

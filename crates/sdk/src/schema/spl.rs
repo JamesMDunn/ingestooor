@@ -17,7 +17,7 @@ impl super::SchemaTrait for SolTransferSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_sol_transfer"
     }
-    fn get_schema_name(&self) ->  &'static str {
+    fn get_schema_name(&self) -> &'static str {
         "SolTransfer"
     }
 }
@@ -39,7 +39,7 @@ impl super::SchemaTrait for SplTransferSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_token_transfer"
     }
-    fn get_schema_name(&self) ->  &'static str {
+    fn get_schema_name(&self) -> &'static str {
         "SplTransfer"
     }
 }
@@ -58,7 +58,7 @@ impl super::SchemaTrait for SplTokenBalanceSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_token_balance"
     }
-    fn get_schema_name(&self) ->  &'static str {
+    fn get_schema_name(&self) -> &'static str {
         "SplTokenBalance"
     }
 }
@@ -77,7 +77,7 @@ impl super::SchemaTrait for SupplySchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_mint_supply"
     }
-    fn get_schema_name(&self) ->  &'static str {
+    fn get_schema_name(&self) -> &'static str {
         "Supply"
     }
 }
