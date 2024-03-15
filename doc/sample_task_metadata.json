@@ -1,0 +1,31 @@
+{
+  "DockerId": "e4e2480b1a7f5a688dca7ce68a7585018da7af3841ddddbd668d4b2f0aa0cacc",
+  "Name": "pre-ingestooor-container",
+  "DockerName": "ecs-pre-ingestooor-75-pre-ingestooor-container-90f4a2fa8497b9c0b601",
+  "Image": "878626956398.dkr.ecr.eu-north-1.amazonaws.com/step-ingestooor:develop-421-660a0ed98b443352283896b0ffc1604425bdc659",
+  "ImageID": "sha256:f6cd16076467679f12edb4f1bb6f95e73bfed728561b495694212ae34722aa71",
+  "Labels": {
+    "com.amazonaws.ecs.cluster": "pre-indexer-cluster",
+    "com.amazonaws.ecs.container-name": "pre-ingestooor-container",
+    "com.amazonaws.ecs.task-arn": "arn:aws:ecs:eu-north-1:878626956398:task/pre-indexer-cluster/6bc06d56312a48eaa63e8c9936ed1c6f",
+    "com.amazonaws.ecs.task-definition-family": "pre-ingestooor",
+    "com.amazonaws.ecs.task-definition-version": "75"
+  },
+  "DesiredStatus": "RUNNING",
+  "KnownStatus": "RUNNING",
+  "Limits": {
+    "CPU": 1024,
+    "Memory": 0
+  },
+  "CreatedAt": "2024-03-15T04:41:45.083894996Z",
+  "StartedAt": "2024-03-15T04:41:45.818389345Z",
+  "Type": "NORMAL",
+  "Networks": [
+    {
+      "NetworkMode": "bridge",
+      "IPv4Addresses": [
+        "172.17.0.3"
+      ]
+    }
+  ]
+}

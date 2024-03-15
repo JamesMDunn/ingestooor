@@ -18,4 +18,7 @@ impl super::SchemaTrait for MintUnderlyingSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_mint_underlyings"
     }
+    fn get_schema_name(&self) -> &'static str {
+        "MintUnderlyings"
+    }
 }
