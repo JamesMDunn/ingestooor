@@ -126,6 +126,9 @@ async fn main() -> Result<()> {
         None
     };
 
+    //setup metrics
+    init_metrics().await;
+
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
         rabbit_connection,
@@ -138,9 +141,81 @@ async fn main() -> Result<()> {
     )?;
     log::info!("Enable parsing: {}", args.enable_parsing);
     log::info!("Enable db writes: {}", args.enable_db_writes);
-    ingestooor
-        .run(args.enable_parsing, args.enable_db_writes)
-        .await?;
+    let fut_ingestooor = ingestooor.run(args.enable_parsing, args.enable_db_writes);
+
+    //run the ingestooor!
+    fut_ingestooor.await?;
 
     Ok(())
+}
+
+async fn init_metrics() {
+    //check if we're running as a task in aws
+    match std::env::var("ECS_CONTAINER_METADATA_URI") {
+        Ok(u) => {
+            log::warn!("Running in AWS");
+            let json = reqwest::get(u).await;
+            match json {
+                Ok(j) => {
+                    let j = j.json::<serde_json::Value>().await;
+                    match j {
+                        Ok(j) => {
+                            log::debug!("Metadata: {:?}", j);
+                            let m_obj = j
+                                .as_object()
+                                .and_then(|v| v.get("Labels"))
+                                .and_then(|v| v.as_object())
+                                .and_then(|v| v.get("metrics"))
+                                .and_then(|v| v.as_object());
+                            match m_obj {
+                                Some(m) => {
+                                    log::debug!("Metrics: {:?}", m);
+                                    let cluster_name =
+                                        m.get("com.amazonaws.ecs.cluster").and_then(|v| v.as_str());
+                                    let task_arn = m
+                                        .get("com.amazonaws.ecs.task-arn")
+                                        .and_then(|v| v.as_str());
+                                    match (cluster_name, task_arn) {
+                                        (Some(c), Some(t)) => {
+                                            log::warn!("Cluster: {}", c);
+                                            log::warn!("Task: {}", t);
+                                            let metrics =
+                                                metrics_cloudwatch_embedded::Builder::new()
+                                                    .cloudwatch_namespace("Ingestooor")
+                                                    .with_dimension("cluster", c.to_string())
+                                                    .with_dimension("task", t.to_string())
+                                                    .init();
+                                            match metrics {
+                                                Ok(_m) => {
+                                                    log::warn!("Cloudwatch collector initialized");
+                                                }
+                                                Err(e) => {
+                                                    log::error!("Error initializing cloudwatch collector: {}", e);
+                                                }
+                                            }
+                                        }
+                                        _ => {
+                                            log::error!("Cluster or task not found");
+                                        }
+                                    }
+                                }
+                                None => {
+                                    log::error!("No metrics found");
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            log::error!("Error parsing metadata: {}", e);
+                        }
+                    }
+                }
+                Err(e) => {
+                    log::error!("Error fetching metadata: {}", e);
+                }
+            }
+        }
+        Err(_) => {
+            log::warn!("Not logging metrics: Not running in AWS");
+        }
+    }
 }
