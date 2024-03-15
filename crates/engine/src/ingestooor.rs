@@ -13,6 +13,7 @@ use lapin::{
     Consumer,
 };
 use log::{debug, info};
+use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
@@ -195,7 +196,7 @@ impl Ingestooor {
                                 .await;
                         match schema {
                             Ok(schema) => {
-                                metrics::counter!("ingestooor.messages_processed").increment(1);
+                                metrics::counter!("ingestooor.messages_processed", 1);
 
                                 if !schema.is_empty() {
                                     let schema_count = schema.len();
@@ -205,8 +206,10 @@ impl Ingestooor {
                                         .await
                                         .expect("failed to send schema to schema sender");
 
-                                    metrics::counter!("ingestooor.schemas_sent")
-                                        .increment(schema_count as u64);
+                                    metrics::counter!(
+                                        "ingestooor.schemas_sent",
+                                        schema_count as u64
+                                    );
                                 } else {
                                     //ack the no schema message
                                     delivery

@@ -58,6 +58,5 @@ deadpool-postgres = { workspace = true }
 postgres-types = { workspace = true, features = ["derive"] }
 chrono = { workspace = true }
 solana-client = { workspace = true }
-metrics = { workspace = true }
-metrics_cloudwatch_embedded = { workspace = true }
+metrics_cloudwatch = { workspace = true }
 reqwest = { workspace = true }

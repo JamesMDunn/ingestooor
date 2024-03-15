@@ -168,16 +168,17 @@ async fn init_metrics() {
                             match m_obj {
                                 Some(m) => {
                                     log::debug!("Metrics: {:?}", m);
-                                    let cluster_name =
-                                        m.get("com.amazonaws.ecs.cluster").and_then(|v| v.as_str());
-                                    match cluster_name {
+                                    let task_name =
+                                        m.get("com.amazonaws.ecs.task-definition-family").and_then(|v| v.as_str());
+                                    match task_name {
                                         Some(c) => {
-                                            log::info!("Setting up AWS logging with dimensions cluster: {}", c);
-                                            let metrics =
-                                                metrics_cloudwatch_embedded::Builder::new()
-                                                    .cloudwatch_namespace("Ingestooor")
-                                                    .with_dimension("cluster", c.to_string())
-                                                    .init();
+                                            log::info!("Setting up AWS logging with namespace: {}", c);
+                                            let metrics = metrics_cloudwatch::Builder::new()
+                                                .await
+                                                .cloudwatch_namespace(c.to_string())
+                                                .init_thread(
+                                                    metrics_cloudwatch::metrics::set_boxed_recorder,
+                                                );
                                             match metrics {
                                                 Ok(_m) => {
                                                     log::info!("Cloudwatch collector initialized");
