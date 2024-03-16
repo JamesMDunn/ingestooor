@@ -127,7 +127,9 @@ async fn main() -> Result<()> {
     };
 
     //setup metrics
-    init_metrics().await;
+    if let Err(e) = init_metrics().await {
+        log::error!("Error initializing metrics: {}", e);
+    }
 
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
@@ -149,72 +151,45 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn init_metrics() {
+async fn init_metrics() -> Result<()> {
     //check if we're running as a task in aws
-    match std::env::var("ECS_CONTAINER_METADATA_URI") {
-        Ok(u) => {
-            log::warn!("Running in AWS");
-            let json = reqwest::get(u).await;
-            match json {
-                Ok(j) => {
-                    let j = j.json::<serde_json::Value>().await;
-                    match j {
-                        Ok(j) => {
-                            log::debug!("Metadata: {:?}", j);
-                            let m_obj = j
-                                .as_object()
-                                .and_then(|v| v.get("Labels"))
-                                .and_then(|v| v.as_object());
-                            match m_obj {
-                                Some(m) => {
-                                    log::debug!("Metrics: {:?}", m);
-                                    let task_name = m
-                                        .get("com.amazonaws.ecs.task-definition-family")
-                                        .and_then(|v| v.as_str());
-                                    match task_name {
-                                        Some(c) => {
-                                            log::info!(
-                                                "Setting up AWS logging with namespace: {}",
-                                                c
-                                            );
-                                            let metrics = metrics_cloudwatch::Builder::new()
-                                                .await
-                                                .cloudwatch_namespace("Ingestooor")
-                                                .default_dimension("Task Family", c.to_string())
-                                                .init_thread(
-                                                    metrics_cloudwatch::metrics::set_boxed_recorder,
-                                                );
-                                            match metrics {
-                                                Ok(_m) => {
-                                                    log::info!("Cloudwatch collector initialized");
-                                                }
-                                                Err(e) => {
-                                                    log::error!("Error initializing cloudwatch collector: {}", e);
-                                                }
-                                            }
-                                        }
-                                        _ => {
-                                            log::error!("Cluster or task not found");
-                                        }
-                                    }
-                                }
-                                None => {
-                                    log::error!("No metrics found");
-                                }
-                            }
-                        }
-                        Err(e) => {
-                            log::error!("Error parsing metadata: {}", e);
-                        }
-                    }
-                }
-                Err(e) => {
-                    log::error!("Error fetching metadata: {}", e);
-                }
-            }
-        }
-        Err(_) => {
-            log::warn!("Not logging metrics: Not running in AWS");
-        }
-    }
+    let u = std::env::var("ECS_CONTAINER_METADATA_URI")
+        .map_err(|_| anyhow::anyhow!("Not logging metrics: Not running in AWS"))?;
+
+    log::info!("Running in AWS");
+
+    let j = reqwest::get(u)
+        .await
+        .map_err(|e| anyhow::anyhow!("Error fetching metadata: {e}"))?
+        .json::<serde_json::Value>()
+        .await
+        .map_err(|e| anyhow::anyhow!("Error parsing metadata: {e}"))?;
+
+    log::debug!("Metadata: {:?}", j);
+
+    let m = j
+        .as_object()
+        .and_then(|v| v.get("Labels"))
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| anyhow::anyhow!("No metrics found"))?;
+
+    log::debug!("Metrics: {:?}", m);
+
+    let c = m
+        .get("com.amazonaws.ecs.task-definition-family")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| anyhow::anyhow!("Cluster or task not found"))?;
+
+    log::info!("Setting up AWS logging with namespace: {}", c);
+
+    metrics_cloudwatch::Builder::new()
+        .await
+        .cloudwatch_namespace("Ingestooor")
+        .default_dimension("Task Family", c.to_string())
+        .init_thread(metrics_cloudwatch::metrics::set_boxed_recorder)
+        .map_err(|e| anyhow::anyhow!("Error initializing cloudwatch collector: {}", e))?;
+
+    log::info!("Cloudwatch collector initialized");
+
+    Ok(())
 }
