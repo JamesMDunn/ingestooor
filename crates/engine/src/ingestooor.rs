@@ -401,8 +401,6 @@ impl Ingestooor {
                     let rpc_copy = rpc_client.clone();
                     let parser_name = parser.get_name();
 
-                    metrics::increment_counter!("parser_invoked", "parser" => parser_name);
-
                     let parser_result = parser
                         .invoke(&decoded_transaction, &mut schema, redis_conn_copy, rpc_copy)
                         .await;
@@ -410,10 +408,12 @@ impl Ingestooor {
                         Ok(_) => {
                             //metrics for each schema generated
                             for s in schema.iter() {
-                                metrics::increment_counter!("schema_generated", "parser" => parser_name, "schema" => s.get_schema_name());
+                                metrics::increment_counter!("Generated", "Schema" => s.get_schema_name());
+                                metrics::increment_counter!("InvokeSuccess", "Parser" => parser_name);
                             }
                         }
                         Err(e) => {
+                            metrics::increment_counter!("InvokeFailure", "Parser" => parser_name);
                             log::error!(
                                 "parser {} failed on tx: {} with error: {:#?}",
                                 parser_name,
