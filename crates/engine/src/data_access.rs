@@ -36,8 +36,13 @@ impl DataWriter {
             //prepare the statement or get from cache
             let statement = transaction.prepare_cached(&stmt_string).await?;
             let result = transaction.execute(&statement, &[&schemas]).await;
-            if (result.is_err()) {
-                log::error!("error writing {} schemas for proc {}: {:?}", schemas.len(), proc_name, result);
+            if result.is_err() {
+                log::error!(
+                    "error writing {} schemas for proc {}: {:?}",
+                    schemas.len(),
+                    proc_name,
+                    result
+                );
                 metrics::counter!("WriteFailure", schemas.len() as u64, "Proc" => proc_name);
             } else {
                 metrics::counter!("WriteSuccess", schemas.len() as u64, "Proc" => proc_name);
