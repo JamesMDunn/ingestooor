@@ -25,7 +25,7 @@ pub async fn connect_to_rabbit(connection_string: &str) -> Result<Connection> {
     amqp_connect(connection_string, "ingestooor-rabbit-factory").await
 }
 
-async fn amqp_connect(addr: impl AsRef<str>, name: &'static str) -> Result<lapin::Connection> {
+pub async fn amqp_connect(addr: impl AsRef<str>, name: &'static str) -> Result<lapin::Connection> {
     lapin::Connection::connect(
         addr.as_ref(),
         lapin::ConnectionProperties::default()

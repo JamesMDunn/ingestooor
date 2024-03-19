@@ -20,6 +20,12 @@ impl super::SchemaTrait for SolTransferSchema {
     fn get_schema_name(&self) -> &'static str {
         "SolTransfer"
     }
+    fn get_topics(&self) -> Vec<String> {
+        vec![
+            "SolTransfer.source_pubkey.".to_string() + &self.source_pubkey,
+            "SolTransfer.destination_pubkey.".to_string() + &self.destination_pubkey,
+        ]
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
@@ -42,6 +48,15 @@ impl super::SchemaTrait for SplTransferSchema {
     fn get_schema_name(&self) -> &'static str {
         "SplTransfer"
     }
+    fn get_topics(&self) -> Vec<String> {
+        vec![
+            "SplTransfer.source_pubkey.".to_string()
+                + &self.source_pubkey.as_ref().unwrap_or(&"".to_string()),
+            "SplTransfer.destination_pubkey.".to_string()
+                + &self.destination_pubkey.as_ref().unwrap_or(&"".to_string()),
+            "SplTransfer.mint_pubkey.".to_string() + &self.mint_pubkey,
+        ]
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
@@ -61,6 +76,13 @@ impl super::SchemaTrait for SplTokenBalanceSchema {
     fn get_schema_name(&self) -> &'static str {
         "SplTokenBalance"
     }
+    fn get_topics(&self) -> Vec<String> {
+        vec![
+            "SplTokenBalance.owner_pubkey.".to_string() + &self.owner_pubkey,
+            "SplTokenBalance.token_account_pubkey.".to_string() + &self.token_account_pubkey,
+            "SplTokenBalance.mint_pubkey.".to_string() + &self.mint_pubkey,
+        ]
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
@@ -79,5 +101,8 @@ impl super::SchemaTrait for SupplySchema {
     }
     fn get_schema_name(&self) -> &'static str {
         "Supply"
+    }
+    fn get_topics(&self) -> Vec<String> {
+        vec!["Supply.mint.".to_string() + &self.mint]
     }
 }

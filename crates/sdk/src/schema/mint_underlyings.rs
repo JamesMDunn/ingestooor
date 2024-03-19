@@ -21,4 +21,10 @@ impl super::SchemaTrait for MintUnderlyingSchema {
     fn get_schema_name(&self) -> &'static str {
         "MintUnderlyings"
     }
+    fn get_topics(&self) -> Vec<String> {
+        vec![
+            "MintUnderlyings.mint_pubkey.".to_string() + &self.mint_pubkey,
+            "MintUnderlyings.platform_program_pubkey.".to_string() + &self.platform_program_pubkey,
+        ]
+    }
 }

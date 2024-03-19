@@ -21,6 +21,7 @@ use self::slot_stats::SlotStatsSchema;
 pub trait SchemaTrait {
     fn get_proc_name(&self) -> &'static str;
     fn get_schema_name(&self) -> &'static str;
+    fn get_topics(&self) -> Vec<String>;
 }
 
 #[enum_dispatch(SchemaTrait)]
