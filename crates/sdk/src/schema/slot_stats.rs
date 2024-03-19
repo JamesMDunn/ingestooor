@@ -36,4 +36,7 @@ impl SchemaTrait for SlotStatsSchema {
     fn get_schema_name(&self) -> &'static str {
         "SlotStats"
     }
+    fn get_topics(&self) -> Vec<String> {
+        vec!["SlotStats".to_string()]
+    }
 }
