@@ -50,8 +50,10 @@ impl super::SchemaTrait for SplTransferSchema {
     }
     fn get_topics(&self) -> Vec<String> {
         vec![
-            "SplTransfer.source_pubkey.".to_string() + &self.source_pubkey.as_ref().unwrap_or(&"".to_string()),
-            "SplTransfer.destination_pubkey.".to_string() + &self.destination_pubkey.as_ref().unwrap_or(&"".to_string()),
+            "SplTransfer.source_pubkey.".to_string()
+                + &self.source_pubkey.as_ref().unwrap_or(&"".to_string()),
+            "SplTransfer.destination_pubkey.".to_string()
+                + &self.destination_pubkey.as_ref().unwrap_or(&"".to_string()),
             "SplTransfer.mint_pubkey.".to_string() + &self.mint_pubkey,
         ]
     }

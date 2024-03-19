@@ -31,7 +31,11 @@ impl super::SchemaTrait for SwapSchema {
             "Swap.swap_auth_pubkey.".to_string() + &self.swap_auth_pubkey,
             "Swap.in_mint_pubkey.".to_string() + &self.in_mint_pubkey,
             "Swap.out_mint_pubkey.".to_string() + &self.out_mint_pubkey,
-            "Swap.referring_platform_account_pubkey.".to_string() + &self.referring_platform_account_pubkey.as_ref().unwrap_or(&"".to_string()),
+            "Swap.referring_platform_account_pubkey.".to_string()
+                + &self
+                    .referring_platform_account_pubkey
+                    .as_ref()
+                    .unwrap_or(&"".to_string()),
         ]
     }
 }
