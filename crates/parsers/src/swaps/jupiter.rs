@@ -1,7 +1,6 @@
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
-use log::warn;
+
 use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
 
@@ -25,6 +24,9 @@ pub struct JupV6;
 
 #[async_trait]
 impl TransactionParserTrait for JupV6 {
+    fn get_name(&self) -> &'static str {
+        "Jupiter v6"
+    }
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
         vec![TransactionParserFilter::ProgramId(
             JUP_V6_PROGRAM.to_string(),
@@ -63,7 +65,7 @@ impl TransactionParserTrait for JupV6 {
 
         for grouped_ix in grouped_instructions {
             let inners = &grouped_ix.involved_instructions;
-            let fee_events = Self::get_fee_events(inners);
+            let fee_events = Self::get_fee_events(inners)?;
             let swap_decoded_ix = get_partially_decoded_variant(
                 grouped_ix.parent_instruction.instruction,
             )
@@ -95,12 +97,11 @@ impl TransactionParserTrait for JupV6 {
                     let in_ata_data = decoded_transaction.get_token_account_data_by_key(in_ata)?;
                     if auth_ata_data.owner.is_none() {
                         // Missing owner
-                        log::warn!(
+                        return Err(anyhow::anyhow!(
                             "Missing owner for {} in {}",
                             destination_ata,
                             decoded_transaction.get_signature()
-                        );
-                        continue;
+                        ));
                     }
                     swapper = auth_ata_data.owner.unwrap();
                     in_mint = in_ata_data.mint;
@@ -123,13 +124,12 @@ impl TransactionParserTrait for JupV6 {
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     let in_ata_data = decoded_transaction.get_token_account_data_by_key(in_ata)?;
                     if auth_ata_data.owner.is_none() {
-                        log::warn!(
+                        // Missing owner
+                        return Err(anyhow::anyhow!(
                             "Missing owner for {} in {}",
                             destination_ata,
                             decoded_transaction.get_signature()
-                        );
-                        // Missing owner
-                        continue;
+                        ));
                     }
                     swapper = auth_ata_data.owner.unwrap();
                     in_mint = in_ata_data.mint;
@@ -150,13 +150,12 @@ impl TransactionParserTrait for JupV6 {
                     let destination_acct_data =
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     if destination_acct_data.owner.is_none() {
-                        log::warn!(
+                        // Missing owner
+                        return Err(anyhow::anyhow!(
                             "Missing owner for {} in {}",
                             destination_ata,
                             decoded_transaction.get_signature()
-                        );
-                        // Missing owner
-                        continue;
+                        ));
                     }
                     swapper = destination_acct_data.owner.unwrap();
                     in_mint = swap_decoded_ix.accounts[7].clone();
@@ -177,13 +176,12 @@ impl TransactionParserTrait for JupV6 {
                     let destination_acct_data =
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     if destination_acct_data.owner.is_none() {
-                        log::warn!(
+                        // Missing owner
+                        return Err(anyhow::anyhow!(
                             "Missing owner for {} in {}",
                             destination_ata,
                             decoded_transaction.get_signature()
-                        );
-                        // Missing owner
-                        continue;
+                        ));
                     }
                     swapper = destination_acct_data.owner.unwrap();
                     in_mint = swap_decoded_ix.accounts[7].clone();
@@ -204,13 +202,12 @@ impl TransactionParserTrait for JupV6 {
                     let destination_acct_data =
                         decoded_transaction.get_token_account_data_by_key(destination_ata)?;
                     if destination_acct_data.owner.is_none() {
-                        log::warn!(
+                        // Missing owner
+                        return Err(anyhow::anyhow!(
                             "Missing owner for {} in {}",
                             destination_ata,
                             decoded_transaction.get_signature()
-                        );
-                        // Missing owner
-                        continue;
+                        ));
                     }
                     swapper = destination_acct_data.owner.unwrap();
                     in_mint = swap_decoded_ix.accounts[7].clone();
@@ -256,10 +253,9 @@ impl TransactionParserTrait for JupV6 {
                 parent_amm_program_pubkey: parent_amm_program,
                 program_pubkey: JUP_V6_PROGRAM.to_string(),
                 platform_referral_fee: referral_fee,
-                referring_platform_account_pubkey: referring_platform,
+                referring_platform_account_pubkey: Some(referring_platform),
                 swap_auth_pubkey: swapper,
-                time: NaiveDateTime::from_timestamp_opt(decoded_transaction.get_block_time(), 0)
-                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
             });
 
             schema.push(swap_schema);
@@ -270,7 +266,7 @@ impl TransactionParserTrait for JupV6 {
 }
 
 impl JupV6 {
-    pub fn get_fee_events(ixs: &[FlattenedIxWithIndex]) -> Vec<FeeEvent> {
+    pub fn get_fee_events(ixs: &[FlattenedIxWithIndex]) -> Result<Vec<FeeEvent>> {
         ixs.iter()
             .filter_map(|ix| {
                 let Some(ix) = get_partially_decoded_variant(ix.instruction) else {
@@ -282,8 +278,10 @@ impl JupV6 {
                 }
 
                 let Ok(decoded) = bs58::decode(&ix.data).into_vec() else {
-                    warn!("Invalid base58 in an instruction: {:?}", ix);
-                    return None;
+                    return Some(Err(anyhow::anyhow!(
+                        "Invalid base58 in an instruction: {:?}",
+                        ix
+                    )));
                 };
 
                 let Ok(EventUnion::FeeEvent(event)) = EventUnion::try_from_slice(&decoded[8..])
@@ -291,8 +289,8 @@ impl JupV6 {
                     return None;
                 };
 
-                Some(event)
+                Some(Ok(event))
             })
-            .collect()
+            .collect::<Result<Vec<FeeEvent>>>()
     }
 }

@@ -20,6 +20,8 @@ use self::slot_stats::SlotStatsSchema;
 #[enum_dispatch]
 pub trait SchemaTrait {
     fn get_proc_name(&self) -> &'static str;
+    fn get_schema_name(&self) -> &'static str;
+    fn get_topics(&self) -> Vec<String>;
 }
 
 #[enum_dispatch(SchemaTrait)]
@@ -27,6 +29,7 @@ pub trait SchemaTrait {
 pub enum Schema {
     SolTransfer(SolTransferSchema),
     SplTransfer(SplTransferSchema),
+    SplTokenBalance(SplTokenBalanceSchema),
     SupplyChange(SupplySchema),
     MintUnderlyings(MintUnderlyingSchema),
     Swap(SwapSchema),
@@ -44,6 +47,7 @@ impl ToSql for Schema {
         match self {
             Schema::SolTransfer(s) => s.to_sql(ty, out),
             Schema::SplTransfer(s) => s.to_sql(ty, out),
+            Schema::SplTokenBalance(s) => s.to_sql(ty, out),
             Schema::SupplyChange(s) => s.to_sql(ty, out),
             Schema::MintUnderlyings(s) => s.to_sql(ty, out),
             Schema::Swap(s) => s.to_sql(ty, out),
@@ -67,6 +71,7 @@ impl ToSql for Schema {
         match self {
             Schema::SolTransfer(s) => s.to_sql_checked(ty, out),
             Schema::SplTransfer(s) => s.to_sql_checked(ty, out),
+            Schema::SplTokenBalance(s) => s.to_sql_checked(ty, out),
             Schema::SupplyChange(s) => s.to_sql_checked(ty, out),
             Schema::MintUnderlyings(s) => s.to_sql_checked(ty, out),
             Schema::Swap(s) => s.to_sql_checked(ty, out),

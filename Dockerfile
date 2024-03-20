@@ -9,6 +9,8 @@ WORKDIR /app
 COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
 
+RUN apt-get update && apt-get install -y pkg-config libssl-dev
+
 # Build the dependencies
 # TODO this actually doesn't work because the dummy project
 #      doesn't imclude the crates. Need to find a better way.

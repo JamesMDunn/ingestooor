@@ -33,4 +33,10 @@ impl SchemaTrait for SlotStatsSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_slot_stats"
     }
+    fn get_schema_name(&self) -> &'static str {
+        "SlotStats"
+    }
+    fn get_topics(&self) -> Vec<String> {
+        vec!["SlotStats".to_string()]
+    }
 }

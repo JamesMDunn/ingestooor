@@ -1,13 +1,12 @@
 use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{Schema, SplTransferSchema, SupplySchema},
+    schema::{Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema},
     transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -22,6 +21,9 @@ pub struct TokenTransfer;
 
 #[async_trait]
 impl super::TransactionParserTrait for TokenTransfer {
+    fn get_name(&self) -> &'static str {
+        "Token transfer"
+    }
     fn get_filters(&self) -> Vec<super::TransactionParserFilter> {
         vec![
             super::TransactionParserFilter::ProgramId(TOKEN_PROGRAM_ID.to_string()),
@@ -63,7 +65,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                     };
 
                 // Transfer values
-                let amount: u64;
+                let amount: Decimal;
                 let source_ata: Option<&String>;
                 let destination_ata: Option<&String>;
                 let source: Option<String>;
@@ -86,7 +88,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         source = Some(transfer_ix.info.authority.clone());
-                        amount = transfer_ix.info.amount;
+                        amount = transfer_ix.info.amount.into();
                         mint = token_account_data.mint;
                     }
                     SPLParsedInstruction::TokenTransferChecked(transfer_ix) => {
@@ -111,7 +113,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
-                        amount = mint_ix.info.amount;
+                        amount = mint_ix.info.amount.into();
                         source = None;
                         mint = mint_ix.info.mint.clone();
                     }
@@ -138,7 +140,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         source = Some(source_auth);
                         destination = None;
-                        amount = burn_ix.info.amount;
+                        amount = burn_ix.info.amount.into();
                         mint = burn_ix.info.mint.clone();
                     }
                     SPLParsedInstruction::TokenBurnChecked(burn_ix) => {
@@ -174,39 +176,53 @@ impl super::TransactionParserTrait for TokenTransfer {
                 }
 
                 let spl_version = get_spl_version_from_program_id(&parsed.program_id);
-                let mut source_balance = Decimal::from(0);
-                if let Some(src) = source_ata {
-                    source_balance = decoded_transaction
-                        .get_post_token_account_balance(src)?
-                        .unwrap_or(0)
-                        .into();
-                }
-                let mut destination_balance = Decimal::from(0);
-                if let Some(dest) = destination_ata {
-                    destination_balance = decoded_transaction
-                        .get_post_token_account_balance(dest)?
-                        .unwrap_or(0)
-                        .into();
-                }
-
                 let transfer_schema_rows = Schema::SplTransfer(SplTransferSchema {
-                    amount: amount.try_into()?,
-                    source_pubkey: source,
-                    destination_balance,
-                    source_balance,
-                    destination_pubkey: destination,
+                    amount,
+                    source_pubkey: source.clone(),
+                    destination_pubkey: destination.clone(),
                     mint_pubkey: mint.clone(),
                     parent_program,
-                    spl_version: spl_version.into(), //todo fix type in db
+                    spl_version,
                     tx_id: decoded_transaction.get_signature().to_owned(),
-                    time: NaiveDateTime::from_timestamp_opt(
-                        decoded_transaction.get_block_time(),
-                        0,
-                    )
-                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 });
 
                 schema.push(transfer_schema_rows);
+
+                // Record balance values
+                if let (Some(ata), Some(owner)) = (source_ata, source) {
+                    let balance: Decimal = decoded_transaction
+                        .get_post_token_account_balance(ata)?
+                        .unwrap_or(0)
+                        .into();
+
+                    let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
+                        balance,
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        mint_pubkey: mint.clone(),
+                        owner_pubkey: owner,
+                        token_account_pubkey: ata.clone(),
+                    });
+
+                    schema.push(balance_schema_rows);
+                }
+
+                if let (Some(ata), Some(owner)) = (destination_ata, destination) {
+                    let balance: Decimal = decoded_transaction
+                        .get_post_token_account_balance(ata)?
+                        .unwrap_or(0)
+                        .into();
+
+                    let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
+                        balance,
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        mint_pubkey: mint.clone(),
+                        owner_pubkey: owner,
+                        token_account_pubkey: ata.clone(),
+                    });
+
+                    schema.push(balance_schema_rows);
+                }
 
                 // Do supply change checks
                 match &des_ix {
@@ -233,12 +249,8 @@ impl super::TransactionParserTrait for TokenTransfer {
                     mint,
                     total_supply,
                     circulating_supply,
-                    spl_version: spl_version.into(), //todo fix type in db
-                    block_time: NaiveDateTime::from_timestamp_opt(
-                        decoded_transaction.get_block_time(),
-                        0,
-                    )
-                    .ok_or_else(|| anyhow::anyhow!("Invalid block time"))?,
+                    spl_version,
+                    block_time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 });
 
                 schema.push(supply_schema_rows);

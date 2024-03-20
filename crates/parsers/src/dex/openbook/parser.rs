@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
-use chrono::NaiveDateTime;
+
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     cache::CacheInstance,
@@ -9,8 +9,7 @@ use step_ingestooor_sdk::{
     schema::{ClobFillSchema, Schema},
     transaction::TransactionLike,
     utils::{
-        events::get_program_events_from_logs, types::RedisValueBorshWrapper,
-        util_fns::get_mint_decimals,
+        events::get_program_events_from_logs, types::RedisValueBorshWrapper, util_fns::get_mint,
     },
 };
 
@@ -67,6 +66,9 @@ const FILL_EVENT_EXPIRATION_SECS: Option<u64> = Some(60);
 
 #[async_trait]
 impl crate::TransactionParserTrait for Openbook {
+    fn get_name(&self) -> &'static str {
+        "Openbook v1"
+    }
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
         vec![crate::TransactionParserFilter::ProgramId(
             OPENBOOK_PROGRAM.to_string(),
@@ -122,8 +124,12 @@ impl crate::TransactionParserTrait for Openbook {
 
             let base_mint = market.base_mint;
             let quote_mint = market.quote_mint;
-            let base_decimals = get_mint_decimals(&base_mint, &mut cache, &connection).await?;
-            let quote_decimals = get_mint_decimals(&quote_mint, &mut cache, &connection).await?;
+            let base_decimals = get_mint(&base_mint, &mut cache, &connection)
+                .await?
+                .decimals;
+            let quote_decimals = get_mint(&quote_mint, &mut cache, &connection)
+                .await?
+                .decimals;
 
             let base_divisor = 10u64.pow(base_decimals as u32) as f64;
             let quote_divisor = 10u64.pow(quote_decimals as u32) as f64;
@@ -168,11 +174,7 @@ impl crate::TransactionParserTrait for Openbook {
                 maker_fee,
                 referrer_pubkey: None,
                 referral_fee: referrer_fee,
-                time: NaiveDateTime::from_timestamp_opt(decoded_transaction.get_block_time(), 0)
-                    .ok_or(anyhow!(
-                        "invalid block time {}",
-                        decoded_transaction.get_signature()
-                    ))?,
+                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
             }))
         }
 

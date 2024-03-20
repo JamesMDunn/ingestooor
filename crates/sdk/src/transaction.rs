@@ -1,4 +1,8 @@
+use std::iter::Peekable;
+
 use anyhow::{anyhow, Result};
+use chrono::NaiveDateTime;
+use slab_tree::{NodeMut, Tree, TreeBuilder};
 use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiTransactionTokenBalance,
@@ -42,6 +46,7 @@ pub enum TxAccountInfoStage {
 
 pub trait TransactionLike: Send + Sync {
     // Basic getters for txn objects
+    /// In secconds
     fn get_block_time(&self) -> i64;
     fn get_signature(&self) -> &str;
     fn get_outer_instructions(&self) -> &Vec<UiInstruction>;
@@ -52,6 +57,11 @@ pub trait TransactionLike: Send + Sync {
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
+
+    fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
+        NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
+            .ok_or_else(|| anyhow!("Invalid block time"))
+    }
 
     /// Returns an iterator over every instruction in the transaction.
     /// First iterates through the outer instructions, then the inner instructions.
@@ -65,7 +75,7 @@ pub trait TransactionLike: Send + Sync {
     ///     }
     /// }
     /// ```
-    fn get_flattened_ixs(&self) -> Box<dyn Iterator<Item = FlattenedIxWithIndex> + '_> {
+    fn get_flattened_ixs(&self) -> Box<dyn Iterator<Item = FlattenedIxWithIndex> + Send + '_> {
         let outer_ixs = self
             .get_outer_instructions()
             .iter()
@@ -93,6 +103,81 @@ pub trait TransactionLike: Send + Sync {
         } else {
             Box::new(outer_ixs)
         }
+    }
+
+    /// Returns a tree of the transaction's instructions.
+    ///
+    /// This includes the full nested tree structure of inner txs with the proper
+    /// parents using their call stacks.
+    /// The root node is None, and the children are all Some(_). Thus, you can safely unwrap any node that has a parent.
+    fn get_ix_tree(&self) -> Result<Tree<Option<&UiInstruction>>> {
+        let mut tree = TreeBuilder::new().with_root(None).build();
+        let mut root = tree.root_mut().unwrap();
+
+        let outer_ixs = self.get_outer_instructions().iter().enumerate();
+
+        let mut inner_ixs = match self.get_inner_instructions() {
+            OptionSerializer::Some(inner_ixs_vec) => inner_ixs_vec.iter(),
+            _ => [].iter(),
+        };
+
+        //popped out into a function to allow recursion
+        fn process_inner<'a>(
+            node: &mut NodeMut<Option<&'a UiInstruction>>,
+            stack_depth: u32,
+            inner_ixs: &mut Peekable<impl Iterator<Item = &'a UiInstruction>>,
+        ) -> Result<()> {
+            let stack_depth_to_process = stack_depth + 1;
+            loop {
+                let curr_ix = inner_ixs.peek();
+                if curr_ix.is_none() {
+                    //actually iterate to move the cursor forward to the None
+                    _ = inner_ixs.next();
+                    break;
+                }
+                let curr_ix_stack_depth =
+                    *get_stack_height_of_ix(curr_ix.unwrap()).ok_or_else(|| {
+                        anyhow!("Raydium process_inner - No stack height present on inner ix?")
+                    })?;
+                match curr_ix_stack_depth.cmp(&stack_depth_to_process) {
+                    //this is a child, so we append it
+                    std::cmp::Ordering::Equal => {
+                        //actually iterate the inner because we're consuming it
+                        let curr_ix = inner_ixs.next();
+                        _ = node.append(curr_ix);
+                    }
+                    //this is a grandchild, so we recurse
+                    std::cmp::Ordering::Greater => {
+                        //unwrap is safe because we know we have a child
+                        let mut last_node = node.last_child().unwrap();
+                        //recurse
+                        process_inner(&mut last_node, stack_depth_to_process, inner_ixs)?;
+                    }
+                    //this is a sibling or uncle, so we break
+                    std::cmp::Ordering::Less => {
+                        break;
+                    }
+                }
+            }
+            Ok(())
+        }
+
+        //setup to manually iterate the inners
+        let mut curr_inners = inner_ixs.next();
+        //loop
+        for (idx, ix) in outer_ixs {
+            let mut node = root.append(Some(ix));
+            if curr_inners.is_some_and(|a| a.index == idx as u8) {
+                process_inner(
+                    &mut node,
+                    1,
+                    &mut curr_inners.unwrap().instructions.iter().peekable(),
+                )?;
+                //inner processed, iterate to next one
+                curr_inners = inner_ixs.next();
+            }
+        }
+        Ok(tree)
     }
 
     /// Use get_account_data_after or get_account_data_before
@@ -230,6 +315,41 @@ pub trait TransactionLike: Send + Sync {
     /// Returns the uncompressed `pre_datum` account bytes for a given account key.
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
+    }
+}
+
+impl FlattenedIxWithIndex<'_> {
+    pub fn get_ix_program_id<'a>(&'a self, parent_tx: &'a impl TransactionLike) -> &'a String {
+        match self.instruction {
+            UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) => &parsed.program_id,
+            UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(part_deco)) => {
+                &part_deco.program_id
+            }
+            UiInstruction::Compiled(ref ix) => {
+                &parent_tx.get_account_keys()[ix.program_id_index as usize].pubkey
+            }
+        }
+    }
+    pub fn get_ix_parent_program_id<'a>(
+        &'a self,
+        parent_tx: &'a impl TransactionLike,
+    ) -> Option<&'a String> {
+        if self.is_inner {
+            let parent_ix = &parent_tx.get_outer_instructions()[self.index as usize];
+            match parent_ix {
+                UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) => {
+                    Some(&parsed.program_id)
+                }
+                UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(part_deco)) => {
+                    Some(&part_deco.program_id)
+                }
+                UiInstruction::Compiled(compiled) => {
+                    Some(&parent_tx.get_account_keys()[compiled.program_id_index as usize].pubkey)
+                }
+            }
+        } else {
+            None
+        }
     }
 }
 

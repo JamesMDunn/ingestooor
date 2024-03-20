@@ -13,11 +13,13 @@ use lapin::{
     Consumer,
 };
 use log::{debug, info};
+use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
 use step_ingestooor_sdk::cache::CacheInstance;
 use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::schema::SchemaTrait;
 use step_ingestooor_sdk::{
     decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
     schema::Schema,
@@ -210,7 +212,7 @@ impl Ingestooor {
                                 }
                             }
                             Err(e) => {
-                                log::error!("failed to parse message: {e:#?}");
+                                log::error!("failed to parse message; nacking: {e:#?}");
                                 delivery
                                     .nack(BasicNackOptions::default())
                                     .await
@@ -332,7 +334,8 @@ impl Ingestooor {
                         }
                     }
                     Err(e) => {
-                        log::error!("failed to deserialize schema message: {e:#?}");
+                        let msg_string = String::from_utf8(delivery.data.clone()).unwrap_or_else(|_|"cant parse".to_string());
+                        log::error!("failed to deserialize schema message: {e:#?}. Msg value is {msg_string}");
                         delivery
                             .nack(BasicNackOptions::default())
                             .await
@@ -396,13 +399,33 @@ impl Ingestooor {
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
                     let redis_conn_copy = redis_conn.clone();
                     let rpc_copy = rpc_client.clone();
-                    parser
+                    let parser_name = parser.get_name();
+
+                    let parser_result = parser
                         .invoke(&decoded_transaction, &mut schema, redis_conn_copy, rpc_copy)
-                        .await?;
+                        .await;
+                    match parser_result {
+                        Ok(_) => {
+                            //metrics for each schema generated
+                            for s in schema.iter() {
+                                metrics::increment_counter!("Generated", "Schema" => s.get_schema_name());
+                                metrics::increment_counter!("InvokeSuccess", "Parser" => parser_name);
+                            }
+                        }
+                        Err(e) => {
+                            metrics::increment_counter!("InvokeFailure", "Parser" => parser_name);
+                            log::error!(
+                                "parser {} failed on tx: {} with error: {:#?}",
+                                parser_name,
+                                decoded_transaction.signature,
+                                e
+                            );
+                            return Err(e);
+                        }
+                    }
                 }
             }
 
-            // TODO
             Message::SlotStatisticsNotify(ss) => {
                 log::trace!("received SlotStatisticsNotify");
                 parser_manager

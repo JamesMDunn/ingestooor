@@ -26,4 +26,16 @@ impl super::SchemaTrait for ClobFillSchema {
     fn get_proc_name(&self) -> &'static str {
         "indexer.fn_insert_time_clob_fill"
     }
+    fn get_schema_name(&self) -> &'static str {
+        "ClobFill"
+    }
+    fn get_topics(&self) -> Vec<String> {
+        vec![
+            "ClobFill.market_pubkey.".to_string() + &self.market_pubkey,
+            "ClobFill.base_mint_pubkey.".to_string() + &self.base_mint_pubkey,
+            "ClobFill.quote_mint_pubkey.".to_string() + &self.quote_mint_pubkey,
+            "ClobFill.taker_pubkey.".to_string() + &self.taker_pubkey,
+            "ClobFill.maker_pubkey.".to_string() + &self.maker_pubkey,
+        ]
+    }
 }

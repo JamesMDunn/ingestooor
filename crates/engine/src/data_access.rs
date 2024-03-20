@@ -1,6 +1,7 @@
 use anyhow::Result;
 use deadpool_postgres::{Config, Pool, Runtime};
 use itertools::Itertools;
+use metrics_cloudwatch::metrics;
 use step_ingestooor_sdk::schema::SchemaTrait;
 use tokio_postgres::{types::ToSql, NoTls};
 
@@ -34,7 +35,19 @@ impl DataWriter {
 
             //prepare the statement or get from cache
             let statement = transaction.prepare_cached(&stmt_string).await?;
-            transaction.execute(&statement, &[&schemas]).await?;
+            let result = transaction.execute(&statement, &[&schemas]).await;
+            if result.is_err() {
+                log::error!(
+                    "error writing {} schemas for proc {}: {:?}",
+                    schemas.len(),
+                    proc_name,
+                    result
+                );
+                metrics::counter!("WriteFailure", schemas.len() as u64, "Proc" => proc_name);
+            } else {
+                metrics::counter!("WriteSuccess", schemas.len() as u64, "Proc" => proc_name);
+            }
+            result?;
         }
         transaction.commit().await?;
         Ok(())

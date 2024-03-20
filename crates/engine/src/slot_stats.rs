@@ -62,3 +62,9 @@ impl SlotStatsParser {
         Ok(())
     }
 }
+
+impl Default for SlotStatsParser {
+    fn default() -> Self {
+        Self::new()
+    }
+}

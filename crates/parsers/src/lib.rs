@@ -1,3 +1,4 @@
+pub mod amm;
 pub mod dex;
 pub mod mint_underlyings;
 pub mod sol_transfer;
@@ -13,6 +14,7 @@ use step_ingestooor_sdk::cache::CacheInstance;
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::Schema;
 
+pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_underlyings::xstep::XStepStaking;
@@ -31,6 +33,7 @@ pub enum TransactionParserFilter {
 #[async_trait]
 #[enum_dispatch]
 pub trait TransactionParserTrait {
+    fn get_name(&self) -> &'static str;
     fn get_filters(&self) -> Vec<TransactionParserFilter>;
     /// Given a [DecodedTransaction], this function should parse the inner instructions and
     /// append any [Schema] to the input `schema` vector.
@@ -51,12 +54,7 @@ pub enum TransactionParser {
     SolTransfer,
     XStepStaking,
     Openbook,
-}
-
-impl TransactionParser {
-    pub fn get_name(&self) -> &'static str {
-        std::any::type_name::<Self>()
-    }
+    RaydiumAmmV4,
 }
 
 impl Clone for TransactionParser {
@@ -70,6 +68,7 @@ impl Clone for TransactionParser {
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
+            &TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
         }
     }
 }
@@ -82,5 +81,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SolTransfer),
         TransactionParser::from(XStepStaking),
         TransactionParser::from(Openbook),
+        TransactionParser::from(RaydiumAmmV4),
     ]
 }
