@@ -13,6 +13,26 @@ cd step-ingestooor
 ./run.sh
 ```
 
+# Linting, Testing, and Formatting
+
+There are many utility commands in cargo to help with linting, testing, and formatting. Here are a few:
+
+```bash
+cargo clippy # Linting, will ruin your day
+
+cargo fix # Auto-fixes linting errors, if possible
+
+cargo fix --allow-dirty --allow-staged # Auto-fixes linting errors, even if the working directory is dirty or there are staged changes
+
+cargo fmt # Reads rules from rustfmt.toml and formats the code
+
+cargo test # Runs all tests
+
+cargo test -- --nocapture # Runs all tests and shows stdout/stderr
+```
+
+Add `--help` to any of these commands to see more options.
+
 # `crates` Directory Overview
 
 ## `engine`
