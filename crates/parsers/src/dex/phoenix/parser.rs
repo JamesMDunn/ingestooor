@@ -4,13 +4,14 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
+use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
     cache::CacheInstance,
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
     transaction::TransactionLike,
-    utils::{types::RedisValueBorshWrapper, util_fns::get_partially_decoded_variant},
+    utils::util_fns::get_partially_decoded_variant,
 };
 
 use crate::dex::phoenix::events::PhoenixMarketEvent;
@@ -38,25 +39,17 @@ impl crate::TransactionParserTrait for PhoenixV1 {
         &self,
         txn: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: CacheInstance,
+        _cache: CacheInstance,
         _connection: RpcInstance,
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;
-        let mut cache = cache.lock().await;
         for group in fill_events {
-            let market_cache_key = format!("phoenix:market:{}", &group.market);
-            let market: PhoenixMarket = cache
-                .get_or_set(&market_cache_key, txn.get_block_time(), None, || async {
-                    let market_data = txn
-                        .get_account_data_after(&group.market)?
-                        .ok_or_else(|| anyhow!("Market data not found: {}", &group.market))?;
+            let market_data = txn
+                .get_account_data_after(&group.market)?
+                .ok_or_else(|| anyhow!("Market data not found: {}", &group.market))?;
 
-                    Ok(RedisValueBorshWrapper(PhoenixMarket::try_from_slice(
-                        &market_data[..MARKET_LEN],
-                    )?))
-                })
-                .await?
-                .0;
+            let market = PhoenixMarket::try_from_slice(&market_data[..MARKET_LEN])
+                .map_err(|e| anyhow!("Failed to parse market: {}", e))?;
 
             for fill_event in group.events {
                 let base_decimals_divisor = 10u64.pow(market.header.base_params.decimals);
@@ -144,6 +137,7 @@ impl PhoenixV1 {
                 let Some(PhoenixMarketEvent::Header(header_event)) =
                     PhoenixMarketEvent::try_from_slice(&event[..AUDIT_LOG_HEADER_LEN]).ok()
                 else {
+                    warn!("Failed to parse header event");
                     continue;
                 };
 
@@ -155,6 +149,7 @@ impl PhoenixV1 {
                 let Some(market_events) =
                     Vec::<PhoenixMarketEvent>::try_from_slice(&phoenix_event_bytes).ok()
                 else {
+                    warn!("Failed to parse market events");
                     continue;
                 };
                 let fill_events = market_events.iter().filter_map(|e| match e {
