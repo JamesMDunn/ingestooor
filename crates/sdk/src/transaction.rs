@@ -559,7 +559,6 @@ mod tests {
 
     use std::vec;
 
-    use serde::Serialize;
     use serde_json::json;
     use solana_account_decoder::parse_token::UiTokenAmount;
     use solana_transaction_status::{
@@ -567,7 +566,7 @@ mod tests {
     };
 
     use crate::utils::{
-        spl_ixs::{SPLParsedIxWithInfo, TokenInitializeAccountIx, TokenTransferIx},
+        spl_ixs::{SPLParsedIxWithInfo, TokenInitializeAccountIx},
         util_fns::get_partially_decoded_variant,
     };
 
