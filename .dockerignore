@@ -1,12 +1,2 @@
-nginx/
-test/
-dist/
-node_modules/
 .env
-.env.example
-.gitignore
-/*.sh
-/*.yml
-/*.svg
-/*.md
 target/

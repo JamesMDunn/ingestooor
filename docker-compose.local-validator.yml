@@ -9,9 +9,6 @@ services:
         condition: service_healthy
     volumes:
       - ./.env:/usr/app/.env
-    ports:
-      - 9229:9229
-      - 3004:3004
     networks: 
       - backend
 
