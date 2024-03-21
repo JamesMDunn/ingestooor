@@ -4,7 +4,7 @@ use step_ingestooor_derive::Schema;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
 #[postgres(name = "type_time_slot_stats")]
-#[schema(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill", topic)]
+#[schema(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
 pub struct SlotStatsSchema {
     pub time: chrono::NaiveDateTime,
     pub slot: i64,
