@@ -9,7 +9,7 @@ use step_ingestooor_sdk::{
     trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
-    transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         events::get_program_events_from_logs, types::RedisValueBorshWrapper, util_fns::get_mint,
     },

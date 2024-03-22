@@ -10,7 +10,7 @@ use step_ingestooor_sdk::{
     trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema},
-    transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         spl_ixs::SPLParsedInstruction,

@@ -9,7 +9,7 @@ use step_ingestooor_sdk::{
     trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
-    transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{
             STEP_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, XSTEP_MINT, XSTEP_PROGRAM_ID,

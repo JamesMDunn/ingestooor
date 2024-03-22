@@ -12,7 +12,7 @@ use step_ingestooor_sdk::{
     trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SwapSchema},
-    transaction::{
+    trait_defs::transaction::{
         get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
         TransactionLike, TransferDirection,
     },

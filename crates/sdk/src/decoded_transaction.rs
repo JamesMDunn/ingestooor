@@ -10,7 +10,7 @@ use solana_transaction_status::{
     UiMessage, UiParsedInstruction,
 };
 
-use crate::transaction::TransactionLike;
+use crate::trait_defs::transaction::TransactionLike;
 
 pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 

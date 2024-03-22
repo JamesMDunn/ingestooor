@@ -15,7 +15,7 @@ use step_ingestooor_sdk::{
     trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema, SwapSchema},
-    transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
 };
 use tokio::sync::Mutex;

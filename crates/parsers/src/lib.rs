@@ -22,7 +22,7 @@ pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use sol_transfer::SolTransfer;
 
-use step_ingestooor_sdk::transaction::TransactionLike;
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use tokens::TokenTransfer;
 use tokio::sync::Mutex;
