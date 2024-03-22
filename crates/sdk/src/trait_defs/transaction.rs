@@ -46,6 +46,7 @@ pub enum TxAccountInfoStage {
 
 pub trait TransactionLike: Send + Sync {
     // Basic getters for txn objects
+
     /// In secconds
     fn get_block_time(&self) -> i64;
     fn get_signature(&self) -> &str;

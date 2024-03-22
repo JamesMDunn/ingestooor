@@ -30,23 +30,26 @@ impl CacheLike for CacheManager {
     /// Set a value in the cache
     ///
     /// Set ttl to None to disable expiration
-    async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Send + Sync>(
+    async fn basic_set<
+        V: ToRedisArgs + Send + Sync,
+        K: ToRedisArgs + Into<String> + Send + Sync,
+    >(
         &mut self,
         key: K,
         value: V,
         ttl: Option<u64>,
     ) -> Result<(), RedisError> {
-        let mut pipe = redis::pipe();
-        pipe.atomic().set(&key, value).ignore();
+        let mut cmd_pipe = redis::pipe();
+        cmd_pipe.atomic().set(&key, value).ignore();
         if let Some(ttl) = ttl {
             let ttl_converted = ttl
                 .try_into()
                 .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
 
-            pipe.expire(&key, ttl_converted).ignore();
+            cmd_pipe.expire(&key, ttl_converted).ignore();
         }
 
-        pipe.query_async(&mut self.cache).await
+        cmd_pipe.query_async(&mut self.cache).await
     }
 
     /// Set a value in the cache, if the cache is newer than the blocktime, don't insert
@@ -70,10 +73,10 @@ impl CacheLike for CacheManager {
         }
         debug!("Inserting into cache");
 
-        let mut redis_cmd_pipe = redis::pipe();
+        let mut cmd_pipeline = redis::pipe();
 
         // Do normal sets, then check ttl to set expiry
-        redis_cmd_pipe
+        cmd_pipeline
             .atomic()
             .set(key, value)
             .ignore()
@@ -85,11 +88,11 @@ impl CacheLike for CacheManager {
             let ttl_converted = ttl
                 .try_into()
                 .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
-            redis_cmd_pipe.expire(key, ttl_converted).ignore();
-            redis_cmd_pipe.expire(&time_key, ttl_converted).ignore();
+            cmd_pipeline.expire(key, ttl_converted).ignore();
+            cmd_pipeline.expire(&time_key, ttl_converted).ignore();
         }
 
-        redis_cmd_pipe.query_async(&mut self.cache).await
+        cmd_pipeline.query_async(&mut self.cache).await
     }
 
     /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result

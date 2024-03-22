@@ -3,28 +3,14 @@ use anyhow::{anyhow, Result};
 use chrono::NaiveDateTime;
 use serde::Serialize;
 
-use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{
-    option_serializer::OptionSerializer, parse_accounts::ParsedAccount,
-    parse_instruction::ParsedInstruction, EncodedTransaction, UiInnerInstructions, UiInstruction,
-    UiMessage, UiParsedInstruction,
+    option_serializer::OptionSerializer, parse_accounts::ParsedAccount, EncodedTransaction,
+    UiInnerInstructions, UiInstruction, UiMessage, UiParsedInstruction,
 };
 
 use crate::trait_defs::transaction::TransactionLike;
 
 pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
-
-#[derive(Serialize)]
-pub enum ParserInstruction {
-    Compiled {
-        program: Pubkey,
-        accounts: Vec<Pubkey>,
-        data: Vec<u8>,
-    },
-    Parsed {
-        parsed: ParsedInstruction,
-    },
-}
 
 #[derive(Serialize)]
 pub struct DecodedTransaction {

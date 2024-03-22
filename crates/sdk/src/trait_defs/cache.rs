@@ -8,12 +8,12 @@ use redis::{FromRedisValue, RedisError, ToRedisArgs};
 pub trait CacheLike {
     async fn new(redis_url: String) -> Self;
 
-    async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
+    async fn get<V: FromRedisValue, K: ToRedisArgs + Into<String> + Send + Sync>(
         &mut self,
         key: K,
     ) -> Result<V, RedisError>;
 
-    async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Send + Sync>(
+    async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Into<String> + Send + Sync>(
         &mut self,
         key: K,
         value: V,
@@ -51,5 +51,8 @@ pub trait CacheLike {
         F: FnOnce() -> Fut + Send,
         Fut: Future<Output = anyhow::Result<V>> + Send;
 
-    async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError>;
+    async fn del<K: ToRedisArgs + Into<String> + Send + Sync>(
+        &mut self,
+        key: K,
+    ) -> Result<(), RedisError>;
 }
