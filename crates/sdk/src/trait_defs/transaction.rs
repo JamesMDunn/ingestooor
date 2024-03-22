@@ -2,6 +2,7 @@ use std::iter::Peekable;
 
 use anyhow::{anyhow, Result};
 use chrono::NaiveDateTime;
+use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
 use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
@@ -44,7 +45,7 @@ pub enum TxAccountInfoStage {
     Post,
 }
 
-pub trait TransactionLike: Send + Sync {
+pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
     /// In secconds
@@ -593,6 +594,7 @@ mod tests {
     const TOKEN_A_MINT: &str = "token_A";
     const TOKEN_B_MINT: &str = "token_B";
 
+    #[derive(Serialize)]
     struct UtilFuncsTestTransaction {
         account_keys: Vec<ParsedAccount>,
         pre_token_balances: OptionSerializer<Vec<UiTransactionTokenBalance>>,

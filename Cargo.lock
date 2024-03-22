@@ -268,7 +268,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=8d74ff2ff439caef54650d1bb808137770f76b91#8d74ff2ff439caef54650d1bb808137770f76b91"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=fea78b5fad7d121457c1125ac2f2596319a17bf6#fea78b5fad7d121457c1125ac2f2596319a17bf6"
 dependencies = [
  "anchor-generate-cpi-crate",
 ]
@@ -276,7 +276,7 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=8d74ff2ff439caef54650d1bb808137770f76b91#8d74ff2ff439caef54650d1bb808137770f76b91"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=fea78b5fad7d121457c1125ac2f2596319a17bf6#fea78b5fad7d121457c1125ac2f2596319a17bf6"
 dependencies = [
  "anchor-idl",
  "anchor-lang",
@@ -286,7 +286,7 @@ dependencies = [
 [[package]]
 name = "anchor-idl"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=8d74ff2ff439caef54650d1bb808137770f76b91#8d74ff2ff439caef54650d1bb808137770f76b91"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=fea78b5fad7d121457c1125ac2f2596319a17bf6#fea78b5fad7d121457c1125ac2f2596319a17bf6"
 dependencies = [
  "anchor-lang",
  "anchor-syn",
@@ -5941,6 +5941,7 @@ dependencies = [
  "rust_decimal",
  "serde_json",
  "slab_tree",
+ "solana-client",
  "solana-sdk",
  "solana-transaction-status",
  "spl-token",
@@ -5960,6 +5961,7 @@ dependencies = [
  "bytes",
  "chrono",
  "enum_dispatch",
+ "holaplex-indexer-rabbitmq",
  "log",
  "postgres-types",
  "redis",

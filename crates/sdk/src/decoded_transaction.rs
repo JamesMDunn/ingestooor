@@ -1,11 +1,15 @@
 use anyhow::{anyhow, Result};
 
 use chrono::NaiveDateTime;
+use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use serde::Serialize;
 
+use serde_json::Value;
 use solana_transaction_status::{
-    option_serializer::OptionSerializer, parse_accounts::ParsedAccount, EncodedTransaction,
-    UiInnerInstructions, UiInstruction, UiMessage, UiParsedInstruction,
+    option_serializer::OptionSerializer, parse_accounts::ParsedAccount,
+    EncodedConfirmedTransactionWithStatusMeta, EncodedTransaction,
+    EncodedTransactionWithStatusMeta, UiInnerInstructions, UiInstruction, UiMessage,
+    UiParsedInstruction,
 };
 
 use crate::trait_defs::transaction::TransactionLike;
@@ -105,6 +109,34 @@ impl TransactionLike for DecodedTransaction {
     #[inline]
     fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
         &self.meta.log_messages
+    }
+}
+
+impl DecodedTransaction {
+    pub fn from_message_json(json: Value) -> Result<Self> {
+        let Message::TransactionNotify(msg) = serde_json::from_value::<Message>(json.clone())?
+        else {
+            return Err(anyhow!("Invalid message type"));
+        };
+
+        let TransactionNotify {
+            transaction:
+                EncodedConfirmedTransactionWithStatusMeta {
+                    slot: _,
+                    block_time,
+                    transaction:
+                        EncodedTransactionWithStatusMeta {
+                            version: _,
+                            transaction,
+                            meta,
+                        },
+                },
+        } = *msg;
+
+        let block_time = block_time.ok_or(anyhow!("tx has no block time"))?;
+        let meta = meta.ok_or(anyhow!("tx has no meta"))?;
+        let decoded_transaction = standardized_decoded_transaction(block_time, transaction, meta)?;
+        Ok(decoded_transaction)
     }
 }
 
