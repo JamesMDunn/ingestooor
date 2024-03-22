@@ -1,7 +1,8 @@
 # Environment Setup
 
 1. Install [Rust](https://www.rust-lang.org/learn/get-started)
-2. Copy `.env.example` to `.env` and add your RabbitMQ connection string, RPC token, **AND YOUR DEBUG USERNAME**
+2. Install [rust-analyzer](https://rust-analyzer.github.io/)
+3. Copy `.env.example` to `.env` and add your RabbitMQ connection string, RPC token, **AND YOUR DEBUG USERNAME**
 
 # Quickstart
 
