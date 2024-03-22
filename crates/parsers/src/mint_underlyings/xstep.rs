@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
-    cache::CacheLike,
+    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     transaction::TransactionLike,

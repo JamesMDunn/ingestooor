@@ -9,7 +9,7 @@ use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnio
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
-    cache::CacheLike,
+    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SwapSchema},
     transaction::{

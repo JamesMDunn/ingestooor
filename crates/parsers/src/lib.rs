@@ -11,7 +11,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use enum_dispatch::enum_dispatch;
 
-use step_ingestooor_sdk::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::Schema;

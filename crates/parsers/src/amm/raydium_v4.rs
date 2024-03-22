@@ -12,7 +12,7 @@ use solana_transaction_status::{
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction,
 };
 use step_ingestooor_sdk::{
-    cache::CacheLike,
+    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema, SwapSchema},
     transaction::TransactionLike,

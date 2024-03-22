@@ -6,7 +6,7 @@ use borsh::{BorshDeserialize, BorshSerialize};
 
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    cache::CacheLike,
+    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
     transaction::TransactionLike,

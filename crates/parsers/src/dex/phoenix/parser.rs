@@ -9,7 +9,7 @@ use borsh::BorshDeserialize;
 
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
-    cache::CacheLike,
+    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
     transaction::TransactionLike,

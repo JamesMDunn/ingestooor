@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
-    cache::CacheLike,
+    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema},
     transaction::TransactionLike,

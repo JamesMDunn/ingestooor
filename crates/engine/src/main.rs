@@ -5,7 +5,7 @@ use clap::Parser;
 use log::info;
 use solana_client::nonblocking::rpc_client::RpcClient;
 use step_ingestooor_sdk::{
-    cache::{CacheInstance, CacheLike, CacheManager},
+    trait_defs::cache::{CacheInstance, CacheLike, CacheManager},
     rpc::RpcInstance,
 };
 use tokio::sync::Mutex;
