@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use redis::{FromRedisValue, RedisError, ToRedisArgs};
 
 #[async_trait]
-pub trait CacheLike {
+pub trait CacheLike: Send {
     async fn new(redis_url: String) -> Self;
 
     async fn get<V: FromRedisValue, K: ToRedisArgs + Into<String> + Send + Sync>(

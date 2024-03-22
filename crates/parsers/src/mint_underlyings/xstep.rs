@@ -40,7 +40,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: Arc<Mutex<impl CacheLike + Send>>,
+        cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx

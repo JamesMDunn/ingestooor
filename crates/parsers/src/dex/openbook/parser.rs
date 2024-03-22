@@ -81,7 +81,7 @@ impl crate::TransactionParserTrait for Openbook {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
-        cache: Arc<Mutex<impl CacheLike + Send>>,
+        cache: Arc<Mutex<impl CacheLike>>,
         connection: RpcInstance,
     ) -> Result<()> {
         let events = get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_PROGRAM)

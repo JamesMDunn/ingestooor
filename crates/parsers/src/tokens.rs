@@ -37,7 +37,7 @@ impl super::TransactionParserTrait for TokenTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike + Send>>,
+        _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
     ) -> Result<()> {
         for ix in decoded_transaction.get_flattened_ixs() {

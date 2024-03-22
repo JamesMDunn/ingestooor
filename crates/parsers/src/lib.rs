@@ -44,7 +44,7 @@ pub trait TransactionParserTrait {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: Arc<Mutex<impl CacheLike + Send>>,
+        cache: Arc<Mutex<impl CacheLike>>,
         rpc_client: RpcInstance,
     ) -> Result<()>;
 }
