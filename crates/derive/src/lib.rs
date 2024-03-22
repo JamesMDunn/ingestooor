@@ -1,0 +1,106 @@
+use proc_macro::TokenStream;
+use quote::{quote, quote_spanned, ToTokens};
+use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};
+
+/// This macro is used to derive the Ingestooor SchemaTrait trait for a struct
+/// The attribute `#[schema(name = "name", proc = "proc_name")]` on the struct is used to specify the schema name and proc name
+/// The attribute `#[topic]` on a field is used to specify that a field should be used as a topic
+#[proc_macro_derive(Schema, attributes(schema, topic))]
+pub fn derive_schema(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+
+    let name = &input.ident;
+
+    //get the schema and proc name
+    let mut schema_name: Option<LitStr> = None;
+    let mut proc_name: Option<LitStr> = None;
+    let mut include_schema_as_topic = false;
+    for attr in input.attrs {
+        if attr.path().is_ident("schema") {
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("name") {
+                    let value = meta.value()?;
+                    let s: LitStr = value.parse().expect("cannot parse name");
+                    schema_name = Some(s);
+                    Ok(())
+                } else if meta.path.is_ident("proc") {
+                    let value = meta.value()?;
+                    let s: LitStr = value.parse().expect("cannot parse proc");
+                    proc_name = Some(s);
+                    Ok(())
+                } else if meta.path.is_ident("topic") {
+                    include_schema_as_topic = true;
+                    Ok(())
+                } else {
+                    Err(meta.error("unrecognized schema"))
+                }
+            })
+            .expect("cannot parse schema");
+        }
+    }
+    let schema_name = schema_name.expect("schema name not found");
+    let proc_name = proc_name.expect("proc name not found");
+
+    //get all the fields of the struct
+    let fields = match input.data {
+        syn::Data::Struct(ref data) => match data.fields {
+            syn::Fields::Named(ref fields) => &fields.named,
+            _ => unimplemented!(),
+        },
+        _ => unimplemented!(),
+    };
+
+    //get all the fields with the topic attribute and create a topic string
+    let topics = fields.iter().filter_map(|field| {
+        if field.attrs.iter().any(|attr| attr.path().is_ident("topic")) {
+            let field_name = field.ident.as_ref().unwrap();
+            let topic_prefix = format!("{}.{}.", schema_name.value(), field_name);
+            //if its an option, unwrap or use an empty string
+            if field.ty.to_token_stream().into_iter().next().unwrap().to_string() == "Option" {
+                let ret = quote_spanned!(field.span()=>
+                                            #topic_prefix.to_string() + &self.#field_name.as_ref().unwrap_or(&"".to_string())
+                                        );
+                Some(
+                    ret
+                )
+            } else {
+                let ret = quote_spanned!(field.span()=>
+                                            #topic_prefix.to_string() + &self.#field_name
+                                        );
+                Some(
+                    ret
+                )
+            }
+        } else {
+            None
+        }
+    //chain the schema name as a topic if the attribute is present
+    }).chain(if include_schema_as_topic {
+        Some(quote_spanned! {schema_name.span()=>
+            #schema_name.to_string()
+        })
+    } else {
+        None
+    });
+
+    let expanded = quote! {
+        impl super::SchemaTrait for #name {
+            fn get_proc_name(&self) -> &'static str {
+                #proc_name
+            }
+            fn get_schema_name(&self) -> &'static str {
+                #schema_name
+            }
+            fn get_topics(&self) -> Vec<String> {
+                vec![
+                    #(#topics),*
+                ]
+            }
+        }
+    };
+
+    // eprintln!("expanded: {}", expanded);
+
+    // Hand the output tokens back to the compiler
+    TokenStream::from(expanded)
+}

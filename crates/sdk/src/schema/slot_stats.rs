@@ -1,10 +1,10 @@
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_derive::Schema;
 
-use super::SchemaTrait;
-
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
 #[postgres(name = "type_time_slot_stats")]
+#[schema(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
 pub struct SlotStatsSchema {
     pub time: chrono::NaiveDateTime,
     pub slot: i64,
@@ -27,16 +27,4 @@ pub struct SlotStatsSchema {
     pub new_mints_fungible_count: i32,
     pub new_mints_nonfungible_count: i32,
     pub info: Option<String>,
-}
-
-impl SchemaTrait for SlotStatsSchema {
-    fn get_proc_name(&self) -> &'static str {
-        "indexer.fn_insert_time_slot_stats"
-    }
-    fn get_schema_name(&self) -> &'static str {
-        "SlotStats"
-    }
-    fn get_topics(&self) -> Vec<String> {
-        vec!["SlotStats".to_string()]
-    }
 }
