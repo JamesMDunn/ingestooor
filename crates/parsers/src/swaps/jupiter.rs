@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
@@ -7,6 +9,7 @@ use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnio
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
+    cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SwapSchema},
     transaction::{
@@ -15,8 +18,9 @@ use step_ingestooor_sdk::{
     },
     utils::util_fns::get_partially_decoded_variant,
 };
+use tokio::sync::Mutex;
 
-use crate::{CacheInstance, TransactionParserFilter, TransactionParserTrait};
+use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub const JUP_V6_PROGRAM: &str = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
 
@@ -36,7 +40,7 @@ impl TransactionParserTrait for JupV6 {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        _cache: CacheInstance,
+        _cache: Arc<Mutex<impl CacheLike + Send>>,
         _connection: RpcInstance,
     ) -> Result<()> {
         let grouped_instructions =

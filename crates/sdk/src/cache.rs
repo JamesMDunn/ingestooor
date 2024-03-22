@@ -1,22 +1,74 @@
 use std::{future::Future, sync::Arc};
 
+use async_trait::async_trait;
 use log::{debug, warn};
 use redis::{AsyncCommands, Client, FromRedisValue, RedisError, ToRedisArgs};
 
 pub type CacheInstance = Arc<tokio::sync::Mutex<CacheManager>>;
 
+#[async_trait]
+pub trait CacheLike {
+    async fn new(redis_url: String) -> Self;
+
+    async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
+        &mut self,
+        key: K,
+    ) -> Result<V, RedisError>;
+
+    async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Send + Sync>(
+        &mut self,
+        key: K,
+        value: V,
+        ttl: Option<u64>,
+    ) -> Result<(), RedisError>;
+
+    async fn set<V: ToRedisArgs + Send + Sync>(
+        &mut self,
+        key: &str,
+        value: V,
+        associated_blocktime: i64,
+        ttl: Option<u64>,
+    ) -> Result<(), RedisError>;
+
+    async fn get_or_set<V, F, Fut>(
+        &mut self,
+        key: &str,
+        associated_blocktime: i64,
+        ttl: Option<u64>,
+        get_value_callback: F,
+    ) -> anyhow::Result<V>
+    where
+        V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
+        F: FnOnce() -> Fut + Send,
+        Fut: Future<Output = anyhow::Result<V>> + Send;
+
+    async fn get_or_set_basic<V, F, Fut>(
+        &mut self,
+        key: &str,
+        ttl: Option<u64>,
+        get_value_callback: F,
+    ) -> anyhow::Result<V>
+    where
+        V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
+        F: FnOnce() -> Fut + Send,
+        Fut: Future<Output = anyhow::Result<V>> + Send;
+
+    async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError>;
+}
+
 pub struct CacheManager {
     cache: redis::aio::Connection,
 }
 
-impl CacheManager {
-    pub async fn new(redis_url: String) -> Self {
+#[async_trait]
+impl CacheLike for CacheManager {
+    async fn new(redis_url: String) -> Self {
         let client = Client::open(redis_url).unwrap();
         let cache = client.get_tokio_connection().await.unwrap();
         Self { cache }
     }
 
-    pub async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
+    async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
         &mut self,
         key: K,
     ) -> Result<V, RedisError> {
@@ -26,7 +78,7 @@ impl CacheManager {
     /// Set a value in the cache
     ///
     /// Set ttl to None to disable expiration
-    pub async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Send + Sync>(
+    async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Send + Sync>(
         &mut self,
         key: K,
         value: V,
@@ -48,7 +100,7 @@ impl CacheManager {
     /// Set a value in the cache, if the cache is newer than the blocktime, don't insert
     ///
     /// Set ttl to None to disable expiration
-    pub async fn set<V: ToRedisArgs + Send + Sync>(
+    async fn set<V: ToRedisArgs + Send + Sync>(
         &mut self,
         key: &str,
         value: V,
@@ -93,7 +145,7 @@ impl CacheManager {
     /// This is checked using the associated blocktime, see [CacheManager::set] for more information
     ///
     /// Set ttl to None to disable expiration
-    pub async fn get_or_set<V, F, Fut>(
+    async fn get_or_set<V, F, Fut>(
         &mut self,
         key: &str,
         associated_blocktime: i64,
@@ -102,8 +154,8 @@ impl CacheManager {
     ) -> anyhow::Result<V>
     where
         V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
-        F: FnOnce() -> Fut,
-        Fut: Future<Output = anyhow::Result<V>>,
+        F: FnOnce() -> Fut + Send,
+        Fut: Future<Output = anyhow::Result<V>> + Send,
     {
         let value: Option<V> = self.cache.get(key).await?;
         if let Some(value) = value {
@@ -121,7 +173,7 @@ impl CacheManager {
     /// This does not use the associated blocktime, see [CacheManager::basic_set] for more information
     ///
     /// Set ttl to None to disable expiration
-    pub async fn get_or_set_basic<V, F, Fut>(
+    async fn get_or_set_basic<V, F, Fut>(
         &mut self,
         key: &str,
         ttl: Option<u64>,
@@ -129,8 +181,8 @@ impl CacheManager {
     ) -> anyhow::Result<V>
     where
         V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
-        F: FnOnce() -> Fut,
-        Fut: Future<Output = anyhow::Result<V>>,
+        F: FnOnce() -> Fut + Send,
+        Fut: Future<Output = anyhow::Result<V>> + Send,
     {
         let value: Option<V> = self.cache.get(key).await?;
         if let Some(value) = value {
@@ -142,7 +194,7 @@ impl CacheManager {
         }
     }
 
-    pub async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError> {
+    async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError> {
         self.cache.del(key).await
     }
 }

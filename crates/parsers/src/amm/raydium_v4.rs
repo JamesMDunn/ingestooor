@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use anyhow::Result;
 use async_trait::async_trait;
@@ -12,12 +12,13 @@ use solana_transaction_status::{
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction,
 };
 use step_ingestooor_sdk::{
-    cache::CacheInstance,
+    cache::CacheLike,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema, SwapSchema},
     transaction::TransactionLike,
     utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
 };
+use tokio::sync::Mutex;
 
 #[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {
@@ -103,8 +104,8 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: CacheInstance,
-        connection: RpcInstance,
+        _cache: Arc<Mutex<impl CacheLike + Send>>,
+        _connection: RpcInstance,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
         let ixs = decoded_transaction.get_ix_tree()?;
@@ -175,14 +176,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                 }
                 Some(Ok(pool)) => {
                     //get the underlying info
-                    let u = get_underlying_info(
-                        pool_pubkey,
-                        &pool,
-                        cache.clone(),
-                        connection.clone(),
-                        decoded_transaction,
-                    )
-                    .await;
+                    let u = get_underlying_info(pool_pubkey, &pool, decoded_transaction).await;
                     if let Ok(Some(u)) = u {
                         schema.push(Schema::MintUnderlyings(u));
                     } else if let Err(e) = u {
@@ -353,8 +347,6 @@ fn get_xfer_mint_and_amount(
 async fn get_underlying_info(
     pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
-    _cache: CacheInstance,
-    _connection: RpcInstance,
     decoded_transaction: &impl TransactionLike,
 ) -> Result<Option<MintUnderlyingSchema>> {
     //some invalid state checks

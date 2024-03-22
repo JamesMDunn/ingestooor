@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
@@ -5,6 +7,7 @@ use async_trait::async_trait;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
+    cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SolTransferSchema},
     transaction::TransactionLike,
@@ -12,8 +15,7 @@ use step_ingestooor_sdk::{
         constants::SYSTEM_PROGRAM_ID, spl_ixs::SPLParsedInstruction, util_fns::get_program_id_of_ix,
     },
 };
-
-use crate::CacheInstance;
+use tokio::sync::Mutex;
 
 use super::TransactionParserTrait;
 
@@ -33,7 +35,7 @@ impl TransactionParserTrait for SolTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        _cache: CacheInstance,
+        _cache: Arc<Mutex<impl CacheLike + Send>>,
         _connection: RpcInstance,
     ) -> Result<()> {
         for ix in decoded_transaction.get_flattened_ixs() {

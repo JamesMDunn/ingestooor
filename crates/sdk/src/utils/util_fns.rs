@@ -8,7 +8,7 @@ use solana_transaction_status::{
 use spl_token::state::Mint;
 use tokio::sync::MutexGuard;
 
-use crate::{cache::CacheManager, rpc::RpcInstance, utils::constants::TOKEN_2022_PROGRAM_ID};
+use crate::{cache::CacheLike, rpc::RpcInstance, utils::constants::TOKEN_2022_PROGRAM_ID};
 
 #[inline]
 pub fn get_program_id_of_ix(ix: &UiInstruction) -> Option<String> {
@@ -85,12 +85,12 @@ pub fn decode_base64_compressed_data(data: &str) -> Result<Vec<u8>> {
 
 pub async fn get_mint(
     mint: &Pubkey,
-    cache: &mut MutexGuard<'_, CacheManager>,
+    cache: &mut MutexGuard<'_, impl CacheLike>,
     connection: &RpcInstance,
 ) -> Result<Mint> {
     let cache_key = format!("common:mint:{mint}:object");
     let ttl = None;
-    let mint_data = cache
+    let mint_data: Vec<u8> = cache
         .get_or_set_basic(&cache_key, ttl, || async {
             let mint_data = connection.get_account_data(mint).await?;
             Ok(mint_data)

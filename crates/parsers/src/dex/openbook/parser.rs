@@ -1,10 +1,12 @@
+use std::sync::Arc;
+
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
 
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    cache::CacheInstance,
+    cache::CacheLike,
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
     transaction::TransactionLike,
@@ -12,6 +14,7 @@ use step_ingestooor_sdk::{
         events::get_program_events_from_logs, types::RedisValueBorshWrapper, util_fns::get_mint,
     },
 };
+use tokio::sync::Mutex;
 
 pub struct Openbook;
 
@@ -78,7 +81,7 @@ impl crate::TransactionParserTrait for Openbook {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
-        cache: step_ingestooor_sdk::cache::CacheInstance,
+        cache: Arc<Mutex<impl CacheLike + Send>>,
         connection: RpcInstance,
     ) -> Result<()> {
         let events = get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_PROGRAM)
@@ -186,7 +189,7 @@ impl Openbook {
     // Not taking a MutexGuard here because it is possible to not even need the cache
     pub async fn get_buy_sell_pairs(
         events: Vec<OBFillEvent>,
-        cache: CacheInstance,
+        cache: Arc<Mutex<impl CacheLike + Send>>,
     ) -> Result<OBFillEventPairs> {
         let mut events = events;
         let mut curr_len = events.len();

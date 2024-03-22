@@ -32,3 +32,4 @@ borsh = { workspace = true }
 tokio = { workspace = true }
 solana-client = { workspace = true }
 slab_tree = { workspace = true }
+async-trait = { workspace = true }

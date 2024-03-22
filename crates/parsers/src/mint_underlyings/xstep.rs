@@ -1,9 +1,12 @@
+use std::sync::Arc;
+
 use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
 use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
+    cache::CacheLike,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     transaction::TransactionLike,
@@ -15,8 +18,7 @@ use step_ingestooor_sdk::{
         util_fns::{get_parsed_variant, unpack_mint_any_size},
     },
 };
-
-use crate::CacheInstance;
+use tokio::sync::Mutex;
 
 pub struct XStepStaking;
 
@@ -38,7 +40,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: CacheInstance,
+        cache: Arc<Mutex<impl CacheLike + Send>>,
         _connection: RpcInstance,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
