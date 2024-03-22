@@ -8,7 +8,9 @@ use solana_transaction_status::{
 use spl_token::state::Mint;
 use tokio::sync::MutexGuard;
 
-use crate::{rpc::RpcInstance, trait_defs::cache::CacheLike, utils::constants::TOKEN_2022_PROGRAM_ID};
+use crate::{
+    rpc::RpcInstance, trait_defs::cache::CacheLike, utils::constants::TOKEN_2022_PROGRAM_ID,
+};
 
 #[inline]
 pub fn get_program_id_of_ix(ix: &UiInstruction) -> Option<String> {

@@ -17,9 +17,9 @@ use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
-use step_ingestooor_sdk::trait_defs::cache::CacheInstance;
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::SchemaTrait;
+use step_ingestooor_sdk::structs::cache_manager::CacheInstance;
 use step_ingestooor_sdk::{
     decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
     schema::Schema,

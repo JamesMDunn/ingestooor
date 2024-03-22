@@ -9,9 +9,9 @@ use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnio
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
-    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SwapSchema},
+    trait_defs::cache::CacheLike,
     trait_defs::transaction::{
         get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
         TransactionLike, TransferDirection,

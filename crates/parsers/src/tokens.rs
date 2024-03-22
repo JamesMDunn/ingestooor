@@ -7,9 +7,9 @@ use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
-    trait_defs::cache::CacheLike,
     rpc::RpcInstance,
     schema::{Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema},
+    trait_defs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
