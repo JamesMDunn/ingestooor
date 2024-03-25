@@ -1,4 +1,4 @@
-use std::{fs, sync::Arc};
+use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 
@@ -198,6 +198,8 @@ impl crate::TransactionParserTrait for XStepStaking {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache};
 
