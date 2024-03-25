@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{fs, sync::Arc};
 
 use anyhow::{anyhow, Result};
 
@@ -193,5 +193,48 @@ impl crate::TransactionParserTrait for XStepStaking {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache};
+
+    use crate::TransactionParserTrait;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn check_ratio_values() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let message_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&message_json).unwrap();
+
+        let mut schema = vec![];
+        let parser = XStepStaking;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc)
+            .await
+            .unwrap();
+
+        assert_eq!(schema.len(), 1);
+
+        let Schema::MintUnderlyings(mint_underlying) = &schema[0] else {
+            panic!("Expected MintUnderlyings schema, got something else");
+        };
+        
+        let data_after = decoded_txn.get_account_data_after(XSTEP_MINT).unwrap().unwrap();
+        let mint = unpack_mint_any_size(&data_after).unwrap();
+
+        let expected_xstep_supply = 78059409046533168u64;
+        let expected_vault_balance = Decimal::from(102639597561177566u64);
+
+        assert_eq!(mint.supply, expected_xstep_supply);
+        assert_eq!(mint_underlying.total_underlying_amounts[0], expected_vault_balance);
     }
 }

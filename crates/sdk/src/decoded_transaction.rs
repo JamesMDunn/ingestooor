@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 
 use chrono::NaiveDateTime;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use serde_json::Value;
 use solana_transaction_status::{
@@ -16,7 +16,7 @@ use crate::trait_defs::transaction::TransactionLike;
 
 pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct DecodedTransaction {
     pub block_time: i64,
     pub meta: InnerMeta,
