@@ -216,8 +216,8 @@ mod tests {
         ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
 
-        let message_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
-        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&message_json).unwrap();
+        let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
         let mut schema = vec![];
         let parser = XStepStaking;
