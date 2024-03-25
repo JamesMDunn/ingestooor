@@ -201,7 +201,9 @@ mod tests {
     use std::fs;
 
     use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache};
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+    };
 
     use crate::TransactionParserTrait;
 
@@ -229,14 +231,20 @@ mod tests {
         let Schema::MintUnderlyings(mint_underlying) = &schema[0] else {
             panic!("Expected MintUnderlyings schema, got something else");
         };
-        
-        let data_after = decoded_txn.get_account_data_after(XSTEP_MINT).unwrap().unwrap();
+
+        let data_after = decoded_txn
+            .get_account_data_after(XSTEP_MINT)
+            .unwrap()
+            .unwrap();
         let mint = unpack_mint_any_size(&data_after).unwrap();
 
         let expected_xstep_supply = 78059409046533168u64;
         let expected_vault_balance = Decimal::from(102639597561177566u64);
 
         assert_eq!(mint.supply, expected_xstep_supply);
-        assert_eq!(mint_underlying.total_underlying_amounts[0], expected_vault_balance);
+        assert_eq!(
+            mint_underlying.total_underlying_amounts[0],
+            expected_vault_balance
+        );
     }
 }
