@@ -286,91 +286,91 @@ impl Openbook {
     }
 }
 
-// #[cfg(test)]
-// mod tests {
-//     use std::sync::Arc;
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
 
-//     use step_ingestooor_sdk::cache::CacheManager;
-//     use tokio::sync::Mutex;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
+    use tokio::sync::Mutex;
 
-//     use super::*;
+    use super::*;
 
-//     fn make_two_fills() -> (OBFillEvent, OBFillEvent) {
-//         let market_id = Pubkey::new_unique();
-//         let alice = Pubkey::new_unique();
-//         let bob = Pubkey::new_unique();
+    fn make_two_fills() -> (OBFillEvent, OBFillEvent) {
+        let market_id = Pubkey::new_unique();
+        let alice = Pubkey::new_unique();
+        let bob = Pubkey::new_unique();
 
-//         let event_1 = OBFillEvent {
-//             bid: true,
-//             maker: true,
-//             open_orders_owner: alice,
-//             market: market_id,
-//             native_quantity_paid: 69,
-//             native_quantity_received: 420,
-//             // Doesn't matter
-//             client_order_id: None,
-//             discriminator: [0; 8],
-//             fee_tier: 1,
-//             native_fee_or_rebate: 0,
-//             open_orders: Pubkey::new_unique(),
-//             order_id: 0,
-//             owner_slot: 0,
-//             referrer_rebate: None,
-//         };
+        let event_1 = OBFillEvent {
+            bid: true,
+            maker: true,
+            open_orders_owner: alice,
+            market: market_id,
+            native_quantity_paid: 69,
+            native_quantity_received: 420,
+            // Doesn't matter
+            client_order_id: None,
+            discriminator: [0; 8],
+            fee_tier: 1,
+            native_fee_or_rebate: 0,
+            open_orders: Pubkey::new_unique(),
+            order_id: 0,
+            owner_slot: 0,
+            referrer_rebate: None,
+        };
 
-//         let event_2 = OBFillEvent {
-//             bid: false,
-//             maker: false,
-//             open_orders_owner: bob,
-//             market: market_id,
-//             native_quantity_paid: 420,
-//             native_quantity_received: 69,
-//             // Doesn't matter
-//             client_order_id: None,
-//             discriminator: [0; 8],
-//             fee_tier: 1,
-//             native_fee_or_rebate: 0,
-//             open_orders: Pubkey::new_unique(),
-//             order_id: 0,
-//             owner_slot: 0,
-//             referrer_rebate: None,
-//         };
+        let event_2 = OBFillEvent {
+            bid: false,
+            maker: false,
+            open_orders_owner: bob,
+            market: market_id,
+            native_quantity_paid: 420,
+            native_quantity_received: 69,
+            // Doesn't matter
+            client_order_id: None,
+            discriminator: [0; 8],
+            fee_tier: 1,
+            native_fee_or_rebate: 0,
+            open_orders: Pubkey::new_unique(),
+            order_id: 0,
+            owner_slot: 0,
+            referrer_rebate: None,
+        };
 
-//         (event_1, event_2)
-//     }
+        (event_1, event_2)
+    }
 
-//     async fn get_cache() -> CacheInstance {
-//         let cache = Arc::new(Mutex::new(
-//             CacheManager::new("redis://localhost:6379".into()).await,
-//         ));
-//         cache
-//     }
+    async fn get_cache() -> Arc<Mutex<impl CacheLike>> {
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        cache
+    }
 
-//     #[tokio::test]
-//     async fn same_vec_pairs() {
-//         let cache = get_cache().await;
-//         let (event_1, event_2) = make_two_fills();
-//         let events = vec![event_1.clone(), event_2.clone()];
-//         let pairs = Openbook::get_buy_sell_pairs(events, cache).await.unwrap();
-//         assert_eq!(pairs.len(), 1);
-//     }
+    /// Finds fill pairs within the same transaction
+    #[tokio::test]
+    async fn same_vec_pairs() {
+        let cache = get_cache().await;
+        let (event_1, event_2) = make_two_fills();
+        let events = vec![event_1.clone(), event_2.clone()];
+        let pairs = Openbook::get_buy_sell_pairs(events, cache).await.unwrap();
+        assert_eq!(pairs.len(), 1);
+    }
 
-//     #[tokio::test]
-//     async fn different_txs() {
-//         let cache = get_cache().await;
-//         let (event_1, event_2) = make_two_fills();
+    /// Finds fill pairs within a different transaction
+    #[tokio::test]
+    async fn different_txs() {
+        let cache = get_cache().await;
+        let (event_1, event_2) = make_two_fills();
 
-//         let v1 = vec![event_1.clone()];
-//         let v2 = vec![event_2.clone()];
+        let v1 = vec![event_1.clone()];
+        let v2 = vec![event_2.clone()];
 
-//         let pairs_none = Openbook::get_buy_sell_pairs(v1, cache.clone())
-//             .await
-//             .unwrap();
-//         assert_eq!(pairs_none.len(), 0);
+        let pairs_none = Openbook::get_buy_sell_pairs(v1, cache.clone())
+            .await
+            .unwrap();
+        assert_eq!(pairs_none.len(), 0);
 
-//         let pairs_one = Openbook::get_buy_sell_pairs(v2, cache.clone())
-//             .await
-//             .unwrap();
-//         assert_eq!(pairs_one.len(), 1);
-//     }
-// }
+        let pairs_one = Openbook::get_buy_sell_pairs(v2, cache.clone())
+            .await
+            .unwrap();
+        assert_eq!(pairs_one.len(), 1);
+    }
+}
