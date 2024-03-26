@@ -274,10 +274,12 @@ fn get_token_swap(
                 ));
             }
 
-            //get the parsed object for the token account transfer in
-            let (in_mint, in_amt) = get_xfer_mint_and_amount(child_ixs[0], decoded_transaction)?;
             //get the parsed object for the token account transfer out
-            let (out_mint, out_amt) = get_xfer_mint_and_amount(child_ixs[1], decoded_transaction)?;
+            let (in_mint, in_amt, auth) =
+                get_xfer_mint_amount_and_authority(child_ixs[0], decoded_transaction)?;
+            //get the parsed object for the token account transfer in
+            let (out_mint, out_amt, _) =
+                get_xfer_mint_amount_and_authority(child_ixs[1], decoded_transaction)?;
 
             let parent = node
                 .parent()
@@ -293,7 +295,7 @@ fn get_token_swap(
             let swap = SwapSchema {
                 time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
-                swap_auth_pubkey: accts[0].pubkey.clone(),
+                swap_auth_pubkey: auth,
                 in_mint_pubkey: in_mint,
                 out_mint_pubkey: out_mint,
                 in_amount: Decimal::from(in_amt),
@@ -315,10 +317,10 @@ fn get_token_swap(
     Ok(swap)
 }
 
-fn get_xfer_mint_and_amount(
+fn get_xfer_mint_amount_and_authority(
     ix: &UiInstruction,
     decoded_transaction: &impl TransactionLike,
-) -> Result<(String, u64)> {
+) -> Result<(String, u64, String)> {
     let obj = match ix {
         UiInstruction::Parsed(UiParsedInstruction::Parsed(a)) => Some(a),
         _ => None,
@@ -327,22 +329,27 @@ fn get_xfer_mint_and_amount(
     .and_then(|p| p.get("info"))
     .and_then(|info| info.as_object())
     .ok_or_else(|| anyhow::anyhow!("Cannot get info from parsed ix: {:#?}", ix))?;
-    //get the amount for the xfer out
+    //get the amount for the xfer
     let amt = obj
         .get("amount")
         .and_then(|a| a.as_str())
         .map(|amt| amt.parse::<u64>())
         .ok_or_else(|| anyhow::anyhow!("Cannot get amount from parsed ix: {:#?}", ix))??;
     debug!("Raydium AMM V4 swap instruction has xfer: {:#?}", amt);
-    //get the mint for the xfer out
+    //get the mint for the xfer
     let token_acct = obj
         .get("source")
         .and_then(|s| s.as_str())
         .ok_or_else(|| anyhow::anyhow!("Cannot get token account from parsed ix: {:#?}", ix))?;
+    //get the authority for the xfer
+    let auth = obj
+        .get("authority")
+        .and_then(|a| a.as_str())
+        .ok_or_else(|| anyhow::anyhow!("Cannot get authority from parsed ix: {:#?}", ix))?;
     let mint = decoded_transaction
         .get_token_account_data_by_key(token_acct)?
         .mint;
-    Ok((mint, amt))
+    Ok((mint, amt, auth))
 }
 
 async fn get_underlying_info(
