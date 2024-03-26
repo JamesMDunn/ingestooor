@@ -18,7 +18,7 @@ impl<T> Deref for ImmutableVec<T> {
 }
 
 /// Wrapper for Borsh-serializable types to be used with Redis
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RedisValueBorshWrapper<T: BorshDeserialize + BorshSerialize>(pub T);
 
 impl<T: BorshDeserialize + BorshSerialize> FromRedisValue for RedisValueBorshWrapper<T> {

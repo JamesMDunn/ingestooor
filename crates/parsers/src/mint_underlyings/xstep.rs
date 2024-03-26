@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
@@ -6,7 +8,8 @@ use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
-    transaction::TransactionLike,
+    trait_defs::cache::CacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{
             STEP_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, XSTEP_MINT, XSTEP_PROGRAM_ID,
@@ -15,8 +18,7 @@ use step_ingestooor_sdk::{
         util_fns::{get_parsed_variant, unpack_mint_any_size},
     },
 };
-
-use crate::CacheInstance;
+use tokio::sync::Mutex;
 
 pub struct XStepStaking;
 
@@ -38,7 +40,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: CacheInstance,
+        cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
@@ -191,5 +193,58 @@ impl crate::TransactionParserTrait for XStepStaking {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+    };
+
+    use crate::TransactionParserTrait;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn check_ratio_values() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let mut schema = vec![];
+        let parser = XStepStaking;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc)
+            .await
+            .unwrap();
+
+        assert_eq!(schema.len(), 1);
+
+        let Schema::MintUnderlyings(mint_underlying) = &schema[0] else {
+            panic!("Expected MintUnderlyings schema, got something else");
+        };
+
+        let data_after = decoded_txn
+            .get_account_data_after(XSTEP_MINT)
+            .unwrap()
+            .unwrap();
+        let mint = unpack_mint_any_size(&data_after).unwrap();
+
+        let expected_xstep_supply = 78059409046533168u64;
+        let expected_vault_balance = Decimal::from(102639597561177566u64);
+
+        assert_eq!(mint.supply, expected_xstep_supply);
+        assert_eq!(
+            mint_underlying.total_underlying_amounts[0],
+            expected_vault_balance
+        );
     }
 }

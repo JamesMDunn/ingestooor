@@ -5,11 +5,13 @@ pub mod sol_transfer;
 pub mod swaps;
 pub mod tokens;
 
+use std::sync::Arc;
+
 use anyhow::Result;
 use async_trait::async_trait;
 use enum_dispatch::enum_dispatch;
 
-use step_ingestooor_sdk::cache::CacheInstance;
+use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::Schema;
@@ -20,9 +22,10 @@ pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use sol_transfer::SolTransfer;
 
-use step_ingestooor_sdk::transaction::TransactionLike;
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use tokens::TokenTransfer;
+use tokio::sync::Mutex;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -41,7 +44,7 @@ pub trait TransactionParserTrait {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: CacheInstance,
+        cache: Arc<Mutex<impl CacheLike>>,
         rpc_client: RpcInstance,
     ) -> Result<()>;
 }

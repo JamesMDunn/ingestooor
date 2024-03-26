@@ -33,7 +33,7 @@ regex = "1.10.2"
 spl-token-2022 = "1.0.0"
 zstd = "0.13.0"
 base64 = "0.21.7"
-anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "8d74ff2ff439caef54650d1bb808137770f76b91" }
+anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "fea78b5fad7d121457c1125ac2f2596319a17bf6" }
 anchor-lang = "0.29.0"
 solana-client = "=1.17.16"
 solana-sdk = "=1.17.16"
