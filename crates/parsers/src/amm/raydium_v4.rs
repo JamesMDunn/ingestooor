@@ -302,6 +302,7 @@ fn get_token_swap(
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
             };
+
             Some(swap)
         }
         _ => None,
@@ -499,4 +500,35 @@ async fn get_underlying_info(
         schema
     );
     Ok(Some(schema))
+}
+
+#[cfg(test)]
+mod tests {
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache};
+
+    use crate::TransactionParserTrait;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn raydium_swaps() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
+        let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
+
+        let mut schema = vec![];
+        let parser = RaydiumAmmV4;
+
+        parser
+            .invoke(&txn, &mut schema, cache.clone(), rpc)
+            .await
+            .unwrap();
+
+        assert_eq!(schema.len(), 2);
+    }
 }

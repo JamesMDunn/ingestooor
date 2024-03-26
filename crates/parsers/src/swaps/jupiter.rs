@@ -349,7 +349,7 @@ mod tests {
         // Load test txn json
         let message_json = fs::read_to_string("./tests/jupiter/missing_ata.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
-        let decoded_txn = DecodedTransaction::from_message_json(json_val).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
 
         let mut schema = vec![];
         let parser = JupV6;

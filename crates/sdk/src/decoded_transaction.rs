@@ -113,7 +113,7 @@ impl TransactionLike for DecodedTransaction {
 }
 
 impl DecodedTransaction {
-    pub fn from_message_json(json: Value) -> Result<Self> {
+    pub fn from_rabbit_message_json(json: Value) -> Result<Self> {
         let Message::TransactionNotify(msg) = serde_json::from_value::<Message>(json.clone())?
         else {
             return Err(anyhow!("Invalid message type"));
