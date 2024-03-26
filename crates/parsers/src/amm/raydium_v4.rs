@@ -504,6 +504,8 @@ async fn get_underlying_info(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache};
 
