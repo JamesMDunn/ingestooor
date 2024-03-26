@@ -23,4 +23,5 @@ pub struct SwapSchema {
     pub referring_platform_account_pubkey: Option<String>,
     pub platform_referral_fee: Option<Decimal>,
     pub parent_amm_program_pubkey: Option<String>,
+    pub market_pubkey: Option<String>,
 }

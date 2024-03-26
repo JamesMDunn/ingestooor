@@ -217,7 +217,7 @@ fn get_pool_account(partial_dec: &UiPartiallyDecodedInstruction) -> Option<&Stri
             1 => Some(&partial_dec.accounts[4]),
             //add, remove, swaps
             3 | 4 | 9 | 11 => Some(&partial_dec.accounts[1]),
-            _ => None,
+            _ => None
         }
     } else {
         None
@@ -296,6 +296,9 @@ fn get_token_swap(
                     })
                 })
                 .flatten();
+
+            let pool_pubkey = get_pool_account(ix);
+
             let swap = SwapSchema {
                 time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
@@ -307,6 +310,7 @@ fn get_token_swap(
                 parent_amm_program_pubkey: parent,
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
+                market_pubkey: pool_pubkey.cloned(),
             };
             Some(swap)
         }
