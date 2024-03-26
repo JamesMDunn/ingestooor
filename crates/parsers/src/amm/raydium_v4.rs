@@ -274,10 +274,10 @@ fn get_token_swap(
                 ));
             }
 
-            //get the parsed object for the token account transfer out
-            let (out_mint, out_amt) = get_xfer_mint_and_amount(child_ixs[0], decoded_transaction)?;
             //get the parsed object for the token account transfer in
-            let (in_mint, in_amt) = get_xfer_mint_and_amount(child_ixs[1], decoded_transaction)?;
+            let (in_mint, in_amt) = get_xfer_mint_and_amount(child_ixs[0], decoded_transaction)?;
+            //get the parsed object for the token account transfer out
+            let (out_mint, out_amt) = get_xfer_mint_and_amount(child_ixs[1], decoded_transaction)?;
 
             let parent = node
                 .parent()
