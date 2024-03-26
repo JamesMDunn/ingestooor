@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use anyhow::Result;
 use async_trait::async_trait;
@@ -12,12 +12,13 @@ use solana_transaction_status::{
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction,
 };
 use step_ingestooor_sdk::{
-    cache::CacheInstance,
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema, SwapSchema},
-    transaction::TransactionLike,
+    trait_defs::cache::CacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
 };
+use tokio::sync::Mutex;
 
 #[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {
@@ -103,8 +104,8 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        cache: CacheInstance,
-        connection: RpcInstance,
+        _cache: Arc<Mutex<impl CacheLike>>,
+        _connection: RpcInstance,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
         let ixs = decoded_transaction.get_ix_tree()?;
@@ -175,14 +176,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                 }
                 Some(Ok(pool)) => {
                     //get the underlying info
-                    let u = get_underlying_info(
-                        pool_pubkey,
-                        &pool,
-                        cache.clone(),
-                        connection.clone(),
-                        decoded_transaction,
-                    )
-                    .await;
+                    let u = get_underlying_info(pool_pubkey, &pool, decoded_transaction).await;
                     if let Ok(Some(u)) = u {
                         schema.push(Schema::MintUnderlyings(u));
                     } else if let Err(e) = u {
@@ -308,6 +302,7 @@ fn get_token_swap(
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
             };
+
             Some(swap)
         }
         _ => None,
@@ -353,8 +348,6 @@ fn get_xfer_mint_and_amount(
 async fn get_underlying_info(
     pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
-    _cache: CacheInstance,
-    _connection: RpcInstance,
     decoded_transaction: &impl TransactionLike,
 ) -> Result<Option<MintUnderlyingSchema>> {
     //some invalid state checks
@@ -507,4 +500,39 @@ async fn get_underlying_info(
         schema
     );
     Ok(Some(schema))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+    };
+
+    use crate::TransactionParserTrait;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn raydium_swaps() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
+        let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
+
+        let mut schema = vec![];
+        let parser = RaydiumAmmV4;
+
+        parser
+            .invoke(&txn, &mut schema, cache.clone(), rpc)
+            .await
+            .unwrap();
+
+        assert_eq!(schema.len(), 2);
+    }
 }

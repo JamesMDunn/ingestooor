@@ -1,20 +1,17 @@
 version: "3.8"
 services:
-  ingestor:
+  ingestooor:
     build: .
     depends_on:
       - redis
     volumes:
       - ./.env:/usr/app/.env
-    ports:
-      - 9229:9229
-      - 3004:3004
     networks: 
       - backend
 
   redis:
     image: redis:latest
-    networks: 
+    networks:
       - backend
 
   redis-commander:

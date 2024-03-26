@@ -11,7 +11,7 @@ Help()
 }
 
 #defaults
-prune=1
+prune=0
 while getopts "nh" flag
 do
     case "${flag}" in

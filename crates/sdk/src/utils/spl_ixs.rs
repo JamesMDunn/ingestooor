@@ -1,8 +1,8 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_with::{serde_as, DisplayFromStr};
 use solana_account_decoder::parse_token::UiTokenAmount;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum SPLParsedInstruction {
     SOLTransfer(SPLParsedIxWithInfo<SOLTransferInfo>),
@@ -15,14 +15,14 @@ pub enum SPLParsedInstruction {
     TokenInitializeAccount(SPLParsedIxWithInfo<TokenInitializeAccountIx>),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct SPLParsedIxWithInfo<T> {
     #[serde(rename = "type")]
     pub kind: String,
     pub info: T,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SOLTransferInfo {
     pub destination: String,
@@ -31,7 +31,7 @@ pub struct SOLTransferInfo {
 }
 
 #[serde_as]
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenTransferIx {
     pub source: String,
@@ -41,7 +41,7 @@ pub struct TokenTransferIx {
     pub amount: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenTransferCheckedIx {
     pub source: String,
@@ -51,7 +51,7 @@ pub struct TokenTransferCheckedIx {
 }
 
 #[serde_as]
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenMintToIx {
     pub account: String,
@@ -61,7 +61,7 @@ pub struct TokenMintToIx {
     pub mint_authority: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenMintToCheckedIx {
     pub account: String,
@@ -71,7 +71,7 @@ pub struct TokenMintToCheckedIx {
 }
 
 #[serde_as]
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenBurnIx {
     pub account: String,
@@ -81,7 +81,7 @@ pub struct TokenBurnIx {
     pub mint: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenBurnCheckedIx {
     pub mint: String,
@@ -94,7 +94,7 @@ pub struct TokenBurnCheckedIx {
 /// - initializeAccount
 /// - initializeAccount2
 /// - initializeAccount3
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenInitializeAccountIx {
     pub account: String,

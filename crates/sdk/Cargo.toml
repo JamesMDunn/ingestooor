@@ -26,11 +26,13 @@ bytes = { workspace = true }
 strum = { workspace = true }
 strum_macros = { workspace = true }
 chrono = { workspace = true }
-redis ={ workspace = true }
+redis = { workspace = true }
 log = { workspace = true }
 borsh = { workspace = true }
 tokio = { workspace = true }
 solana-client = { workspace = true }
 slab_tree = { workspace = true }
+async-trait = { workspace = true }
+indexer_rabbitmq = { workspace = true, features = ["geyser"] }
 
 step-ingestooor-derive = { path = "../derive" }
