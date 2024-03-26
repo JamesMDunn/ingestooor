@@ -241,7 +241,6 @@ fn get_token_swap(
     let swap = match ix_bytes[0] {
         //these are the 2 discriminators for swapping
         9 | 11 => {
-            let accts = decoded_transaction.get_account_keys();
             //get the child ixs with token program id
             //these will be the token account transfers
             let child_ixs: Vec<_> = node
@@ -344,7 +343,7 @@ fn get_xfer_mint_amount_and_authority(
     //get the authority for the xfer
     let auth = obj
         .get("authority")
-        .and_then(|a| a.as_str())
+        .and_then(|a| a.as_str().map(|a| a.to_string()))
         .ok_or_else(|| anyhow::anyhow!("Cannot get authority from parsed ix: {:#?}", ix))?;
     let mint = decoded_transaction
         .get_token_account_data_by_key(token_acct)?
