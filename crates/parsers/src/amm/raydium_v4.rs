@@ -217,7 +217,7 @@ fn get_pool_account(partial_dec: &UiPartiallyDecodedInstruction) -> Option<&Stri
             1 => Some(&partial_dec.accounts[4]),
             //add, remove, swaps
             3 | 4 | 9 | 11 => Some(&partial_dec.accounts[1]),
-            _ => None
+            _ => None,
         }
     } else {
         None
