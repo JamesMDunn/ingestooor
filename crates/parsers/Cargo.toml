@@ -27,3 +27,4 @@ tokio = { workspace = true }
 base64 = { workspace = true }
 slab_tree = { workspace = true }
 solana-client = { workspace = true }
+mpl-token-metadata = { workspace = true, features = ["serde"] }
