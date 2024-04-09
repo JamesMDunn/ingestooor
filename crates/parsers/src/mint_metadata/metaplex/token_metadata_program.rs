@@ -24,8 +24,8 @@ const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt5
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct NFTAttribute {
-    trait_type: String,
-    value: String,
+    trait_type: Option<String>,
+    value: Option<String>,
 }
 
 /// All fields are optional here since anyone can upload anything as metadata,
