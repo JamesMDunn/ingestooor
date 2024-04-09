@@ -84,13 +84,13 @@ impl Clone for TransactionParser {
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
-        // TransactionParser::from(TokenTransfer),
-        // TransactionParser::from(JupV6),
-        // TransactionParser::from(PhoenixV1),
-        // TransactionParser::from(SolTransfer),
-        // TransactionParser::from(XStepStaking),
-        // TransactionParser::from(Openbook),
-        // TransactionParser::from(RaydiumAmmV4),
+        TransactionParser::from(TokenTransfer),
+        TransactionParser::from(JupV6),
+        TransactionParser::from(PhoenixV1),
+        TransactionParser::from(SolTransfer),
+        TransactionParser::from(XStepStaking),
+        TransactionParser::from(Openbook),
+        TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MetaplexTokenMetadata),
     ]
 }

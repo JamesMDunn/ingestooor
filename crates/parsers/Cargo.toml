@@ -12,6 +12,7 @@ step-ingestooor-sdk = { path = "../sdk" }
 
 anyhow = { workspace = true }
 solana-transaction-status = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 bs58 = { workspace = true }
 enum_dispatch = { workspace = true }
@@ -28,3 +29,4 @@ base64 = { workspace = true }
 slab_tree = { workspace = true }
 solana-client = { workspace = true }
 mpl-token-metadata = { workspace = true, features = ["serde"] }
+reqwest = { workspace = true, features = ["json"] }

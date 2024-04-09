@@ -56,7 +56,7 @@ async-trait = "0.1.77"
 serde_with = "3.6.1"
 slab_tree = "0.3.2"
 metrics_cloudwatch = "2.0.1"
-reqwest = "0.11.26"
+reqwest = "0.12.3"
 mpl-token-metadata = "4.1.2"
 
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "10fdb0ca1cc402ca614dba7cff7e06ef87768f62" }
