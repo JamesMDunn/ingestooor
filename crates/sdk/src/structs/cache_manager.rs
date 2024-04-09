@@ -1,7 +1,10 @@
 use std::{future::Future, sync::Arc};
 
+use async_trait::async_trait;
 use log::{debug, warn};
 use redis::{AsyncCommands, Client, FromRedisValue, RedisError, ToRedisArgs};
+
+use crate::trait_defs::cache::CacheLike;
 
 pub type CacheInstance = Arc<tokio::sync::Mutex<CacheManager>>;
 
@@ -9,14 +12,15 @@ pub struct CacheManager {
     cache: redis::aio::Connection,
 }
 
-impl CacheManager {
-    pub async fn new(redis_url: String) -> Self {
+#[async_trait]
+impl CacheLike for CacheManager {
+    async fn new(redis_url: String) -> Self {
         let client = Client::open(redis_url).unwrap();
         let cache = client.get_tokio_connection().await.unwrap();
         Self { cache }
     }
 
-    pub async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
+    async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
         &mut self,
         key: K,
     ) -> Result<V, RedisError> {
@@ -26,29 +30,32 @@ impl CacheManager {
     /// Set a value in the cache
     ///
     /// Set ttl to None to disable expiration
-    pub async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Send + Sync>(
+    async fn basic_set<
+        V: ToRedisArgs + Send + Sync,
+        K: ToRedisArgs + Into<String> + Send + Sync,
+    >(
         &mut self,
         key: K,
         value: V,
         ttl: Option<u64>,
     ) -> Result<(), RedisError> {
-        let mut pipe = redis::pipe();
-        pipe.atomic().set(&key, value).ignore();
+        let mut cmd_pipe = redis::pipe();
+        cmd_pipe.atomic().set(&key, value).ignore();
         if let Some(ttl) = ttl {
             let ttl_converted = ttl
                 .try_into()
                 .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
 
-            pipe.expire(&key, ttl_converted).ignore();
+            cmd_pipe.expire(&key, ttl_converted).ignore();
         }
 
-        pipe.query_async(&mut self.cache).await
+        cmd_pipe.query_async(&mut self.cache).await
     }
 
     /// Set a value in the cache, if the cache is newer than the blocktime, don't insert
     ///
     /// Set ttl to None to disable expiration
-    pub async fn set<V: ToRedisArgs + Send + Sync>(
+    async fn set<V: ToRedisArgs + Send + Sync>(
         &mut self,
         key: &str,
         value: V,
@@ -66,10 +73,10 @@ impl CacheManager {
         }
         debug!("Inserting into cache");
 
-        let mut redis_cmd_pipe = redis::pipe();
+        let mut cmd_pipeline = redis::pipe();
 
         // Do normal sets, then check ttl to set expiry
-        redis_cmd_pipe
+        cmd_pipeline
             .atomic()
             .set(key, value)
             .ignore()
@@ -81,11 +88,11 @@ impl CacheManager {
             let ttl_converted = ttl
                 .try_into()
                 .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
-            redis_cmd_pipe.expire(key, ttl_converted).ignore();
-            redis_cmd_pipe.expire(&time_key, ttl_converted).ignore();
+            cmd_pipeline.expire(key, ttl_converted).ignore();
+            cmd_pipeline.expire(&time_key, ttl_converted).ignore();
         }
 
-        redis_cmd_pipe.query_async(&mut self.cache).await
+        cmd_pipeline.query_async(&mut self.cache).await
     }
 
     /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result
@@ -93,7 +100,7 @@ impl CacheManager {
     /// This is checked using the associated blocktime, see [CacheManager::set] for more information
     ///
     /// Set ttl to None to disable expiration
-    pub async fn get_or_set<V, F, Fut>(
+    async fn get_or_set<V, F, Fut>(
         &mut self,
         key: &str,
         associated_blocktime: i64,
@@ -102,8 +109,8 @@ impl CacheManager {
     ) -> anyhow::Result<V>
     where
         V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
-        F: FnOnce() -> Fut,
-        Fut: Future<Output = anyhow::Result<V>>,
+        F: FnOnce() -> Fut + Send,
+        Fut: Future<Output = anyhow::Result<V>> + Send,
     {
         let value: Option<V> = self.cache.get(key).await?;
         if let Some(value) = value {
@@ -121,7 +128,7 @@ impl CacheManager {
     /// This does not use the associated blocktime, see [CacheManager::basic_set] for more information
     ///
     /// Set ttl to None to disable expiration
-    pub async fn get_or_set_basic<V, F, Fut>(
+    async fn get_or_set_basic<V, F, Fut>(
         &mut self,
         key: &str,
         ttl: Option<u64>,
@@ -129,8 +136,8 @@ impl CacheManager {
     ) -> anyhow::Result<V>
     where
         V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
-        F: FnOnce() -> Fut,
-        Fut: Future<Output = anyhow::Result<V>>,
+        F: FnOnce() -> Fut + Send,
+        Fut: Future<Output = anyhow::Result<V>> + Send,
     {
         let value: Option<V> = self.cache.get(key).await?;
         if let Some(value) = value {
@@ -142,7 +149,7 @@ impl CacheManager {
         }
     }
 
-    pub async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError> {
+    async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError> {
         self.cache.del(key).await
     }
 }

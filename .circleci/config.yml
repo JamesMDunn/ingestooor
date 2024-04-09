@@ -77,12 +77,15 @@ jobs:
 workflows:
   run-pipeline:
     jobs:
+      # Lint, test and build checks
       - lint:
           filters:
             branches:
               ignore:
                 - main
                 - develop
+                - replay-pre
+                - replay-live
       - test:
           requires:
             - lint
@@ -91,6 +94,8 @@ workflows:
               ignore:
                 - main
                 - develop
+                - replay-pre
+                - replay-live
       - build:
           requires:
             - lint
@@ -100,6 +105,10 @@ workflows:
               ignore:
                 - main
                 - develop
+                - replay-pre
+                - replay-live
+
+      # Build and push image to ECR
       - aws-ecr/build-and-push-image:
           executor: custom
           repo: step-ingestooor
@@ -111,6 +120,10 @@ workflows:
               only:
                 - main
                 - develop
+                - replay-pre
+                - replay-live
+
+      # Pre update (no hold required)
       - aws-ecs/deploy-service-update:
           cluster: "pre-indexer-cluster"
           family: "pre-ingestooor"
@@ -126,7 +139,61 @@ workflows:
             branches:
               only:
                 - develop
-      - hold:
+
+      # Replay Pre hold and update
+      - hold-replay-pre:
+          type: approval
+          requires:
+            - aws-ecr/build-and-push-image
+          filters:
+            branches:
+              only:
+                - replay-pre
+      - aws-ecs/deploy-service-update:
+          cluster: "pre-indexer-cluster"
+          family: "pre-ingestooor-replay"
+          service-name: "pre-ingestooor-replay-service"
+          container-env-var-updates: container=pre-ingestooor-replay-container,name=STEP_VERSION,value=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
+          container-image-name-updates: container=pre-ingestooor-replay-container,tag=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
+          enable-circuit-breaker: true
+          force-new-deployment: true
+          context: aws-account
+          requires:
+            - aws-ecr/build-and-push-image
+            - hold-replay-pre
+          filters:
+            branches:
+              only:
+                - replay-pre
+        
+      # Replay Live hold and update
+      - hold-replay-live:
+          type: approval
+          requires:
+            - aws-ecr/build-and-push-image
+          filters:
+            branches:
+              only:
+                - replay-live
+      - aws-ecs/deploy-service-update:
+          cluster: "live-indexer-cluster"
+          family: "live-ingestooor-replay"
+          service-name: "live-ingestooor-replay-service"
+          container-env-var-updates: container=live-ingestooor-replay-container,name=STEP_VERSION,value=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
+          container-image-name-updates: container=live-ingestooor-replay-container,tag=${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
+          enable-circuit-breaker: true
+          force-new-deployment: true
+          context: aws-account
+          requires:
+            - aws-ecr/build-and-push-image
+            - hold-replay-live
+          filters:
+            branches:
+              only:
+                - replay-live
+
+      # Live hold and update
+      - hold-live:
           type: approval
           requires:
             - aws-ecr/build-and-push-image
@@ -145,7 +212,7 @@ workflows:
           context: aws-account
           requires:
             - aws-ecr/build-and-push-image
-            - hold
+            - hold-live
           filters:
             branches:
               only:

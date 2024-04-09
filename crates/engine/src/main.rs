@@ -5,8 +5,7 @@ use clap::Parser;
 use log::info;
 use solana_client::nonblocking::rpc_client::RpcClient;
 use step_ingestooor_sdk::{
-    cache::{CacheInstance, CacheManager},
-    rpc::RpcInstance,
+    rpc::RpcInstance, structs::cache_manager::CacheManager, trait_defs::cache::CacheLike,
 };
 use tokio::sync::Mutex;
 
@@ -104,8 +103,7 @@ async fn main() -> Result<()> {
     let rpc_client: RpcInstance = Arc::new(RpcClient::new(args.rpc_url.to_string()));
 
     //setup redis
-    let cache_manager: CacheInstance =
-        Arc::new(Mutex::new(CacheManager::new(args.redis_url).await));
+    let cache_manager = Arc::new(Mutex::new(CacheManager::new(args.redis_url).await));
 
     //setup postgres
     let data_writer = if args.pg_host.is_some() {

@@ -1,5 +1,5 @@
 #!/bin/sh
-echo "Running Services"
+echo "Running Ingestooor"
 
 echo "Failure on next line is fine, it's a one time success"
 docker network create shared-backend

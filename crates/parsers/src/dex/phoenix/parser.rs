@@ -1,4 +1,7 @@
-use std::ops::{Div, Mul};
+use std::{
+    ops::{Div, Mul},
+    sync::Arc,
+};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -7,12 +10,13 @@ use borsh::BorshDeserialize;
 use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
-    cache::CacheInstance,
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
-    transaction::TransactionLike,
+    trait_defs::cache::CacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::util_fns::get_partially_decoded_variant,
 };
+use tokio::sync::Mutex;
 
 use crate::dex::phoenix::events::PhoenixMarketEvent;
 
@@ -39,7 +43,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
         &self,
         txn: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        _cache: CacheInstance,
+        _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;

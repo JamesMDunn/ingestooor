@@ -1,3 +1,6 @@
+use std::collections::HashSet;
+use std::sync::Arc;
+
 use anyhow::{anyhow, Result};
 
 use async_trait::async_trait;
@@ -6,16 +9,18 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema},
-    transaction::TransactionLike,
+    schema::{
+        Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema, TokenMissingOwnerSchema,
+    },
+    trait_defs::cache::CacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         spl_ixs::SPLParsedInstruction,
         util_fns::{get_program_id_of_ix, get_spl_version_from_program_id, unpack_mint_any_size},
     },
 };
-
-use crate::CacheInstance;
+use tokio::sync::Mutex;
 
 pub struct TokenTransfer;
 
@@ -35,9 +40,16 @@ impl super::TransactionParserTrait for TokenTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<Schema>,
-        _cache: CacheInstance,
+        _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
     ) -> Result<()> {
+        //put account keys in a map to check for missing owners
+        let all_accts_in_tx: HashSet<String> = decoded_transaction
+            .get_account_keys()
+            .iter()
+            .map(|a| a.pubkey.clone())
+            .collect();
+
         for ix in decoded_transaction.get_flattened_ixs() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {
                 if parsed.program_id != TOKEN_PROGRAM_ID
@@ -173,6 +185,18 @@ impl super::TransactionParserTrait for TokenTransfer {
                     }
                 } else {
                     parent_program = None;
+                }
+
+                //if token is sent to a wallet but that wallet is not in the accounts for
+                //this transaction, add a schema row for it in a place that tx history looks
+                if let Some(dest_auth) = destination.clone() {
+                    if !all_accts_in_tx.contains(&dest_auth) {
+                        schema.push(Schema::TokenMissingOwner(TokenMissingOwnerSchema {
+                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                            owner_pubkey: dest_auth,
+                            signature: decoded_transaction.get_signature().to_owned(),
+                        }))
+                    }
                 }
 
                 let spl_version = get_spl_version_from_program_id(&parsed.program_id);
