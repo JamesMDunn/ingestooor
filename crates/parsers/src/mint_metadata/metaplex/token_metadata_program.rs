@@ -105,10 +105,10 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
 
         for address in metadata_addresses {
             let pre_data = txn
-                .get_account_data_before(&address)?
+                .get_account_data_before(address)?
                 .map(|d| Metadata::from_bytes(&d));
             let post_data = txn
-                .get_account_data_after(&address)?
+                .get_account_data_after(address)?
                 .map(|d| Metadata::from_bytes(&d));
 
             let mint;
@@ -230,18 +230,18 @@ impl MetaplexTokenMetadata {
                 let logo_uri = metadata.image;
                 let description = metadata.description;
 
-                return (logo_uri, description);
+                (logo_uri, description)
             }
             Err(e) => {
                 if e.is_body() {
                     // uri may be a direct link to the image
-                    return (Some(uri.clone()), None);
+                    (Some(uri.clone()), None)
                 } else {
                     // Something else went wrong
                     log::error!("Error with JSON parsing URI {uri}: {e}");
-                    return (None, None);
+                    (None, None)
                 }
             }
-        };
+        }
     }
 }
