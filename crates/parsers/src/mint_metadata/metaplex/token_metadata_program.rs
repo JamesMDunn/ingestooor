@@ -22,21 +22,21 @@ pub struct MetaplexTokenMetadata;
 
 const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct NFTAttribute {
-    trait_type: Option<String>,
-    value: Option<String>,
-}
+// #[derive(Serialize, Deserialize, Debug, Clone)]
+// pub struct NFTAttribute {
+//     trait_type: Option<String>,
+//     value: Option<String>,
+// }
 
 /// All fields are optional here since anyone can upload anything as metadata,
 /// and it may or may not conform to the standard.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct MetaplexJSONMetadata {
-    pub name: Option<String>,
-    pub symbol: Option<String>,
+    // pub name: Option<String>,
+    // pub symbol: Option<String>,
     pub description: Option<String>,
     pub image: Option<String>, // URI to image
-    pub attributes: Option<Vec<NFTAttribute>>,
+    // pub attributes: Option<Vec<NFTAttribute>>,
 }
 
 #[async_trait]
