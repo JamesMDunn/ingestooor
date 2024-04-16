@@ -8,7 +8,6 @@ use step_ingestooor_derive::Schema;
 pub struct MintMetadataSchema {
     #[topic]
     pub mint: String,
-    #[topic]
     pub symbol: Option<String>,
     pub name: Option<String>,
     pub description: Option<String>,
