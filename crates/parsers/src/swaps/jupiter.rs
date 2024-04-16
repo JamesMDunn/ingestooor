@@ -287,6 +287,7 @@ impl TransactionParserTrait for JupV6 {
                 referring_platform_account_pubkey: Some(referring_platform),
                 swap_auth_pubkey: swapper,
                 time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                market_pubkey: None,
             });
 
             schema.push(swap_schema);
