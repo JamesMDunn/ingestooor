@@ -1,5 +1,5 @@
-use std::collections::HashSet;
 use std::sync::Arc;
+use std::collections::HashSet;
 
 use anyhow::{anyhow, Result};
 
@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
+use step_ingestooor_sdk::schema::MintMetadataSchema;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
@@ -88,6 +89,24 @@ impl super::TransactionParserTrait for TokenTransfer {
                 // Supply values
                 let total_supply: Decimal;
                 let circulating_supply: Option<Decimal> = None; // None for now, will be calculated later
+
+                // One off check for new mints, to upsert decimals in db
+                if let SPLParsedInstruction::TokenInitializeMint(init_ix) = &des_ix {
+                    let new_mint = init_ix.info.mint.clone();
+                    let decimals: i16 = init_ix.info.decimals.into();
+
+                    let metadata_row = Schema::MintMetadata(MintMetadataSchema {
+                        mint: new_mint.clone(),
+                        symbol: None,
+                        name: None,
+                        description: None,
+                        logouri: None,
+                        token_standard: None,
+                        decimals: Some(decimals),
+                    });
+
+                    schema.push(metadata_row);
+                }
 
                 match &des_ix {
                     SPLParsedInstruction::TokenTransfer(transfer_ix) => {

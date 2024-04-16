@@ -14,4 +14,5 @@ pub struct MintMetadataSchema {
     pub description: Option<String>,
     pub logouri: Option<String>,
     pub token_standard: Option<i16>,
+    pub decimals: Option<i16>,
 }
