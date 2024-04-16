@@ -205,6 +205,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 logouri,
                 token_standard,
                 decimals: None,
+                spl_version: None,
             });
 
             schema.push(row);

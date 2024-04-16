@@ -94,6 +94,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                 if let SPLParsedInstruction::TokenInitializeMint(init_ix) = &des_ix {
                     let new_mint = init_ix.info.mint.clone();
                     let decimals: i16 = init_ix.info.decimals.into();
+                    let spl_version = get_spl_version_from_program_id(&parsed.program_id);
 
                     let metadata_row = Schema::MintMetadata(MintMetadataSchema {
                         mint: new_mint.clone(),
@@ -103,6 +104,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                         logouri: None,
                         token_standard: None,
                         decimals: Some(decimals),
+                        spl_version: Some(spl_version),
                     });
 
                     schema.push(metadata_row);
