@@ -36,7 +36,7 @@ pub struct MetaplexJSONMetadata {
     // pub symbol: Option<String>,
     pub description: Option<String>,
     pub image: Option<String>, // URI to image
-    // pub attributes: Option<Vec<NFTAttribute>>,
+                               // pub attributes: Option<Vec<NFTAttribute>>,
 }
 
 #[async_trait]
