@@ -32,6 +32,19 @@ pub struct MetaplexJSONMetadata {
     pub image: Option<String>,
 }
 
+impl MetaplexJSONMetadata {
+    pub fn as_trimmed(self) -> Self {
+        MetaplexJSONMetadata {
+            name: self.name.map(MetaplexTokenMetadata::trim_padding_bytes),
+            symbol: self.symbol.map(MetaplexTokenMetadata::trim_padding_bytes),
+            description: self
+                .description
+                .map(MetaplexTokenMetadata::trim_padding_bytes),
+            image: self.image.map(MetaplexTokenMetadata::trim_padding_bytes),
+        }
+    }
+}
+
 #[async_trait]
 impl TransactionParserTrait for MetaplexTokenMetadata {
     fn get_name(&self) -> &'static str {
@@ -165,17 +178,18 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             if let Some(uri) = uri {
                 let metadata = Self::fetch_json_metadata(&uri, &http_client)
                     .await
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .as_trimmed();
 
-                logouri = metadata.image.map(Self::trim_padding_bytes);
-                description = metadata.description.map(Self::trim_padding_bytes);
+                logouri = metadata.image;
+                description = metadata.description;
 
                 // Use the name and symbol from the metadata if it exists
-                if let Some(m_name) = metadata.name.map(Self::trim_padding_bytes) {
+                if let Some(m_name) = metadata.name {
                     name = Some(m_name);
                 }
 
-                if let Some(m_symbol) = metadata.symbol.map(Self::trim_padding_bytes) {
+                if let Some(m_symbol) = metadata.symbol {
                     symbol = Some(m_symbol);
                 }
             } else {
