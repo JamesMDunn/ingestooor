@@ -12,6 +12,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use enum_dispatch::enum_dispatch;
 
+use mint_underlyings::kamino::KaminoVaults;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::rpc::RpcInstance;
@@ -61,6 +62,7 @@ pub enum TransactionParser {
     Openbook,
     RaydiumAmmV4,
     MetaplexTokenMetadata,
+    KaminoVaults,
 }
 
 impl Clone for TransactionParser {
@@ -78,6 +80,7 @@ impl Clone for TransactionParser {
             TransactionParser::MetaplexTokenMetadata(_) => {
                 TransactionParser::MetaplexTokenMetadata(MetaplexTokenMetadata {})
             }
+            &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
         }
     }
 }
@@ -92,5 +95,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MetaplexTokenMetadata),
+        TransactionParser::from(KaminoVaults),
     ]
 }
