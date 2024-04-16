@@ -22,21 +22,14 @@ pub struct MetaplexTokenMetadata;
 
 const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
 
-// #[derive(Serialize, Deserialize, Debug, Clone)]
-// pub struct NFTAttribute {
-//     trait_type: Option<String>,
-//     value: Option<String>,
-// }
-
 /// All fields are optional here since anyone can upload anything as metadata,
 /// and it may or may not conform to the standard.
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct MetaplexJSONMetadata {
-    // pub name: Option<String>,
-    // pub symbol: Option<String>,
+    pub name: Option<String>,
+    pub symbol: Option<String>,
     pub description: Option<String>,
-    pub image: Option<String>, // URI to image
-                               // pub attributes: Option<Vec<NFTAttribute>>,
+    pub image: Option<String>,
 }
 
 #[async_trait]
@@ -112,8 +105,8 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 .map(|d| Metadata::from_bytes(&d));
 
             let mint;
-            let name;
-            let symbol;
+            let mut name;
+            let mut symbol;
             let token_standard;
 
             let uri;
@@ -170,11 +163,21 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             }
 
             if let Some(uri) = uri {
-                let (logo_result, description_result) =
-                    Self::fetch_logo_from_uri(&uri, &http_client).await;
+                let metadata = Self::fetch_json_metadata(&uri, &http_client)
+                    .await
+                    .unwrap_or_default();
 
-                logouri = logo_result.map(Self::trim_padding_bytes);
-                description = description_result.map(Self::trim_padding_bytes);
+                logouri = metadata.image.map(Self::trim_padding_bytes);
+                description = metadata.description.map(Self::trim_padding_bytes);
+
+                // Use the name and symbol from the metadata if it exists
+                if let Some(m_name) = metadata.name.map(Self::trim_padding_bytes) {
+                    name = Some(m_name);
+                }
+
+                if let Some(m_symbol) = metadata.symbol.map(Self::trim_padding_bytes) {
+                    symbol = Some(m_symbol);
+                }
             } else {
                 logouri = None;
                 description = None;
@@ -208,10 +211,10 @@ impl MetaplexTokenMetadata {
         string.trim_end_matches(char::from(0)).to_string()
     }
 
-    pub async fn fetch_logo_from_uri(
+    pub async fn fetch_json_metadata(
         uri: &String,
         client: &Client,
-    ) -> (Option<String>, Option<String>) {
+    ) -> Option<MetaplexJSONMetadata> {
         let resp = match client
             .get(uri)
             .timeout(Duration::from_millis(5000))
@@ -222,25 +225,25 @@ impl MetaplexTokenMetadata {
             Err(e) => {
                 // Something went wrong with the request itself
                 log::error!("Error with URI request to {uri}: {e}");
-                return (None, None);
+                return None;
             }
         };
 
         match resp.json::<MetaplexJSONMetadata>().await {
-            Ok(metadata) => {
-                let logo_uri = metadata.image;
-                let description = metadata.description;
-
-                (logo_uri, description)
-            }
+            Ok(metadata) => Some(metadata),
             Err(e) => {
                 if e.is_body() {
                     // uri may be a direct link to the image
-                    (Some(uri.clone()), None)
+                    Some(MetaplexJSONMetadata {
+                        name: None,
+                        symbol: None,
+                        description: None,
+                        image: Some(uri.to_string()),
+                    })
                 } else {
                     // Something else went wrong
                     log::error!("Error with JSON parsing URI {uri}: {e}");
-                    (None, None)
+                    None
                 }
             }
         }
