@@ -1,0 +1,266 @@
+use std::{collections::HashSet, sync::Arc, time::Duration};
+
+use anyhow::{anyhow, Result};
+use async_trait::async_trait;
+use borsh::BorshSerialize;
+
+use mpl_token_metadata::{accounts::Metadata, types::TokenStandard};
+
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use step_ingestooor_sdk::{
+    rpc::RpcInstance,
+    schema::{MintMetadataSchema, Schema},
+    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    utils::util_fns::get_partially_decoded_variant,
+};
+use tokio::sync::Mutex;
+
+use crate::{TransactionParserFilter, TransactionParserTrait};
+
+pub struct MetaplexTokenMetadata;
+
+const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
+
+/// All fields are optional here since anyone can upload anything as metadata,
+/// and it may or may not conform to the standard.
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+pub struct MetaplexJSONMetadata {
+    pub name: Option<String>,
+    pub symbol: Option<String>,
+    pub description: Option<String>,
+    pub image: Option<String>,
+}
+
+impl MetaplexJSONMetadata {
+    pub fn as_trimmed(self) -> Self {
+        MetaplexJSONMetadata {
+            name: self.name.map(MetaplexTokenMetadata::trim_padding_bytes),
+            symbol: self.symbol.map(MetaplexTokenMetadata::trim_padding_bytes),
+            description: self
+                .description
+                .map(MetaplexTokenMetadata::trim_padding_bytes),
+            image: self.image.map(MetaplexTokenMetadata::trim_padding_bytes),
+        }
+    }
+}
+
+#[async_trait]
+impl TransactionParserTrait for MetaplexTokenMetadata {
+    fn get_name(&self) -> &'static str {
+        "Metaplex Token Metadata"
+    }
+
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        vec![TransactionParserFilter::ProgramId(
+            MPL_TOKEN_METADATA_PROGRAM.to_string(),
+        )]
+    }
+
+    async fn invoke(
+        &self,
+        txn: &impl TransactionLike,
+        schema: &mut Vec<Schema>,
+        _cache: Arc<Mutex<impl CacheLike>>,
+        _connection: RpcInstance,
+    ) -> Result<()> {
+        let metadata_addresses = txn
+            .get_flattened_ixs()
+            .filter_map(|ix| {
+                let part_deco = get_partially_decoded_variant(ix.instruction)?;
+
+                if part_deco.program_id != MPL_TOKEN_METADATA_PROGRAM {
+                    return None;
+                }
+
+                let ix_discrim = bs58::decode(&part_deco.data).into_vec().ok()?[0];
+
+                let address = match ix_discrim {
+                    11 | 14 | 15 | 29 | 33 | 35 | 37 | 42 | 55 => {
+                        // MintNewEditionFromMasterEditionViaToken
+                        // PuffMetadata
+                        // UpdateMetadataAccountV2
+                        // BurnNft
+                        // CreateMetadataAccountV3
+                        // SetTokenStandard
+                        // BurnEditionNft
+                        // Create
+                        // Print
+                        part_deco.accounts.get(0)
+                    }
+                    17 => {
+                        // CreateMasterEditionV3
+                        part_deco.accounts.get(5)
+                    }
+                    41 => {
+                        // Burn (New as of April 2024)
+                        part_deco.accounts.get(2)
+                    }
+                    50 => {
+                        // Update
+                        part_deco.accounts.get(4)
+                    }
+                    _ => return None,
+                };
+
+                address
+            })
+            .collect::<HashSet<_>>(); // Dedupe
+
+        let http_client = Client::new();
+
+        for address in metadata_addresses {
+            let pre_data = txn
+                .get_account_data_before(address)?
+                .map(|d| Metadata::from_bytes(&d));
+            let post_data = txn
+                .get_account_data_after(address)?
+                .map(|d| Metadata::from_bytes(&d));
+
+            let mint;
+            let mut name;
+            let mut symbol;
+            let token_standard;
+
+            let uri;
+            let logouri;
+            let description;
+
+            match (pre_data, post_data) {
+                (Some(Ok(pre)), Some(Ok(post))) => {
+                    mint = post.mint.to_string();
+                    // Both accounts exist, so we can compare them
+                    if pre.name != post.name {
+                        name = Some(Self::trim_padding_bytes(post.name));
+                    } else {
+                        name = None;
+                    }
+
+                    if pre.symbol != post.symbol {
+                        symbol = Some(Self::trim_padding_bytes(post.symbol));
+                    } else {
+                        symbol = None;
+                    }
+
+                    if pre.uri != post.uri {
+                        uri = Some(post.uri);
+                    } else {
+                        uri = None;
+                    }
+
+                    if pre.token_standard != post.token_standard {
+                        token_standard = post.token_standard.map(Self::token_standard_to_i16);
+                    } else {
+                        token_standard = None;
+                    }
+                }
+                (None, Some(Ok(post))) => {
+                    mint = post.mint.to_string();
+                    // Account was created, add all data to DB
+                    name = Some(Self::trim_padding_bytes(post.name));
+                    symbol = Some(Self::trim_padding_bytes(post.symbol));
+
+                    uri = Some(post.uri);
+                    token_standard = post.token_standard.map(Self::token_standard_to_i16);
+                }
+                (_, None) => {
+                    // Burned or closed. We should remove this from the DB?
+                    continue;
+                }
+                (Some(Err(e_pre)), _) => {
+                    return Err(anyhow!("Error deserializing pre-data: {:?}", e_pre));
+                }
+                (_, Some(Err(e_post))) => {
+                    return Err(anyhow!("Error deserializing post-data: {:?}", e_post));
+                }
+            }
+
+            if let Some(uri) = uri {
+                let metadata = Self::fetch_json_metadata(&uri, &http_client)
+                    .await
+                    .unwrap_or_default()
+                    .as_trimmed();
+
+                logouri = metadata.image;
+                description = metadata.description;
+
+                // Use the name and symbol from the metadata if it exists
+                if let Some(m_name) = metadata.name {
+                    name = Some(m_name);
+                }
+
+                if let Some(m_symbol) = metadata.symbol {
+                    symbol = Some(m_symbol);
+                }
+            } else {
+                logouri = None;
+                description = None;
+            }
+
+            let row = Schema::MintMetadata(MintMetadataSchema {
+                mint,
+                name,
+                symbol,
+                description,
+                logouri,
+                token_standard,
+                decimals: None,
+                spl_version: None,
+            });
+
+            schema.push(row);
+        }
+
+        Ok(())
+    }
+}
+
+impl MetaplexTokenMetadata {
+    pub fn token_standard_to_i16(standard: TokenStandard) -> i16 {
+        let mut buf: Vec<u8> = vec![];
+        <TokenStandard as BorshSerialize>::serialize(&standard, &mut buf).unwrap();
+        i16::from_le_bytes([buf[0], 0])
+    }
+
+    pub fn trim_padding_bytes(string: String) -> String {
+        string.trim_end_matches(char::from(0)).to_string()
+    }
+
+    pub async fn fetch_json_metadata(
+        uri: &String,
+        client: &Client,
+    ) -> Option<MetaplexJSONMetadata> {
+        let resp = match client
+            .get(uri)
+            .timeout(Duration::from_millis(5000))
+            .send()
+            .await
+        {
+            Ok(resp) => resp,
+            Err(e) => {
+                // Something went wrong with the request itself
+                log::error!("Error with URI request to {uri}: {e}");
+                return None;
+            }
+        };
+
+        match resp.json::<MetaplexJSONMetadata>().await {
+            Ok(metadata) => Some(metadata),
+            Err(e) => {
+                if e.is_body() {
+                    // uri may be a direct link to the image
+                    Some(MetaplexJSONMetadata {
+                        name: None,
+                        symbol: None,
+                        description: None,
+                        image: Some(uri.to_string()),
+                    })
+                } else {
+                    // Something else went wrong
+                    log::error!("Error with JSON parsing URI {uri}: {e}");
+                    None
+                }
+            }
+        }
+    }
+}

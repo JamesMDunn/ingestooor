@@ -1,5 +1,6 @@
 pub mod amm;
 pub mod dex;
+pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod sol_transfer;
 pub mod swaps;
@@ -19,6 +20,7 @@ use step_ingestooor_sdk::schema::Schema;
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use sol_transfer::SolTransfer;
 
@@ -58,6 +60,7 @@ pub enum TransactionParser {
     XStepStaking,
     Openbook,
     RaydiumAmmV4,
+    MetaplexTokenMetadata,
 }
 
 impl Clone for TransactionParser {
@@ -71,7 +74,10 @@ impl Clone for TransactionParser {
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
-            &TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::MetaplexTokenMetadata(_) => {
+                TransactionParser::MetaplexTokenMetadata(MetaplexTokenMetadata {})
+            }
         }
     }
 }
@@ -85,5 +91,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(XStepStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
+        TransactionParser::from(MetaplexTokenMetadata),
     ]
 }

@@ -6,6 +6,7 @@ use solana_account_decoder::parse_token::UiTokenAmount;
 #[serde(untagged)]
 pub enum SPLParsedInstruction {
     SOLTransfer(SPLParsedIxWithInfo<SOLTransferInfo>),
+    TokenInitializeMint(SPLParsedIxWithInfo<TokenInitializeMintIx>),
     TokenTransfer(SPLParsedIxWithInfo<TokenTransferIx>),
     TokenTransferChecked(SPLParsedIxWithInfo<TokenTransferCheckedIx>),
     TokenMintTo(SPLParsedIxWithInfo<TokenMintToIx>),
@@ -28,6 +29,16 @@ pub struct SOLTransferInfo {
     pub destination: String,
     pub lamports: u64,
     pub source: String,
+}
+
+/// Encompasses both `initializeMint` and `initializeMint2`
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializeMintIx {
+    pub decimals: u8,
+    pub mint: String,
+    pub mint_authority: String,
+    pub freeze_authority: Option<String>,
 }
 
 #[serde_as]
