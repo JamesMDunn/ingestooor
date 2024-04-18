@@ -72,7 +72,6 @@ impl TransactionParserTrait for KaminoVaults {
                     token_a_mint = part_dec.accounts[12].clone();
                     token_b_mint = part_dec.accounts[13].clone();
                     shares_mint = part_dec.accounts[15].clone();
-
                     vault_a_addr = part_dec.accounts[7].clone();
                     vault_b_addr = part_dec.accounts[8].clone();
                 }
@@ -80,7 +79,6 @@ impl TransactionParserTrait for KaminoVaults {
                     token_a_mint = part_dec.accounts[16].clone();
                     token_b_mint = part_dec.accounts[17].clone();
                     shares_mint = part_dec.accounts[19].clone();
-
                     vault_a_addr = part_dec.accounts[7].clone();
                     vault_b_addr = part_dec.accounts[8].clone();
                 }
@@ -88,7 +86,6 @@ impl TransactionParserTrait for KaminoVaults {
                     token_a_mint = part_dec.accounts[12].clone();
                     token_b_mint = part_dec.accounts[13].clone();
                     shares_mint = part_dec.accounts[15].clone();
-
                     vault_a_addr = part_dec.accounts[7].clone();
                     vault_b_addr = part_dec.accounts[8].clone();
                 }
@@ -103,7 +100,6 @@ impl TransactionParserTrait for KaminoVaults {
                     token_a_mint = part_dec.accounts[15].clone();
                     token_b_mint = part_dec.accounts[16].clone();
                     shares_mint = part_dec.accounts[18].clone();
-
                     vault_a_addr = part_dec.accounts[8].clone();
                     vault_b_addr = part_dec.accounts[9].clone();
                 }
