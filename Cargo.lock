@@ -6067,6 +6067,7 @@ dependencies = [
  "log",
  "metrics_cloudwatch",
  "postgres-types",
+ "rand 0.8.5",
  "redis",
  "regex",
  "reqwest 0.12.3",
