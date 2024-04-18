@@ -21,6 +21,7 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 pub struct MetaplexTokenMetadata;
 
 const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
+const METADATA_FETCH_TIMEOUT_MS: u64 = 5000;
 
 /// All fields are optional here since anyone can upload anything as metadata,
 /// and it may or may not conform to the standard.
@@ -232,14 +233,14 @@ impl MetaplexTokenMetadata {
     ) -> Option<MetaplexJSONMetadata> {
         let resp = match client
             .get(uri)
-            .timeout(Duration::from_millis(5000))
+            .timeout(Duration::from_millis(METADATA_FETCH_TIMEOUT_MS))
             .send()
             .await
         {
             Ok(resp) => resp,
             Err(e) => {
                 // Something went wrong with the request itself
-                log::error!("Error with URI request to {uri}: {e}");
+                log::warn!("Error with URI request to {uri}: {e}");
                 return None;
             }
         };
@@ -257,7 +258,7 @@ impl MetaplexTokenMetadata {
                     })
                 } else {
                     // Something else went wrong
-                    log::error!("Error with JSON parsing URI {uri}: {e}");
+                    log::warn!("Error with JSON parsing URI {uri}: {e}");
                     None
                 }
             }
