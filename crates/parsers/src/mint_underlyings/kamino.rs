@@ -126,7 +126,7 @@ impl TransactionParserTrait for KaminoVaults {
             let amt_token_b_per_parent = (vault_b_post_balance as f64) / (ktoken_supply as f64);
 
             let mint_underliying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
-                mint_pubkey: token_a_mint.clone(),
+                mint_pubkey: shares_mint.clone(),
                 platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
                 mints: vec![token_a_mint, token_b_mint],
                 mints_qty_per_one_parent: vec![amt_token_a_per_parent, amt_token_b_per_parent],
