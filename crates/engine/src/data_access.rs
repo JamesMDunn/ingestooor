@@ -1,20 +1,29 @@
+use std::time::Duration;
+
 use anyhow::Result;
-use deadpool_postgres::{Config, Pool, Runtime};
+use deadpool_postgres::{Config, Pool, Runtime, Transaction};
 use itertools::Itertools;
 use metrics_cloudwatch::metrics;
 use step_ingestooor_sdk::schema::SchemaTrait;
+use tokio::time::sleep;
 use tokio_postgres::{types::ToSql, NoTls};
+
+const DEADLOCK_ERR_CODE: &str = "40P01";
 
 #[derive(Clone)]
 pub struct DataWriter {
     connection_pool: Pool,
+    deadlock_retries: u8,
 }
 
 impl DataWriter {
-    pub async fn new(config: Config) -> Result<Self> {
+    pub async fn new(config: Config, deadlock_retries: u8) -> Result<Self> {
         let connection_pool = config.create_pool(Some(Runtime::Tokio1), NoTls)?;
 
-        Ok(Self { connection_pool })
+        Ok(Self {
+            connection_pool,
+            deadlock_retries,
+        })
     }
 
     pub async fn write_many(&self, schemas: &[impl SchemaTrait + ToSql + Sync]) -> Result<()> {
@@ -23,32 +32,61 @@ impl DataWriter {
 
         //grab a client from the pool and start a tx
         let mut client = self.connection_pool.get().await?;
-        let transaction = client.transaction().await?;
+        let mut transaction: Transaction;
 
-        //loop through each type
-        for schema_group in schema_groups.into_iter() {
-            let proc_name = schema_group.0;
-            let schemas = schema_group.1.collect::<Vec<_>>();
-            let stmt_string = format!("call {}($1)", proc_name);
+        let mut remaining_retries = self.deadlock_retries;
 
-            log::debug!("writing {} schemas for proc {}", schemas.len(), proc_name);
+        'outer: loop {
+            transaction = client.transaction().await?;
+            //loop through each type
+            for schema_group in schema_groups.into_iter() {
+                let proc_name = schema_group.0;
+                let schemas = schema_group.1.collect::<Vec<_>>();
+                let stmt_string = format!("call {}($1)", proc_name);
 
-            //prepare the statement or get from cache
-            let statement = transaction.prepare_cached(&stmt_string).await?;
-            let result = transaction.execute(&statement, &[&schemas]).await;
-            if result.is_err() {
-                log::error!(
-                    "error writing {} schemas for proc {}: {:?}",
-                    schemas.len(),
-                    proc_name,
-                    result
-                );
-                metrics::counter!("WriteFailure", schemas.len() as u64, "Proc" => proc_name);
-            } else {
-                metrics::counter!("WriteSuccess", schemas.len() as u64, "Proc" => proc_name);
+                log::debug!("writing {} schemas for proc {}", schemas.len(), proc_name);
+
+                //prepare the statement or get from cache
+                let statement = transaction.prepare_cached(&stmt_string).await?;
+                match transaction.execute(&statement, &[&schemas]).await {
+                    Ok(_) => {
+                        metrics::counter!("WriteSuccess", schemas.len() as u64, "Proc" => proc_name);
+                    }
+                    Err(e)
+                        if remaining_retries > 0
+                            && e.as_db_error()
+                                .map_or(false, |a| a.code().code() == DEADLOCK_ERR_CODE) =>
+                    {
+                        log::warn!("deadlock detected, retrying {} times", remaining_retries);
+                        //rollback the tx
+                        transaction.rollback().await?;
+                        //decrement retries
+                        remaining_retries -= 1;
+
+                        //sleep for random amount of time between 5 and 68 ms
+                        let wait_time = (rand::random::<u8>() / 4 + 5).into();
+                        sleep(Duration::from_millis(wait_time)).await;
+
+                        //start the loop over
+                        continue 'outer;
+                    }
+                    Err(e) => {
+                        log::error!(
+                            "error writing {} schemas for proc {}: {:?}",
+                            schemas.len(),
+                            proc_name,
+                            e,
+                        );
+                        metrics::counter!("WriteFailure", schemas.len() as u64, "Proc" => proc_name);
+                        transaction.rollback().await?;
+                        return Err(e.into());
+                    }
+                }
             }
-            result?;
+            //all schema groups wrote successfully so don't loop again
+            break;
         }
+
         transaction.commit().await?;
         Ok(())
     }

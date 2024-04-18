@@ -66,6 +66,10 @@ pub struct IngestooorArgs {
     #[clap(long, env)]
     pub pg_pool_size: Option<usize>,
 
+    /// The postgress port
+    #[clap(long, env, default_value = "5")]
+    pub pg_deadlock_retries: u8,
+
     #[clap(long, env)]
     pub redis_url: String,
 
@@ -118,7 +122,9 @@ async fn main() -> Result<()> {
             max_size: args.pg_pool_size.unwrap_or(5),
             ..Default::default()
         });
-        let data_writer = data_access::DataWriter::new(config).await?;
+        info!("PG deadlock retries: {}", args.pg_deadlock_retries);
+        info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
+        let data_writer = data_access::DataWriter::new(config, args.pg_deadlock_retries).await?;
         Some(data_writer)
     } else {
         None
