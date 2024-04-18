@@ -1,17 +1,14 @@
 use std::sync::Arc;
 
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use log::warn;
-use step_ingestooor_idl_gens::kamino_vaults_gen::{self, InstructionUnion};
+use rust_decimal::Decimal;
+use step_ingestooor_idl_gens::kamino_vaults_gen::InstructionUnion;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::Schema,
-    trait_defs::{
-        cache::CacheLike,
-        transaction::{get_grouped_instructions, TransactionLike},
-    },
-    utils::util_fns::get_partially_decoded_variant,
+    schema::{MintUnderlyingSchema, Schema},
+    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    utils::util_fns::{get_partially_decoded_variant, unpack_mint_any_size},
 };
 use tokio::sync::Mutex;
 
@@ -40,44 +37,6 @@ impl TransactionParserTrait for KaminoVaults {
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
     ) -> Result<()> {
-        let grouped = get_grouped_instructions(txn, |ix| {
-            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
-                return false;
-            };
-
-            if part_dec.program_id != KAMINO_VAULTS_PROGRAM_ID {
-                return false;
-            }
-
-            let Ok(ix_bytes) = bs58::decode(&part_dec.data).into_vec() else {
-                log::warn!("Failed to decode Kamino vaults ix bytes");
-                return false;
-            };
-
-            let ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
-                Ok(union) => union,
-                Err(_) => {
-                    log::warn!(
-                        "Unknown ix variant for Kamino vaults. Bytes: {:?}",
-                        &ix_bytes[..8]
-                    );
-                    return false;
-                }
-            };
-
-            match ix_decoded {
-                InstructionUnion::Deposit(_) => true,
-                InstructionUnion::DepositAndInvest(_) => true,
-                InstructionUnion::Invest(_) => true,
-                InstructionUnion::OpenLiquidityPosition(_) => true,
-                InstructionUnion::SingleTokenDepositWithMin(_) => true,
-                InstructionUnion::SingleTokenDepositAndInvestWithMin(_) => true,
-                InstructionUnion::Withdraw(_) => true,
-                InstructionUnion::ExecutiveWithdraw(_) => true,
-                _ => false,
-            }
-        });
-
         for ix in txn.get_flattened_ixs() {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
                 continue;
@@ -92,85 +51,93 @@ impl TransactionParserTrait for KaminoVaults {
                 Ok(union) => union,
                 Err(_) => {
                     log::warn!(
-                        "Unknown ix variant for Kamino vaults. Bytes: {:?}",
-                        &ix_bytes[..8]
+                        "Unknown ix variant for Kamino vaults. Bytes: {:?} Sig: {}",
+                        &ix_bytes[..8],
+                        txn.get_signature(),
                     );
                     continue;
                 }
             };
 
-            let vault_addr: String;
-            let token_A_mint: String;
-            let token_B_mint: String;
+            let token_a_mint: String;
+            let token_b_mint: String;
+
             let shares_mint: String;
 
+            let vault_a_addr: String;
+            let vault_b_addr: String;
+
             match ix_decoded {
-                // InstructionUnion::Deposit(dec_ix) => {
-                //     log::warn!(
-                //         "DepositIx {:?}, Accounts: {:?} {}",
-                //         dec_ix,
-                //         part_dec.accounts,
-                //         txn.get_signature()
-                //     );
-                // }
-                // InstructionUnion::DepositAndInvest(dec_ix) => {
-                //     log::warn!(
-                //         "DepositAndInvestIx {:?}, Accounts: {:?} {}",
-                //         dec_ix,
-                //         part_dec.accounts,
-                //         txn.get_signature()
-                //     );
-                // }
-                // InstructionUnion::Invest(dec_ix) => {
-                //     log::warn!(
-                //         "InvestIx {:?}, Accounts: {:?} {}",
-                //         dec_ix,
-                //         part_dec.accounts,
-                //         txn.get_signature()
-                //     );
-                // }
-                // InstructionUnion::OpenLiquidityPosition(dec_ix) => {
-                //     log::warn!(
-                //         "OpenLiquidityPositionIx {:?}, Accounts: {:?} {}",
-                //         dec_ix,
-                //         part_dec.accounts,
-                //         txn.get_signature()
-                //     );
-                // }
-                // InstructionUnion::SingleTokenDepositWithMin(dec_ix) => {
-                //     log::warn!(
-                //         "SingleTokenDepositWithMinIx {:?}, Accounts: {:?} {}",
-                //         dec_ix,
-                //         part_dec.accounts,
-                //         txn.get_signature()
-                //     );
-                // }
-                // InstructionUnion::SingleTokenDepositAndInvestWithMin(dec_ix) => {
-                //     log::warn!(
-                //         "SingleTokenDepositAndInvestWithMinIx {:?}, Accounts: {:?} {}",
-                //         dec_ix,
-                //         part_dec.accounts,
-                //         txn.get_signature()
-                //     );
-                // }
-                // InstructionUnion::Withdraw(dec_ix) => {
-                //     log::warn!(
-                //         "WithdrawIx {:?}, Accounts: {:?} {}",
-                //         dec_ix,
-                //         part_dec.accounts,
-                //         txn.get_signature()
-                //     );
-                // }
-                InstructionUnion::ExecutiveWithdraw(dec_ix) => {
-                    log::warn!(
-                        "ExecutiveWithdrawIx {:?}, Accounts: {:?} {}",
-                        dec_ix,
-                        part_dec.accounts,
-                        txn.get_signature()
-                    );
+                InstructionUnion::Deposit(_) => {
+                    token_a_mint = part_dec.accounts[12].clone();
+                    token_b_mint = part_dec.accounts[13].clone();
+                    shares_mint = part_dec.accounts[15].clone();
+
+                    vault_a_addr = part_dec.accounts[7].clone();
+                    vault_b_addr = part_dec.accounts[8].clone();
+                }
+                InstructionUnion::DepositAndInvest(_) => {
+                    token_a_mint = part_dec.accounts[16].clone();
+                    token_b_mint = part_dec.accounts[17].clone();
+                    shares_mint = part_dec.accounts[19].clone();
+
+                    vault_a_addr = part_dec.accounts[7].clone();
+                    vault_b_addr = part_dec.accounts[8].clone();
+                }
+                InstructionUnion::SingleTokenDepositWithMin(_) => {
+                    token_a_mint = part_dec.accounts[12].clone();
+                    token_b_mint = part_dec.accounts[13].clone();
+                    shares_mint = part_dec.accounts[15].clone();
+
+                    vault_a_addr = part_dec.accounts[7].clone();
+                    vault_b_addr = part_dec.accounts[8].clone();
+                }
+                InstructionUnion::SingleTokenDepositAndInvestWithMin(_) => {
+                    token_a_mint = part_dec.accounts[16].clone();
+                    token_b_mint = part_dec.accounts[17].clone();
+                    shares_mint = part_dec.accounts[19].clone();
+                    vault_a_addr = part_dec.accounts[7].clone();
+                    vault_b_addr = part_dec.accounts[8].clone();
+                }
+                InstructionUnion::Withdraw(_) => {
+                    token_a_mint = part_dec.accounts[15].clone();
+                    token_b_mint = part_dec.accounts[16].clone();
+                    shares_mint = part_dec.accounts[18].clone();
+
+                    vault_a_addr = part_dec.accounts[8].clone();
+                    vault_b_addr = part_dec.accounts[9].clone();
                 }
                 _ => continue,
             }
+
+            let vault_a_post_balance = txn
+                .get_post_token_account_balance(&vault_a_addr)?
+                .ok_or_else(|| anyhow!("Missing vault A data"))?;
+            let vault_b_post_balance = txn
+                .get_post_token_account_balance(&vault_b_addr)?
+                .ok_or_else(|| anyhow!("Missing vault B data"))?;
+            let shares_mint_data = txn
+                .get_account_data_after(&shares_mint)?
+                .ok_or_else(|| anyhow!("Missing mint data"))?;
+            let unpacked_shares_mint = unpack_mint_any_size(&shares_mint_data)?;
+            let ktoken_supply = unpacked_shares_mint.supply;
+
+            let amt_token_a_per_parent = (vault_a_post_balance as f64) / (ktoken_supply as f64);
+            let amt_token_b_per_parent = (vault_b_post_balance as f64) / (ktoken_supply as f64);
+
+            let mint_underliying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
+                mint_pubkey: token_a_mint.clone(),
+                platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
+                mints: vec![token_a_mint, token_b_mint],
+                mints_qty_per_one_parent: vec![amt_token_a_per_parent, amt_token_b_per_parent],
+                time: txn.get_blocktime_as_naive_datetime()?,
+                total_underlying_amounts: vec![
+                    Decimal::from(vault_a_post_balance),
+                    Decimal::from(vault_b_post_balance),
+                ],
+            });
+
+            schema.push(mint_underliying_rows);
         }
 
         Ok(())

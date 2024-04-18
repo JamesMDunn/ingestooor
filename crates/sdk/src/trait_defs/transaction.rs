@@ -40,6 +40,15 @@ pub enum TransferDirection {
     Receive,
 }
 
+impl TransferDirection {
+    pub fn opposite(&self) -> Self {
+        match self {
+            TransferDirection::Send => TransferDirection::Receive,
+            TransferDirection::Receive => TransferDirection::Send,
+        }
+    }
+}
+
 pub enum TxAccountInfoStage {
     Pre,
     Post,
@@ -401,7 +410,7 @@ where
 
 pub fn get_total_transfer_amounts_for_pubkey(
     txn: &impl TransactionLike,
-    ixs: &Vec<FlattenedIxWithIndex>,
+    ixs: &[FlattenedIxWithIndex],
     key: &str,
     mint: &str,
     direction: &TransferDirection,
