@@ -67,6 +67,7 @@ impl TransactionParserTrait for KaminoVaults {
             let vault_a_addr: String;
             let vault_b_addr: String;
 
+            // Only get vault data for instructions that **change** the vaults
             match ix_decoded {
                 InstructionUnion::Deposit(_) => {
                     token_a_mint = part_dec.accounts[12].clone();
@@ -112,16 +113,16 @@ impl TransactionParserTrait for KaminoVaults {
             let vault_b_post_balance = txn
                 .get_post_token_account_balance(&vault_b_addr)?
                 .ok_or_else(|| anyhow!("Missing vault B data"))?;
+
             let shares_mint_data = txn
                 .get_account_data_after(&shares_mint)?
                 .ok_or_else(|| anyhow!("Missing mint data"))?;
-            let unpacked_shares_mint = unpack_mint_any_size(&shares_mint_data)?;
-            let ktoken_supply = unpacked_shares_mint.supply;
+            let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
 
             let amt_token_a_per_parent = (vault_a_post_balance as f64) / (ktoken_supply as f64);
             let amt_token_b_per_parent = (vault_b_post_balance as f64) / (ktoken_supply as f64);
 
-            let mint_underliying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
+            let mint_underlying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
                 mint_pubkey: shares_mint.clone(),
                 platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
                 mints: vec![token_a_mint, token_b_mint],
@@ -133,7 +134,7 @@ impl TransactionParserTrait for KaminoVaults {
                 ],
             });
 
-            schema.push(mint_underliying_rows);
+            schema.push(mint_underlying_rows);
         }
 
         Ok(())
