@@ -9,6 +9,12 @@ repository = "https://github.com/step-finance/step-ingestooor"
 homepage = "https://step.finance/"
 edition = "2021"
 
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+
 [workspace.dependencies]
 clap = "3.2.23"
 futures-util = "0.3.19"
