@@ -1,4 +1,9 @@
-use std::{collections::HashSet, sync::Arc};
+/**
+ * Good doc:
+ * https://github.com/raydium-io/raydium-docs/blob/master/dev-resources/raydium-hybrid-amm-dev-doc.pdf
+ */
+
+ use std::{collections::HashSet, sync::Arc};
 
 use anyhow::Result;
 use async_trait::async_trait;
