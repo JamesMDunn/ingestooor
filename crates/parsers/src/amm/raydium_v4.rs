@@ -423,7 +423,7 @@ async fn get_underlying_info(
     );
 
     let (oo_base_token_total, oo_quote_token_total) = {
-        //get the orderbook orders if the pool is in state 1 or 6
+        //get the orderbook orders if the pool is in state Initialized or OrderBookOnly
         //ref: https://github.com/raydium-io/raydium-amm/blob/127cb46d4030b0749459507610064326830efb87/program/src/state.rs#L296
         if pool.status != 1 && pool.status != 5 {
             debug!(
