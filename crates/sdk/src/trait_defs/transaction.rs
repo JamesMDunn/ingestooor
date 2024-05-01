@@ -1,4 +1,4 @@
-use std::iter::Peekable;
+use std::{iter::Peekable, vec};
 
 use anyhow::{anyhow, Result};
 use chrono::NaiveDateTime;
@@ -38,6 +38,15 @@ pub struct TokenAccountInfo {
 pub enum TransferDirection {
     Send,
     Receive,
+}
+
+impl TransferDirection {
+    pub fn opposite(&self) -> Self {
+        match self {
+            TransferDirection::Send => TransferDirection::Receive,
+            TransferDirection::Receive => TransferDirection::Send,
+        }
+    }
 }
 
 pub enum TxAccountInfoStage {
@@ -401,7 +410,7 @@ where
 
 pub fn get_total_transfer_amounts_for_pubkey(
     txn: &impl TransactionLike,
-    ixs: &Vec<FlattenedIxWithIndex>,
+    ixs: &[FlattenedIxWithIndex],
     key: &str,
     mint: &str,
     direction: &TransferDirection,
