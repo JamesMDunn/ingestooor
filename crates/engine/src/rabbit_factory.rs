@@ -8,8 +8,10 @@ use lapin::{
 #[derive(Clone, Debug)]
 pub struct UserRabbitQueueInfo {
     pub exchange_name: String,
-    pub in_exchange_options: ExchangeDeclareOptions,
-    pub out_exchange_options: ExchangeDeclareOptions,
+    pub msg_exchange_options: ExchangeDeclareOptions,
+    pub schema_exchange_options: ExchangeDeclareOptions,
+    pub msg_dlx_options: ExchangeDeclareOptions,
+    pub schema_dlx_options: ExchangeDeclareOptions,
     pub incoming_queue_name: String,
     pub schema_queue_name: String,
     pub dlq_name: String,
@@ -52,17 +54,17 @@ pub fn get_queue_info(
     exchange_name: String,
     debug_user: Option<String>,
     debug_exchange: bool,
+    auto_delete_queues_setting: Option<bool>,
 ) -> UserRabbitQueueInfo {
     let mut schema_queue_name = format!("{prefix}.schema");
     let mut incoming_queue_name = format!("{prefix}.incoming");
     let mut dlq_name = format!("{incoming_queue_name}.dead-letter");
     let mut schema_dlq_name = format!("{schema_queue_name}.dead-letter");
-
-    let mut is_debug = false;
     let mut exchange_name = exchange_name;
 
+    let is_debug = debug_user.is_some();
+
     if let Some(ref username) = debug_user {
-        is_debug = true;
         // Add debug username to queue names
         incoming_queue_name.push_str(&format!(".debug.{username}"));
         dlq_name.push_str(&format!(".debug.{username}"));
@@ -74,25 +76,48 @@ pub fn get_queue_info(
         }
     }
 
+    // Auto-delete by default, but only if debug is enabled
+    let defaulted_auto_delete_setting = auto_delete_queues_setting.unwrap_or(true);
+    let auto_delete = defaulted_auto_delete_setting && is_debug;
+
     let queue_options = QueueDeclareOptions {
         durable: !is_debug,
+        auto_delete,
+        exclusive: auto_delete,
         ..Default::default()
     };
 
-    let out_exchange_options = ExchangeDeclareOptions {
+    let schema_exchange_options = ExchangeDeclareOptions {
         durable: !is_debug,
+        auto_delete,
         ..Default::default()
     };
 
-    let in_exchange_options = ExchangeDeclareOptions {
+    let msg_exchange_options = ExchangeDeclareOptions {
         durable: !debug_exchange,
+        // Only delete this exchange if explicitly a debug exchange, and if the setting allows it
+        auto_delete: debug_exchange && defaulted_auto_delete_setting,
+        ..Default::default()
+    };
+
+    let msg_dlx_options = ExchangeDeclareOptions {
+        durable: !debug_exchange,
+        auto_delete,
+        ..Default::default()
+    };
+
+    let schema_dlx_options = ExchangeDeclareOptions {
+        durable: !is_debug,
+        auto_delete,
         ..Default::default()
     };
 
     UserRabbitQueueInfo {
         exchange_name,
-        in_exchange_options,
-        out_exchange_options,
+        msg_exchange_options,
+        schema_exchange_options,
+        msg_dlx_options,
+        schema_dlx_options,
         incoming_queue_name,
         schema_queue_name,
         dlq_name,
@@ -107,8 +132,10 @@ pub async fn assert_rabbit_schema<'a>(
 ) -> Result<()> {
     let UserRabbitQueueInfo {
         exchange_name,
-        in_exchange_options,
-        out_exchange_options,
+        msg_exchange_options,
+        schema_exchange_options,
+        msg_dlx_options,
+        schema_dlx_options,
         incoming_queue_name,
         schema_queue_name,
         dlq_name,
@@ -124,34 +151,34 @@ pub async fn assert_rabbit_schema<'a>(
         AMQPValue::LongString(dlq_name.clone().into()),
     );
 
-    log::info!("Declaring exchange: {exchange_name}");
+    log::info!("Declaring Incoming TX exchange: {exchange_name}");
     schema_publish_channel
         .exchange_declare(
             &exchange_name,
             ExchangeKind::Topic,
-            in_exchange_options,
+            msg_exchange_options,
             FieldTable::default(),
         )
         .await?;
 
-    // Declare DL Exchange (DLX)
-    log::info!("Declaring DLX: {dlq_name}");
+    // Declare Incoming TX DL Exchange (DLX)
+    log::info!("Declaring Incoming TX DLX: {dlq_name}");
     schema_publish_channel
         .exchange_declare(
             &dlq_name,
             ExchangeKind::Topic,
-            ExchangeDeclareOptions::default(),
+            msg_dlx_options,
             FieldTable::default(),
         )
         .await?;
 
-    // Declare DLQ
-    log::info!("Declaring DLQ: {dlq_name}");
+    // Declare Incoming TX DLQ
+    log::info!("Declaring Incoming TX DLQ: {dlq_name}");
     schema_publish_channel
         .queue_declare(&dlq_name, queue_options, FieldTable::default())
         .await?;
 
-    // Bind DLX -> DLQ (Queue)
+    // Bind Incoming TX DLX -> Incoming TX DLQ
     schema_publish_channel
         .queue_bind(
             &dlq_name,
@@ -162,11 +189,12 @@ pub async fn assert_rabbit_schema<'a>(
         )
         .await?;
 
-    // Declare Incoming Queue
+    // Declare Incoming TX Queue
     log::info!("Declaring Incoming TX Queue: {incoming_queue_name}");
     schema_publish_channel
         .queue_declare(&incoming_queue_name, queue_options, incoming_queue_args)
         .await?;
+
     // Bind `mainnet.confirmed.messages` -> Incoming Queue
     log::info!(
         "Binding Incoming TX Queue: {incoming_queue_name} to defi.# on exchange {exchange_name}"
@@ -199,7 +227,7 @@ pub async fn assert_rabbit_schema<'a>(
         .exchange_declare(
             &schema_queue_name,
             ExchangeKind::Topic,
-            out_exchange_options,
+            schema_exchange_options,
             FieldTable::default(),
         )
         .await?;
@@ -232,13 +260,13 @@ pub async fn assert_rabbit_schema<'a>(
         )
         .await?;
 
-    // Declare DL Exchange (DLX)
-    log::info!("Declaring DLX: {schema_dlq_name}");
+    // Declare Schema DL Exchange (DLX)
+    log::info!("Declaring Schema DLX: {schema_dlq_name}");
     schema_publish_channel
         .exchange_declare(
             &schema_dlq_name,
             ExchangeKind::Topic,
-            ExchangeDeclareOptions::default(),
+            schema_dlx_options,
             FieldTable::default(),
         )
         .await?;
