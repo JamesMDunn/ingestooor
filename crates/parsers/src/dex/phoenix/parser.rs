@@ -12,9 +12,8 @@ use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
-    trait_defs::cache::CacheLike,
-    trait_defs::transaction::TransactionLike,
-    utils::util_fns::get_partially_decoded_variant,
+    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 use tokio::sync::Mutex;
 
@@ -45,6 +44,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: Arc<StepUtils>,
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;
         for group in fill_events {

@@ -9,10 +9,10 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{Schema, SolTransferSchema},
-    trait_defs::cache::CacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
-        constants::SYSTEM_PROGRAM_ID, spl_ixs::SPLParsedInstruction, util_fns::get_program_id_of_ix,
+        constants::SYSTEM_PROGRAM_ID, spl_ixs::SPLParsedInstruction, step_utils::StepUtils,
+        util_fns::get_program_id_of_ix,
     },
 };
 use tokio::sync::Mutex;
@@ -37,6 +37,7 @@ impl TransactionParserTrait for SolTransfer {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: Arc<StepUtils>,
     ) -> Result<()> {
         for ix in decoded_transaction.get_flattened_ixs() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {

@@ -6,6 +6,7 @@ use log::info;
 use solana_client::nonblocking::rpc_client::RpcClient;
 use step_ingestooor_sdk::{
     rpc::RpcInstance, structs::cache_manager::CacheManager, trait_defs::cache::CacheLike,
+    utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
 
@@ -81,6 +82,9 @@ pub struct IngestooorArgs {
 
     #[clap(long, env)]
     pub rpc_url: String,
+
+    #[clap(long, env)]
+    pub ipfs_url: Option<String>,
 }
 
 #[tokio::main]
@@ -108,6 +112,9 @@ async fn main() -> Result<()> {
 
     //setup redis
     let cache_manager = Arc::new(Mutex::new(CacheManager::new(args.redis_url).await));
+
+    // setup step utils
+    let step_utils = Arc::new(StepUtils::new(args.ipfs_url));
 
     //setup postgres
     let data_writer = if args.pg_host.is_some() {
@@ -144,6 +151,7 @@ async fn main() -> Result<()> {
         data_writer,
         args.debug_user.clone(),
         args.rabbitmq_prefetch.unwrap_or(1),
+        step_utils,
     )?;
     log::info!("Enable parsing: {}", args.enable_parsing);
     log::info!("Enable db writes: {}", args.enable_db_writes);
