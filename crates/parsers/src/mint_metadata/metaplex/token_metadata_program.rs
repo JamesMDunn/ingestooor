@@ -233,7 +233,7 @@ impl MetaplexTokenMetadata {
         client: &Client,
         step_utils: Arc<StepUtils>,
     ) -> Option<MetaplexJSONMetadata> {
-        let transformed_uri = step_utils.transform_ipfs_url(uri.to_owned());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
         let resp = match client
             .get(&transformed_uri)
             .timeout(Duration::from_millis(METADATA_FETCH_TIMEOUT_MS))

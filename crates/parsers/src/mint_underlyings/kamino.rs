@@ -8,7 +8,10 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::util_fns::{get_partially_decoded_variant, unpack_mint_any_size},
+    utils::{
+        step_utils::StepUtils,
+        util_fns::{get_partially_decoded_variant, unpack_mint_any_size},
+    },
 };
 use tokio::sync::Mutex;
 
@@ -36,6 +39,7 @@ impl TransactionParserTrait for KaminoVaults {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: Arc<StepUtils>,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
