@@ -85,6 +85,10 @@ pub struct IngestooorArgs {
 
     #[clap(long, env)]
     pub ipfs_url: Option<String>,
+
+    /// Set to false to disable auto-delete queues
+    #[clap(long, env)]
+    pub auto_delete_queues: Option<bool>,
 }
 
 #[tokio::main]
@@ -99,6 +103,7 @@ async fn main() -> Result<()> {
         args.rabbitmq_exchange,
         args.debug_user.clone(),
         args.debug_exchange,
+        args.auto_delete_queues,
     );
 
     //create rabbit schema
