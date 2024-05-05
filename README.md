@@ -30,7 +30,7 @@ As the title suggests, these are events - not state.  Token Transfer, Clob Fill,
 
 There is a Google sheet kept for tracking parsers and schemas of different types.
 
-## [Google Sheet for Tracking Parsers and Schemas](https://docs.google.com/spreadsheets/d/1iKqy8YWqYgr7-wXYSgbk_0uADQbwJs49s1TrvBLOtPs/edit#gid=1986675411)
+## [Google Sheet for Tracking Parsers and Schemas](https://docs.google.com/spreadsheets/d/1iKqy8YWqYgr7-wXYSgbk_0uADQbwJs49s1TrvBLOtPs/edit?usp=sharing)
 
 The sheet also contains some notes on database schemas that need to change
 
