@@ -34,6 +34,10 @@ There is a Google sheet kept for tracking parsers and schemas of different types
 
 The sheet also contains some notes on database schemas that need to change
 
+# Pricing Engine
+
+It has been discussed that a Pricing Engine component/service is going to need to be developed.  This component should read schemas from rabbit and adjust in-memory prices in realtime, and spit back out price messages (possibly also schemas).  The details of this component are not covered here - but I beleive that this needs created sooner than later to cover realtime pricing.
+
 # Environment Setup
 
 1. Install [Rust](https://www.rust-lang.org/learn/get-started)
