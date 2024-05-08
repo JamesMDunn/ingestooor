@@ -26,6 +26,7 @@ pub trait SchemaTrait {
     fn get_proc_name(&self) -> &'static str;
     fn get_schema_name(&self) -> &'static str;
     fn get_topics(&self) -> Vec<String>;
+    fn get_expr_context(&self) -> evalexpr::HashMapContext;
 }
 
 #[enum_dispatch(SchemaTrait)]
