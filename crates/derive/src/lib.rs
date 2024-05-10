@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
-use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};
 use quote::{quote, quote_spanned, ToTokens};
+use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};
 
 /// This macro is used to derive the Ingestooor SchemaTrait trait for a struct
 /// The attribute `#[schema(name = "name", proc = "proc_name")]` on the struct is used to specify the schema name and proc name
@@ -8,7 +8,7 @@ use quote::{quote, quote_spanned, ToTokens};
 #[proc_macro_derive(Schema, attributes(schema, topic))]
 pub fn derive_schema(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    
+
     let name = &input.ident;
 
     //get the schema and proc name
@@ -34,7 +34,8 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
                 } else {
                     Err(meta.error("unrecognized schema"))
                 }
-            }).expect("cannot parse schema");
+            })
+            .expect("cannot parse schema");
         }
     }
     let schema_name = schema_name.expect("schema name not found");
@@ -56,7 +57,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
             let topic_prefix = format!("{}.{}.", schema_name.value(), field_name);
             //if its an option, unwrap or use an empty string
             if field.ty.to_token_stream().into_iter().next().unwrap().to_string() == "Option" {
-                let ret = 
+                let ret =
                     quote_spanned!(field.span()=>
                         #topic_prefix.to_string() + &self.#field_name.as_ref().unwrap_or(&"".to_string())
                     );
@@ -64,7 +65,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
                     ret
                 )
             } else {
-                let ret = 
+                let ret =
                     quote_spanned!(field.span()=>
                         #topic_prefix.to_string() + &self.#field_name
                     );
@@ -124,12 +125,12 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
                 //create the code that adds the variable with the value
                 val_assignment.extend(quote_spanned! { field.span() =>
                     evalexpr::ContextWithMutableVariables::set_value(
-                        &mut context, 
-                        stringify!(#field_name).to_string(), 
+                        &mut context,
+                        stringify!(#field_name).to_string(),
                         val
-                    ).or_else(|e| {
+                    ).map_err(|e| {
                         log::error!("Failed to set value for {} cause: {}", stringify!(#field_name), e);
-                        Err(e)
+                        e
                     }).ok();
                 });
                 Some(val_assignment)
