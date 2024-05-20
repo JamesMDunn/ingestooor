@@ -40,7 +40,9 @@ impl DataWriter {
             transaction = client.transaction().await?;
             //loop through each type
             for schema_group in schema_groups.into_iter() {
-                let proc_name = schema_group.0;
+                let Some(proc_name) = schema_group.0 else {
+                    continue;
+                };
                 let schemas = schema_group.1.collect::<Vec<_>>();
                 let stmt_string = format!("call {}($1)", proc_name);
 
