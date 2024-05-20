@@ -59,7 +59,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
             if field.ty.to_token_stream().into_iter().next().unwrap().to_string() == "Option" {
                 let ret =
                     quote_spanned!(field.span()=>
-                        #topic_prefix.to_string() + &self.#field_name.as_ref().unwrap_or(&"".to_string())
+                        #topic_prefix.to_string() + &self.#field_name.as_ref().unwrap_or(&"null".to_string())
                     );
                 Some(
                     ret
