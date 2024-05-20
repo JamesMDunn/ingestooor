@@ -1,3 +1,43 @@
+# Ingestooor Concepts Overview
+
+## Parsers
+
+Parsers implement a filter and an invoke which can read txs and produce various schemas.  A single tx is sent through all parsers which match its filter.
+
+## Schemas
+
+Schemas represent structured data that is desired from a transaction. A parser can generate many schemas for a single tx. Schemas are loosely defines as being one of three logical types for discussion 
+purposes: Global State, User State, and Event. State schemas define the state of something at a point in time whereby event schemas define an event that ocurred.  For example, "Token Transfer"
+is an event and "Token Balance" is state.
+
+There is no code organization or naming convention to identify the schema type. Left as an exercise for the future, or obvious interpretation by the developer.
+
+### Global State Schemas
+
+These are schemas that define things that are global in nature, that is, not user specific.  The data they generate can be used by the dashboard to calculate values of positions, such as the MintUnderlyings which defines the amount of
+token underlying a unit of a certain mint (like an LP or Kamino position).  This data is definitely used by analytics to show values of LP over time, or lending rates over time (sometimes not even over time and is just static data, like mint metadata).  **A global state schema would not have a wallet pubkey as a field.**
+
+### User State Schema
+
+These are schemas that define a point in time state of a particular wallet - such as Token Balance or some position in a protocol.  They would have a wallet pubkey as one of the fields, and may or may not rely on other global state 
+data to determine a position value.  These would almost exclusively be used by the Dashboard api (fetchers) to determine the value of a users position.
+
+### Event Schema
+
+As the title suggests, these are events - not state.  Token Transfer, Clob Fill, etc.  They would most often be used by analytics to get volume or top trades or whale watching.
+
+# Status and Progress
+
+There is a Google sheet kept for tracking parsers and schemas of different types.
+
+## [Google Sheet for Tracking Parsers and Schemas](https://docs.google.com/spreadsheets/d/1iKqy8YWqYgr7-wXYSgbk_0uADQbwJs49s1TrvBLOtPs/edit?usp=sharing)
+
+The sheet also contains some notes on database schemas that need to change
+
+# Pricing Engine
+
+It has been discussed that a Pricing Engine component/service is going to need to be developed.  This component should read schemas from rabbit and adjust in-memory prices in realtime, and spit back out price messages (possibly also schemas).  The details of this component are not covered here - but I beleive that this needs created sooner than later to cover realtime pricing.
+
 # Environment Setup
 
 1. Install [Rust](https://www.rust-lang.org/learn/get-started)
