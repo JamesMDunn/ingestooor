@@ -65,7 +65,7 @@ impl ToSql for Schema {
             Schema::TokenMissingOwner(s) => s.to_sql(ty, out),
             Schema::MintMetadata(s) => s.to_sql(ty, out),
             // This one doesn't write to the database
-            Schema::NftActivity(s) => Ok(tokio_postgres::types::IsNull::Yes),
+            Schema::NftActivity(_s) => Ok(tokio_postgres::types::IsNull::Yes),
         }
     }
 
@@ -92,7 +92,8 @@ impl ToSql for Schema {
             Schema::SlotStats(s) => s.to_sql_checked(ty, out),
             Schema::TokenMissingOwner(s) => s.to_sql_checked(ty, out),
             Schema::MintMetadata(s) => s.to_sql_checked(ty, out),
-            Schema::NftActivity(s) => Ok(tokio_postgres::types::IsNull::Yes),
+            // This one doesn't write to the database
+            Schema::NftActivity(_s) => Ok(tokio_postgres::types::IsNull::Yes),
         }
     }
 }
