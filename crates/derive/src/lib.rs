@@ -39,7 +39,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
         }
     }
     let schema_name = schema_name.expect("schema name not found");
-    let proc_name = proc_name.expect("proc name not found");
+    let proc_name_expr = proc_name.map_or(quote! { None }, |proc_name| quote! { Some(#proc_name) });
 
     //get all the fields of the struct
     let fields = match input.data {
@@ -85,8 +85,8 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
 
     let expanded = quote! {
         impl super::SchemaTrait for #name {
-            fn get_proc_name(&self) -> &'static str {
-                #proc_name
+            fn get_proc_name(&self) -> Option<&'static str> {
+               #proc_name_expr
             }
             fn get_schema_name(&self) -> &'static str {
                 #schema_name
