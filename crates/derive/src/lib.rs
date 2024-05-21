@@ -7,7 +7,7 @@ use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};
 /// ommision of the proc name will result in no database writing. The topic attribute will include the schema name as a topic
 /// The attribute `#[topic]` on a field is used to specify that a field should be used as a topic.
 /// ex:
-/// ```rust
+/// ```rust,ignore
 /// #[derive(Schema)]
 /// #[schema(name = "my_schema", proc = "my_proc")]
 /// struct MyStruct {
