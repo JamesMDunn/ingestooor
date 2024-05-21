@@ -32,6 +32,8 @@ pub struct ClobFillSchema {
     pub price: f64,
     pub taker_fee: f64,
     pub maker_fee: f64,
+    /// This field is exposed as a topic
+    #[topic]
     pub referrer_pubkey: Option<String>,
     pub referral_fee: f64,
 }
