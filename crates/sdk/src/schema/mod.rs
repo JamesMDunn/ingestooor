@@ -12,15 +12,24 @@ pub mod spl;
 pub mod swap;
 pub mod token_missing_owner;
 
+#[doc(inline)]
 pub use clob_fill::*;
+#[doc(inline)]
 pub use mint_metadata::*;
+#[doc(inline)]
 pub use mint_underlyings::*;
+#[doc(inline)]
+pub use nft_activity::*;
+#[doc(inline)]
+pub use slot_stats::*;
+#[doc(inline)]
 pub use spl::*;
-use strum_macros::EnumIter;
+#[doc(inline)]
 pub use swap::*;
+#[doc(inline)]
 pub use token_missing_owner::*;
 
-use self::{nft_activity::NftActivitySchema, slot_stats::SlotStatsSchema};
+use strum_macros::EnumIter;
 
 #[enum_dispatch]
 pub trait SchemaTrait {
