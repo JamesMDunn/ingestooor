@@ -10,7 +10,7 @@ use step_ingestooor_derive::Schema;
 #[schema(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill")]
 pub struct ClobFillSchema {
     pub time: NaiveDateTime,
-    //TODO: THIS NEEDS TO BE A STRING
+    //TODO: THIS NEEDS TO BE A STRING AND EXPOSED AS A TOPIC
     pub program_id: i32,
     /// This field is exposed as a topic
     #[topic]
