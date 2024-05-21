@@ -21,11 +21,22 @@ pub struct NftActivitySchema {
     /// This field is exposed as a topic
     #[topic]
     pub buyer: Option<String>,
+    pub token_name: String,
+    pub token_id: Option<i32>,
+    pub token_image: String,
     /// This field is exposed as a topic
     #[topic]
-    pub collection: String,
+    pub collection_name: String,
+    /// This field is exposed as a topic
+    #[topic]
+    pub collection_code: String,
+    pub collection_image: String,
     /// This field is exposed as a topic
     #[topic]
     pub transaction_type: String,
     pub amount: Option<f64>,
+    pub floor_price: f64,
+    pub owner_count: f64,
+    pub listed_count: f64,
+    pub slug: String,
 }
