@@ -544,7 +544,7 @@ async fn get_underlying_info(
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, rc::Rc};
 
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{
@@ -564,13 +564,13 @@ mod tests {
 
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
-        let step_utils = Arc::new(StepUtils::new(None));
+        let step_utils = Rc::new(StepUtils::new(None));
 
         let mut schema = vec![];
         let parser = RaydiumAmmV4;
 
         parser
-            .invoke(&txn, &mut schema, cache.clone(), rpc, step_utils)
+            .invoke(&txn, &mut schema, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 

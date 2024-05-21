@@ -332,7 +332,7 @@ impl JupV6 {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, rc::Rc};
 
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
@@ -354,11 +354,11 @@ mod tests {
         let message_json = fs::read_to_string("./tests/jupiter/missing_ata.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-        let step_utils = Arc::new(StepUtils::new(None));
+        let step_utils = Rc::new(StepUtils::new(None));
         let mut schema = vec![];
         let parser = JupV6;
         parser
-            .invoke(&decoded_txn, &mut schema, cache, rpc, step_utils)
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
             .await
             .unwrap();
 
