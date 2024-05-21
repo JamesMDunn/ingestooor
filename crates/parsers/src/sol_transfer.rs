@@ -37,7 +37,7 @@ impl TransactionParserTrait for SolTransfer {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
-        _step_utils: Arc<StepUtils>,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in decoded_transaction.get_flattened_ixs() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {

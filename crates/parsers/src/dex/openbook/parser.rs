@@ -83,7 +83,7 @@ impl crate::TransactionParserTrait for Openbook {
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
         cache: Arc<Mutex<impl CacheLike>>,
         connection: RpcInstance,
-        _step_utils: Arc<StepUtils>,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let events = get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_PROGRAM)
             .iter()

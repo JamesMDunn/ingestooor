@@ -44,7 +44,7 @@ impl TransactionParserTrait for JupV6 {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
-        _step_utils: Arc<StepUtils>,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
             get_grouped_instructions(decoded_transaction, |ix| match ix.instruction {

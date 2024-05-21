@@ -39,7 +39,7 @@ impl TransactionParserTrait for KaminoVaults {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
-        _step_utils: Arc<StepUtils>,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {

@@ -42,7 +42,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         schema: &mut Vec<Schema>,
         cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
-        _step_utils: Arc<StepUtils>,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
         // Check for mint or burns of xSTEP

@@ -112,7 +112,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
-        _step_utils: Arc<StepUtils>,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
         let ixs = decoded_transaction.get_ix_tree()?;

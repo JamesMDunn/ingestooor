@@ -50,7 +50,7 @@ pub trait TransactionParserTrait {
         schema: &mut Vec<Schema>,
         cache: Arc<Mutex<impl CacheLike>>,
         rpc_client: RpcInstance,
-        step_utils: Arc<StepUtils>,
+        step_utils: &StepUtils,
     ) -> Result<()>;
 }
 

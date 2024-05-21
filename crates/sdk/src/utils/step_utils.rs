@@ -9,39 +9,35 @@ impl StepUtils {
         StepUtils { ipfs_url }
     }
 
-    pub fn transform_ipfs_url(&self, metadata_uri: &String) -> String {
-        let mut transformed = metadata_uri.clone();
-        let Some(ref ipfs_gateway) = self.ipfs_url else {
-            return transformed;
-        };
+    pub fn transform_ipfs_url(&self, metadata_uri: &String) -> Option<String> {
+        let ipfs_gateway = self.ipfs_url.as_ref()?;
         if ipfs_gateway.is_empty() {
-            return transformed;
+            return None;
         }
-        if metadata_uri.starts_with("https://nftstorage.link/") {
-            transformed = metadata_uri.replace("https://nftstorage.link/", ipfs_gateway);
+        let transformed = if metadata_uri.starts_with("https://nftstorage.link/") {
+            metadata_uri.replace("https://nftstorage.link/", ipfs_gateway)
         } else if metadata_uri.starts_with("https://gateway.pinata.cloud/") {
-            transformed = metadata_uri.replace("https://gateway.pinata.cloud/", ipfs_gateway);
+            metadata_uri.replace("https://gateway.pinata.cloud/", ipfs_gateway)
         } else if metadata_uri.starts_with("https://nft-art-generator.mypinata.cloud/") {
-            transformed =
-                metadata_uri.replace("https://nft-art-generator.mypinata.cloud/", ipfs_gateway);
+            metadata_uri.replace("https://nft-art-generator.mypinata.cloud/", ipfs_gateway)
         } else if metadata_uri.starts_with("https://cloudflare-ipfs.com/") {
-            transformed = metadata_uri.replace("https://cloudflare-ipfs.com/", ipfs_gateway);
-        } else if metadata_uri.contains("/ipfs/") {
-            if let Some(index) = metadata_uri.find("/ipfs/") {
-                transformed = format!("{}{}", ipfs_gateway, &metadata_uri[index..]);
-            }
-        } else if metadata_uri.contains(".ipfs.nftstorage.link") {
-            let re = Regex::new(r"https?://([\d\w]+)\.ipfs\.nftstorage\.link").unwrap();
-            let cid = re
-                .captures(metadata_uri.as_str())
-                .map(|caps| caps[1].to_string());
-            if let Some(cid) = cid {
-                transformed = format!("{}/ipfs/{}", ipfs_gateway, cid)
-            }
+            metadata_uri.replace("https://cloudflare-ipfs.com/", ipfs_gateway)
+        } else if let Some(index) = metadata_uri.find("/ipfs/") {
+            format!("{}{}", ipfs_gateway, &metadata_uri[index..])
+        } else if let Some(cid) = Regex::new(r"https?://([\d\w]+)\.ipfs\.nftstorage\.link")
+            .unwrap()
+            .captures(metadata_uri)
+            .and_then(|caps| caps.get(1).map(|m| m.as_str().to_string()))
+        {
+            format!("{}/ipfs/{}", ipfs_gateway, cid)
         } else if metadata_uri.starts_with("https://ftx.us/api/nft/spl_metadata") {
             log::debug!("FTX.us not supported");
-        }
+            return None;
+        } else {
+            return None;
+        };
+
         log::debug!("Transformed metadata uri {metadata_uri} to {transformed}");
-        transformed
+        Some(transformed)
     }
 }

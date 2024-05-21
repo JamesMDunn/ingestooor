@@ -44,7 +44,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
-        _step_utils: Arc<StepUtils>,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;
         for group in fill_events {

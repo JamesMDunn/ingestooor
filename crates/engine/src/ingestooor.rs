@@ -1,7 +1,6 @@
 use std::future::IntoFuture;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use super::parser_manager::ParserManager;
 use anyhow::Result;
@@ -42,7 +41,7 @@ pub struct Ingestooor {
     data_writer: Option<DataWriter>,
     debug_user: Option<String>,
     prefetch: u16,
-    step_utils: Arc<StepUtils>,
+    step_utils: Rc<StepUtils>,
 }
 
 impl Ingestooor {
@@ -55,7 +54,7 @@ impl Ingestooor {
         data_writer: Option<DataWriter>,
         debug_user: Option<String>,
         prefetch: u16,
-        step_utils: Arc<StepUtils>,
+        step_utils: Rc<StepUtils>,
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
@@ -202,7 +201,7 @@ impl Ingestooor {
         parser_manager: Rc<ParserManager>,
         cache: CacheInstance,
         rpc_client: RpcInstance,
-        step_utils: Arc<StepUtils>,
+        step_utils: Rc<StepUtils>,
     ) {
         match delivery {
             Ok(delivery) => {
@@ -214,7 +213,7 @@ impl Ingestooor {
                             message,
                             cache,
                             rpc_client,
-                            step_utils,
+                            &step_utils,
                         )
                         .await;
                         match schema {
@@ -375,7 +374,7 @@ impl Ingestooor {
         message: Message,
         redis_conn: CacheInstance,
         rpc_client: RpcInstance,
-        step_utils: Arc<StepUtils>,
+        step_utils: &StepUtils,
     ) -> Result<Vec<Schema>> {
         // Initialize return value
         let mut schema: Vec<Schema> = vec![];
@@ -423,7 +422,6 @@ impl Ingestooor {
                     let redis_conn_copy = redis_conn.clone();
                     let rpc_copy = rpc_client.clone();
                     let parser_name = parser.get_name();
-                    let step_util_copy = step_utils.clone();
 
                     let parser_result = parser
                         .invoke(
@@ -431,7 +429,7 @@ impl Ingestooor {
                             &mut schema,
                             redis_conn_copy,
                             rpc_copy,
-                            step_util_copy,
+                            step_utils,
                         )
                         .await;
                     match parser_result {

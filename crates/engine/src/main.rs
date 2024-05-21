@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{rc::Rc, sync::Arc};
 
 use anyhow::Result;
 use clap::Parser;
@@ -119,7 +119,7 @@ async fn main() -> Result<()> {
     let cache_manager = Arc::new(Mutex::new(CacheManager::new(args.redis_url).await));
 
     // setup step utils
-    let step_utils = Arc::new(StepUtils::new(args.ipfs_url));
+    let step_utils = Rc::new(StepUtils::new(args.ipfs_url));
 
     //setup postgres
     let data_writer = if args.pg_host.is_some() {
