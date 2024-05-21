@@ -2,6 +2,9 @@ use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_derive::Schema;
 
+/// This schema represents slot stats.
+/// The topic prefix is `SlotStats`.
+/// The schema is exposed as a general topic `SlotStats` and has no other field level topics.
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
 #[postgres(name = "type_time_slot_stats")]
 #[schema(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]

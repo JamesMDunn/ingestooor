@@ -3,21 +3,28 @@ use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_derive::Schema;
 
+/// This schema represents a central limit order book fill.
+/// The topic prefix is `ClobFill`.
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
 #[postgres(name = "type_time_clob_fill")]
 #[schema(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill")]
 pub struct ClobFillSchema {
     pub time: NaiveDateTime,
-    /// TODO: THIS NEEDS TO BE A STRING
+    //TODO: THIS NEEDS TO BE A STRING
     pub program_id: i32,
+    /// This field is exposed as a topic
     #[topic]
     pub market_pubkey: String,
+    /// This field is exposed as a topic
     #[topic]
     pub base_mint_pubkey: String,
+    /// This field is exposed as a topic
     #[topic]
     pub quote_mint_pubkey: String,
+    /// This field is exposed as a topic
     #[topic]
     pub taker_pubkey: String,
+    /// This field is exposed as a topic
     #[topic]
     pub maker_pubkey: String,
     pub buy_side: bool,

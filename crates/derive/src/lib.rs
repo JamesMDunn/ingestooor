@@ -3,8 +3,30 @@ use quote::{quote, quote_spanned, ToTokens};
 use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};
 
 /// This macro is used to derive the Ingestooor SchemaTrait trait for a struct
-/// The attribute `#[schema(name = "name", proc = "proc_name")]` on the struct is used to specify the schema name and proc name
-/// The attribute `#[topic]` on a field is used to specify that a field should be used as a topic
+/// The attribute `#[schema(name = "name", proc = "proc_name", topic)]` on the struct is used to specify the schema name and proc name.
+/// ommision of the proc name will result in no database writing. The topic attribute will include the schema name as a topic
+/// The attribute `#[topic]` on a field is used to specify that a field should be used as a topic.
+/// ex:
+/// ```rust
+/// #[derive(Schema)]
+/// #[schema(name = "my_schema", proc = "my_proc")]
+/// struct MyStruct {
+///   #[topic]
+///   field1: String,
+///   #[topic]
+///   field2: i64,
+///   field3: f64,
+/// }
+/// ```
+/// This will cause the struct to write to the database through the proc `my_proc`.
+/// The schema name will not be written to the database, nor will it be included as a topic value.
+/// The topics will be `my_schema.field1.<value>` and `my_schema.field2.<value>`.
+/// 
+/// The supported types for topics are `String`, `i64`, `u64`, `f64`, and `bool`.
+/// Optional fields are supported, and will be written as `null` if they are not present.
+/// 
+/// Topics are used by broadcastooor. You can subscribe to a topic and receive messages that
+/// match the topic. Thus, the topic is used to filter messages.
 #[proc_macro_derive(Schema, attributes(schema, topic))]
 pub fn derive_schema(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -55,7 +77,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
         if field.attrs.iter().any(|attr| attr.path().is_ident("topic")) {
             let field_name = field.ident.as_ref().unwrap();
             let topic_prefix = format!("{}.{}.", schema_name.value(), field_name);
-            //if its an option, unwrap or use an empty string
+            //if its an option, unwrap or use null
             if field.ty.to_token_stream().into_iter().next().unwrap().to_string() == "Option" {
                 let ret =
                     quote_spanned!(field.span()=>
