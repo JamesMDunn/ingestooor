@@ -21,10 +21,10 @@ use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};
 /// This will cause the struct to write to the database through the proc `my_proc`.
 /// The schema name will not be written to the database, nor will it be included as a topic value.
 /// The topics will be `my_schema.field1.<value>` and `my_schema.field2.<value>`.
-/// 
+///
 /// The supported types for topics are `String`, `i64`, `u64`, `f64`, and `bool`.
 /// Optional fields are supported, and will be written as `null` if they are not present.
-/// 
+///
 /// Topics are used by broadcastooor. You can subscribe to a topic and receive messages that
 /// match the topic. Thus, the topic is used to filter messages.
 #[proc_macro_derive(Schema, attributes(schema, topic))]

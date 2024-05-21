@@ -19,15 +19,15 @@ pub use mint_metadata::*;
 #[doc(inline)]
 pub use mint_underlyings::*;
 #[doc(inline)]
+pub use nft_activity::*;
+#[doc(inline)]
+pub use slot_stats::*;
+#[doc(inline)]
 pub use spl::*;
 #[doc(inline)]
 pub use swap::*;
 #[doc(inline)]
 pub use token_missing_owner::*;
-#[doc(inline)]
-pub use nft_activity::*;
-#[doc(inline)]
-pub use slot_stats::*;
 
 use strum_macros::EnumIter;
 
