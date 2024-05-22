@@ -2236,6 +2236,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "evalexpr"
+version = "11.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63b41cb9dd076076058a4523f009c900c582279536d0b2e45a29aa930e083cc5"
+
+[[package]]
 name = "event-listener"
 version = "2.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6037,7 +6043,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-derive"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6046,7 +6052,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-engine"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "bincode",
@@ -6091,7 +6097,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-idl-gens"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anchor-gen",
  "anchor-lang",
@@ -6100,7 +6106,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-parsers"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6128,7 +6134,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-sdk"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6137,6 +6143,7 @@ dependencies = [
  "bytes",
  "chrono",
  "enum_dispatch",
+ "evalexpr",
  "holaplex-indexer-rabbitmq",
  "log",
  "postgres-types",

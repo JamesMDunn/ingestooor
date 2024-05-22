@@ -3,11 +3,17 @@ members = ["crates/*"]
 resolver = "2"
 
 [workspace.package]
-version = "0.0.1"
+version = "0.0.2"
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
 repository = "https://github.com/step-finance/step-ingestooor"
 homepage = "https://step.finance/"
 edition = "2021"
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
 
 [workspace.dependencies]
 clap = "3.2.23"

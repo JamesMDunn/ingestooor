@@ -6,7 +6,9 @@ services:
       - redis
     volumes:
       - ./.env:/usr/app/.env
-    networks: 
+    env_file:
+      - ./.env
+    networks:
       - backend
 
   redis:
@@ -22,7 +24,7 @@ services:
       - REDIS_HOSTS=redis
     ports:
       - 8081:8081
-    networks: 
+    networks:
       - backend
 
 networks:

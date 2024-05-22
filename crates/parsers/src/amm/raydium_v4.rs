@@ -1,3 +1,7 @@
+/**
+ * Good doc:
+ * https://github.com/raydium-io/raydium-docs/blob/master/dev-resources/raydium-hybrid-amm-dev-doc.pdf
+ */
 use std::{collections::HashSet, sync::Arc};
 
 use anyhow::Result;
@@ -418,41 +422,64 @@ async fn get_underlying_info(
         pool_pubkey, pool_base_token_total, pool_quote_token_total
     );
 
-    //get the amount of token in open orders
-    let open_orders_bytes =
-        decoded_transaction.get_account_data_after(pool.amm_open_orders.to_string().as_str());
-    if open_orders_bytes.is_err() {
-        error!(
-            "Failed to decode open orders account {} for Raydium AMM V4 pool {}",
-            pool.amm_open_orders, pool_pubkey,
-        );
-        return Ok(None);
-    }
-    let open_orders_bytes = open_orders_bytes.unwrap();
-    if open_orders_bytes.is_none() {
-        error!(
-            "Failed to find open orders account {} for Raydium AMM V4 pool {}",
-            pool.amm_open_orders, pool_pubkey,
-        );
-        return Ok(None);
-    }
-    let open_orders_bytes = open_orders_bytes.unwrap();
+    let (oo_base_token_total, oo_quote_token_total) = {
+        //get the orderbook orders if the pool is in state Initialized or OrderBookOnly
+        //ref: https://github.com/raydium-io/raydium-amm/blob/127cb46d4030b0749459507610064326830efb87/program/src/state.rs#L296
+        if pool.status != 1 && pool.status != 5 {
+            debug!(
+                "Raydium AMM V4 pool {} has no need to use an open orders account",
+                pool_pubkey
+            );
+            //return our tuple of base and quote token totals
+            (0_u64, 0_u64)
+        } else {
+            //get the amount of token in open orders
+            let open_orders_bytes = decoded_transaction
+                .get_account_data_after(pool.amm_open_orders.to_string().as_str());
 
-    //in code this appears to just be the text "serum", but also in code
-    //raydium sets it to 6 from what I could see.  but makes no sense like that.
-    let header_byte_count = 5;
+            let open_orders_bytes = match open_orders_bytes {
+                Ok(None) => {
+                    error!(
+                        "Failed to find open orders account {} for Raydium AMM V4 pool {}",
+                        pool.amm_open_orders, pool_pubkey
+                    );
+                    return Ok(None);
+                }
+                Err(e) => {
+                    error!(
+                        "Failed to decode open orders account {} on market {} for Raydium AMM V4 pool {}: {}",
+                        pool.amm_open_orders, pool.serum_market, pool_pubkey, e,
+                    );
+                    error!(
+                        "acct {} didn't match {}",
+                        pool.amm_open_orders.to_string(),
+                        pool_pubkey
+                    );
+                    return Ok(None);
+                }
+                Ok(Some(a)) => a,
+            };
 
-    //instead of deser an entire struct, just grab the fields we care about directly
-    let oo_base_token_total = u64::from_le_bytes(
-        open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
-            .try_into()
-            .unwrap(),
-    );
-    let oo_quote_token_total = u64::from_le_bytes(
-        open_orders_bytes[header_byte_count + 96..header_byte_count + 104]
-            .try_into()
-            .unwrap(),
-    );
+            //in code this appears to just be the text "serum", but also in code
+            //raydium sets it to 6 from what I could see.  but makes no sense like that.
+            let header_byte_count = 5;
+
+            //return our tuple of base and quote token totals
+            (
+                u64::from_le_bytes(
+                    open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
+                        .try_into()
+                        .unwrap(),
+                ),
+                u64::from_le_bytes(
+                    open_orders_bytes[header_byte_count + 96..header_byte_count + 104]
+                        .try_into()
+                        .unwrap(),
+                ),
+            )
+        }
+    };
+
     debug!(
         "Raydium AMM V4 pool {} has oo base token total of {} and oo quote token total of {}",
         pool_pubkey, oo_base_token_total, oo_quote_token_total
