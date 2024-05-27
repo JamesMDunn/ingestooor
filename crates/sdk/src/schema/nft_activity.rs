@@ -6,7 +6,7 @@ use step_ingestooor_derive::Schema;
 /// This schema represents an NFT activity.
 /// The topic prefix is `NftActivity`.
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
-#[schema(name = "NftActivity")]
+#[schema(name = "NftActivity", topic)]
 pub struct NftActivitySchema {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
