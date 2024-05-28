@@ -8,13 +8,13 @@ use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
-    trait_defs::cache::CacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::{
             STEP_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, XSTEP_MINT, XSTEP_PROGRAM_ID,
             XSTEP_VAULT,
         },
+        step_utils::StepUtils,
         util_fns::{get_parsed_variant, unpack_mint_any_size},
     },
 };
@@ -42,6 +42,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         schema: &mut Vec<Schema>,
         cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
         // Check for mint or burns of xSTEP
@@ -198,7 +199,7 @@ impl crate::TransactionParserTrait for XStepStaking {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, rc::Rc};
 
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{
@@ -218,11 +219,11 @@ mod tests {
 
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
-
+        let step_utils = Rc::new(StepUtils::new(None));
         let mut schema = vec![];
         let parser = XStepStaking;
         parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc)
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 

@@ -8,6 +8,7 @@ use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::schema::MintMetadataSchema;
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
@@ -43,6 +44,7 @@ impl super::TransactionParserTrait for TokenTransfer {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         //put account keys in a map to check for missing owners
         let all_accts_in_tx: HashSet<String> = decoded_transaction
