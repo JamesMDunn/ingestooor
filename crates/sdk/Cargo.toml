@@ -33,7 +33,8 @@ tokio = { workspace = true }
 solana-client = { workspace = true }
 slab_tree = { workspace = true }
 async-trait = { workspace = true }
-evalexpr = "11.3.0"
+evalexpr = { workspace = true }
 indexer_rabbitmq = { workspace = true, features = ["geyser"] }
+ts-rs = { workspace = true, features = ["chrono-impl"] }
 
 step-ingestooor-derive = { path = "../derive" }

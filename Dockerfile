@@ -1,4 +1,4 @@
-FROM rust:1.76-slim-bullseye as build
+FROM rust:1.77-slim-bullseye as build
 
 # Create a new empty shell project
 WORKDIR /app/crates
