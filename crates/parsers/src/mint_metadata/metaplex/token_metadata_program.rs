@@ -12,7 +12,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintMetadataSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::util_fns::get_partially_decoded_variant,
+    utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 use tokio::sync::Mutex;
 
@@ -64,6 +64,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        step_utils: &StepUtils,
     ) -> Result<()> {
         let metadata_addresses = txn
             .get_flattened_ixs()
@@ -177,7 +178,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             }
 
             if let Some(uri) = uri {
-                let metadata = Self::fetch_json_metadata(&uri, &http_client)
+                let metadata = Self::fetch_json_metadata(&uri, &http_client, step_utils)
                     .await
                     .unwrap_or_default()
                     .as_trimmed();
@@ -230,9 +231,14 @@ impl MetaplexTokenMetadata {
     pub async fn fetch_json_metadata(
         uri: &String,
         client: &Client,
+        step_utils: &StepUtils,
     ) -> Option<MetaplexJSONMetadata> {
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
+        // Use the transformed URI if it exists, else use the original URI
+        let uri_to_use = transformed_uri.as_ref().unwrap_or(uri);
+
         let resp = match client
-            .get(uri)
+            .get(uri_to_use)
             .timeout(Duration::from_millis(METADATA_FETCH_TIMEOUT_MS))
             .send()
             .await
@@ -240,7 +246,9 @@ impl MetaplexTokenMetadata {
             Ok(resp) => resp,
             Err(e) => {
                 // Something went wrong with the request itself
-                log::warn!("Error with URI request to {uri}: {e}");
+                log::warn!(
+                    "Error with URI request to transformed: {uri_to_use} original {uri} : {e}"
+                );
                 return None;
             }
         };
