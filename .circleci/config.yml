@@ -7,7 +7,7 @@ orbs:
 executors:
   custom:
     machine:
-      image: ubuntu-2204:2022.04.2
+      image: ubuntu-2204:2024.04.4
     resource_class: xlarge
 
 jobs:
@@ -165,7 +165,7 @@ workflows:
             branches:
               only:
                 - replay-pre
-        
+
       # Replay Live hold and update
       - hold-replay-live:
           type: approval
