@@ -9,7 +9,6 @@ use step_ingestooor_sdk::{
     utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
-use step_common_rust::init_metrics;
 
 mod data_access;
 mod ingestooor;
@@ -97,6 +96,11 @@ async fn main() -> Result<()> {
     dotenv::dotenv().ok();
     env_logger::init();
 
+    //setup metrics
+    if let Err(e) = step_common_rust::init_metrics("Ingestooor").await {
+        log::error!("Error initializing metrics: {}", e);
+    }
+
     let args = IngestooorArgs::parse();
 
     let queue_info = rabbit_factory::get_queue_info(
@@ -142,11 +146,6 @@ async fn main() -> Result<()> {
     } else {
         None
     };
-
-    //setup metrics
-    if let Err(e) = init_metrics("Ingestooor").await {
-        log::error!("Error initializing metrics: {}", e);
-    }
 
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
