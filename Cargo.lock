@@ -6042,6 +6042,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "step-common-rust"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "env_logger 0.10.2",
+ "futures",
+ "futures-util",
+ "hostname",
+ "log",
+ "metrics_cloudwatch",
+ "reqwest 0.12.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "step-ingestooor-derive"
 version = "0.0.2"
 dependencies = [
@@ -6085,6 +6101,7 @@ dependencies = [
  "solana-transaction-status",
  "spl-token",
  "spl-token-2022",
+ "step-common-rust",
  "step-ingestooor-parsers",
  "step-ingestooor-sdk",
  "strum 0.26.1",

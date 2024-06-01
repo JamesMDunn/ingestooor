@@ -68,6 +68,7 @@ rand = "0.8.5"
 ts-rs = "8.1"
 evalexpr = "11.3.0"
 
+step-common-rust = { path = "../step-common-rust" }
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "10fdb0ca1cc402ca614dba7cff7e06ef87768f62" }
 
 [patch.crates-io]
