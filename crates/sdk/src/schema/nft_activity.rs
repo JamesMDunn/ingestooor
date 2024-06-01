@@ -8,6 +8,7 @@ use step_ingestooor_derive::Schema;
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
 #[schema(name = "NftActivity", topic)]
 pub struct NftActivitySchema {
+    pub signature: String,
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
