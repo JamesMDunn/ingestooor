@@ -29,7 +29,11 @@ pub async fn init_metrics(namespace: &str) -> Result<()> {
         .and_then(|v| v.as_str())
         .ok_or_else(|| anyhow::anyhow!("Cluster or task not found"))?;
 
-    log::info!("Setting up AWS logging with namespace {} and task family: {}", namespace, c);
+    log::info!(
+        "Setting up AWS logging with namespace {} and task family: {}",
+        namespace,
+        c
+    );
 
     metrics_cloudwatch::Builder::new()
         .await
