@@ -88,7 +88,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                         // BurnEditionNft
                         // Create
                         // Print
-                        part_deco.accounts.get(0)
+                        part_deco.accounts.first()
                     }
                     17 => {
                         // CreateMasterEditionV3

@@ -304,9 +304,7 @@ impl JupV6 {
     pub fn get_fee_events(ixs: &[FlattenedIxWithIndex]) -> Result<Vec<FeeEvent>> {
         ixs.iter()
             .filter_map(|ix| {
-                let Some(ix) = get_partially_decoded_variant(ix.instruction) else {
-                    return None;
-                };
+                let ix = get_partially_decoded_variant(ix.instruction)?;
 
                 if ix.program_id != JUP_V6_PROGRAM {
                     return None;
