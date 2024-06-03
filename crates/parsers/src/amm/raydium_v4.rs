@@ -18,9 +18,11 @@ use solana_transaction_status::{
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema, SwapSchema},
-    trait_defs::cache::CacheLike,
-    trait_defs::transaction::TransactionLike,
-    utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
+    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    utils::{
+        constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
+        step_utils::StepUtils,
+    },
 };
 use tokio::sync::Mutex;
 
@@ -110,6 +112,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
         let ixs = decoded_transaction.get_ix_tree()?;
@@ -541,7 +544,7 @@ async fn get_underlying_info(
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, rc::Rc};
 
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{
@@ -561,12 +564,13 @@ mod tests {
 
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
 
         let mut schema = vec![];
         let parser = RaydiumAmmV4;
 
         parser
-            .invoke(&txn, &mut schema, cache.clone(), rpc)
+            .invoke(&txn, &mut schema, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 

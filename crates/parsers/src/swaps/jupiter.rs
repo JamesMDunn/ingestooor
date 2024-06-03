@@ -11,12 +11,14 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{Schema, SwapSchema},
-    trait_defs::cache::CacheLike,
-    trait_defs::transaction::{
-        get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
-        TransactionLike, TransferDirection,
+    trait_defs::{
+        cache::CacheLike,
+        transaction::{
+            get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
+            TransactionLike, TransferDirection,
+        },
     },
-    utils::util_fns::get_partially_decoded_variant,
+    utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 use tokio::sync::Mutex;
 
@@ -42,6 +44,7 @@ impl TransactionParserTrait for JupV6 {
         schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
             get_grouped_instructions(decoded_transaction, |ix| match ix.instruction {
@@ -329,7 +332,7 @@ impl JupV6 {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, rc::Rc};
 
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
@@ -351,11 +354,11 @@ mod tests {
         let message_json = fs::read_to_string("./tests/jupiter/missing_ata.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-
+        let step_utils = Rc::new(StepUtils::new(None));
         let mut schema = vec![];
         let parser = JupV6;
         parser
-            .invoke(&decoded_txn, &mut schema, cache, rpc)
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
             .await
             .unwrap();
 

@@ -6,8 +6,9 @@ use step_ingestooor_derive::Schema;
 /// This schema represents an NFT activity.
 /// The topic prefix is `NftActivity`.
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
-#[schema(name = "NftActivity")]
+#[schema(name = "NftActivity", topic)]
 pub struct NftActivitySchema {
+    pub signature: String,
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -26,17 +27,20 @@ pub struct NftActivitySchema {
     pub token_image: String,
     /// This field is exposed as a topic
     #[topic]
-    pub collection_name: String,
+    pub collection_name: Option<String>,
     /// This field is exposed as a topic
     #[topic]
-    pub collection_code: String,
-    pub collection_image: String,
+    pub collection_code: Option<String>,
+    pub collection_image: Option<String>,
+    pub token_count: Option<u32>,
     /// This field is exposed as a topic
     #[topic]
     pub transaction_type: String,
     pub amount: Option<f64>,
-    pub floor_price: f64,
-    pub owner_count: f64,
-    pub listed_count: f64,
-    pub slug: String,
+    pub floor_price: Option<f64>,
+    pub owner_count: Option<f64>,
+    pub listed_count: Option<f64>,
+    pub slug: Option<String>,
+    // this is a json stringified object of token attributes
+    pub attributes: String,
 }

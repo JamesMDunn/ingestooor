@@ -23,6 +23,7 @@ use step_ingestooor_sdk::structs::cache_manager::CacheInstance;
 use step_ingestooor_sdk::{
     decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
     schema::Schema,
+    utils::step_utils::StepUtils,
 };
 use tokio::sync::mpsc::Receiver;
 
@@ -40,9 +41,11 @@ pub struct Ingestooor {
     data_writer: Option<DataWriter>,
     debug_user: Option<String>,
     prefetch: u16,
+    step_utils: Rc<StepUtils>,
 }
 
 impl Ingestooor {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         rabbit: lapin::Connection,
         rpc_client: RpcInstance,
@@ -51,6 +54,7 @@ impl Ingestooor {
         data_writer: Option<DataWriter>,
         debug_user: Option<String>,
         prefetch: u16,
+        step_utils: Rc<StepUtils>,
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
@@ -60,6 +64,7 @@ impl Ingestooor {
             data_writer,
             debug_user,
             prefetch,
+            step_utils,
         };
 
         Ok(ingestooor)
@@ -137,45 +142,55 @@ impl Ingestooor {
         //spawn a thread to read from rabbit and write to the channel
         //create a shared parser manager
         let parser_manager: Rc<ParserManager> = Rc::new(ParserManager::default());
-        let read_task = consumer
-            //pop a clone of the sender and the parser manager onto the stream
-            .map(move |a| {
-                (
-                    a,
-                    schema_sender.clone(),
-                    parser_manager.clone(), //create another reference to the parser manager
-                    self.cache_manager.clone(),
-                    self.rpc_client.clone(),
-                )
-            })
-            //for each message, spawn a new task to process it
-            .for_each_concurrent(
-                None,
-                |(delivery, schema_sender, parser_manager, redis_conn, rpc_client)| async move {
-                    //a message was received
-
-                    // multithreading this doesn't really do much
-                    // would likely have to use threadlocal rabbit channels for receiving
-                    // to get real multithreaded performance
-
-                    // if uncommenting below to multithread, you have to change
-                    // ParserManager and Cache reference above to be in an Arc instead of an Rc.
-
-                    // tokio::spawn(async move {
-                    Self::process_delivery(
+        let read_task =
+            consumer
+                //pop a clone of the sender and the parser manager onto the stream
+                .map(move |a| {
+                    (
+                        a,
+                        schema_sender.clone(),
+                        parser_manager.clone(), //create another reference to the parser manager
+                        self.cache_manager.clone(),
+                        self.rpc_client.clone(),
+                        self.step_utils.clone(),
+                    )
+                })
+                //for each message, spawn a new task to process it
+                .for_each_concurrent(
+                    None,
+                    |(
                         delivery,
                         schema_sender,
                         parser_manager,
                         redis_conn,
                         rpc_client,
-                    )
-                    .await;
-                    // }).await
-                    //     .map_err(anyhow::Error::from)
-                    //     .expect("failed to join process_delivery task");
-                },
-            )
-            .map(|_| Ok(()));
+                        step_utils,
+                    )| async move {
+                        //a message was received
+
+                        // multithreading this doesn't really do much
+                        // would likely have to use threadlocal rabbit channels for receiving
+                        // to get real multithreaded performance
+
+                        // if uncommenting below to multithread, you have to change
+                        // ParserManager and Cache reference above to be in an Arc instead of an Rc.
+
+                        // tokio::spawn(async move {
+                        Self::process_delivery(
+                            delivery,
+                            schema_sender,
+                            parser_manager,
+                            redis_conn,
+                            rpc_client,
+                            step_utils,
+                        )
+                        .await;
+                        // }).await
+                        //     .map_err(anyhow::Error::from)
+                        //     .expect("failed to join process_delivery task");
+                    },
+                )
+                .map(|_| Ok(()));
 
         Ok((read_task, schema_receiver))
     }
@@ -186,15 +201,21 @@ impl Ingestooor {
         parser_manager: Rc<ParserManager>,
         cache: CacheInstance,
         rpc_client: RpcInstance,
+        step_utils: Rc<StepUtils>,
     ) {
         match delivery {
             Ok(delivery) => {
                 let message = serde_json::from_slice(delivery.data.as_slice());
                 match message {
                     Ok(message) => {
-                        let schema =
-                            Self::parser_entrypoint(&parser_manager, message, cache, rpc_client)
-                                .await;
+                        let schema = Self::parser_entrypoint(
+                            &parser_manager,
+                            message,
+                            cache,
+                            rpc_client,
+                            &step_utils,
+                        )
+                        .await;
                         match schema {
                             Ok(schema) => {
                                 if !schema.is_empty() {
@@ -353,6 +374,7 @@ impl Ingestooor {
         message: Message,
         redis_conn: CacheInstance,
         rpc_client: RpcInstance,
+        step_utils: &StepUtils,
     ) -> Result<Vec<Schema>> {
         // Initialize return value
         let mut schema: Vec<Schema> = vec![];
@@ -402,7 +424,13 @@ impl Ingestooor {
                     let parser_name = parser.get_name();
 
                     let parser_result = parser
-                        .invoke(&decoded_transaction, &mut schema, redis_conn_copy, rpc_copy)
+                        .invoke(
+                            &decoded_transaction,
+                            &mut schema,
+                            redis_conn_copy,
+                            rpc_copy,
+                            step_utils,
+                        )
                         .await;
                     match parser_result {
                         Ok(_) => {
