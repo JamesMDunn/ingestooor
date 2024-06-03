@@ -9,6 +9,7 @@ use ts_rs::TS;
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[schema(name = "NftActivity", topic)]
 pub struct NftActivitySchema {
+    pub signature: String,
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -35,6 +36,7 @@ pub struct NftActivitySchema {
     #[topic]
     pub collection_code: Option<String>,
     pub collection_image: Option<String>,
+    pub token_count: Option<u32>,
     /// This field is exposed as a topic
     #[topic]
     pub transaction_type: String,
