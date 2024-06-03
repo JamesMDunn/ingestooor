@@ -32,6 +32,7 @@ pub struct NftActivitySchema {
     #[topic]
     pub collection_code: Option<String>,
     pub collection_image: Option<String>,
+    pub token_count: Option<u32>,
     /// This field is exposed as a topic
     #[topic]
     pub transaction_type: String,
