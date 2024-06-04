@@ -8,14 +8,16 @@ RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts
 # because of cargo workspace
 
 # Copy the source tree
+WORKDIR /app
 COPY ./.cargo/config.toml ./.cargo/config.toml
 COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
-COPY ./crates /app/crates
+COPY ./crates ./crates
+
+RUN ls -la /app/crates
 
 # Build for release
-WORKDIR /app
-RUN --mount=type=ssh cargo build --release --frozen
+RUN --mount=type=ssh cargo build --release
 
 FROM debian:bullseye-slim
 RUN apt update && apt-get install -y ca-certificates
