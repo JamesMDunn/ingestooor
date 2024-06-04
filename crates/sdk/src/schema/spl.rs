@@ -63,6 +63,7 @@ pub struct SplTokenBalanceSchema {
     #[topic]
     pub mint_pubkey: String,
     pub balance: Decimal,
+    pub spl_version: i16,
 }
 
 /// This schema represents a Solana mint supply change.
