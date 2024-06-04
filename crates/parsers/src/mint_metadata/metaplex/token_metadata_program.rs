@@ -2,9 +2,8 @@ use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use borsh::BorshSerialize;
 
-use mpl_token_metadata::{accounts::Metadata, types::TokenStandard};
+use mpl_token_metadata::accounts::Metadata;
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -111,11 +110,25 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         let http_client = Client::new();
 
         for address in metadata_addresses {
-            let pre_data = txn
+            let pre_metadata = txn
                 .get_account_data_before(address)?
+                .and_then(|bytes| {
+                    if Self::metadata_is_empty_or_uninitialized(&bytes) {
+                        return None;
+                    }
+
+                    Some(bytes)
+                })
                 .map(|d| Metadata::from_bytes(&d));
-            let post_data = txn
+            let post_metadata = txn
                 .get_account_data_after(address)?
+                .and_then(|bytes| {
+                    if Self::metadata_is_empty_or_uninitialized(&bytes) {
+                        return None;
+                    }
+
+                    Some(bytes)
+                })
                 .map(|d| Metadata::from_bytes(&d));
 
             let mint;
@@ -127,7 +140,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             let logouri;
             let description;
 
-            match (pre_data, post_data) {
+            match (pre_metadata, post_metadata) {
                 (Some(Ok(pre)), Some(Ok(post))) => {
                     mint = post.mint.to_string();
                     // Both accounts exist, so we can compare them
@@ -150,7 +163,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                     }
 
                     if pre.token_standard != post.token_standard {
-                        token_standard = post.token_standard.map(Self::token_standard_to_i16);
+                        token_standard = post.token_standard.map(|s| s as i16);
                     } else {
                         token_standard = None;
                     }
@@ -162,7 +175,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                     symbol = Some(Self::trim_padding_bytes(post.symbol));
 
                     uri = Some(post.uri);
-                    token_standard = post.token_standard.map(Self::token_standard_to_i16);
+                    token_standard = post.token_standard.map(|s| s as i16);
                 }
                 (_, None) => {
                     // Burned or closed. We should remove this from the DB?
@@ -217,16 +230,19 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
 }
 
 impl MetaplexTokenMetadata {
-    pub fn token_standard_to_i16(standard: TokenStandard) -> i16 {
-        let mut buf: Vec<u8> = vec![];
-        <TokenStandard as BorshSerialize>::serialize(&standard, &mut buf).unwrap();
-        i16::from_le_bytes([buf[0], 0])
-    }
-
+    #[inline]
     pub fn trim_padding_bytes(string: String) -> String {
         string.trim_end_matches(char::from(0)).to_string()
     }
 
+    /// See [the MPL Token Metadata Program](https://github.com/metaplex-foundation/mpl-token-metadata/blob/main/programs/token-metadata/program/src/utils/mod.rs#L243-L251)
+    /// and [the client library](https://github.com/metaplex-foundation/mpl-token-metadata/blob/e86de64101fc386dd4cc97b6f107da3de258833a/clients/rust/src/traits.rs#L81)
+    #[inline]
+    pub fn metadata_is_empty_or_uninitialized(data: &[u8]) -> bool {
+        data.is_empty() || data[0] == mpl_token_metadata::types::Key::Uninitialized as u8
+    }
+
+    #[inline]
     pub async fn fetch_json_metadata(
         uri: &String,
         client: &Client,
