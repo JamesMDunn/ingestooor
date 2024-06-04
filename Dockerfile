@@ -1,20 +1,21 @@
 FROM rust:1.77-slim-bullseye as build
 
+RUN apt-get update && apt-get install -y pkg-config libssl-dev git openssh-client
+
+RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts
+
 # Create a new empty shell project
 WORKDIR /app/crates
 RUN cargo new --bin temp
 
 # Copy over the manifests
 WORKDIR /app
+COPY ./.cargo/config.toml ./.cargo/config.toml
 COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
 
-RUN apt-get update && apt-get install -y pkg-config libssl-dev
-
 # Build the dependencies
-# TODO this actually doesn't work because the dummy project
-#      doesn't imclude the crates. Need to find a better way.
-RUN cargo build --release
+RUN --mount=type=ssh cargo fetch
 
 # Remove the dummy project
 RUN rm -r /app/crates
@@ -24,7 +25,7 @@ RUN rm -r /app/target/release/temp
 COPY ./crates /app/crates
 
 # Build for release
-RUN cargo build --release
+RUN cargo build --release --frozen --offline
 
 FROM debian:bullseye-slim
 RUN apt update && apt-get install -y ca-certificates
