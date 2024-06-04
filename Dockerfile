@@ -4,27 +4,18 @@ RUN apt-get update && apt-get install -y pkg-config libssl-dev git openssh-clien
 
 RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts
 
-# Create a new empty shell project
-WORKDIR /app/crates
-RUN cargo new --bin temp
+# can't easily do a cargo check with a dummy project to cache dependencies
+# because of cargo workspace
 
-# Copy over the manifests
-WORKDIR /app
+# Copy the source tree
 COPY ./.cargo/config.toml ./.cargo/config.toml
 COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
-
-# Build the dependencies
-RUN --mount=type=ssh cargo fetch
-
-# Remove the dummy project
-RUN rm -r /app/crates
-
-# Copy the source tree
 COPY ./crates /app/crates
 
 # Build for release
-RUN cargo build --release --frozen --offline
+WORKDIR /app
+RUN --mount=type=ssh cargo build --release --frozen
 
 FROM debian:bullseye-slim
 RUN apt update && apt-get install -y ca-certificates
