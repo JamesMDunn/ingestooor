@@ -19,7 +19,6 @@ RUN --mount=type=ssh cargo fetch
 
 # Remove the dummy project
 RUN rm -r /app/crates
-RUN rm -r /app/target/release/temp
 
 # Copy the source tree
 COPY ./crates /app/crates
