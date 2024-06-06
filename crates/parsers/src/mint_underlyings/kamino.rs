@@ -2,8 +2,13 @@ use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
+use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
-use step_ingestooor_idl_gens::kamino_vaults_gen::InstructionUnion;
+use step_ingestooor_idl_gens::{
+    kamino_vaults_gen::{InstructionUnion, WhirlpoolStrategy},
+    meteora_dlmm_gen,
+    orca_whirlies_gen::{self, Whirlpool}, raydium_clmm_gen,
+};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
@@ -15,7 +20,10 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
-use crate::{TransactionParserFilter, TransactionParserTrait};
+use crate::{
+     TransactionParserFilter,
+    TransactionParserTrait,
+};
 
 pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
 
@@ -24,7 +32,7 @@ pub struct KaminoVaults;
 #[async_trait]
 impl TransactionParserTrait for KaminoVaults {
     fn get_name(&self) -> &'static str {
-        "Kamino"
+        "Kamino Vaults"
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
@@ -111,12 +119,42 @@ impl TransactionParserTrait for KaminoVaults {
                 _ => continue,
             }
 
+            let position_addr = part_dec.accounts[4].clone();
+
+            let position_data = txn
+                .get_account_data_after(&position_addr)?
+                .ok_or_else(|| anyhow!("Missing position post datum"))?;
+
+            let position = KaminoPositionAccount::try_from_slice(&position_data[8..])?;
+
+            // log::warn!("{:?}", position);
+
+            // match position {
+            //     KaminoPositionAccount::MeteoraPosition(pos) => {
+            //         pos.
+            //     },
+            //     _ => continue
+            // };
+
             let vault_a_post_balance = txn
                 .get_post_token_account_balance(&vault_a_addr)?
                 .ok_or_else(|| anyhow!("Missing vault A data"))?;
             let vault_b_post_balance = txn
                 .get_post_token_account_balance(&vault_b_addr)?
                 .ok_or_else(|| anyhow!("Missing vault B data"))?;
+
+            let strat = part_dec.accounts[1].clone();
+            let strat_data = txn
+                .get_account_data_after(&strat)?
+                .map(|b| WhirlpoolStrategy::try_from_slice(&b[8..]))
+                .transpose()?
+                .ok_or_else(|| anyhow!("Missing strategy post datum"))?;
+
+            // let token_a_amount = strat_data.token_a_amounts;
+            // let token_b_amount = strat_data.token_b_amounts;
+
+            // log::warn!("Token A amount: {}, vault balance: {}", token_a_amount, vault_a_post_balance);
+            // log::warn!("Token B amount: {}, vault balance: {}", token_b_amount, vault_b_post_balance);
 
             let shares_mint_data = txn
                 .get_account_data_after(&shares_mint)?
@@ -143,4 +181,46 @@ impl TransactionParserTrait for KaminoVaults {
 
         Ok(())
     }
+}
+
+#[derive(Debug)]
+pub enum KaminoPositionAccount {
+    MeteoraPosition(meteora_dlmm_gen::PositionV2),
+    OrcaPosition(orca_whirlies_gen::Position),
+    RaydiumPosition(raydium_clmm_gen::PersonalPositionState),
+}
+
+impl KaminoPositionAccount {
+    pub fn try_from_slice(bytes: &[u8]) -> Result<Self> {
+        let meteora = meteora_dlmm_gen::PositionV2::try_from_slice(bytes);
+        if let Ok(meteora) = meteora {
+            return Ok(KaminoPositionAccount::MeteoraPosition(meteora));
+        }
+
+        let orca = orca_whirlies_gen::Position::try_from_slice(bytes);
+        if let Ok(orca) = orca {
+            return Ok(KaminoPositionAccount::OrcaPosition(orca));
+        }
+
+        let raydium = raydium_clmm_gen::PersonalPositionState::try_from_slice(bytes);
+        if let Ok(raydium) = raydium {
+            return Ok(KaminoPositionAccount::RaydiumPosition(raydium));
+        }
+
+        Err(anyhow!("Unknown Kamino position account variant. Perhaps Kamino now supports a new type of CLMM?"))
+    }
+
+    // pub fn get_invested_tokens_amount(&self) {
+    //     match self {
+    //         Self::MeteoraPosition(meteora) => {
+                
+    //         }
+    //         Self::OrcaPosition(orca) => {
+
+    //         }
+    //         Self::RaydiumPosition(raydium) => {
+
+    //         }
+    //     }
+    // }
 }
