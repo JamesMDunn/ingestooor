@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{fs, sync::Arc};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -7,7 +7,8 @@ use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::{
     kamino_vaults_gen::{InstructionUnion, WhirlpoolStrategy},
     meteora_dlmm_gen,
-    orca_whirlies_gen::{self, Whirlpool}, raydium_clmm_gen,
+    orca_whirlies_gen::{self, Whirlpool},
+    raydium_clmm_gen,
 };
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -21,8 +22,11 @@ use step_ingestooor_sdk::{
 use tokio::sync::Mutex;
 
 use crate::{
-     TransactionParserFilter,
-    TransactionParserTrait,
+    amm::{
+        clmm::{orca::OrcaWhirlies, raydium::RaydiumCLMM},
+        dlmm::meteora::MeteoraDLMM,
+    },
+    TransactionParserFilter, TransactionParserTrait,
 };
 
 pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
@@ -79,6 +83,9 @@ impl TransactionParserTrait for KaminoVaults {
             let vault_a_addr: String;
             let vault_b_addr: String;
 
+            let tick_array_lower: String;
+            let tick_array_upper: String;
+
             // Only get vault data for instructions that **change** the vaults
             match ix_decoded {
                 InstructionUnion::Deposit(_) => {
@@ -87,6 +94,8 @@ impl TransactionParserTrait for KaminoVaults {
                     shares_mint = part_dec.accounts[15].clone();
                     vault_a_addr = part_dec.accounts[7].clone();
                     vault_b_addr = part_dec.accounts[8].clone();
+                    tick_array_lower = part_dec.accounts[5].clone();
+                    tick_array_upper = part_dec.accounts[6].clone();
                 }
                 InstructionUnion::DepositAndInvest(_) => {
                     token_a_mint = part_dec.accounts[16].clone();
@@ -94,6 +103,8 @@ impl TransactionParserTrait for KaminoVaults {
                     shares_mint = part_dec.accounts[19].clone();
                     vault_a_addr = part_dec.accounts[7].clone();
                     vault_b_addr = part_dec.accounts[8].clone();
+                    tick_array_lower = part_dec.accounts[11].clone();
+                    tick_array_upper = part_dec.accounts[12].clone();
                 }
                 InstructionUnion::SingleTokenDepositWithMin(_) => {
                     token_a_mint = part_dec.accounts[12].clone();
@@ -101,6 +112,8 @@ impl TransactionParserTrait for KaminoVaults {
                     shares_mint = part_dec.accounts[15].clone();
                     vault_a_addr = part_dec.accounts[7].clone();
                     vault_b_addr = part_dec.accounts[8].clone();
+                    tick_array_lower = part_dec.accounts[5].clone();
+                    tick_array_upper = part_dec.accounts[6].clone();
                 }
                 InstructionUnion::SingleTokenDepositAndInvestWithMin(_) => {
                     token_a_mint = part_dec.accounts[16].clone();
@@ -108,6 +121,8 @@ impl TransactionParserTrait for KaminoVaults {
                     shares_mint = part_dec.accounts[19].clone();
                     vault_a_addr = part_dec.accounts[7].clone();
                     vault_b_addr = part_dec.accounts[8].clone();
+                    tick_array_lower = part_dec.accounts[11].clone();
+                    tick_array_upper = part_dec.accounts[12].clone();
                 }
                 InstructionUnion::Withdraw(_) => {
                     token_a_mint = part_dec.accounts[15].clone();
@@ -115,26 +130,55 @@ impl TransactionParserTrait for KaminoVaults {
                     shares_mint = part_dec.accounts[18].clone();
                     vault_a_addr = part_dec.accounts[8].clone();
                     vault_b_addr = part_dec.accounts[9].clone();
+                    tick_array_lower = part_dec.accounts[6].clone();
+                    tick_array_upper = part_dec.accounts[7].clone();
                 }
                 _ => continue,
             }
 
-            let position_addr = part_dec.accounts[4].clone();
+            let pool_addr = part_dec.accounts[3].clone();
+            let pool_data = txn
+                .get_account_data_after(&pool_addr)?
+                .ok_or_else(|| anyhow!("Missing pool post datum"))?;
 
+            let position_addr = part_dec.accounts[4].clone();
             let position_data = txn
                 .get_account_data_after(&position_addr)?
                 .ok_or_else(|| anyhow!("Missing position post datum"))?;
 
-            let position = KaminoPositionAccount::try_from_slice(&position_data[8..])?;
+            let kamino_underlying_info =
+                KaminoUnderlyingPlatform::try_from_slice(&pool_data[8..], &position_data[8..])?;
 
-            // log::warn!("{:?}", position);
+            let token_holdings = match kamino_underlying_info {
+                KaminoUnderlyingPlatform::OrcaInfo((pool, position)) => {
+                    OrcaWhirlies::get_token_amounts_from_position(&pool, &position)
+                }
+                KaminoUnderlyingPlatform::RaydiumInfo((pool, position)) => {
+                    RaydiumCLMM::get_token_amounts_from_position(&pool, &position)
+                }
+                KaminoUnderlyingPlatform::MeteoraInfo(position) => {
+                    log::error!("We hit meteora!");
 
-            // match position {
-            //     KaminoPositionAccount::MeteoraPosition(pos) => {
-            //         pos.
-            //     },
-            //     _ => continue
-            // };
+                    let lower_bin_array = txn
+                        .get_account_data_after(&tick_array_lower)?
+                        .map(|bytes| meteora_dlmm_gen::BinArray::try_from_slice(&bytes[8..]))
+                        .transpose()?
+                        .ok_or_else(|| anyhow!("Missing lower bin array"))?;
+                    let upper_bin_array = txn
+                        .get_account_data_after(&tick_array_upper)?
+                        .map(|bytes| meteora_dlmm_gen::BinArray::try_from_slice(&bytes[8..]))
+                        .transpose()?
+                        .ok_or_else(|| anyhow!("Missing upper bin array"))?;
+
+                    let bin_arrays = vec![lower_bin_array, upper_bin_array];
+
+                    MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, &position)
+                }
+            };
+
+            // log::warn!("Kamino underlying info: {:?}", kamino_underlying_info);
+            log::warn!("txn sig: {:?}", txn.get_signature());
+            log::warn!("Kamino token holdings: {:?}", token_holdings);
 
             let vault_a_post_balance = txn
                 .get_post_token_account_balance(&vault_a_addr)?
@@ -142,19 +186,6 @@ impl TransactionParserTrait for KaminoVaults {
             let vault_b_post_balance = txn
                 .get_post_token_account_balance(&vault_b_addr)?
                 .ok_or_else(|| anyhow!("Missing vault B data"))?;
-
-            let strat = part_dec.accounts[1].clone();
-            let strat_data = txn
-                .get_account_data_after(&strat)?
-                .map(|b| WhirlpoolStrategy::try_from_slice(&b[8..]))
-                .transpose()?
-                .ok_or_else(|| anyhow!("Missing strategy post datum"))?;
-
-            // let token_a_amount = strat_data.token_a_amounts;
-            // let token_b_amount = strat_data.token_b_amounts;
-
-            // log::warn!("Token A amount: {}, vault balance: {}", token_a_amount, vault_a_post_balance);
-            // log::warn!("Token B amount: {}, vault balance: {}", token_b_amount, vault_b_post_balance);
 
             let shares_mint_data = txn
                 .get_account_data_after(&shares_mint)?
@@ -184,43 +215,46 @@ impl TransactionParserTrait for KaminoVaults {
 }
 
 #[derive(Debug)]
-pub enum KaminoPositionAccount {
-    MeteoraPosition(meteora_dlmm_gen::PositionV2),
-    OrcaPosition(orca_whirlies_gen::Position),
-    RaydiumPosition(raydium_clmm_gen::PersonalPositionState),
+pub enum KaminoUnderlyingPlatform {
+    MeteoraInfo(meteora_dlmm_gen::PositionV2),
+    OrcaInfo((orca_whirlies_gen::Whirlpool, orca_whirlies_gen::Position)),
+    RaydiumInfo(
+        (
+            raydium_clmm_gen::PoolState,
+            raydium_clmm_gen::PersonalPositionState,
+        ),
+    ),
 }
 
-impl KaminoPositionAccount {
-    pub fn try_from_slice(bytes: &[u8]) -> Result<Self> {
-        let meteora = meteora_dlmm_gen::PositionV2::try_from_slice(bytes);
-        if let Ok(meteora) = meteora {
-            return Ok(KaminoPositionAccount::MeteoraPosition(meteora));
+impl KaminoUnderlyingPlatform {
+    pub fn try_from_slice(pool_bytes: &[u8], position_bytes: &[u8]) -> Result<Self> {
+        // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
+        let meteora_position = meteora_dlmm_gen::PositionV2::try_from_slice(position_bytes);
+        if let Ok(meteora_position) = meteora_position {
+            return Ok(KaminoUnderlyingPlatform::MeteoraInfo(meteora_position));
         }
 
-        let orca = orca_whirlies_gen::Position::try_from_slice(bytes);
-        if let Ok(orca) = orca {
-            return Ok(KaminoPositionAccount::OrcaPosition(orca));
+        let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes);
+        let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes);
+        if let (Ok(orca_pool), Ok(orca_position)) = (orca_pool, orca_position) {
+            return Ok(KaminoUnderlyingPlatform::OrcaInfo((
+                orca_pool,
+                orca_position,
+            )));
         }
 
-        let raydium = raydium_clmm_gen::PersonalPositionState::try_from_slice(bytes);
-        if let Ok(raydium) = raydium {
-            return Ok(KaminoPositionAccount::RaydiumPosition(raydium));
+        let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_bytes);
+        let raydium_position =
+            raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes);
+        if let (Ok(raydium_pool), Ok(raydium_position)) = (raydium_pool, raydium_position) {
+            return Ok(KaminoUnderlyingPlatform::RaydiumInfo((
+                raydium_pool,
+                raydium_position,
+            )));
         }
 
-        Err(anyhow!("Unknown Kamino position account variant. Perhaps Kamino now supports a new type of CLMM?"))
+        Err(anyhow!(
+            "Unknown Kamino platform variant. Perhaps Kamino now supports a new type of CLMM?"
+        ))
     }
-
-    // pub fn get_invested_tokens_amount(&self) {
-    //     match self {
-    //         Self::MeteoraPosition(meteora) => {
-                
-    //         }
-    //         Self::OrcaPosition(orca) => {
-
-    //         }
-    //         Self::RaydiumPosition(raydium) => {
-
-    //         }
-    //     }
-    // }
 }

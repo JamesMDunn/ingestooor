@@ -35,5 +35,6 @@ slab_tree = { workspace = true }
 async-trait = { workspace = true }
 evalexpr = "11.3.0"
 indexer_rabbitmq = { workspace = true, features = ["geyser"] }
+primitive-types = { workspace = true }
 
 step-ingestooor-derive = { path = "../derive" }
