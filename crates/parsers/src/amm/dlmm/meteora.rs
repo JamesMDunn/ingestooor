@@ -17,7 +17,7 @@ impl MeteoraDLMM {
         let mut total_token_a: u64 = 0;
         let mut total_token_b: u64 = 0;
         for idx in lower_bin_id..=upper_bin_id {
-            let bin = Self::get_bin_from_bin_arrays(idx, &bin_arrays);
+            let bin = Self::get_bin_from_bin_arrays(idx, bin_arrays);
             let Some(bin) = bin else {
                 continue;
             };

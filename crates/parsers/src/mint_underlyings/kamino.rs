@@ -1,13 +1,13 @@
-use std::{fs, sync::Arc};
+use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::{
-    kamino_vaults_gen::{InstructionUnion, WhirlpoolStrategy},
+    kamino_vaults_gen::InstructionUnion,
     meteora_dlmm_gen,
-    orca_whirlies_gen::{self, Whirlpool},
+    orca_whirlies_gen::{self},
     raydium_clmm_gen,
 };
 use step_ingestooor_sdk::{
