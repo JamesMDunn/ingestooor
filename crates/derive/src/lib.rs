@@ -179,6 +179,26 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
             }
             fn get_expr_context(&self) -> evalexpr::HashMapContext {
                 let mut context = evalexpr::HashMapContext::new();
+
+                //add a startsWith function
+                evalexpr::ContextWithMutableFunctions::set_function(&mut context, "startsWith".to_string(), evalexpr::Function::new(|args| {
+                    if args.len() != 2 {
+                        return Err(evalexpr::EvalexprError::expected_arguments(2, args.len()));
+                    }
+                    let arg1 = args[0].as_string()?;
+                    let arg2 = args[1].as_string()?;
+                    Ok(evalexpr::Value::Boolean(arg1.starts_with(&arg2)))
+                })).unwrap();
+                //add a endsWith function
+                evalexpr::ContextWithMutableFunctions::set_function(&mut context, "endsWith".to_string(), evalexpr::Function::new(|args| {
+                    if args.len() != 2 {
+                        return Err(evalexpr::EvalexprError::expected_arguments(2, args.len()));
+                    }
+                    let arg1 = args[0].as_string()?;
+                    let arg2 = args[1].as_string()?;
+                    Ok(evalexpr::Value::Boolean(arg1.ends_with(&arg2)))
+                })).unwrap();
+
                 #(#get_expr_context_innards)
                 *
                 context
