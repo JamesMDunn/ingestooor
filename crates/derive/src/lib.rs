@@ -241,15 +241,15 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
                 //add a startsWith function
                 evalexpr::ContextWithMutableFunctions::set_function(&mut context, "startsWith".to_string(), evalexpr::Function::new(|args| {
                     let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-                    let arg1 = args[0].to_string();
-                    let arg2 = args[1].to_string();
+                    let arg1 = args[0].as_string()?;
+                    let arg2 = args[1].as_string()?;
                     Ok(evalexpr::Value::Boolean(arg1.starts_with(&arg2)))
                 })).unwrap();
                 //add a endsWith function
                 evalexpr::ContextWithMutableFunctions::set_function(&mut context, "endsWith".to_string(), evalexpr::Function::new(|args| {
                     let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-                    let arg1 = args[0].to_string();
-                    let arg2 = args[1].to_string();
+                    let arg1 = args[0].as_string()?;
+                    let arg2 = args[1].as_string()?;
                     Ok(evalexpr::Value::Boolean(arg1.ends_with(&arg2)))
                 })).unwrap();
 
