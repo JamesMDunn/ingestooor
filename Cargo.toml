@@ -1,9 +1,14 @@
 [workspace]
-members = ["crates/*"]
+members = ["./crates/*"]
 resolver = "2"
 
 [workspace.package]
-version = "0.0.2"
+
+
+# update this if schema changes!
+version = "0.1.3"
+
+
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
 repository = "https://github.com/step-finance/step-ingestooor"
 homepage = "https://step.finance/"
@@ -65,8 +70,11 @@ metrics_cloudwatch = "2.0.1"
 reqwest = "0.12.3"
 mpl-token-metadata = "4.1.2"
 rand = "0.8.5"
+ts-rs = "8.1"
+evalexpr = "11.3.0"
 primitive-types = "0.12.2"
 
+step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.0" }
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "10fdb0ca1cc402ca614dba7cff7e06ef87768f62" }
 
 [patch.crates-io]
