@@ -150,10 +150,14 @@ impl TransactionParserTrait for KaminoVaults {
                 KaminoUnderlyingPlatform::try_from_slice(&pool_data[8..], &position_data[8..])?;
 
             let token_holdings = match kamino_underlying_info {
-                KaminoUnderlyingPlatform::OrcaInfo((pool, position)) => {
+                KaminoUnderlyingPlatform::OrcaInfo(boxed_state) => {
+                    let pool = boxed_state.0;
+                    let position = boxed_state.1;
                     OrcaWhirlies::get_token_amounts_from_position(&pool, &position)
                 }
-                KaminoUnderlyingPlatform::RaydiumInfo((pool, position)) => {
+                KaminoUnderlyingPlatform::RaydiumInfo(boxed_state) => {
+                    let pool = boxed_state.0;
+                    let position = boxed_state.1;
                     RaydiumCLMM::get_token_amounts_from_position(&pool, &position)
                 }
                 KaminoUnderlyingPlatform::MeteoraInfo(position) => {
@@ -212,13 +216,13 @@ impl TransactionParserTrait for KaminoVaults {
 
 #[derive(Debug)]
 pub enum KaminoUnderlyingPlatform {
-    MeteoraInfo(meteora_dlmm_gen::PositionV2),
-    OrcaInfo((orca_whirlies_gen::Whirlpool, orca_whirlies_gen::Position)),
+    MeteoraInfo(Box<meteora_dlmm_gen::PositionV2>),
+    OrcaInfo(Box<(orca_whirlies_gen::Whirlpool, orca_whirlies_gen::Position)>),
     RaydiumInfo(
-        (
+        Box<(
             raydium_clmm_gen::PoolState,
             raydium_clmm_gen::PersonalPositionState,
-        ),
+        )>,
     ),
 }
 
@@ -227,26 +231,28 @@ impl KaminoUnderlyingPlatform {
         // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
         let meteora_position = meteora_dlmm_gen::PositionV2::try_from_slice(position_bytes);
         if let Ok(meteora_position) = meteora_position {
-            return Ok(KaminoUnderlyingPlatform::MeteoraInfo(meteora_position));
+            return Ok(KaminoUnderlyingPlatform::MeteoraInfo(Box::new(
+                meteora_position,
+            )));
         }
 
         let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes);
         let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes);
         if let (Ok(orca_pool), Ok(orca_position)) = (orca_pool, orca_position) {
-            return Ok(KaminoUnderlyingPlatform::OrcaInfo((
+            return Ok(KaminoUnderlyingPlatform::OrcaInfo(Box::new((
                 orca_pool,
                 orca_position,
-            )));
+            ))));
         }
 
         let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_bytes);
         let raydium_position =
             raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes);
         if let (Ok(raydium_pool), Ok(raydium_position)) = (raydium_pool, raydium_position) {
-            return Ok(KaminoUnderlyingPlatform::RaydiumInfo((
+            return Ok(KaminoUnderlyingPlatform::RaydiumInfo(Box::new((
                 raydium_pool,
                 raydium_position,
-            )));
+            ))));
         }
 
         Err(anyhow!(
