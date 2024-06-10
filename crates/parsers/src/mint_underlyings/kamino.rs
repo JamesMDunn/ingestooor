@@ -157,8 +157,6 @@ impl TransactionParserTrait for KaminoVaults {
                     RaydiumCLMM::get_token_amounts_from_position(&pool, &position)
                 }
                 KaminoUnderlyingPlatform::MeteoraInfo(position) => {
-                    log::error!("We hit meteora!");
-
                     let lower_bin_array = txn
                         .get_account_data_after(&tick_array_lower)?
                         .map(|bytes| meteora_dlmm_gen::BinArray::try_from_slice(&bytes[8..]))
@@ -176,24 +174,22 @@ impl TransactionParserTrait for KaminoVaults {
                 }
             };
 
-            // log::warn!("Kamino underlying info: {:?}", kamino_underlying_info);
-            log::warn!("txn sig: {:?}", txn.get_signature());
-            log::warn!("Kamino token holdings: {:?}", token_holdings);
-
             let vault_a_post_balance = txn
                 .get_post_token_account_balance(&vault_a_addr)?
-                .ok_or_else(|| anyhow!("Missing vault A data"))?;
+                .ok_or_else(|| anyhow!("Missing vault A balance"))?;
             let vault_b_post_balance = txn
                 .get_post_token_account_balance(&vault_b_addr)?
-                .ok_or_else(|| anyhow!("Missing vault B data"))?;
+                .ok_or_else(|| anyhow!("Missing vault B balance"))?;
 
             let shares_mint_data = txn
                 .get_account_data_after(&shares_mint)?
                 .ok_or_else(|| anyhow!("Missing mint data"))?;
             let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
 
-            let amt_token_a_per_parent = (vault_a_post_balance as f64) / (ktoken_supply as f64);
-            let amt_token_b_per_parent = (vault_b_post_balance as f64) / (ktoken_supply as f64);
+            let amt_token_a_per_parent =
+                (vault_a_post_balance as f64 + token_holdings.0 as f64) / (ktoken_supply as f64);
+            let amt_token_b_per_parent =
+                (vault_b_post_balance as f64 + token_holdings.1 as f64) / (ktoken_supply as f64);
 
             let mint_underlying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
                 mint_pubkey: shares_mint.clone(),
