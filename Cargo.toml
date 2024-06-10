@@ -1,9 +1,14 @@
 [workspace]
-members = ["crates/*"]
+members = ["./crates/*"]
 resolver = "2"
 
 [workspace.package]
-version = "0.0.2"
+
+
+# update this if schema changes!
+version = "0.1.4"
+
+
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
 repository = "https://github.com/step-finance/step-ingestooor"
 homepage = "https://step.finance/"
@@ -60,6 +65,9 @@ metrics_cloudwatch = "2.0.1"
 reqwest = "0.12.3"
 mpl-token-metadata = "4.1.2"
 rand = "0.8.5"
+ts-rs = "8.1"
+evalexpr = "11.3.0"
+
 
 solana-client = "=1.18.15"
 solana-sdk = "=1.18.15"
@@ -67,6 +75,7 @@ solana-program = "=1.18.15"
 solana-transaction-status = "=1.18.15"
 solana-account-decoder = "=1.18.15"
 
+step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.0" }
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "1b73190307e7f93d2a66a61eb2412a3a21239bc3" }
 
 [patch.crates-io]
