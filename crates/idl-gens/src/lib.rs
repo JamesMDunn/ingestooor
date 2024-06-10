@@ -9,3 +9,7 @@ pub mod step_staking_gen {
 pub mod kamino_vaults_gen {
     anchor_gen::generate_cpi_crate!("./kamino_vaults.json");
 }
+
+pub mod marginfi_gen {
+    anchor_gen::generate_cpi_crate!("./marginfi.json");
+}
