@@ -6,7 +6,7 @@ resolver = "2"
 
 
 # update this if schema changes!
-version = "0.1.4"
+version = "0.1.5"
 
 
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]

@@ -140,6 +140,64 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
                     quote_spanned! { field.span() =>
                         let val = evalexpr::Value::Boolean(self.#field_name);
                     }
+                } else if segments[0].ident == "Option" {
+                    let option_type = match segments[0].arguments {
+                        syn::PathArguments::AngleBracketed(ref args) => {
+                            if let syn::GenericArgument::Type(ref ty) = args.args.first().unwrap() {
+                                ty.to_token_stream().into_iter().next().unwrap().to_string()
+                            } else {
+                                return None;
+                            }
+                        }
+                        _ => return None,
+                    };
+                    if option_type == "String" {
+                        quote_spanned! { field.span() =>
+                            let val = if let Some(v) = &self.#field_name {
+                                evalexpr::Value::String(v.clone())
+                            } else {
+                                evalexpr::Value::Empty
+                            };
+                        }
+                    } else if option_type == "i64" {
+                        quote_spanned! { field.span() =>
+                            let val = if let Some(v) = self.#field_name {
+                                evalexpr::Value::Int(v)
+                            } else {
+                                evalexpr::Value::Empty
+                            };
+                        }
+                    } else if option_type == "u64" {
+                        quote_spanned! { field.span() =>
+                            let val = if let Some(v) = self.#field_name {
+                                if v <= i64::MAX as u64 {
+                                    evalexpr::Value::Int(v as i64)
+                                } else {
+                                    evalexpr::Value::Int(i64::MAX)
+                                }
+                            } else {
+                                evalexpr::Value::Empty
+                            };
+                        }
+                    } else if option_type == "f64" {
+                        quote_spanned! { field.span() =>
+                            let val = if let Some(v) = self.#field_name {
+                                evalexpr::Value::Float(v)
+                            } else {
+                                evalexpr::Value::Empty
+                            };
+                        }
+                    } else if option_type == "bool" {
+                        quote_spanned! { field.span() =>
+                            let val = if let Some(v) = self.#field_name {
+                                evalexpr::Value::Boolean(v)
+                            } else {
+                                evalexpr::Value::Empty
+                            };
+                        }
+                    } else {
+                        return None;
+                    }
                 } else {
                     return None;
                 };
