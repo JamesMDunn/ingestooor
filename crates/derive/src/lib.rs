@@ -2,9 +2,6 @@ use proc_macro::TokenStream;
 use quote::{quote, quote_spanned, ToTokens};
 use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};
 
-//wrapper around Value for conversions
-struct ValueWrapper(evalexpr::Value);
-
 /// This macro is used to derive the Ingestooor SchemaTrait trait for a struct
 /// The attribute `#[schema(name = "name", proc = "proc_name", topic)]` on the struct is used to specify the schema name and proc name.
 /// ommision of the proc name will result in no database writing. The topic attribute will include the schema name as a topic
@@ -203,7 +200,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
                     }
                 } else {
                     quote_spanned! { field.span() =>
-                        let val = evalexpr::Value::from(self.#field_name.clone());
+                        let val: evalexpr::Value = crate::step_common_rust::evalexpr::ValueWrapper::from(self.#field_name.clone()).0;
                     }
                 };
 
@@ -243,29 +240,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
             fn get_expr_context(&self) -> evalexpr::HashMapContext {
                 let mut context = evalexpr::HashMapContext::new();
 
-                //add a startsWith function
-                evalexpr::ContextWithMutableFunctions::set_function(&mut context, "step::startsWith".to_string(), evalexpr::Function::new(|args| {
-                    let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-                    let arg1 = args[0].as_string()?.to_uppercase();
-                    let arg2 = args[1].as_string()?.to_uppercase();
-                    Ok(evalexpr::Value::Boolean(arg1.starts_with(&arg2)))
-                })).unwrap();
-
-                //add a endsWith function
-                evalexpr::ContextWithMutableFunctions::set_function(&mut context, "step::endsWith".to_string(), evalexpr::Function::new(|args| {
-                    let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-                    let arg1 = args[0].as_string()?.to_uppercase();
-                    let arg2 = args[1].as_string()?.to_uppercase();
-                    Ok(evalexpr::Value::Boolean(arg1.ends_with(&arg2)))
-                })).unwrap();
-
-                //add a string_contains function
-                evalexpr::ContextWithMutableFunctions::set_function(&mut context, "step::string_contains".to_string(), evalexpr::Function::new(|args| {
-                    let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-                    let arg1 = args[0].as_string()?.to_uppercase();
-                    let arg2 = args[1].as_string()?.to_uppercase();
-                    Ok(evalexpr::Value::Boolean(arg1.contains(&arg2)))
-                })).unwrap();
+                crate::step_common_rust::evalexpr::add_common_functions(&mut context).unwrap();
 
                 #(#get_expr_context_innards)
                 *

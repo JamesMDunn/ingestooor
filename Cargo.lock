@@ -6043,17 +6043,20 @@ dependencies = [
 
 [[package]]
 name = "step-common-rust"
-version = "0.1.0"
-source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.0#e442d285c75f2efd84e8b8204242809b8f114661"
+version = "0.1.1"
+source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.1#2a05b5ab4158bb9eb405003965a951d1b8410eed"
 dependencies = [
  "anyhow",
+ "chrono",
  "env_logger 0.10.2",
+ "evalexpr",
  "futures",
  "futures-util",
  "hostname",
  "log",
  "metrics_cloudwatch",
  "reqwest 0.12.3",
+ "rust_decimal",
  "serde",
  "serde_json",
 ]
@@ -6064,6 +6067,7 @@ version = "0.1.5"
 dependencies = [
  "proc-macro2",
  "quote",
+ "step-common-rust",
  "syn 2.0.53",
 ]
 
@@ -6177,6 +6181,7 @@ dependencies = [
  "solana-sdk",
  "solana-transaction-status",
  "spl-token",
+ "step-common-rust",
  "step-ingestooor-derive",
  "strum 0.26.1",
  "strum_macros 0.26.1",
