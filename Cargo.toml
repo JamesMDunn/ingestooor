@@ -16,3 +16,6 @@ metrics_cloudwatch = "2.0.1"
 futures-util = "0.3.19"
 futures = "0.3.30"
 reqwest = { version = "0.12.3", features = [ "json" ] }
+evalexpr = "11.3.0"
+rust_decimal = "1.34.3"
+chrono = "0.4.33"
