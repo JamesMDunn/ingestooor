@@ -249,6 +249,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
+                        spl_version,
                     });
 
                     schema.push(balance_schema_rows);
@@ -266,6 +267,7 @@ impl super::TransactionParserTrait for TokenTransfer {
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
+                        spl_version,
                     });
 
                     schema.push(balance_schema_rows);
