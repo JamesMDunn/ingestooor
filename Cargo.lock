@@ -6044,7 +6044,7 @@ dependencies = [
 [[package]]
 name = "step-common-rust"
 version = "0.1.1"
-source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.1#2a05b5ab4158bb9eb405003965a951d1b8410eed"
+source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.1#85497ebd8d52a0860b798804d8b07c4f927b0b34"
 dependencies = [
  "anyhow",
  "chrono",
