@@ -14,6 +14,11 @@ pub fn add_common_functions(
         "step::startsWith".to_string(),
         evalexpr::Function::new(|args| {
             let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
+            if args[0].is_empty() && args[1].is_empty() {
+                return Ok(evalexpr::Value::Boolean(true));
+            } else if args[0].is_empty() || args[1].is_empty() {
+                return Ok(evalexpr::Value::Boolean(false));
+            }
             let arg1 = args[0].as_string()?.to_uppercase();
             let arg2 = args[1].as_string()?.to_uppercase();
             Ok(evalexpr::Value::Boolean(arg1.starts_with(&arg2)))
@@ -26,6 +31,11 @@ pub fn add_common_functions(
         "step::endsWith".to_string(),
         evalexpr::Function::new(|args| {
             let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
+            if args[0].is_empty() && args[1].is_empty() {
+                return Ok(evalexpr::Value::Boolean(true));
+            } else if args[0].is_empty() || args[1].is_empty() {
+                return Ok(evalexpr::Value::Boolean(false));
+            }
             let arg1 = args[0].as_string()?.to_uppercase();
             let arg2 = args[1].as_string()?.to_uppercase();
             Ok(evalexpr::Value::Boolean(arg1.ends_with(&arg2)))
@@ -35,9 +45,14 @@ pub fn add_common_functions(
     //add a string_contains function
     evalexpr::ContextWithMutableFunctions::set_function(
         context,
-        "step::string_contains".to_string(),
+        "step::contains".to_string(),
         evalexpr::Function::new(|args| {
             let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
+            if args[0].is_empty() && args[1].is_empty() {
+                return Ok(evalexpr::Value::Boolean(true));
+            } else if args[0].is_empty() || args[1].is_empty() {
+                return Ok(evalexpr::Value::Boolean(false));
+            }
             let arg1 = args[0].as_string()?.to_uppercase();
             let arg2 = args[1].as_string()?.to_uppercase();
             Ok(evalexpr::Value::Boolean(arg1.contains(&arg2)))
