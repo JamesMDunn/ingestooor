@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
+use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
 use mint_underlyings::kamino::KaminoVaults;
@@ -63,6 +64,7 @@ pub enum TransactionParser {
     RaydiumAmmV4,
     MetaplexTokenMetadata,
     KaminoVaults,
+    OpenbookV2,
 }
 
 impl Clone for TransactionParser {
@@ -81,6 +83,7 @@ impl Clone for TransactionParser {
                 TransactionParser::MetaplexTokenMetadata(MetaplexTokenMetadata {})
             }
             &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
+            TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
         }
     }
 }
@@ -96,5 +99,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(KaminoVaults),
+        TransactionParser::from(OpenbookV2),
     ]
 }
