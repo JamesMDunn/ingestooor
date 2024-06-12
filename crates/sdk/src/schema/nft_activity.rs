@@ -31,20 +31,28 @@ pub struct NftActivitySchema {
     pub token_image: String,
     /// This field is exposed as a topic
     #[topic]
+    #[ts(optional)]
     pub collection_name: Option<String>,
     /// This field is exposed as a topic
     #[topic]
+    #[ts(optional)]
     pub collection_code: Option<String>,
+    #[ts(optional)]
     pub collection_image: Option<String>,
+    #[ts(optional)]
     pub token_count: Option<u32>,
     /// This field is exposed as a topic
     #[topic]
     pub transaction_type: String,
     #[ts(optional)]
     pub amount: Option<f64>,
+    #[ts(optional)]
     pub floor_price: Option<f64>,
+    #[ts(optional)]
     pub owner_count: Option<f64>,
+    #[ts(optional)]
     pub listed_count: Option<f64>,
+    #[ts(optional)]
     pub slug: Option<String>,
     // this is a json stringified object of token attributes
     pub attributes: String,

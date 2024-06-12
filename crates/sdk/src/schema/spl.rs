@@ -19,6 +19,7 @@ pub struct SolTransferSchema {
     #[topic]
     pub destination_pubkey: String,
     pub amount: i64,
+    #[ts(optional)]
     pub parent_program: Option<String>,
 }
 
@@ -31,15 +32,18 @@ pub struct SplTransferSchema {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
+    #[ts(optional)]
     pub source_pubkey: Option<String>,
     /// This field is exposed as a topic
     #[topic]
+    #[ts(optional)]
     pub destination_pubkey: Option<String>,
     /// This field is exposed as a topic
     #[topic]
     pub mint_pubkey: String,
     #[ts(type = "number")]
     pub amount: Decimal,
+    #[ts(optional)]
     pub parent_program: Option<String>,
     pub spl_version: i16,
     pub tx_id: String,
