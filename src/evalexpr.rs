@@ -32,7 +32,13 @@ pub fn add_common_functions(context: &mut impl evalexpr::ContextWithMutableFunct
     Ok(())
 }
 
-pub struct ValueWrapper(pub Value);
+pub struct ValueWrapper(Value);
+
+impl ValueWrapper {
+    pub fn unwrap(self) -> Value {
+        self.0
+    }
+}
 
 impl Deref for ValueWrapper {
     type Target = Value;
@@ -45,6 +51,12 @@ impl Deref for ValueWrapper {
 impl From<String> for ValueWrapper {
     fn from(s: String) -> Self {
         ValueWrapper(Value::String(s))
+    }
+}
+
+impl From<&str> for ValueWrapper {
+    fn from(s: &str) -> Self {
+        ValueWrapper(Value::String(s.to_string()))
     }
 }
 
@@ -127,6 +139,15 @@ where
             Some(v) => v.into(),
             None => ValueWrapper(Value::Empty),
         }
+    }
+}
+
+impl<T> From<&T> for ValueWrapper
+where
+    T: Into<ValueWrapper> + Clone,
+{
+    fn from(t: &T) -> Self {
+        t.clone().into()
     }
 }
 
