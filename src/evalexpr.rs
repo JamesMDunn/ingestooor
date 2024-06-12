@@ -1,34 +1,48 @@
-use std::ops::Deref;
-use rust_decimal::Decimal;
 use chrono::NaiveDateTime;
+use rust_decimal::Decimal;
+use std::ops::Deref;
 use std::str::FromStr;
 
 use evalexpr::{EvalexprResult, Value};
 
-pub fn add_common_functions(context: &mut impl evalexpr::ContextWithMutableFunctions) -> EvalexprResult<()>{
+pub fn add_common_functions(
+    context: &mut impl evalexpr::ContextWithMutableFunctions,
+) -> EvalexprResult<()> {
     //add a startsWith function
-    evalexpr::ContextWithMutableFunctions::set_function(context, "step::startsWith".to_string(), evalexpr::Function::new(|args| {
-        let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-        let arg1 = args[0].as_string()?.to_uppercase();
-        let arg2 = args[1].as_string()?.to_uppercase();
-        Ok(evalexpr::Value::Boolean(arg1.starts_with(&arg2)))
-    }))?;
+    evalexpr::ContextWithMutableFunctions::set_function(
+        context,
+        "step::startsWith".to_string(),
+        evalexpr::Function::new(|args| {
+            let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
+            let arg1 = args[0].as_string()?.to_uppercase();
+            let arg2 = args[1].as_string()?.to_uppercase();
+            Ok(evalexpr::Value::Boolean(arg1.starts_with(&arg2)))
+        }),
+    )?;
 
     //add a endsWith function
-    evalexpr::ContextWithMutableFunctions::set_function(context, "step::endsWith".to_string(), evalexpr::Function::new(|args| {
-        let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-        let arg1 = args[0].as_string()?.to_uppercase();
-        let arg2 = args[1].as_string()?.to_uppercase();
-        Ok(evalexpr::Value::Boolean(arg1.ends_with(&arg2)))
-    }))?;
+    evalexpr::ContextWithMutableFunctions::set_function(
+        context,
+        "step::endsWith".to_string(),
+        evalexpr::Function::new(|args| {
+            let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
+            let arg1 = args[0].as_string()?.to_uppercase();
+            let arg2 = args[1].as_string()?.to_uppercase();
+            Ok(evalexpr::Value::Boolean(arg1.ends_with(&arg2)))
+        }),
+    )?;
 
     //add a string_contains function
-    evalexpr::ContextWithMutableFunctions::set_function(context, "step::string_contains".to_string(), evalexpr::Function::new(|args| {
-        let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-        let arg1 = args[0].as_string()?.to_uppercase();
-        let arg2 = args[1].as_string()?.to_uppercase();
-        Ok(evalexpr::Value::Boolean(arg1.contains(&arg2)))
-    }))?;
+    evalexpr::ContextWithMutableFunctions::set_function(
+        context,
+        "step::string_contains".to_string(),
+        evalexpr::Function::new(|args| {
+            let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
+            let arg1 = args[0].as_string()?.to_uppercase();
+            let arg2 = args[1].as_string()?.to_uppercase();
+            Ok(evalexpr::Value::Boolean(arg1.contains(&arg2)))
+        }),
+    )?;
     Ok(())
 }
 
@@ -156,9 +170,7 @@ where
     T: Into<ValueWrapper>,
 {
     fn from(v: Vec<T>) -> Self {
-        ValueWrapper(Value::Tuple(
-            v.into_iter().map(|i| i.into().0).collect(),
-        ))
+        ValueWrapper(Value::Tuple(v.into_iter().map(|i| i.into().0).collect()))
     }
 }
 
