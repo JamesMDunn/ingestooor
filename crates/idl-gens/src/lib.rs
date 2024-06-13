@@ -15,9 +15,9 @@ pub mod marginfi_gen {
 
     anchor_gen::generate_cpi_crate!("./marginfi.json");
 
-    impl Into<I80F48> for WrappedI80F48 {
-        fn into(self) -> I80F48 {
-            I80F48::from_bits(self.value)
+    impl From<WrappedI80F48> for I80F48 {
+        fn from(wrapped: WrappedI80F48) -> I80F48 {
+            I80F48::from_bits(wrapped.value)
         }
     }
 }

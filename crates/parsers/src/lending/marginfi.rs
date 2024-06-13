@@ -4,6 +4,7 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use fixed::types::I80F48;
+use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -51,45 +52,45 @@ impl TransactionParserTrait for MarginFi {
             let ix_bytes_decoded = bs58::decode(&part_dec.data).into_vec()?;
             let ix_decoded = InstructionUnion::try_from_slice(&ix_bytes_decoded)?;
 
-            let lending_account_addr: &str;
+            let user_account_addr: &str;
             let bank_addr: &str;
 
             match ix_decoded {
                 InstructionUnion::LendingAccountDeposit(_) => {
                     // todo!();
                     log::warn!("Deposit from MarginFi");
-                    lending_account_addr = &part_dec.accounts[1];
+                    user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountBorrow(_) => {
                     // todo!();
                     log::warn!("Borrow from MarginFi");
-                    lending_account_addr = &part_dec.accounts[1];
+                    user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountLiquidate(_) => {
                     // todo!();
                     log::warn!("Liquidate from MarginFi");
-                    lending_account_addr = &part_dec.accounts[5];
+                    user_account_addr = &part_dec.accounts[5];
                     bank_addr = &part_dec.accounts[2]; // I think? Otherwise is 1
                 }
                 InstructionUnion::LendingAccountRepay(_) => {
                     // todo!();
                     log::warn!("Repay from MarginFi");
-                    lending_account_addr = &part_dec.accounts[1];
+                    user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountWithdraw(_) => {
                     // todo!();
                     log::warn!("Withdraw from MarginFi");
-                    lending_account_addr = &part_dec.accounts[1];
+                    user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 _ => continue,
             }
 
             let lending_acct = txn
-                .get_account_data_after(lending_account_addr)?
+                .get_account_data_after(user_account_addr)?
                 .map(|bytes| MarginfiAccount::try_from_slice(&bytes[8..]))
                 .transpose()?
                 .ok_or_else(|| anyhow!("Missing lending account post datum"))?;
@@ -100,25 +101,24 @@ impl TransactionParserTrait for MarginFi {
                 .transpose()?
                 .ok_or_else(|| anyhow!("Missing bank account post datum"))?;
 
-            println!("{}", txn.get_signature());
-            let deposits = Self::get_deposits_for_bank(&bank_acct);
             let user = lending_acct.authority;
 
-            let user_balance = Self::get_balance_for_bank(&lending_acct, bank_addr);
+            let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct)?;
 
-            if user.to_string() == "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7" {
-                log::error!("Got quellen");
-                if let Some(balance) = user_balance {
-                    log::error!("User balance: {:?}", balance);
-                    let shares: I80F48 = balance.asset_shares.into();
-                    log::error!("{:?}", shares);
-                }
+            // log::error!("Bank: {:?}", bank_acct);
+            // log::error!("Total deposits: {:?}", total_deposits);
+            // log::error!("Total borrows: {:?}", total_borrows);
+
+            if let Some(balance) = Self::get_user_balance_for_bank(&lending_acct, bank_addr) {
+                let (user_deposits, user_borrows) =
+                    Self::get_user_balance_token_amounts(&balance, &bank_acct)?;
+
+                // log::error!("User deposits: {:?}", user_deposits);
+                // log::error!("User borrows: {:?}", user_borrows);
+            } else {
+                // Record 0s
+                continue;
             }
-
-            // let bal: I80F48 = lending_acct.lending_account.balances[0].asset_shares.into();
-
-            // log::warn!("Lending account data: {:?}", lending_acct);
-            // log::warn!("Bank account data: {:?}", bank_acct);
         }
 
         Ok(())
@@ -126,21 +126,58 @@ impl TransactionParserTrait for MarginFi {
 }
 
 impl MarginFi {
-    pub fn get_deposits_for_bank(bank: &Bank) -> u64 {
-        let asv: I80F48 = bank.asset_share_value.into();
-        println!("asv: {asv:?}");
+    /// Returns Result<(deposits, borrows)>
+    #[inline]
+    pub fn get_bank_token_totals(bank: &Bank) -> Result<(Decimal, Decimal)> {
+        let asset_share_value: I80F48 = bank.asset_share_value.into();
+        let liability_share_value: I80F48 = bank.liability_share_value.into();
 
-        let tas: I80F48 = bank.total_asset_shares.into();
-        println!("{tas:?}");
+        let total_asset_shares: I80F48 = bank.total_asset_shares.into();
+        let total_liability_shares: I80F48 = bank.total_liability_shares.into();
 
-        let r = asv * tas;
+        let total_asset_shares_val = asset_share_value * total_asset_shares;
+        let total_liability_shares_val = liability_share_value * total_liability_shares;
 
-        println!("{r:?}");
+        let total_asset_shares_val = Self::i80f48_to_decimal(total_asset_shares_val)?;
+        let total_liability_shares_val = Self::i80f48_to_decimal(total_liability_shares_val)?;
 
-        0
+        Ok((total_asset_shares_val, total_liability_shares_val))
     }
 
-    pub fn get_balance_for_bank<'a>(
+    #[inline]
+    pub fn get_user_balance_token_amounts(
+        user_balance: &Balance,
+        bank: &Bank,
+    ) -> Result<(Decimal, Decimal)> {
+        let asset_share_value: I80F48 = bank.asset_share_value.into();
+        let liability_share_value: I80F48 = bank.liability_share_value.into();
+
+        let user_asset_shares: I80F48 = user_balance.asset_shares.into();
+        let user_liability_shares: I80F48 = user_balance.liability_shares.into();
+
+        let user_asset_shares_val = asset_share_value * user_asset_shares;
+        let user_liability_shares_val = liability_share_value * user_liability_shares;
+
+        let user_asset_shares_val = Self::i80f48_to_decimal(user_asset_shares_val)?;
+        let user_liability_shares_val = Self::i80f48_to_decimal(user_liability_shares_val)?;
+
+        Ok((user_asset_shares_val, user_liability_shares_val))
+    }
+
+    #[inline]
+    pub fn i80f48_to_decimal(value: I80F48) -> Result<Decimal> {
+        // Shift out the decimal portion of the I80F*48*
+        let val = value.to_bits() >> 48;
+        Decimal::try_from(val).map_err(|_| {
+            anyhow!(
+                "Failed to convert I80F48 to Decimal, with value {:?}",
+                value
+            )
+        })
+    }
+
+    #[inline]
+    pub fn get_user_balance_for_bank<'a>(
         lending_acc: &'a MarginfiAccount,
         bank_pk: &'a str,
     ) -> Option<&'a Balance> {
