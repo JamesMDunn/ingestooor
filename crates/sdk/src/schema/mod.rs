@@ -4,6 +4,7 @@ use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
 pub mod clob_fill;
+pub mod lending;
 pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod nft_activity;
