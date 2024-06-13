@@ -13,5 +13,5 @@ pub struct OpenOrderUStateSchema {
     pub account: String,
     pub market: String,
     pub is_bid: bool,
-    pub orders: Vec<f64>,
+    pub orders: Vec<Vec<f64>>,
 }
