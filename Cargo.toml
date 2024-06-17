@@ -6,7 +6,7 @@ resolver = "2"
 
 
 # update this if schema changes!
-version = "0.1.4"
+version = "0.1.6"
 
 
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
@@ -21,6 +21,9 @@ panic = "abort"
 panic = "abort"
 
 [workspace.dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = "2.0.53"
 clap = "3.2.23"
 futures-util = "0.3.19"
 futures = "0.3.30"
@@ -68,15 +71,14 @@ rand = "0.8.5"
 ts-rs = "8.1"
 evalexpr = "11.3.0"
 
-
 solana-client = "=1.18.15"
 solana-sdk = "=1.18.15"
 solana-program = "=1.18.15"
 solana-transaction-status = "=1.18.15"
 solana-account-decoder = "=1.18.15"
 
-step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.0" }
-indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "1b73190307e7f93d2a66a61eb2412a3a21239bc3" }
+step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.2" }
+indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "64ba0f813513af987b684e7abdf0452bbb1ba121" }
 
 [patch.crates-io]
 solana-client = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }

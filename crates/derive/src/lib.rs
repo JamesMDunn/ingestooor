@@ -109,56 +109,22 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
 
     //get all the fields that are supported types and add them to the context
     let get_expr_context_innards = fields.iter().filter_map(|field|{
-        if let syn::Type::Path(tp) = &field.ty {
-            let segments = &tp.path.segments;
-            // Check len to avoid "type::SomeOtherType".
-            if segments.len() == 1 {
-                let field_name = field.ident.as_ref().unwrap();
+        if let syn::Type::Path(_tp) = &field.ty {
+            // let segment = &tp.path.segments.first().unwrap();
+            let field_name = field.ident.as_ref().unwrap();
+            let val_assignment = quote_spanned! { field.span() =>
+                let val: evalexpr::Value = crate::step_common_rust::evalexpr::ValueWrapper::from(&self.#field_name).unwrap();
+                evalexpr::ContextWithMutableVariables::set_value(
+                    &mut context,
+                    stringify!(#field_name).to_string(),
+                    val
+                ).map_err(|e| {
+                    log::error!("Failed to set value for {} cause: {}", stringify!(#field_name), e);
+                    e
+                }).ok();
+            };
 
-                //create the value that will be set in the variable
-                let mut val_assignment = if segments[0].ident == "String" {
-                    quote_spanned! { field.span() =>
-                        let val = evalexpr::Value::String(self.#field_name.clone());
-                    }
-                } else if segments[0].ident == "i64" {
-                    quote_spanned! { field.span() =>
-                        let val = evalexpr::Value::Int(self.#field_name);
-                    }
-                } else if segments[0].ident == "u64" {
-                    quote_spanned! { field.span() =>
-                        let val = if self.#field_name <= i64::MAX as u64 {
-                            evalexpr::Value::Int(self.#field_name as i64)
-                        } else {
-                            evalexpr::Value::Int(i64::MAX)
-                        };
-                    }
-                } else if segments[0].ident == "f64" {
-                    quote_spanned! { field.span() =>
-                        let val = evalexpr::Value::Float(self.#field_name);
-                    }
-                } else if segments[0].ident == "bool" {
-                    quote_spanned! { field.span() =>
-                        let val = evalexpr::Value::Boolean(self.#field_name);
-                    }
-                } else {
-                    return None;
-                };
-
-                //create the code that adds the variable with the value
-                val_assignment.extend(quote_spanned! { field.span() =>
-                    evalexpr::ContextWithMutableVariables::set_value(
-                        &mut context,
-                        stringify!(#field_name).to_string(),
-                        val
-                    ).map_err(|e| {
-                        log::error!("Failed to set value for {} cause: {}", stringify!(#field_name), e);
-                        e
-                    }).ok();
-                });
-                Some(val_assignment)
-            } else {
-                None
-            }
+            Some(val_assignment)
         } else {
             None
         }
@@ -180,20 +146,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
             fn get_expr_context(&self) -> evalexpr::HashMapContext {
                 let mut context = evalexpr::HashMapContext::new();
 
-                //add a startsWith function
-                evalexpr::ContextWithMutableFunctions::set_function(&mut context, "startsWith".to_string(), evalexpr::Function::new(|args| {
-                    let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-                    let arg1 = args[0].to_string();
-                    let arg2 = args[1].to_string();
-                    Ok(evalexpr::Value::Boolean(arg1.starts_with(&arg2)))
-                })).unwrap();
-                //add a endsWith function
-                evalexpr::ContextWithMutableFunctions::set_function(&mut context, "endsWith".to_string(), evalexpr::Function::new(|args| {
-                    let args = evalexpr::Value::as_fixed_len_tuple(args, 2)?;
-                    let arg1 = args[0].to_string();
-                    let arg2 = args[1].to_string();
-                    Ok(evalexpr::Value::Boolean(arg1.ends_with(&arg2)))
-                })).unwrap();
+                crate::step_common_rust::evalexpr::add_common_functions(&mut context).unwrap();
 
                 #(#get_expr_context_innards)
                 *
