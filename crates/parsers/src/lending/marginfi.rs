@@ -4,11 +4,14 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use fixed::types::I80F48;
-use rust_decimal::Decimal;
+use rust_decimal::{prelude::Zero, Decimal};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::Schema,
+    schema::{
+        lending::{LendingGStateSchema, LendingUStateSchema},
+        Schema,
+    },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
@@ -35,7 +38,7 @@ impl TransactionParserTrait for MarginFi {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        _schema: &mut Vec<Schema>,
+        schema: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
@@ -101,24 +104,38 @@ impl TransactionParserTrait for MarginFi {
                 .transpose()?
                 .ok_or_else(|| anyhow!("Missing bank account post datum"))?;
 
-            let user = lending_acct.authority;
-
             let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct)?;
 
-            // log::error!("Bank: {:?}", bank_acct);
-            // log::error!("Total deposits: {:?}", total_deposits);
-            // log::error!("Total borrows: {:?}", total_borrows);
+            let blocktime = txn.get_blocktime_as_naive_datetime()?;
+            let mint = bank_acct.mint.to_string();
 
-            if let Some(balance) = Self::get_user_balance_for_bank(&lending_acct, bank_addr) {
-                let (user_deposits, user_borrows) =
-                    Self::get_user_balance_token_amounts(&balance, &bank_acct)?;
+            let global_lending_state = Schema::LendingGState(LendingGStateSchema {
+                mint: mint.clone(),
+                platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                time: blocktime,
+                total_borrows,
+                total_deposits,
+            });
 
-                // log::error!("User deposits: {:?}", user_deposits);
-                // log::error!("User borrows: {:?}", user_borrows);
-            } else {
-                // Record 0s
-                continue;
-            }
+            schema.push(global_lending_state);
+
+            let (user_deposits, user_borrows) = 
+                Self::get_user_balance_for_bank(&lending_acct, bank_addr)
+                    .map(|balance| Self::get_user_balance_token_amounts(balance, &bank_acct))
+                    .transpose()?
+                    // No balance found, so user must have withdrew all/repaid all, etc.
+                    .unwrap_or((Decimal::zero(), Decimal::zero()));
+
+            let user_state = Schema::LendingUState(LendingUStateSchema {
+                borrows: user_borrows,
+                deposits: user_deposits,
+                time: blocktime,
+                platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                mint,
+                user_pubkey: lending_acct.authority.to_string(),
+            });
+
+            schema.push(user_state);
         }
 
         Ok(())
@@ -144,6 +161,7 @@ impl MarginFi {
         Ok((total_asset_shares_val, total_liability_shares_val))
     }
 
+    /// Returns Result<(deposits, borrows)>
     #[inline]
     pub fn get_user_balance_token_amounts(
         user_balance: &Balance,
@@ -179,7 +197,7 @@ impl MarginFi {
     #[inline]
     pub fn get_user_balance_for_bank<'a>(
         lending_acc: &'a MarginfiAccount,
-        bank_pk: &'a str,
+        bank_pk: &str,
     ) -> Option<&'a Balance> {
         lending_acc
             .lending_account
