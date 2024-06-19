@@ -3,10 +3,11 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_derive::Schema;
+use ts_rs::TS;
 
 /// This schema represents a Solana transfer.
 /// The topic prefix is `SolTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_time_sol_transfer")]
 #[schema(name = "SolTransfer", proc = "indexer.fn_insert_time_sol_transfer")]
 pub struct SolTransferSchema {
@@ -18,26 +19,31 @@ pub struct SolTransferSchema {
     #[topic]
     pub destination_pubkey: String,
     pub amount: i64,
+    #[ts(optional)]
     pub parent_program: Option<String>,
 }
 
 /// This schema represents a Solana token transfer.
 /// The topic prefix is `SplTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_time_token_transfer")]
 #[schema(name = "SplTransfer", proc = "indexer.fn_insert_time_token_transfer")]
 pub struct SplTransferSchema {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
+    #[ts(optional)]
     pub source_pubkey: Option<String>,
     /// This field is exposed as a topic
     #[topic]
+    #[ts(optional)]
     pub destination_pubkey: Option<String>,
     /// This field is exposed as a topic
     #[topic]
     pub mint_pubkey: String,
+    #[ts(type = "number")]
     pub amount: Decimal,
+    #[ts(optional)]
     pub parent_program: Option<String>,
     pub spl_version: i16,
     pub tx_id: String,
@@ -45,7 +51,7 @@ pub struct SplTransferSchema {
 
 /// This schema represents a Solana token account balance change.
 /// The topic prefix is `SplTokenBalance`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_time_token_balance")]
 #[schema(
     name = "SplTokenBalance",
@@ -62,13 +68,14 @@ pub struct SplTokenBalanceSchema {
     /// This field is exposed as a topic
     #[topic]
     pub mint_pubkey: String,
+    #[ts(type = "number")]
     pub balance: Decimal,
     pub spl_version: i16,
 }
 
 /// This schema represents a Solana mint supply change.
 /// The topic prefix is `SplTokenSupply`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_mint_supply_data")]
 #[schema(name = "Supply", proc = "indexer.fn_insert_time_mint_supply")]
 pub struct SupplySchema {
@@ -76,7 +83,9 @@ pub struct SupplySchema {
     /// This field is exposed as a topic
     #[topic]
     pub mint: String,
+    #[ts(type = "number")]
     pub total_supply: Decimal,
+    #[ts(type = "number", optional)]
     pub circulating_supply: Option<Decimal>,
     pub spl_version: i16,
 }
