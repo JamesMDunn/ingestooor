@@ -268,7 +268,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=fea78b5fad7d121457c1125ac2f2596319a17bf6#fea78b5fad7d121457c1125ac2f2596319a17bf6"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
 dependencies = [
  "anchor-generate-cpi-crate",
 ]
@@ -276,7 +276,7 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=fea78b5fad7d121457c1125ac2f2596319a17bf6#fea78b5fad7d121457c1125ac2f2596319a17bf6"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
 dependencies = [
  "anchor-idl",
  "anchor-lang",
@@ -286,7 +286,7 @@ dependencies = [
 [[package]]
 name = "anchor-idl"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=fea78b5fad7d121457c1125ac2f2596319a17bf6#fea78b5fad7d121457c1125ac2f2596319a17bf6"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
 dependencies = [
  "anchor-lang",
  "anchor-syn",
@@ -1437,6 +1437,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "byte-slice-cast"
+version = "1.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3ac9f8b63eca6fd385229b3675f6cc0dc5c8a5c8a54a59d4f52ffd670d87b0c"
+
+[[package]]
 name = "bytecheck"
 version = "0.6.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2335,6 +2341,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8fcfdc7a0362c9f4444381a9e697c79d435fe65b52a37466fc2c1184cee9edc6"
 
 [[package]]
+name = "fixed-hash"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "835c052cb0c08c1acf6ffd71c022172e18723949c8282f2b9f27efbc51e64534"
+dependencies = [
+ "byteorder",
+ "rand 0.8.5",
+ "rustc-hex",
+ "static_assertions",
+]
+
+[[package]]
 name = "flate2"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2989,6 +3007,26 @@ dependencies = [
  "sized-chunks",
  "typenum",
  "version_check",
+]
+
+[[package]]
+name = "impl-codec"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba6a270039626615617f3f36d15fc827041df3b78c439da2cadfa47455a77f2f"
+dependencies = [
+ "parity-scale-codec",
+]
+
+[[package]]
+name = "impl-trait-for-tuples"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11d7a9f6330b71fea57921c9b61c47ee6e84f72d394754eff6163ae67e7395eb"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -3740,6 +3778,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "parity-scale-codec"
+version = "3.6.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "306800abfa29c7f16596b5970a588435e3d5b3149683d00c12b699cc19f895ee"
+dependencies = [
+ "arrayvec",
+ "bitvec",
+ "byte-slice-cast",
+ "impl-trait-for-tuples",
+ "parity-scale-codec-derive",
+ "serde",
+]
+
+[[package]]
+name = "parity-scale-codec-derive"
+version = "3.6.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d830939c76d294956402033aee57a6da7b438f2294eb94864c37b0569053a42c"
+dependencies = [
+ "proc-macro-crate 3.1.0",
+ "proc-macro2",
+ "quote",
+ "syn 1.0.109",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4028,6 +4092,17 @@ name = "ppv-lite86"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5b40af805b3121feab8a3c29f04d8ad262fa8e0561883e7653e024ae4479e6de"
+
+[[package]]
+name = "primitive-types"
+version = "0.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b34d9fd68ae0b74a41b21c03c2f62847aa0ffea044eee893b4c140b37e244e2"
+dependencies = [
+ "fixed-hash",
+ "impl-codec",
+ "uint",
+]
 
 [[package]]
 name = "proc-macro-crate"
@@ -4614,6 +4689,12 @@ name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "08d43f7aa6b08d49f382cde6a7982047c3426db949b1424bc4b7ec9ae12c6ce2"
+
+[[package]]
+name = "rustc-hex"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3e75f6a532d0fd9f7f13144f392b6ad56a32696bfcd9c78f797f16bbb6f072d6"
 
 [[package]]
 name = "rustc_version"
@@ -6043,6 +6124,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "static_assertions"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+
+[[package]]
 name = "step-common-rust"
 version = "0.1.1"
 source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.1#85497ebd8d52a0860b798804d8b07c4f927b0b34"
@@ -6140,6 +6227,7 @@ dependencies = [
  "enum_dispatch",
  "log",
  "mpl-token-metadata",
+ "primitive-types",
  "redis",
  "reqwest 0.12.3",
  "rust_decimal",
@@ -6170,6 +6258,7 @@ dependencies = [
  "holaplex-indexer-rabbitmq",
  "log",
  "postgres-types",
+ "primitive-types",
  "redis",
  "regex",
  "rust_decimal",
@@ -6790,6 +6879,18 @@ name = "typenum"
 version = "1.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "42ff0bf0c66b8238c6f3b578df37d0b7848e55df8577b3f74f92a69acceeb825"
+
+[[package]]
+name = "uint"
+version = "0.9.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "76f64bba2c53b04fcab63c01a7d7427eadc821e3bc48c34dc9ba29c501164b52"
+dependencies = [
+ "byteorder",
+ "crunchy",
+ "hex",
+ "static_assertions",
+]
 
 [[package]]
 name = "unicode-bidi"
