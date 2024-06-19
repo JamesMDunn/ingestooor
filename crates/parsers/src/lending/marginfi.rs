@@ -104,7 +104,7 @@ impl TransactionParserTrait for MarginFi {
                 .transpose()?
                 .ok_or_else(|| anyhow!("Missing bank account post datum"))?;
 
-            let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct)?;
+            let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct);
 
             let blocktime = txn.get_blocktime_as_naive_datetime()?;
             let mint = bank_acct.mint.to_string();
@@ -119,10 +119,9 @@ impl TransactionParserTrait for MarginFi {
 
             schema.push(global_lending_state);
 
-            let (user_deposits, user_borrows) = 
+            let (user_deposits, user_borrows) =
                 Self::get_user_balance_for_bank(&lending_acct, bank_addr)
                     .map(|balance| Self::get_user_balance_token_amounts(balance, &bank_acct))
-                    .transpose()?
                     // No balance found, so user must have withdrew all/repaid all, etc.
                     .unwrap_or((Decimal::zero(), Decimal::zero()));
 
@@ -143,9 +142,8 @@ impl TransactionParserTrait for MarginFi {
 }
 
 impl MarginFi {
-    /// Returns Result<(deposits, borrows)>
     #[inline]
-    pub fn get_bank_token_totals(bank: &Bank) -> Result<(Decimal, Decimal)> {
+    pub fn get_bank_token_totals(bank: &Bank) -> (Decimal, Decimal) {
         let asset_share_value: I80F48 = bank.asset_share_value.into();
         let liability_share_value: I80F48 = bank.liability_share_value.into();
 
@@ -155,18 +153,17 @@ impl MarginFi {
         let total_asset_shares_val = asset_share_value * total_asset_shares;
         let total_liability_shares_val = liability_share_value * total_liability_shares;
 
-        let total_asset_shares_val = Self::i80f48_to_decimal(total_asset_shares_val)?;
-        let total_liability_shares_val = Self::i80f48_to_decimal(total_liability_shares_val)?;
+        let total_asset_shares_val = Self::i80f48_to_decimal(total_asset_shares_val);
+        let total_liability_shares_val = Self::i80f48_to_decimal(total_liability_shares_val);
 
-        Ok((total_asset_shares_val, total_liability_shares_val))
+        (total_asset_shares_val, total_liability_shares_val)
     }
 
-    /// Returns Result<(deposits, borrows)>
     #[inline]
     pub fn get_user_balance_token_amounts(
         user_balance: &Balance,
         bank: &Bank,
-    ) -> Result<(Decimal, Decimal)> {
+    ) -> (Decimal, Decimal) {
         let asset_share_value: I80F48 = bank.asset_share_value.into();
         let liability_share_value: I80F48 = bank.liability_share_value.into();
 
@@ -176,22 +173,17 @@ impl MarginFi {
         let user_asset_shares_val = asset_share_value * user_asset_shares;
         let user_liability_shares_val = liability_share_value * user_liability_shares;
 
-        let user_asset_shares_val = Self::i80f48_to_decimal(user_asset_shares_val)?;
-        let user_liability_shares_val = Self::i80f48_to_decimal(user_liability_shares_val)?;
+        let user_asset_shares_val = Self::i80f48_to_decimal(user_asset_shares_val);
+        let user_liability_shares_val = Self::i80f48_to_decimal(user_liability_shares_val);
 
-        Ok((user_asset_shares_val, user_liability_shares_val))
+        (user_asset_shares_val, user_liability_shares_val)
     }
 
     #[inline]
-    pub fn i80f48_to_decimal(value: I80F48) -> Result<Decimal> {
+    pub fn i80f48_to_decimal(value: I80F48) -> Decimal {
         // Shift out the decimal portion of the I80F*48*
         let val = value.to_bits() >> 48;
-        Decimal::try_from(val).map_err(|_| {
-            anyhow!(
-                "Failed to convert I80F48 to Decimal, with value {:?}",
-                value
-            )
-        })
+        Decimal::from(val)
     }
 
     #[inline]
