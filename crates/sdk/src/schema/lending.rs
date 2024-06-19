@@ -3,8 +3,9 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_derive::Schema;
+use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_global_lending_state")]
 #[schema(
     name = "LendingGState",
@@ -16,11 +17,13 @@ pub struct LendingGStateSchema {
     pub mint: String,
     #[topic]
     pub platform_program_pubkey: String,
+    #[ts(type = "number")]
     pub total_deposits: Decimal,
+    #[ts(type = "number")]
     pub total_borrows: Decimal,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_user_lending_state")]
 #[schema(
     name = "LendingUState",
@@ -34,6 +37,8 @@ pub struct LendingUStateSchema {
     pub platform_program_pubkey: String,
     #[topic]
     pub user_pubkey: String,
+    #[ts(type = "number")]
     pub deposits: Decimal,
+    #[ts(type = "number")]
     pub borrows: Decimal,
 }

@@ -89,6 +89,9 @@ impl ToSql for Schema {
     where
         Self: Sized,
     {
+        // Getting an `entered unreachable code` error? Uncomment and check
+        // The last logged type is the problem child, most likely
+        // log::error!("{:?}", _ty);
         true
     }
 
