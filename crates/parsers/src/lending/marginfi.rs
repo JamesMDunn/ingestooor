@@ -59,7 +59,7 @@ impl TransactionParserTrait for MarginFi {
             let bank_addr: &str;
 
             match ix_decoded {
-                InstructionUnion::LendingAccountDeposit(_) => {                    
+                InstructionUnion::LendingAccountDeposit(_) => {
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
