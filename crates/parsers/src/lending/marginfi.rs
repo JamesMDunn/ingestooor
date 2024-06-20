@@ -59,33 +59,23 @@ impl TransactionParserTrait for MarginFi {
             let bank_addr: &str;
 
             match ix_decoded {
-                InstructionUnion::LendingAccountDeposit(_) => {
-                    // todo!();
-                    log::warn!("Deposit from MarginFi");
+                InstructionUnion::LendingAccountDeposit(_) => {                    
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountBorrow(_) => {
-                    // todo!();
-                    log::warn!("Borrow from MarginFi");
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountLiquidate(_) => {
-                    // todo!();
-                    log::warn!("Liquidate from MarginFi");
                     user_account_addr = &part_dec.accounts[5];
                     bank_addr = &part_dec.accounts[2]; // I think? Otherwise is 1
                 }
                 InstructionUnion::LendingAccountRepay(_) => {
-                    // todo!();
-                    log::warn!("Repay from MarginFi");
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountWithdraw(_) => {
-                    // todo!();
-                    log::warn!("Withdraw from MarginFi");
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
@@ -122,10 +112,10 @@ impl TransactionParserTrait for MarginFi {
             let (user_deposits, user_borrows) =
                 Self::get_user_balance_for_bank(&lending_acct, bank_addr)
                     .map(|balance| Self::get_user_balance_token_amounts(balance, &bank_acct))
-                    // No balance found, so user must have withdrew all/repaid all, etc.
+                    // No balance found, so user must have withdrew all/repaid all, etc. Record 0s
                     .unwrap_or((Decimal::zero(), Decimal::zero()));
 
-            let user_state = Schema::LendingUState(LendingUStateSchema {
+            let user_lending_state = Schema::LendingUState(LendingUStateSchema {
                 borrows: user_borrows,
                 deposits: user_deposits,
                 time: blocktime,
@@ -134,7 +124,7 @@ impl TransactionParserTrait for MarginFi {
                 user_pubkey: lending_acct.authority.to_string(),
             });
 
-            schema.push(user_state);
+            schema.push(user_lending_state);
         }
 
         Ok(())
