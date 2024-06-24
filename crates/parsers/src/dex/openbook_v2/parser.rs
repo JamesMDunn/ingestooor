@@ -11,11 +11,13 @@ use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::UiPartiallyDecodedInstruction;
 use step_ingestooor_idl_gens::openbook_v2_gen::{
-    AnyNode, BookSide, EventUnion, InstructionUnion, Market, OpenOrdersAccount,
+    AnyNode, BookSide, EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount, OracleType,
 };
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{ClobFillSchema, OpenOrderUStateSchema, OrderBookGStateSchema, Schema},
+    schema::{
+        ClobFillSchema, OpenOrderUStateSchema, OrderBookGStateSchema, OrderBookSchemaEntry, Schema,
+    },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{events::get_program_events_from_logs, util_fns::get_partially_decoded_variant},
 };
@@ -91,51 +93,60 @@ impl crate::TransactionParserTrait for OpenbookV2 {
     ) -> Result<()> {
         println!("INVOKE =========== Openbook v2");
         debug!("INCOMING OPENBOOK V2 PARSER");
-        let events_union =
+        let fills =
             get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_V2_PROGRAM)
                 .iter()
-                .filter_map(|e| EventUnion::try_from_slice(e).ok())
-                .collect::<Vec<EventUnion>>();
+                //todo filter just filllog
+                .filter_map(|e| FillLog::try_from_slice(e).ok())
+                .collect::<Vec<FillLog>>();
 
-        for event in &events_union {
-            match event {
-                // FillLog emitted on consumeEvents instruction or placeTakeOrder
-                EventUnion::FillLog(fill) => {
-                    let market_pubkey = fill.market.to_string();
-                    println!("market pubkey {:?}", market_pubkey);
-                    let market_data = decoded_transaction
-                        .get_account_data_after(&market_pubkey)?
-                        .ok_or_else(|| anyhow!("Market data not found: {}", &market_pubkey))?;
-                    let market = Market::try_from_slice(&market_data[8..])
-                        .map_err(|e| anyhow!("Failed to parse market: {}", e))?;
+        for fill in &fills {
+            let market_pubkey = fill.market.to_string();
+            let market: Market =
+                fetch_and_parse(decoded_transaction, &market_pubkey, "Market", "FillLog")?;
 
-                    println!("base_decimals {:?}", market.base_decimals);
+            let base_decimals = market.base_decimals as u32;
+            let quote_decimals = market.quote_decimals as u32;
 
-                    let base_qty = fill.quantity as f64 / 100.0;
-                    let price = fill.price as f64 / 10000.0; //todo is this correct for all?
+            let quote_size_lots = Decimal::from(market.quote_lot_size);
+            let base_size_lots = Decimal::from(market.base_lot_size);
+            let exponent = base_decimals as i64 - quote_decimals as i64;
+            let factor = Decimal::new(10, 0).powi(exponent);
+            let tick_size = factor * quote_size_lots / base_size_lots;
+            let price_dec = Decimal::from(fill.price) * tick_size;
+            let price = price_dec
+                .to_f64()
+                .ok_or_else(|| anyhow!("Failed to convert price decimal to f64"))?;
+            let base_decimals_big = 10u64.pow(market.base_decimals as u32);
+            let converted_quantity =
+                fill.quantity as f64 * market.base_lot_size as f64 / base_decimals_big as f64;
+            let buy_side = fill.taker_side == 1;
+            let maker_fee = fill.maker_fee as f64 / 100000.0;
+            let taker_fee = fill.taker_fee_ceil as f64 / 100000.0;
+            println!("maker_fee {} taker_fee {} fill_maker_fee {} fill_taker_fee {} base_decimals {} quote_decimals {} base_lots {} quote lots {}", maker_fee, taker_fee, fill.maker_fee, fill.taker_fee_ceil, base_decimals, quote_decimals, base_size_lots, quote_size_lots);
 
-                    let buy_side = fill.taker_side == 1;
-
-                    let clob = ClobFillSchema {
-                        price,
-                        base_qty,
-                        maker_fee: 0.0,
-                        referral_fee: 1.0,
-                        taker_fee: 1.0,
-                        base_mint_pubkey: market.base_mint.to_string(),
-                        maker_pubkey: fill.maker.to_string(),
-                        program_id: 1, //todo
-                        buy_side,
-                        market_pubkey,
-                        quote_mint_pubkey: market.quote_mint.to_string(),
-                        taker_pubkey: fill.taker.to_string(),
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        referrer_pubkey: None,
-                    };
-                    schema.push(Schema::ClobFill(clob));
-                }
-                _ => continue,
-            }
+            let clob = ClobFillSchema {
+                price,
+                base_qty: converted_quantity,
+                maker_fee,
+                referral_fee: 0.0,
+                taker_fee,
+                base_mint_pubkey: market.base_mint.to_string(),
+                maker_pubkey: fill.maker.to_string(),
+                program_id: 1, //todo
+                buy_side,
+                market_pubkey,
+                quote_mint_pubkey: market.quote_mint.to_string(),
+                taker_pubkey: fill.taker.to_string(),
+                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                referrer_pubkey: None,
+            };
+            schema.push(Schema::ClobFill(clob));
+            println!(
+                "clob fill sig {:?} schema : {:#?} ",
+                decoded_transaction.get_signature(),
+                schema
+            );
         }
 
         // Using a cache to store specific matches so we don't process more than once
@@ -167,10 +178,13 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 
             match ix_decoded {
                 InstructionUnion::PlaceTakeOrder(_) => {
+                    println!("pto sig {}", decoded_transaction.get_signature());
                     let market_pubkey = &part_dec.accounts[2];
                     let bids_pubkey = &part_dec.accounts[4];
                     let asks_pubkey = &part_dec.accounts[5];
-                    let maker_user_open_orders_pubkey = &part_dec.accounts[16];
+                    // TODO this actually isn't available all the time
+                    // how do i update the orderbook if i don't have the maker's pubkey?
+                    // let maker_user_open_orders_pubkey = &part_dec.accounts[16];
                     ix = "PlaceTakeOrder";
                     let market: Market =
                         fetch_and_parse(decoded_transaction, market_pubkey, "Market", ix)?;
@@ -178,38 +192,32 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
                     let asks: BookSide =
                         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
-                    let maker_user_open_orders: OpenOrdersAccount = fetch_and_parse(
-                        decoded_transaction,
-                        maker_user_open_orders_pubkey,
-                        "UserOpenOrders",
-                        ix,
-                    )?;
+                    let base_mint = market.base_mint.to_string();
+                    let quote_mint = market.quote_mint.to_string();
                     // in this case we are only interested in the maker's orders
-                    let maker_pubkey = maker_user_open_orders.owner.to_string();
+                    // let maker_pubkey = maker_user_open_orders.owner.to_string();
 
-                    let asks_tree = asks.nodes.nodes.iter();
-                    let bids_tree = bids.nodes.nodes.iter();
-                    let mut bids_orders: Vec<Vec<f64>> = vec![];
-                    let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
+                    let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
-                    let user_bids = self.set_order_book_orders(
-                        bids_tree,
+                    self.set_order_book_orders(
+                        &bids,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         None,
                         &market_pubkey,
                         &market,
-                        Some(&maker_pubkey),
+                        None,
                         &mut bids_orders,
                         true,
                     )?;
 
-                    let user_asks = self.set_order_book_orders(
-                        asks_tree,
+                    self.set_order_book_orders(
+                        &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         None,
                         &market_pubkey,
                         &market,
-                        Some(&maker_pubkey),
+                        None,
                         &mut asks_orders,
                         false,
                     )?;
@@ -217,18 +225,20 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     self.submit_global_book(
                         schema,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        market_pubkey.clone(),
+                        &market_pubkey,
+                        &base_mint,
+                        &quote_mint,
                         bids_orders,
                         asks_orders,
                         &mut processed_cache,
                     )?;
 
-                    if let Some(user_bids) = user_bids {
-                        self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                    }
-                    if let Some(user_asks) = user_asks {
-                        self.submit_user_order(schema, user_asks, &mut processed_cache)?;
-                    }
+                    // if let Some(user_bids) = user_bids {
+                    //     self.submit_user_order(schema, user_bids, &mut processed_cache)?;
+                    // }
+                    // if let Some(user_asks) = user_asks {
+                    //     self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+                    // }
                 }
                 InstructionUnion::PlaceOrder(_) => {
                     let user_signer = &part_dec.accounts[0];
@@ -243,14 +253,13 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
                     let asks: BookSide =
                         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
-
-                    let bids_tree = bids.nodes.nodes.iter();
-                    let asks_tree = asks.nodes.nodes.iter();
-                    let mut bids_orders: Vec<Vec<f64>> = vec![];
-                    let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    let quote_mint = market.quote_mint.to_string();
+                    let base_mint = market.base_mint.to_string();
+                    let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
+                    let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
                     let user_bids = self.set_order_book_orders(
-                        bids_tree,
+                        &bids,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -261,7 +270,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     )?;
 
                     let user_asks = self.set_order_book_orders(
-                        asks_tree,
+                        &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -274,7 +283,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     self.submit_global_book(
                         schema,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        market_pubkey.clone(),
+                        &market_pubkey,
+                        &base_mint,
+                        &quote_mint,
                         bids_orders,
                         asks_orders,
                         &mut processed_cache,
@@ -299,13 +310,13 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
                     let asks: BookSide =
                         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
-                    let bids_tree = bids.nodes.nodes.iter();
-                    let asks_tree = asks.nodes.nodes.iter();
-                    let mut bids_orders: Vec<Vec<f64>> = vec![];
-                    let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    let base_mint = market.base_mint.to_string();
+                    let quote_mint = market.quote_mint.to_string();
+                    let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
+                    let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
                     let user_bids = self.set_order_book_orders(
-                        bids_tree,
+                        &bids,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -316,7 +327,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     )?;
 
                     let user_asks = self.set_order_book_orders(
-                        asks_tree,
+                        &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -329,7 +340,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     self.submit_global_book(
                         schema,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        market_pubkey.clone(),
+                        &market_pubkey,
+                        &base_mint,
+                        &quote_mint,
                         bids_orders,
                         asks_orders,
                         &mut processed_cache,
@@ -354,14 +367,13 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
                     let asks: BookSide =
                         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
-
-                    let bids_tree = bids.nodes.nodes.iter();
-                    let asks_tree = asks.nodes.nodes.iter();
-                    let mut bids_orders: Vec<Vec<f64>> = vec![];
-                    let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    let base_mint = market.base_mint.to_string();
+                    let quote_mint = market.quote_mint.to_string();
+                    let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
+                    let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
                     let user_bids = self.set_order_book_orders(
-                        bids_tree,
+                        &bids,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -372,7 +384,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     )?;
 
                     let user_asks = self.set_order_book_orders(
-                        asks_tree,
+                        &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -385,7 +397,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     self.submit_global_book(
                         schema,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        market_pubkey.clone(),
+                        &market_pubkey,
+                        &base_mint,
+                        &quote_mint,
                         bids_orders,
                         asks_orders,
                         &mut processed_cache,
@@ -410,14 +424,13 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
                     let asks: BookSide =
                         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
-
-                    let bids_tree = bids.nodes.nodes.iter();
-                    let asks_tree = asks.nodes.nodes.iter();
-                    let mut bids_orders: Vec<Vec<f64>> = vec![];
-                    let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    let base_mint = market.base_mint.to_string();
+                    let quote_mint = market.quote_mint.to_string();
+                    let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
+                    let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
                     let user_bids = self.set_order_book_orders(
-                        bids_tree,
+                        &bids,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -428,7 +441,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     )?;
 
                     let user_asks = self.set_order_book_orders(
-                        asks_tree,
+                        &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -441,7 +454,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     self.submit_global_book(
                         schema,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        market_pubkey.clone(),
+                        &market_pubkey,
+                        &base_mint,
+                        &quote_mint,
                         bids_orders,
                         asks_orders,
                         &mut processed_cache,
@@ -467,14 +482,13 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
                     let asks: BookSide =
                         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
-
-                    let bids_tree = bids.nodes.nodes.iter();
-                    let asks_tree = asks.nodes.nodes.iter();
-                    let mut bids_orders: Vec<Vec<f64>> = vec![];
-                    let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    let base_mint = market.base_mint.to_string();
+                    let quote_mint = market.quote_mint.to_string();
+                    let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
+                    let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
                     let user_bids = self.set_order_book_orders(
-                        bids_tree,
+                        &bids,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -485,7 +499,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     )?;
 
                     let user_asks = self.set_order_book_orders(
-                        asks_tree,
+                        &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
@@ -498,7 +512,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     self.submit_global_book(
                         schema,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        market_pubkey.clone(),
+                        &market_pubkey,
+                        &base_mint,
+                        &quote_mint,
                         bids_orders,
                         asks_orders,
                         &mut processed_cache,
@@ -510,122 +526,127 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         self.submit_user_order(schema, user_asks, &mut processed_cache)?;
                     }
                 }
-                // InstructionUnion::CancelOrder(_) => {
-                //     let user_signer = &part_dec.accounts[0];
-                //     let user_order_acc_pubkey = &part_dec.accounts[1];
-                //     let market_pubkey = &part_dec.accounts[2]; // not mut so maybe cant be used?
-                //     let bids_pubkey = &part_dec.accounts[3];
-                //     let asks_pubkey = &part_dec.accounts[4];
+                InstructionUnion::CancelOrder(_) => {
+                    let user_signer = &part_dec.accounts[0];
+                    let user_order_acc_pubkey = &part_dec.accounts[1];
+                    // println!(
+                    //     "CancelOrder post {:#?} sigs {:#?}",
+                    //     decoded_transaction.get_post_datums(),
+                    //     decoded_transaction.get_signature()
+                    // );
+                    // let market_pubkey = &part_dec.accounts[2]; // not mut so maybe cant be used?
+                    // let bids_pubkey = &part_dec.accounts[3];
+                    // let asks_pubkey = &part_dec.accounts[4];
 
-                //     ix = "CancelOrder";
-                //     let market: Market =
-                //         fetch_and_parse(decoded_transaction, market_pubkey, "Market", ix)?;
-                //     let bids: BookSide =
-                //         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
-                //     let asks: BookSide =
-                //         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
+                    ix = "CancelOrder";
+                    // let market: Market =
+                    //     fetch_and_parse(decoded_transaction, market_pubkey, "Market", ix)?;
+                    // let bids: BookSide =
+                    //     fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
+                    // let asks: BookSide =
+                    //     fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
 
-                //     let bids_tree = bids.nodes.nodes.iter();
-                //     let asks_tree = asks.nodes.nodes.iter();
+                    // let mut bids_orders: Vec<Vec<f64>> = vec![];
+                    // let mut asks_orders: Vec<Vec<f64>> = vec![];
 
-                //     let mut bids_orders: Vec<Vec<f64>> = vec![];
-                //     let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    // let user_bids = self.set_order_book_orders(
+                    //     &bids,
+                    //     decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    //     Some(&user_order_acc_pubkey),
+                    //     &market_pubkey,
+                    //     &market,
+                    //     Some(&user_signer),
+                    //     &mut bids_orders,
+                    //     true,
+                    // )?;
 
-                //     let user_bids = self.set_order_book_orders(
-                //         bids_tree,
-                //         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                //         Some(&user_order_acc_pubkey),
-                //         &market_pubkey,
-                //         &market,
-                //         Some(&user_signer),
-                //         &mut bids_orders,
-                //         true,
-                //     )?;
+                    // let user_asks = self.set_order_book_orders(
+                    //     &asks,
+                    //     decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    //     Some(&user_order_acc_pubkey),
+                    //     &market_pubkey,
+                    //     &market,
+                    //     Some(&user_signer),
+                    //     &mut asks_orders,
+                    //     false,
+                    // )?;
 
-                //     let user_asks = self.set_order_book_orders(
-                //         asks_tree,
-                //         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                //         Some(&user_order_acc_pubkey),
-                //         &market_pubkey,
-                //         &market,
-                //         Some(&user_signer),
-                //         &mut asks_orders,
-                //         false,
-                //     )?;
+                    // self.submit_global_book(
+                    //     schema,
+                    //     decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    //     market_pubkey.clone(),
+                    //     bids_orders,
+                    //     asks_orders,
+                    //     &mut processed_cache,
+                    // )?;
+                    // if let Some(user_bids) = user_bids {
+                    //     self.submit_user_order(schema, user_bids, &mut processed_cache)?;
+                    // }
+                    // if let Some(user_asks) = user_asks {
+                    //     self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+                    // }
+                }
+                InstructionUnion::CancelAllOrders(_) => {
+                    let user_signer = &part_dec.accounts[0];
+                    let user_order_acc_pubkey = &part_dec.accounts[1];
+                    // println!(
+                    //     "cancelAllOrders post {:#?} accounts: {:#?}, sig: {:?}",
+                    //     decoded_transaction.get_post_datums(),
+                    //     decoded_transaction.get_account_keys(),
+                    //     decoded_transaction.get_signature()
+                    // );
+                    // let market_pubkey = &part_dec.accounts[2]; // not mut so maybe cant be used?
+                    // let bids_pubkey = &part_dec.accounts[3];
+                    // let asks_pubkey = &part_dec.accounts[4];
 
-                //     self.submit_global_book(
-                //         schema,
-                //         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                //         market_pubkey.clone(),
-                //         bids_orders,
-                //         asks_orders,
-                //         &mut processed_cache,
-                //     )?;
-                //     if let Some(user_bids) = user_bids {
-                //         self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                //     }
-                //     if let Some(user_asks) = user_asks {
-                //         self.submit_user_order(schema, user_asks, &mut processed_cache)?;
-                //     }
-                // }
-                // InstructionUnion::CancelAllOrders(_) => {
-                //     let user_signer = &part_dec.accounts[0];
-                //     let user_order_acc_pubkey = &part_dec.accounts[1];
-                //     let market_pubkey = &part_dec.accounts[2]; // not mut so maybe cant be used?
-                //     let bids_pubkey = &part_dec.accounts[3];
-                //     let asks_pubkey = &part_dec.accounts[4];
+                    ix = "CancelAllOrders";
+                    // let market: Market =
+                    //     fetch_and_parse(decoded_transaction, market_pubkey, "Market", ix)?;
+                    // let bids: BookSide =
+                    //     fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
+                    // let asks: BookSide =
+                    //     fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
 
-                //     ix = "CancelAllOrders";
-                //     let market: Market =
-                //         fetch_and_parse(decoded_transaction, market_pubkey, "Market", ix)?;
-                //     let bids: BookSide =
-                //         fetch_and_parse(decoded_transaction, bids_pubkey, "Bids", ix)?;
-                //     let asks: BookSide =
-                //         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
+                    // let mut bids_orders: Vec<Vec<f64>> = vec![];
+                    // let mut asks_orders: Vec<Vec<f64>> = vec![];
 
-                //     let bids_tree = bids.nodes.nodes.iter();
-                //     let asks_tree = asks.nodes.nodes.iter();
+                    // let user_bids = self.set_order_book_orders(
+                    //     &bids,
+                    //     decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    //     Some(&user_order_acc_pubkey),
+                    //     &market_pubkey,
+                    //     &market,
+                    //     Some(&user_signer),
+                    //     &mut bids_orders,
+                    //     true,
+                    // )?;
 
-                //     let mut bids_orders: Vec<Vec<f64>> = vec![];
-                //     let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    // let user_asks = self.set_order_book_orders(
+                    //     &asks,
+                    //     decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    //     Some(&user_order_acc_pubkey),
+                    //     &market_pubkey,
+                    //     &market,
+                    //     Some(&user_signer),
+                    //     &mut asks_orders,
+                    //     false,
+                    // )?;
 
-                //     let user_bids = self.set_order_book_orders(
-                //         bids_tree,
-                //         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                //         Some(&user_order_acc_pubkey),
-                //         &market_pubkey,
-                //         &market,
-                //         Some(&user_signer),
-                //         &mut bids_orders,
-                //         true,
-                //     )?;
-
-                //     let user_asks = self.set_order_book_orders(
-                //         asks_tree,
-                //         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                //         Some(&user_order_acc_pubkey),
-                //         &market_pubkey,
-                //         &market,
-                //         Some(&user_signer),
-                //         &mut asks_orders,
-                //         false,
-                //     )?;
-
-                //     self.submit_global_book(
-                //         schema,
-                //         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                //         market_pubkey.clone(),
-                //         bids_orders,
-                //         asks_orders,
-                //         &mut processed_cache,
-                //     )?;
-                //     if let Some(user_bids) = user_bids {
-                //         self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                //     }
-                //     if let Some(user_asks) = user_asks {
-                //         self.submit_user_order(schema, user_asks, &mut processed_cache)?;
-                //     }
-                // }
+                    // self.submit_global_book(
+                    //     schema,
+                    //     decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    //     market_pubkey.clone(),
+                    //     bids_orders,
+                    //     asks_orders,
+                    //     &mut processed_cache,
+                    // )?;
+                    // if let Some(user_bids) = user_bids {
+                    //     self.submit_user_order(schema, user_bids, &mut processed_cache)?;
+                    // }
+                    // if let Some(user_asks) = user_asks {
+                    //     self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+                    // }
+                }
                 InstructionUnion::CreateMarket(_) => {
                     let market_pubkey = &part_dec.accounts[0];
                     let bids_pubkey = &part_dec.accounts[2];
@@ -639,15 +660,14 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     let asks: BookSide =
                         fetch_and_parse(decoded_transaction, asks_pubkey, "Asks", ix)?;
 
-                    let bids_tree = bids.nodes.nodes.iter();
-
-                    let asks_tree = asks.nodes.nodes.iter();
-                    let mut bids_orders: Vec<Vec<f64>> = vec![];
-                    let mut asks_orders: Vec<Vec<f64>> = vec![];
+                    let base_mint = market.base_mint.to_string();
+                    let quote_mint = market.quote_mint.to_string();
+                    let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
+                    let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
                     // do a createMarketSchema
                     self.set_order_book_orders(
-                        bids_tree,
+                        &bids,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         None,
                         &market_pubkey,
@@ -658,7 +678,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     )?;
 
                     self.set_order_book_orders(
-                        asks_tree,
+                        &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         None,
                         &market_pubkey,
@@ -671,7 +691,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     self.submit_global_book(
                         schema,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        market_pubkey.clone(),
+                        &market_pubkey,
+                        &base_mint,
+                        &quote_mint,
                         bids_orders,
                         asks_orders,
                         &mut processed_cache,
@@ -769,6 +791,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
     }
 }
 
+// todo move to a helper file
 pub fn fetch_and_parse<T: BorshDeserialize>(
     decoded_transaction: &impl TransactionLike,
     account_pubkey: &str,
@@ -801,16 +824,17 @@ impl OpenbookV2 {
     // This won't get all the user's open orders accounts. Only the open order acc passed in to the instruction.
     pub fn set_order_book_orders(
         &self,
-        tree: Iter<AnyNode>,
+        bookside: &BookSide,
         time: NaiveDateTime,
         open_order_acc: Option<&String>,
         market_pubkey: &String,
         market: &Market,
-        user_signer: Option<&String>,
-        global_side_orders: &mut Vec<Vec<f64>>,
+        user_signer: Option<&String>, // TODO, i think i should read from the open order acc to get the user's pubkey
+        global_side_orders: &mut Vec<OrderBookSchemaEntry>,
         is_bid: bool,
     ) -> Result<Option<OpenOrderUStateSchema>> {
-        let mut user_orders: Vec<Vec<f64>> = vec![];
+        let mut user_orders: Vec<OrderBookSchemaEntry> = vec![];
+        let tree = bookside.nodes.nodes.iter();
 
         for node in tree {
             let leaf = LeafNode::try_from_slice(&node.data)?;
@@ -820,45 +844,57 @@ impl OpenbookV2 {
             }
             let base_decimals = market.base_decimals as u32;
             let quote_decimals = market.quote_decimals as u32;
-            let base_decimals_big = 10u64.pow(market.base_decimals as u32);
-            // // TODO do i need to check the order type? fixed oracle??
+
             let quote_size_lots = Decimal::from(market.quote_lot_size);
             let base_size_lots = Decimal::from(market.base_lot_size);
             let exponent = base_decimals as i64 - quote_decimals as i64;
             let factor = Decimal::new(10, 0).powi(exponent);
-
             let tick_size = factor * quote_size_lots / base_size_lots;
+            let price = Decimal::from(leaf.price_data()) * tick_size;
 
-            let price_dec = Decimal::from(leaf.price_data()) * tick_size;
-            let price = price_dec
-                .to_f64()
-                .ok_or_else(|| anyhow!("Failed to convert price decimal to f64"))?;
+            let base_decimals_big = 10u64.pow(market.base_decimals as u32);
             let converted_quantity =
                 quantity * market.base_lot_size as f64 / base_decimals_big as f64;
 
             // owner is the open orders account
             let open_order_leaf_acc = leaf.owner.to_string();
-            println!("raw price {} raw quantity {}, market {}, base_lots {}, quote_lots {}, base_decimal {}, quote_decimal {}", leaf.price_data(), quantity, &market_pubkey, market.base_lot_size, market.quote_lot_size, base_decimals, quote_decimals);
-            global_side_orders.push(vec![price, converted_quantity]);
+            let global_entry = OrderBookSchemaEntry {
+                price,
+                quantity: converted_quantity.try_into()?,
+            };
+            global_side_orders.push(global_entry);
             if open_order_acc == Some(&open_order_leaf_acc) {
-                user_orders.push(vec![price, converted_quantity]);
+                let entry = OrderBookSchemaEntry {
+                    price,
+                    quantity: converted_quantity.try_into()?,
+                };
+                user_orders.push(entry);
             }
+        }
+
+        // prob could optimize sorting for both global and user orders
+        if is_bid {
+            global_side_orders.sort_by(|a, b| b.price.cmp(&a.price));
+        } else {
+            global_side_orders.sort_by(|a, b| a.price.cmp(&b.price));
         }
 
         match (open_order_acc, user_signer) {
             (Some(open_order_acc), Some(user_signer)) => {
                 let open_order = OpenOrderUStateSchema {
                     time,
+                    program_id: 1,
                     owner: user_signer.to_string(),
                     account: open_order_acc.to_string(),
                     market: market_pubkey.to_string(),
-                    orders: user_orders,
+                    orders: user_orders, //todo tests sql writes for when empty
                     is_bid,
                 };
                 return Ok(Some(open_order));
             }
             _ => {}
         }
+
         Ok(None)
     }
 
@@ -866,20 +902,26 @@ impl OpenbookV2 {
         &self,
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
         time: NaiveDateTime,
-        market: String,
-        bids: Vec<Vec<f64>>,
-        asks: Vec<Vec<f64>>,
+        market: &String,
+        base_mint: &String,
+        quote_mint: &String,
+        bids: Vec<OrderBookSchemaEntry>,
+        asks: Vec<OrderBookSchemaEntry>,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
-        if cache.contains_key(&market) {
+        if cache.contains_key(market) {
             return Ok(());
         }
         cache.insert(market.clone(), true);
+
         schema.push(Schema::OrderBook(OrderBookGStateSchema {
+            program_id: 1, //TODO
             time,
-            market,
+            market: market.to_string(),
             bids,
             asks,
+            quote_mint: quote_mint.to_string(),
+            base_mint: base_mint.to_string(),
         }));
         Ok(())
     }
