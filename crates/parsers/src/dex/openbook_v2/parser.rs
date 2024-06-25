@@ -202,25 +202,16 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 
                     self.set_order_book_orders(
                         &bids,
-                        decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        None,
-                        &market_pubkey,
-                        &market,
-                        None,
-                        &mut bids_orders,
-                        true,
-                    )?;
-
-                    self.set_order_book_orders(
                         &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         None,
                         &market_pubkey,
                         &market,
                         None,
-                        &mut asks_orders,
-                        false,
+                        &mut bids_orders,
+                        &mut asks_orders
                     )?;
+
 
                     self.submit_global_book(
                         schema,
@@ -258,27 +249,18 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
                     let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
-                    let user_bids = self.set_order_book_orders(
+                    let user_open_order = self.set_order_book_orders(
                         &bids,
-                        decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        Some(&user_order_acc_pubkey),
-                        &market_pubkey,
-                        &market,
-                        Some(&user_signer),
-                        &mut bids_orders,
-                        true,
-                    )?;
-
-                    let user_asks = self.set_order_book_orders(
                         &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
                         &market,
                         Some(&user_signer),
-                        &mut asks_orders,
-                        false,
+                        &mut bids_orders,
+                        &mut asks_orders
                     )?;
+
 
                     self.submit_global_book(
                         schema,
@@ -290,11 +272,8 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         asks_orders,
                         &mut processed_cache,
                     )?;
-                    if let Some(user_bids) = user_bids {
-                        self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                    }
-                    if let Some(user_asks) = user_asks {
-                        self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+                    if let Some(user_oo) = user_open_order {
+                        self.submit_user_order(schema, user_oo, &mut processed_cache)?;
                     }
                 }
                 InstructionUnion::PlaceOrders(_) => {
@@ -315,27 +294,18 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
                     let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
-                    let user_bids = self.set_order_book_orders(
+                    let user_open_order = self.set_order_book_orders(
                         &bids,
-                        decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        Some(&user_order_acc_pubkey),
-                        &market_pubkey,
-                        &market,
-                        Some(&user_signer),
-                        &mut bids_orders,
-                        true,
-                    )?;
-
-                    let user_asks = self.set_order_book_orders(
                         &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
                         &market,
                         Some(&user_signer),
+                        &mut bids_orders,
                         &mut asks_orders,
-                        false,
                     )?;
+
 
                     self.submit_global_book(
                         schema,
@@ -347,11 +317,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         asks_orders,
                         &mut processed_cache,
                     )?;
-                    if let Some(user_bids) = user_bids {
-                        self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                    }
-                    if let Some(user_asks) = user_asks {
-                        self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+
+                    if let Some(user_oo) = user_open_order {
+                        self.submit_user_order(schema, user_oo, &mut processed_cache)?;
                     }
                 }
                 InstructionUnion::CancelAllAndPlaceOrders(_) => {
@@ -372,27 +340,18 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
                     let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
-                    let user_bids = self.set_order_book_orders(
+                    let user_open_order = self.set_order_book_orders(
                         &bids,
-                        decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        Some(&user_order_acc_pubkey),
-                        &market_pubkey,
-                        &market,
-                        Some(&user_signer),
-                        &mut bids_orders,
-                        true,
-                    )?;
-
-                    let user_asks = self.set_order_book_orders(
                         &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
                         &market,
                         Some(&user_signer),
+                        &mut bids_orders,
                         &mut asks_orders,
-                        false,
                     )?;
+
 
                     self.submit_global_book(
                         schema,
@@ -404,11 +363,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         asks_orders,
                         &mut processed_cache,
                     )?;
-                    if let Some(user_bids) = user_bids {
-                        self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                    }
-                    if let Some(user_asks) = user_asks {
-                        self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+
+                    if let Some(user_oo) = user_open_order {
+                        self.submit_user_order(schema, user_oo, &mut processed_cache)?;
                     }
                 }
                 InstructionUnion::EditOrder(_) => {
@@ -429,27 +386,19 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
                     let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
-                    let user_bids = self.set_order_book_orders(
+                    let user_open_order = self.set_order_book_orders(
                         &bids,
-                        decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        Some(&user_order_acc_pubkey),
-                        &market_pubkey,
-                        &market,
-                        Some(&user_signer),
-                        &mut bids_orders,
-                        true,
-                    )?;
-
-                    let user_asks = self.set_order_book_orders(
                         &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
                         &market,
                         Some(&user_signer),
-                        &mut asks_orders,
-                        false,
+                        &mut bids_orders,
+                        &mut asks_orders
                     )?;
+
+
 
                     self.submit_global_book(
                         schema,
@@ -461,11 +410,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         asks_orders,
                         &mut processed_cache,
                     )?;
-                    if let Some(user_bids) = user_bids {
-                        self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                    }
-                    if let Some(user_asks) = user_asks {
-                        self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+
+                    if let Some(user_oo) = user_open_order {
+                        self.submit_user_order(schema, user_oo, &mut processed_cache)?;
                     }
                 }
                 InstructionUnion::EditOrderPegged(_) => {
@@ -487,26 +434,16 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
                     let mut asks_orders: Vec<OrderBookSchemaEntry> = vec![];
 
-                    let user_bids = self.set_order_book_orders(
+                    let user_open_order = self.set_order_book_orders(
                         &bids,
-                        decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        Some(&user_order_acc_pubkey),
-                        &market_pubkey,
-                        &market,
-                        Some(&user_signer),
-                        &mut bids_orders,
-                        true,
-                    )?;
-
-                    let user_asks = self.set_order_book_orders(
                         &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         Some(&user_order_acc_pubkey),
                         &market_pubkey,
                         &market,
                         Some(&user_signer),
-                        &mut asks_orders,
-                        false,
+                        &mut bids_orders,
+                        &mut asks_orders
                     )?;
 
                     self.submit_global_book(
@@ -519,11 +456,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                         asks_orders,
                         &mut processed_cache,
                     )?;
-                    if let Some(user_bids) = user_bids {
-                        self.submit_user_order(schema, user_bids, &mut processed_cache)?;
-                    }
-                    if let Some(user_asks) = user_asks {
-                        self.submit_user_order(schema, user_asks, &mut processed_cache)?;
+                   
+                    if let Some(user_oo) = user_open_order {
+                        self.submit_user_order(schema, user_oo, &mut processed_cache)?;
                     }
                 }
                 InstructionUnion::CancelOrder(_) => {
@@ -668,24 +603,14 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     // do a createMarketSchema
                     self.set_order_book_orders(
                         &bids,
-                        decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        None,
-                        &market_pubkey,
-                        &market,
-                        None,
-                        &mut bids_orders,
-                        true,
-                    )?;
-
-                    self.set_order_book_orders(
                         &asks,
                         decoded_transaction.get_blocktime_as_naive_datetime()?,
                         None,
                         &market_pubkey,
                         &market,
                         None,
-                        &mut asks_orders,
-                        false,
+                        &mut bids_orders,
+                        &mut asks_orders
                     )?;
 
                     self.submit_global_book(
@@ -824,19 +749,50 @@ impl OpenbookV2 {
     // This won't get all the user's open orders accounts. Only the open order acc passed in to the instruction.
     pub fn set_order_book_orders(
         &self,
-        bookside: &BookSide,
+        bid_side: &BookSide,
+        asks_side: &BookSide,
         time: NaiveDateTime,
         open_order_acc: Option<&String>,
         market_pubkey: &String,
         market: &Market,
         user_signer: Option<&String>, // TODO, i think i should read from the open order acc to get the user's pubkey
-        global_side_orders: &mut Vec<OrderBookSchemaEntry>,
-        is_bid: bool,
+        g_bids_side_orders: &mut Vec<OrderBookSchemaEntry>,
+        g_asks_side_orders: &mut Vec<OrderBookSchemaEntry>,
     ) -> Result<Option<OpenOrderUStateSchema>> {
-        let mut user_orders: Vec<OrderBookSchemaEntry> = vec![];
-        let tree = bookside.nodes.nodes.iter();
+        let mut user_bids: Vec<OrderBookSchemaEntry> = vec![];
+        let mut user_asks: Vec<OrderBookSchemaEntry> = vec![];
+        let bid_tree = bid_side.nodes.nodes.iter();
+        let asks_tree = asks_side.nodes.nodes.iter();
 
-        for node in tree {
+        self.process_nodes(bid_tree, market, g_bids_side_orders, open_order_acc, &mut user_bids, true)?;
+        self.process_nodes(asks_tree, market, g_asks_side_orders, open_order_acc, &mut user_asks, false)?;
+
+
+        match (open_order_acc, user_signer) {
+            (Some(open_order_acc), Some(user_signer)) => {
+                user_bids.sort_by(|a, b| b.price.cmp(&a.price));
+                user_asks.sort_by(|a, b| a.price.cmp(&b.price));
+                let open_order = OpenOrderUStateSchema {
+                    time,
+                    program_id: 1,
+                    owner: user_signer.to_string(),
+                    account: open_order_acc.to_string(),
+                    market: market_pubkey.to_string(),
+                    bids: user_bids,
+                    asks: user_asks,
+                    base_mint: market.base_mint.to_string(),
+                    quote_mint: market.quote_mint.to_string(),
+                };
+                return Ok(Some(open_order));
+            }
+            _ => {}
+        }
+
+        Ok(None)
+    }
+
+    pub fn process_nodes(&self, tree_iter: Iter<AnyNode>, market: &Market, global_side_orders: &mut Vec<OrderBookSchemaEntry>, open_order_acc: Option<&String>, user_orders: &mut Vec<OrderBookSchemaEntry>, is_bid: bool) -> Result<()>{
+        for node in tree_iter {
             let leaf = LeafNode::try_from_slice(&node.data)?;
             let quantity = leaf.quantity as f64;
             if quantity == 0.0 {
@@ -872,31 +828,14 @@ impl OpenbookV2 {
             }
         }
 
-        // prob could optimize sorting for both global and user orders
         if is_bid {
             global_side_orders.sort_by(|a, b| b.price.cmp(&a.price));
         } else {
             global_side_orders.sort_by(|a, b| a.price.cmp(&b.price));
         }
 
-        match (open_order_acc, user_signer) {
-            (Some(open_order_acc), Some(user_signer)) => {
-                let open_order = OpenOrderUStateSchema {
-                    time,
-                    program_id: 1,
-                    owner: user_signer.to_string(),
-                    account: open_order_acc.to_string(),
-                    market: market_pubkey.to_string(),
-                    orders: user_orders, //todo tests sql writes for when empty
-                    is_bid,
-                };
-                return Ok(Some(open_order));
-            }
-            _ => {}
-        }
-
-        Ok(None)
-    }
+        Ok(())
+    } 
 
     pub fn submit_global_book(
         &self,
@@ -932,12 +871,10 @@ impl OpenbookV2 {
         open_order: OpenOrderUStateSchema,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
-        let side = if open_order.is_bid { "bid" } else { "ask" };
-        let key = format!("{}-{}", open_order.account, side);
-        if cache.contains_key(&key) {
+        if cache.contains_key(&open_order.account) {
             return Ok(());
         }
-        cache.insert(key, true);
+        cache.insert(open_order.account.to_owned(), true);
         schema.push(Schema::OpenOrder(open_order));
         Ok(())
     }

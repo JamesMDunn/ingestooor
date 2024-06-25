@@ -6,7 +6,8 @@ use step_ingestooor_derive::Schema;
 use super::OrderBookSchemaEntry;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema)]
-#[schema(name = "OpenOrder", proc = "indexer.fn_insert_time_clob_fill")]
+#[postgres(name = "type_time_open_order")]
+#[schema(name = "OpenOrder", proc = "indexer.fn_insert_time_open_order")]
 pub struct OpenOrderUStateSchema {
     pub time: NaiveDateTime,
     pub program_id: i32,
@@ -15,6 +16,8 @@ pub struct OpenOrderUStateSchema {
     // ideally make this the account pub key of the open order
     pub account: String,
     pub market: String,
-    pub is_bid: bool,
-    pub orders: Vec<OrderBookSchemaEntry>,
+    pub bids: Vec<OrderBookSchemaEntry>,
+    pub asks: Vec<OrderBookSchemaEntry>,
+    pub base_mint: String,
+    pub quote_mint: String,
 }
