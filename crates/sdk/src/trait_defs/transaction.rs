@@ -1,6 +1,7 @@
 use std::{iter::Peekable, vec};
 
 use anyhow::{anyhow, Result};
+use borsh::BorshDeserialize;
 use chrono::NaiveDateTime;
 use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
@@ -327,6 +328,34 @@ pub trait TransactionLike: Send + Sync + Serialize {
     /// Returns the uncompressed `pre_datum` account bytes for a given account key.
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
+    }
+
+    /// Gets account data after and parses it into a given type T
+    fn fetch_and_parse_account<T: BorshDeserialize>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+    ) -> Result<T> {
+        let data = &self
+            .get_account_data_after(account_pubkey)?
+            .ok_or_else(|| {
+                anyhow!(
+                    "{} data not found in {}: {}",
+                    account_context,
+                    ix_context,
+                    account_pubkey
+                )
+            })?;
+
+        T::try_from_slice(&data[8..]).map_err(|e| {
+            anyhow!(
+                "Failed to parse {} data in {}: {}",
+                account_context,
+                ix_context,
+                e
+            )
+        })
     }
 }
 
