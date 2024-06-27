@@ -1,5 +1,6 @@
 pub mod amm;
 pub mod dex;
+pub mod lending;
 pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod sol_transfer;
@@ -13,6 +14,7 @@ use async_trait::async_trait;
 use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
+use lending::marginfi::MarginFi;
 use mint_underlyings::kamino::KaminoVaults;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
@@ -47,7 +49,7 @@ pub trait TransactionParserTrait {
     /// append any [Schema] to the input `schema` vector.
     async fn invoke(
         &self,
-        decoded_transaction: &impl TransactionLike,
+        txn: &impl TransactionLike,
         schema: &mut Vec<Schema>,
         cache: Arc<Mutex<impl CacheLike>>,
         rpc_client: RpcInstance,
@@ -67,6 +69,7 @@ pub enum TransactionParser {
     MetaplexTokenMetadata,
     KaminoVaults,
     OpenbookV2,
+    MarginFi,
 }
 
 impl Clone for TransactionParser {
@@ -86,6 +89,7 @@ impl Clone for TransactionParser {
             }
             &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
+            TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
         }
     }
 }
@@ -102,5 +106,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
+        TransactionParser::from(MarginFi),
     ]
 }
