@@ -1107,6 +1107,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "az"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b7e4c2464d97fe331d41de9d5db0def0a96f4d823b8b32a2efd503578988973"
+
+[[package]]
 name = "backtrace"
 version = "0.3.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2341,6 +2347,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8fcfdc7a0362c9f4444381a9e697c79d435fe65b52a37466fc2c1184cee9edc6"
 
 [[package]]
+name = "fixed"
+version = "1.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fc715d38bea7b5bf487fcd79bcf8c209f0b58014f3018a7a19c2b855f472048"
+dependencies = [
+ "az",
+ "bytemuck",
+ "half",
+ "typenum",
+]
+
+[[package]]
 name = "fixed-hash"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2639,6 +2657,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "half"
+version = "2.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6dd08c532ae367adf81c312a4580bc67f1d0fe8bc9c460520283f4c0ff277888"
+dependencies = [
+ "cfg-if",
+ "crunchy",
+]
+
+[[package]]
 name = "hash32"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2754,8 +2782,8 @@ dependencies = [
 
 [[package]]
 name = "holaplex-indexer-rabbitmq"
-version = "0.11.3"
-source = "git+https://github.com/step-finance/indexer-geyser-plugin?rev=1b73190307e7f93d2a66a61eb2412a3a21239bc3#1b73190307e7f93d2a66a61eb2412a3a21239bc3"
+version = "0.12.0"
+source = "git+https://github.com/step-finance/indexer-geyser-plugin?rev=64ba0f813513af987b684e7abdf0452bbb1ba121#64ba0f813513af987b684e7abdf0452bbb1ba121"
 dependencies = [
  "base64 0.13.1",
  "clap 3.2.25",
@@ -6131,8 +6159,8 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.1.1"
-source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.1#85497ebd8d52a0860b798804d8b07c4f927b0b34"
+version = "0.1.2"
+source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.2#1f151a2b7072fb19f2a162341992796adfdc7b8f"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6212,6 +6240,7 @@ dependencies = [
  "anchor-gen",
  "anchor-lang",
  "anyhow",
+ "fixed",
 ]
 
 [[package]]
@@ -6225,6 +6254,7 @@ dependencies = [
  "bs58 0.5.0",
  "chrono",
  "enum_dispatch",
+ "fixed",
  "log",
  "mpl-token-metadata",
  "primitive-types",
