@@ -229,9 +229,12 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 // }
                 _ => continue,
             }
-            let market: Market = decoded_transaction.fetch_and_parse_account(market_pubkey, "Market", ix)?;
-            let bids: BookSide = decoded_transaction.fetch_and_parse_account(bids_pubkey, "Bids", ix)?;
-            let asks: BookSide = decoded_transaction.fetch_and_parse_account(asks_pubkey, "Asks", ix)?;
+            let market: Market =
+                decoded_transaction.fetch_and_parse_account(market_pubkey, "Market", ix)?;
+            let bids: BookSide =
+                decoded_transaction.fetch_and_parse_account(bids_pubkey, "Bids", ix)?;
+            let asks: BookSide =
+                decoded_transaction.fetch_and_parse_account(asks_pubkey, "Asks", ix)?;
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
             let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
@@ -263,7 +266,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             if let Some(user_oo) = user_open_order {
                 self.submit_user_order(schema, user_oo, &mut processed_cache)?;
             }
-            
         }
 
         Ok(())
@@ -273,7 +275,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 impl OpenbookV2 {
     // set the global books bid or ask orders & the user's open orders.
     // This won't get all the user's open orders accounts. Only the open order acc passed in to the instruction.
-    #[allow(clippy::too_many_arguments)]    
+    #[allow(clippy::too_many_arguments)]
     pub fn set_order_book_orders(
         &self,
         decoded_transaction: &impl TransactionLike,
@@ -387,7 +389,7 @@ impl OpenbookV2 {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]    
+    #[allow(clippy::too_many_arguments)]
     pub fn submit_global_book(
         &self,
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
