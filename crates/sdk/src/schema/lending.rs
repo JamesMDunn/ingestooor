@@ -21,6 +21,16 @@ pub struct LendingGStateSchema {
     pub total_deposits: Decimal,
     #[ts(type = "number")]
     pub total_borrows: Decimal,
+    /// A tracking value that should increase over time, similar to xSTEP/STEP ratio.
+    /// Taking (new_ratio - old_ratio) / old_ratio should give a percentage increase in value, aka APR.
+    ///
+    /// If this is not directly tracked in account state, it should be derived from other values. Protocol dependent.
+    pub deposits_value_ratio: f64,
+    /// A tracking value that should increase over time, similar to xSTEP/STEP ratio.
+    /// Taking (new_ratio - old_ratio) / old_ratio should give a percentage increase in value, aka APR.
+    ///
+    /// If this is not directly tracked in account state, it should be derived from other values. Protocol dependent.
+    pub borrows_value_ratio: f64,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]

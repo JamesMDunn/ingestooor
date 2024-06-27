@@ -69,7 +69,7 @@ impl TransactionParserTrait for MarginFi {
                 }
                 InstructionUnion::LendingAccountLiquidate(_) => {
                     user_account_addr = &part_dec.accounts[5];
-                    bank_addr = &part_dec.accounts[2]; // I think? Otherwise is 1
+                    bank_addr = &part_dec.accounts[2];
                 }
                 InstructionUnion::LendingAccountRepay(_) => {
                     user_account_addr = &part_dec.accounts[1];
@@ -99,12 +99,22 @@ impl TransactionParserTrait for MarginFi {
             let blocktime = txn.get_blocktime_as_naive_datetime()?;
             let mint = bank_acct.mint.to_string();
 
+            let liability_share_val: I80F48 = bank_acct.liability_share_value.into();
+            let asset_share_val: I80F48 = bank_acct.asset_share_value.into();
+            let borrows_value_ratio = liability_share_val.to_num::<f64>();
+            let deposits_value_ratio = asset_share_val.to_num::<f64>();
+
+            log::warn!("Borrows value ratio: {}", borrows_value_ratio);
+            log::warn!("Deposits value ratio: {}", deposits_value_ratio);
+
             let global_lending_state = Schema::LendingGState(LendingGStateSchema {
                 mint: mint.clone(),
                 platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                 time: blocktime,
                 total_borrows,
                 total_deposits,
+                borrows_value_ratio,
+                deposits_value_ratio,
             });
 
             schema.push(global_lending_state);
