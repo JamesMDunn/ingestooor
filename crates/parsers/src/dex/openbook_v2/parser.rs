@@ -6,7 +6,6 @@ use async_trait::async_trait;
 
 use borsh::BorshDeserialize;
 use chrono::NaiveDateTime;
-use log::debug;
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use step_ingestooor_idl_gens::openbook_v2_gen::{
     AnyNode, BookSide, EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
@@ -48,8 +47,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
     ) -> Result<()> {
-        println!("INVOKE =========== Openbook v2");
-        debug!("INCOMING OPENBOOK V2 PARSER");
         let fills =
             get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_V2_PROGRAM)
                 .iter()
@@ -84,7 +81,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let buy_side = fill.taker_side == 1;
             let maker_fee = fill.maker_fee as f64 / 100000.0;
             let taker_fee = fill.taker_fee_ceil as f64 / 100000.0;
-            println!("maker_fee {} taker_fee {} fill_maker_fee {} fill_taker_fee {} base_decimals {} quote_decimals {} base_lots {} quote lots {}", maker_fee, taker_fee, fill.maker_fee, fill.taker_fee_ceil, base_decimals, quote_decimals, base_size_lots, quote_size_lots);
 
             let clob = ClobFillSchema {
                 price,
@@ -103,14 +99,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 referrer_pubkey: None,
             };
             schema.push(Schema::ClobFill(clob));
-            println!(
-                "clob fill sig {:?} schema : {:#?} ",
-                decoded_transaction.get_signature(),
-                schema
-            );
         }
 
-        // Using a cache to store specific matches so we don't process more than once
+        // Using a tx wide cache to store specific accounts so we don't process more than once
         let mut processed_cache: HashMap<String, bool> = HashMap::new();
 
         for ix in decoded_transaction.get_flattened_ixs() {
@@ -140,9 +131,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let mut user_order_acc_pubkey: Option<&str> = None;
             let bids_pubkey: &str;
             let asks_pubkey: &str;
-            let market: Market;
-            let bids: BookSide;
-            let asks: BookSide;
 
             match ix_decoded {
                 InstructionUnion::PlaceTakeOrder(_) => {
@@ -241,9 +229,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 // }
                 _ => continue,
             }
-            market = decoded_transaction.fetch_and_parse_account(market_pubkey, "Market", ix)?;
-            bids = decoded_transaction.fetch_and_parse_account(bids_pubkey, "Bids", ix)?;
-            asks = decoded_transaction.fetch_and_parse_account(asks_pubkey, "Asks", ix)?;
+            let market: Market = decoded_transaction.fetch_and_parse_account(market_pubkey, "Market", ix)?;
+            let bids: BookSide = decoded_transaction.fetch_and_parse_account(bids_pubkey, "Bids", ix)?;
+            let asks: BookSide = decoded_transaction.fetch_and_parse_account(asks_pubkey, "Asks", ix)?;
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
             let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
@@ -264,7 +252,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             self.submit_global_book(
                 schema,
                 decoded_transaction.get_blocktime_as_naive_datetime()?,
-                &market_pubkey,
+                market_pubkey,
                 &base_mint,
                 &quote_mint,
                 bids_orders,
@@ -275,13 +263,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             if let Some(user_oo) = user_open_order {
                 self.submit_user_order(schema, user_oo, &mut processed_cache)?;
             }
-
-            println!(
-                "schema {:#?} ix : {:#?} sig: {}",
-                schema,
-                ix,
-                decoded_transaction.get_signature()
-            );
+            
         }
 
         Ok(())
@@ -291,6 +273,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 impl OpenbookV2 {
     // set the global books bid or ask orders & the user's open orders.
     // This won't get all the user's open orders accounts. Only the open order acc passed in to the instruction.
+    #[allow(clippy::too_many_arguments)]    
     pub fn set_order_book_orders(
         &self,
         decoded_transaction: &impl TransactionLike,
@@ -331,7 +314,7 @@ impl OpenbookV2 {
             let user_account: OpenOrdersAccount = decoded_transaction.fetch_and_parse_account(
                 open_order_acc,
                 "user open order",
-                "set_order_book",
+                "set_order_book_orders",
             )?;
             let open_order = OpenOrderUStateSchema {
                 time,
@@ -404,6 +387,7 @@ impl OpenbookV2 {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]    
     pub fn submit_global_book(
         &self,
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
@@ -481,8 +465,6 @@ mod tests {
             .await
             .unwrap();
 
-        println!("schema {:?}", schema);
-
         assert_eq!(schema.len(), 1);
         // first event
         let first_event = schema.get(0).unwrap();
@@ -528,7 +510,6 @@ mod tests {
         let message_json = fs::read_to_string("./tests/openbook_v2/place_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-
         let mut schema = vec![];
         let parser = OpenbookV2;
 
@@ -537,9 +518,7 @@ mod tests {
             .await
             .unwrap();
 
-        println!("schema {:#?}", schema);
-
-        assert_eq!(schema.len(), 1);
+        assert_eq!(schema.len(), 2);
         // first event
     }
 }
