@@ -7,13 +7,13 @@ orbs:
 executors:
   custom:
     machine:
-      image: ubuntu-2204:2022.04.2
+      image: ubuntu-2204:2024.04.4
     resource_class: xlarge
 
 jobs:
   lint:
     docker:
-      - image: rust:1.73
+      - image: rust:1.77
     steps:
       - checkout
       - run: echo $PWD
@@ -26,6 +26,9 @@ jobs:
       - run:
           name: "Format rust code"
           command: "cargo fmt --all -- --check"
+      - add_ssh_keys:
+          fingerprints:
+            - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
       - run:
           name: "Check rust code"
           command: "cargo clippy -- -D warnings --warn clippy::all"
@@ -38,12 +41,15 @@ jobs:
           key: v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
   test:
     docker:
-      - image: rust:1.73
+      - image: rust:1.77
     steps:
       - checkout
       - restore_cache:
           keys:
             - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+      - add_ssh_keys:
+          fingerprints:
+            - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
       - run:
           name: "Unit tests"
           command: "cargo test"
@@ -56,13 +62,16 @@ jobs:
           key: v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
   build:
     docker:
-      - image: rust:1.73
+      - image: rust:1.77
     resource_class: xlarge
     steps:
       - checkout
       - restore_cache:
           keys:
             - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+      - add_ssh_keys:
+          fingerprints:
+            - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
       - run:
           name: "Build check"
           command: "cargo check --release"
@@ -115,6 +124,17 @@ workflows:
           region: eu-north-1
           tag: ${CIRCLE_BRANCH},${CIRCLE_BRANCH}-<< pipeline.number >>,${CIRCLE_BRANCH}-<< pipeline.number >>-${CIRCLE_SHA1}
           context: aws-account
+          pre-steps:
+            - add_ssh_keys:
+                fingerprints:
+                  - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
+            - run:
+                name: "ssh agent"
+                command: "eval $(ssh-agent)"
+          #below should work as default=$SSH_AUTH_SOCK but isn't for some reason
+          #this will break in the future if that id_rsa file is named differently
+          #due to a circleci or key change
+          extra-build-args: "--ssh default=/home/circleci/.ssh/id_rsa_464f187ab7117fc1e5fd43b2731dd300"
           filters:
             branches:
               only:
@@ -165,7 +185,7 @@ workflows:
             branches:
               only:
                 - replay-pre
-        
+
       # Replay Live hold and update
       - hold-replay-live:
           type: approval

@@ -927,9 +927,9 @@ mod tests {
         let ixs = txn.get_flattened_ixs().collect::<Vec<_>>();
 
         assert_eq!(ixs.len(), 8);
-        assert_eq!(ixs[0].is_inner, false);
+        assert!(!ixs[0].is_inner);
         assert_eq!(ixs[0].index, 0);
-        assert_eq!(ixs[1].is_inner, false);
+        assert!(!ixs[1].is_inner);
         assert_eq!(ixs[1].index, 1);
         let all_next_are_inner = ixs[2..].iter().all(|ix| ix.is_inner);
         assert!(all_next_are_inner);
@@ -990,12 +990,11 @@ mod tests {
         let all_complete_swap_inners_are_transfers =
             grouped[0].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
-                let transfer =
-                    match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                        Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
-                        _ => false,
-                    };
-                transfer
+
+                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                    _ => false,
+                }
             });
 
         assert!(all_complete_swap_inners_are_transfers);
@@ -1003,12 +1002,11 @@ mod tests {
         let all_incomplete_swap_inners_are_transfers =
             grouped[1].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
-                let transfer =
-                    match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                        Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
-                        _ => false,
-                    };
-                transfer
+
+                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                    _ => false,
+                }
             });
 
         assert!(all_incomplete_swap_inners_are_transfers);
