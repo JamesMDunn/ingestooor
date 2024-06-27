@@ -16,7 +16,10 @@ use step_ingestooor_sdk::{
         ClobFillSchema, OpenOrderUStateSchema, OrderBookGStateSchema, OrderBookSchemaEntry, Schema,
     },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{events::get_program_events_from_logs, util_fns::get_partially_decoded_variant},
+    utils::{
+        events::get_program_events_from_logs, step_utils::StepUtils,
+        util_fns::get_partially_decoded_variant,
+    },
 };
 use tokio::sync::Mutex;
 
@@ -46,6 +49,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let fills =
             get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_V2_PROGRAM)
@@ -320,7 +324,7 @@ impl OpenbookV2 {
             )?;
             let open_order = OpenOrderUStateSchema {
                 time,
-                program_id: 1,
+                program: OPENBOOK_V2_PROGRAM.to_string(),
                 owner: user_account.owner.to_string(),
                 account: open_order_acc.to_string(),
                 market: market_pubkey.to_string(),
@@ -407,7 +411,7 @@ impl OpenbookV2 {
         cache.insert(market.to_owned(), true);
 
         schema.push(Schema::OrderBook(OrderBookGStateSchema {
-            program_id: 1, //TODO
+            program: OPENBOOK_V2_PROGRAM.to_string(),
             time,
             market: market.to_string(),
             bids,
@@ -435,7 +439,7 @@ impl OpenbookV2 {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, rc::Rc};
 
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
@@ -459,11 +463,13 @@ mod tests {
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
 
+        let step_utils = Rc::new(StepUtils::new(None));
+
         let mut schema = vec![];
         let parser = OpenbookV2;
 
         parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc)
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 
@@ -515,8 +521,10 @@ mod tests {
         let mut schema = vec![];
         let parser = OpenbookV2;
 
+        let step_utils = Rc::new(StepUtils::new(None));
+
         parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc)
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 

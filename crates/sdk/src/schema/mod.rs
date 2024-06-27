@@ -4,7 +4,6 @@ use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
 pub mod clob_fill;
-pub mod clob_market_create;
 pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod nft_activity;
@@ -17,8 +16,6 @@ pub mod token_missing_owner;
 
 #[doc(inline)]
 pub use clob_fill::*;
-#[doc(inline)]
-pub use clob_market_create::*;
 #[doc(inline)]
 pub use mint_metadata::*;
 #[doc(inline)]
@@ -64,7 +61,6 @@ pub enum Schema {
     MintMetadata(MintMetadataSchema),
     NftActivity(NftActivitySchema),
     OrderBook(OrderBookGStateSchema),
-    ClobMarketCreate(ClobMarketCreateEventSchema),
     OpenOrder(OpenOrderUStateSchema),
 }
 
@@ -89,7 +85,6 @@ impl ToSql for Schema {
             Schema::MintMetadata(s) => s.to_sql(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
             Schema::OrderBook(s) => s.to_sql(ty, out),
-            Schema::ClobMarketCreate(s) => s.to_sql(ty, out),
             Schema::OpenOrder(s) => s.to_sql(ty, out),
         }
     }
@@ -119,7 +114,6 @@ impl ToSql for Schema {
             Schema::MintMetadata(s) => s.to_sql_checked(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
             Schema::OrderBook(s) => s.to_sql_checked(ty, out),
-            Schema::ClobMarketCreate(s) => s.to_sql_checked(ty, out),
             Schema::OpenOrder(s) => s.to_sql_checked(ty, out),
         }
     }
