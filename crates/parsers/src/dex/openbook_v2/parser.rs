@@ -94,7 +94,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 taker_fee,
                 base_mint_pubkey: market.base_mint.to_string(),
                 maker_pubkey: fill.maker.to_string(),
-                program_id: 1, //todo
+                program_id: 54,
                 buy_side,
                 market_pubkey,
                 quote_mint_pubkey: market.quote_mint.to_string(),

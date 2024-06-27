@@ -13,10 +13,10 @@ pub struct OpenOrderUStateSchema {
     pub time: NaiveDateTime,
     #[topic]
     pub program: String,
-    // ideally make this owner - user wallet
+    //owner = user wallet
     #[topic]
     pub owner: String,
-    // ideally make this the account pub key of the open order
+    // pubkey of the open order
     #[topic]
     pub account: String,
     #[topic]
