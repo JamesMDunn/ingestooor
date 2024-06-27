@@ -104,9 +104,6 @@ impl TransactionParserTrait for MarginFi {
             let borrows_value_ratio = liability_share_val.to_num::<f64>();
             let deposits_value_ratio = asset_share_val.to_num::<f64>();
 
-            log::warn!("Borrows value ratio: {}", borrows_value_ratio);
-            log::warn!("Deposits value ratio: {}", deposits_value_ratio);
-
             let global_lending_state = Schema::LendingGState(LendingGStateSchema {
                 mint: mint.clone(),
                 platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
