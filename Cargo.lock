@@ -2754,8 +2754,8 @@ dependencies = [
 
 [[package]]
 name = "holaplex-indexer-rabbitmq"
-version = "0.11.3"
-source = "git+https://github.com/step-finance/indexer-geyser-plugin?rev=1b73190307e7f93d2a66a61eb2412a3a21239bc3#1b73190307e7f93d2a66a61eb2412a3a21239bc3"
+version = "0.12.0"
+source = "git+https://github.com/step-finance/indexer-geyser-plugin?rev=64ba0f813513af987b684e7abdf0452bbb1ba121#64ba0f813513af987b684e7abdf0452bbb1ba121"
 dependencies = [
  "base64 0.13.1",
  "clap 3.2.25",
@@ -6131,8 +6131,8 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.1.1"
-source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.1#85497ebd8d52a0860b798804d8b07c4f927b0b34"
+version = "0.1.2"
+source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.2#1f151a2b7072fb19f2a162341992796adfdc7b8f"
 dependencies = [
  "anyhow",
  "chrono",
