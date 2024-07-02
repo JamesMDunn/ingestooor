@@ -190,10 +190,16 @@ impl TransactionParserTrait for KaminoVaults {
                 .ok_or_else(|| anyhow!("Missing mint data"))?;
             let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
 
-            let amt_token_a_per_parent =
-                (vault_a_post_balance as f64 + token_holdings.0 as f64) / (ktoken_supply as f64);
-            let amt_token_b_per_parent =
-                (vault_b_post_balance as f64 + token_holdings.1 as f64) / (ktoken_supply as f64);
+            let (amt_token_a_per_parent, amt_token_b_per_parent) = if ktoken_supply == 0 {
+                (0.0, 0.0)
+            } else {
+                (
+                    (vault_a_post_balance as f64 + token_holdings.0 as f64)
+                        / (ktoken_supply as f64),
+                    (vault_b_post_balance as f64 + token_holdings.1 as f64)
+                        / (ktoken_supply as f64),
+                )
+            };
 
             let mint_underlying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
                 mint_pubkey: shares_mint.to_string(),
