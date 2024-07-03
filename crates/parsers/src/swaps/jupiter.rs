@@ -4,6 +4,7 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use rust_decimal::Decimal;
+
 use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
@@ -11,10 +12,12 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{Schema, SwapSchema},
-    trait_defs::cache::CacheLike,
-    trait_defs::transaction::{
-        get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
-        TransactionLike, TransferDirection,
+    trait_defs::{
+        cache::CacheLike,
+        transaction::{
+            get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
+            TransactionLike, TransferDirection,
+        },
     },
     utils::util_fns::get_partially_decoded_variant,
 };

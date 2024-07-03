@@ -23,17 +23,19 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
+use crate::{TransactionParserFilter, TransactionParserTrait};
+
 pub struct TokenTransfer;
 
 #[async_trait]
-impl super::TransactionParserTrait for TokenTransfer {
+impl TransactionParserTrait for TokenTransfer {
     fn get_name(&self) -> &'static str {
         "Token transfer"
     }
-    fn get_filters(&self) -> Vec<super::TransactionParserFilter> {
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
         vec![
-            super::TransactionParserFilter::ProgramId(TOKEN_PROGRAM_ID.to_string()),
-            super::TransactionParserFilter::ProgramId(TOKEN_2022_PROGRAM_ID.to_string()),
+            TransactionParserFilter::ProgramId(TOKEN_PROGRAM_ID.to_string()),
+            TransactionParserFilter::ProgramId(TOKEN_2022_PROGRAM_ID.to_string()),
         ]
     }
 

@@ -340,8 +340,7 @@ mod tests {
     }
 
     async fn get_cache() -> Arc<Mutex<impl CacheLike>> {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-        cache
+        Arc::new(Mutex::new(SimpleMemCache::new("".into()).await))
     }
 
     /// Finds fill pairs within the same transaction

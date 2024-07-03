@@ -24,9 +24,9 @@ RUN rm -r /app/target/release/temp
 COPY ./crates /app/crates
 
 # Build for release
-RUN cargo build --release
+RUN cargo build --release --bin step-ingestooor-engine
 
-FROM debian:bullseye-slim
+FROM debian:bullseye-slim as runtime
 RUN apt update && apt-get install -y ca-certificates
 COPY --from=build /app/target/release/step-ingestooor-engine .
 CMD ["./step-ingestooor-engine"]

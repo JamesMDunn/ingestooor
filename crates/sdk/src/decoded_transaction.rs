@@ -153,7 +153,7 @@ pub fn standardized_decoded_transaction(
 
                 let signature = ui_tx
                     .signatures
-                    .get(0)
+                    .first()
                     .ok_or_else(|| anyhow!("No signature found for txn"))?
                     .to_string();
 
