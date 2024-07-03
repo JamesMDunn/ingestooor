@@ -11,9 +11,10 @@ executors:
     resource_class: xlarge
 
 jobs:
-  lint:
+  lint-test-build:
     docker:
       - image: rust:1.77
+    resource_class: xlarge
     steps:
       - checkout
       - run: echo $PWD
@@ -35,52 +36,9 @@ jobs:
       - run:
           name: "Check rust code"
           command: "cargo clippy -- -D warnings --warn clippy::all"
-      - save_cache:
-          paths:
-            - /usr/local/cargo/registry
-            - target/debug/.fingerprint
-            - target/debug/build
-            - target/debug/deps
-          key: v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
-  test:
-    docker:
-      - image: rust:1.77
-    steps:
-      - checkout
-      - restore_cache:
-          keys:
-            - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
-      - run:
-          name: "Install prereqs"
-          command: "apt-get update && apt-get install -y pkg-config libssl-dev git openssh-client libclang-dev"
-      - add_ssh_keys:
-          fingerprints:
-            - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
       - run:
           name: "Unit tests"
           command: "cargo test"
-      - save_cache:
-          paths:
-            - /usr/local/cargo/registry
-            - target/debug/.fingerprint
-            - target/debug/build
-            - target/debug/deps
-          key: v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
-  build:
-    docker:
-      - image: rust:1.77
-    resource_class: xlarge
-    steps:
-      - checkout
-      - restore_cache:
-          keys:
-            - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
-      - run:
-          name: "Install prereqs"
-          command: "apt-get update && apt-get install -y pkg-config libssl-dev git openssh-client libclang-dev"
-      - add_ssh_keys:
-          fingerprints:
-            - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
       - run:
           name: "Build check"
           command: "cargo check --release"
@@ -96,28 +54,7 @@ workflows:
   run-pipeline:
     jobs:
       # Lint, test and build checks
-      - lint:
-          filters:
-            branches:
-              ignore:
-                - main
-                - develop
-                - replay-pre
-                - replay-live
-      - test:
-          requires:
-            - lint
-          filters:
-            branches:
-              ignore:
-                - main
-                - develop
-                - replay-pre
-                - replay-live
-      - build:
-          requires:
-            - lint
-            - test
+      - lint-test-build:
           filters:
             branches:
               ignore:
