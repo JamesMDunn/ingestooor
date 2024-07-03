@@ -1,13 +1,13 @@
 use std::{path::Path, thread};
 
 use clap::Parser;
+use itertools::Itertools;
 use log::{debug, info};
 use solana_snapshot_etl::{append_vec_iter, archived::ArchiveSnapshotExtractor, SnapshotExtractor};
 use std::sync::mpsc;
 use step_ingestooor_parsers::state_source::{
     AccountProvider, AccountProviderAccount, StateSource, StateSourceParserManager,
 };
-use itertools::Itertools;
 
 const SCHEMA_CHANNEL_BUFFER_SIZE: usize = 500;
 const ACCT_READ_BUFFER_SIZE: usize = 1_000;

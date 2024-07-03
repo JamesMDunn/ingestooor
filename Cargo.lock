@@ -7588,7 +7588,7 @@ dependencies = [
 
 [[package]]
 name = "state_initializer"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7642,7 +7642,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-derive"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7652,7 +7652,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-engine"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "bincode",
@@ -7698,7 +7698,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-idl-gens"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "anchor-gen",
  "anchor-lang",
@@ -7707,7 +7707,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-parsers"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7740,7 +7740,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-sdk"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-trait",

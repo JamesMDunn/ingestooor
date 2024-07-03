@@ -1,5 +1,7 @@
 use std::{
-    collections::{HashMap, HashSet}, str::FromStr, sync::{mpsc::SyncSender, Arc}
+    collections::{HashMap, HashSet},
+    str::FromStr,
+    sync::{mpsc::SyncSender, Arc},
 };
 
 use anyhow::{anyhow, Result};
@@ -13,12 +15,15 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{AccountMetadata, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{constants::TOKEN_PROGRAM_ID, util_fns::get_partially_decoded_variant},
+    utils::{
+        constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,
+    },
 };
 use tokio::sync::Mutex;
 
 use crate::{
-    state_source::{AccountProvider, StateSource}, TransactionParserFilter, TransactionParserTrait
+    state_source::{AccountProvider, StateSource},
+    TransactionParserFilter, TransactionParserTrait,
 };
 
 pub struct TeamRaccoonsReferrals;
@@ -44,6 +49,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
         schemas: &mut Vec<Schema>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let mut redis_pipe = redis::pipe();
         redis_pipe.atomic();
@@ -147,13 +153,14 @@ impl StateSource for TeamRaccoonsReferrals {
         info!("begin get state for team raccoons referrals");
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];
         debug!("project disc is {:?}", disc_project);
-        let disc_referral = &solana_sdk::hash::hash("account:ReferralAccount".as_bytes()).to_bytes()[0..8];
+        let disc_referral =
+            &solana_sdk::hash::hash("account:ReferralAccount".as_bytes()).to_bytes()[0..8];
         debug!("referral disc is {:?}", disc_referral);
         let program_id = Pubkey::from_str(REFERRAL_PROGRAM_ID).unwrap();
 
         //get all projects; doing a collect because I know this isn't too many (< 5k)
         let all_accounts: Vec<_> = acct_provider.program_accounts(program_id, None).collect();
-        
+
         debug!("there are {} accounts", all_accounts.len());
 
         let projects = all_accounts
@@ -204,7 +211,10 @@ impl StateSource for TeamRaccoonsReferrals {
                 let referrer = t.ok()?;
                 //join to the project
                 let Some(project) = projects.get(&referrer.project) else {
-                    warn!("project {} is not found for referrer {:?}", &referrer.project, &referrer);
+                    warn!(
+                        "project {} is not found for referrer {:?}",
+                        &referrer.project, &referrer
+                    );
                     return None;
                 };
                 Some((a.pubkey, referrer, project))
@@ -226,7 +236,7 @@ impl StateSource for TeamRaccoonsReferrals {
             tx.send(r).unwrap();
         }
 
-        let project_keys: HashSet<_> = projects.keys().map(|a|a.to_bytes()).collect();
+        let project_keys: HashSet<_> = projects.keys().map(|a| a.to_bytes()).collect();
         debug!(
             "getting token accounts for {} project keys",
             project_keys.len()
@@ -256,7 +266,7 @@ impl StateSource for TeamRaccoonsReferrals {
         let mint_referrer_product = mints.iter().flat_map(|a| referrers.iter().map(|b| (*a, b)));
         let referrer_token_accounts = mint_referrer_product.filter_map(|a| {
             let (derived, _bump) = Pubkey::find_program_address(
-                &["referral_ata".as_bytes(), a.1.0.as_ref(), a.0.as_ref()],
+                &["referral_ata".as_bytes(), a.1 .0.as_ref(), a.0.as_ref()],
                 &program_id,
             );
             let (token_account_key, _) = project_token_accounts.remove_entry(&derived)?;
