@@ -1,6 +1,10 @@
 # Step Ingestooor State Initializer
 
+This allows parsers to also have logic for initializing their state from a ledger snapshot.
+
 ## Setup and running the state initializer
+
+0. Obtain a Solana ledger snapshot. You can grab latest from [here](https://api.mainnet-beta.solana.com/snapshot.tar.bz2)
 
 1. Clone the repository
 
@@ -24,5 +28,5 @@
    Example:
 
    ```sh
-   cargo run --bin state_initializer -- -p TeamRacoonsReferrals --batch-size 1000 --data "Any extra data you'd like to pass in"
+   cargo run --bin state_initializer -- -p TeamRacoonsReferrals --data "Any extra data you'd like to pass in"
    ```
