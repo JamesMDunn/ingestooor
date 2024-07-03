@@ -1,4 +1,4 @@
-FROM rust:1.77-slim-bullseye as build
+FROM rust:1.77-bullseye as build
 
 RUN apt-get update && apt-get install -y pkg-config libssl-dev git openssh-client libclang-dev
 
@@ -14,12 +14,10 @@ COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
 COPY ./crates ./crates
 
-RUN ls -la /app/crates
-
 # Build for release
 RUN --mount=type=ssh cargo build --release --bin step-ingestooor-engine
 
-FROM debian:bullseye-slim as runtime
+FROM debian:bullseye-slim AS runtime
 RUN apt update && apt-get install -y ca-certificates
 COPY --from=build /app/target/release/step-ingestooor-engine .
 CMD ["./step-ingestooor-engine"]
