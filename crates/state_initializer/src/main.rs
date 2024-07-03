@@ -112,9 +112,9 @@ async fn main() -> anyhow::Result<()> {
     for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
         let schemas = schemas.collect::<Vec<_>>();
         data_writer.write_many(&schemas).await.unwrap();
-        cnt += schemas.len();
-        if cnt % (200 * DATA_WRITE_CHUNK_SIZE) == 0 {
-            debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE);
+        cnt += schemas.len() as u64;
+        if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+            debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
         }
     }
 
