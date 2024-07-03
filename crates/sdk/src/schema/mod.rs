@@ -32,6 +32,7 @@ pub use swap::*;
 pub use token_missing_owner::*;
 
 use strum_macros::EnumIter;
+use ts_rs::TS;
 
 #[enum_dispatch]
 pub trait SchemaTrait {
@@ -42,7 +43,7 @@ pub trait SchemaTrait {
 }
 
 #[enum_dispatch(SchemaTrait)]
-#[derive(Serialize, Deserialize, Debug, Clone, EnumIter)]
+#[derive(Serialize, Deserialize, Debug, Clone, EnumIter, TS)]
 pub enum Schema {
     SolTransfer(SolTransferSchema),
     SplTransfer(SplTransferSchema),

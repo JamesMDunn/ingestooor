@@ -19,6 +19,7 @@ use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::Schema;
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
@@ -52,6 +53,7 @@ pub trait TransactionParserTrait {
         schema: &mut Vec<Schema>,
         cache: Arc<Mutex<impl CacheLike>>,
         rpc_client: RpcInstance,
+        step_utils: &StepUtils,
     ) -> Result<()>;
 }
 

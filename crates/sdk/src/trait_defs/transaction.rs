@@ -962,10 +962,10 @@ mod tests {
             grouped[0].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-                matches!(
-                    serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()),
-                    Ok(SPLParsedInstruction::TokenTransfer(_))
-                )
+                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                    _ => false,
+                }
             });
 
         assert!(all_complete_swap_inners_are_transfers);
@@ -974,10 +974,10 @@ mod tests {
             grouped[1].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-                matches!(
-                    serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()),
-                    Ok(SPLParsedInstruction::TokenTransfer(_))
-                )
+                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                    _ => false,
+                }
             });
 
         assert!(all_incomplete_swap_inners_are_transfers);
