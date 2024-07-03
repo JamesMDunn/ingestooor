@@ -1,0 +1,75 @@
+use std::hash::Hash;
+use std::sync::mpsc::SyncSender;
+
+use enum_dispatch::enum_dispatch;
+use solana_sdk::account::{AccountSharedData, ReadableAccount};
+use solana_sdk::pubkey::Pubkey;
+use step_ingestooor_sdk::schema::Schema;
+
+use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+
+pub struct StateSourceParserManager;
+
+impl StateSourceParserManager {
+    fn all_parsers() -> Vec<StateSourcingParser> {
+        // Add all parsers that support StateSource here
+        vec![StateSourcingParser::from(TeamRaccoonsReferrals)]
+    }
+
+    pub fn get_parser_by_name(name: &str) -> Option<StateSourcingParser> {
+        Self::all_parsers()
+            .into_iter()
+            .find(|p| <StateSourcingParser>::get_name(p) == name)
+    }
+}
+
+#[enum_dispatch]
+pub trait StateSource {
+    fn get_state(
+        &self,
+        config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    );
+
+    fn get_name(&self) -> &'static str;
+}
+
+#[enum_dispatch(StateSource)]
+pub enum StateSourcingParser {
+    TeamRaccoonsReferrals,
+}
+pub struct AccountProviderAccount {
+    pub pubkey: Pubkey,
+    pub account: AccountSharedData,
+}
+
+impl Hash for AccountProviderAccount {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.pubkey.hash(state);
+    }
+}
+
+impl Eq for AccountProviderAccount {}
+
+impl PartialEq for AccountProviderAccount {
+    fn eq(&self, other: &Self) -> bool {
+        self.pubkey == other.pubkey
+    }
+}
+
+pub trait AccountProvider {
+    fn all_accounts(&self) -> impl Iterator<Item = AccountProviderAccount>;
+    fn program_accounts(
+        &self,
+        program_id: Pubkey,
+        discriminator: Option<&[u8]>,
+    ) -> impl Iterator<Item = AccountProviderAccount> {
+        let disc_len = discriminator.map_or(0, |a| a.len());
+        self.all_accounts().filter(move |a| {
+            a.account.owner() == &program_id
+                && (discriminator.is_none()
+                    || &a.account.data()[0..disc_len] == discriminator.unwrap())
+        })
+    }
+}
