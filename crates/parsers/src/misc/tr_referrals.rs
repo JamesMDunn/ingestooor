@@ -80,7 +80,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                     let p_data = txn
                         .get_account_data_after(p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
-                    let p = Project::try_from_slice(&p_data)?;
+                    let p = Project::deserialize(&mut &p_data[8..])?;
                     //the metadata schema
                     Some(Schema::AccountMetadata(AccountMetadata {
                         account_pubkey: part_dec.accounts[3].clone(),
@@ -96,7 +96,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                     let p_data = txn
                         .get_account_data_after(&p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
-                    let p = Project::try_from_slice(&p_data)?;
+                    let p = Project::deserialize(&mut &p_data[8..])?;
                     //the metadata schema
                     Some(Schema::AccountMetadata(AccountMetadata {
                         account_pubkey: part_dec.accounts[3].clone(),
@@ -112,13 +112,13 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                     let p_data = txn
                         .get_account_data_after(p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
-                    let p = Project::try_from_slice(&p_data)?;
+                    let p = Project::deserialize(&mut &p_data[8..])?;
                     //deser the referral account to get the name on the metadata because why not
                     let r_key = &part_dec.accounts[2];
                     let r_data = txn
                         .get_account_data_after(r_key)?
                         .ok_or_else(|| anyhow!("referral account data not found"))?;
-                    let r = ReferralAccount::try_from_slice(&r_data)?;
+                    let r = ReferralAccount::deserialize(&mut &r_data[8..])?;
                     // Publish a schema for the token account
                     Some(Schema::AccountMetadata(AccountMetadata {
                         account_pubkey: part_dec.accounts[3].clone(),
