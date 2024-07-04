@@ -1,4 +1,4 @@
-FROM rust:1.77-bullseye as build
+FROM rust:1.77-bullseye AS build
 
 RUN apt-get update && apt-get install -y pkg-config libssl-dev git openssh-client libclang-dev
 
