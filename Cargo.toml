@@ -47,7 +47,7 @@ regex = "1.10.2"
 spl-token-2022 = "1.0.0"
 zstd = "0.13.0"
 base64 = "0.21.7"
-anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "f1dc05cc7604110c52425fa67ad95d291defa240" }
+anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "d236c324d2b3be142a54f93479b2dbeec2c19643" }
 anchor-lang = "0.29.0"
 thread_local = "1.1.7"
 itertools = "0.12.1"
@@ -72,6 +72,8 @@ fixed = "1.12.0"
 ts-rs = "8.1"
 evalexpr = "11.3.0"
 primitive-types = "0.12.2"
+bytemuck = { version = "^1.7.2", features = ["derive", "min_const_generics"] }
+num_enum = "0.7.2"
 
 solana-client = "=1.18.15"
 solana-sdk = "=1.18.15"

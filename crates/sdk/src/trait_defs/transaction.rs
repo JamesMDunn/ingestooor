@@ -2,6 +2,7 @@ use std::{iter::Peekable, vec};
 
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
+use bytemuck::{Pod, Zeroable};
 use chrono::NaiveDateTime;
 use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
@@ -331,7 +332,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
     }
 
     /// Gets account data after and parses it into a given type T
-    fn fetch_and_parse_account<T: BorshDeserialize>(
+    fn fetch_and_parse_account_borsh<T: BorshDeserialize>(
         &self,
         account_pubkey: &str,
         account_context: &str,
@@ -356,6 +357,35 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 e
             )
         })
+    }
+
+    /// Gets account data after and parses it into a given type T that's Pod and Zeroable
+    fn fetch_and_parse_account<T: Pod + Zeroable>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+    ) -> Result<Box<T>> {
+        let data = &self
+            .get_account_data_after(account_pubkey)?
+            .ok_or_else(|| {
+                anyhow!(
+                    "{} data not found in {}: {}",
+                    account_context,
+                    ix_context,
+                    account_pubkey
+                )
+            })?;
+
+        let parsed_data: &T = bytemuck::try_from_bytes(&data[8..]).map_err(|e| {
+            anyhow!(
+                "Failed to parse {} data in {}: {}",
+                account_context,
+                ix_context,
+                e
+            )
+        })?;
+        Ok(Box::new(*parsed_data))
     }
 }
 
