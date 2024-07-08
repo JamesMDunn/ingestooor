@@ -1,6 +1,5 @@
 use bytes::BytesMut;
 use enum_dispatch::enum_dispatch;
-use lending::{LendingGStateSchema, LendingUStateSchema};
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +17,8 @@ pub mod token_missing_owner;
 
 #[doc(inline)]
 pub use clob_fill::*;
+#[doc(inline)]
+pub use lending::*;
 #[doc(inline)]
 pub use mint_metadata::*;
 #[doc(inline)]
