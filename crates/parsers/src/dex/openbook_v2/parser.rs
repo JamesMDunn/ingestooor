@@ -1,14 +1,13 @@
 use core::f64;
-use std::{collections::HashMap, slice::Iter, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
-use borsh::BorshDeserialize;
 use chrono::NaiveDateTime;
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use step_ingestooor_idl_gens::openbook_v2_gen::{
-    AnyNode, BookSide, EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
+    EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
 };
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -25,7 +24,7 @@ use tokio::sync::Mutex;
 
 use crate::TransactionParserFilter;
 
-use super::types::LeafNode;
+use super::bookside::{BookSide, BookSideIterItem};
 
 pub const OPENBOOK_V2_PROGRAM: &str = "opnb2LAfJYbRMAHHvqjCwQxanZn7ReEHp1k81EohpZb";
 
@@ -64,8 +63,11 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 
         for fill in &fills {
             let market_pubkey = fill.market.to_string();
-            let market: Market =
-                decoded_transaction.fetch_and_parse_account(&market_pubkey, "Market", "FillLog")?;
+            let market: Market = decoded_transaction.fetch_and_parse_account_borsh(
+                &market_pubkey,
+                "Market",
+                "FillLog",
+            )?;
 
             let base_decimals = market.base_decimals as u32;
             let quote_decimals = market.quote_decimals as u32;
@@ -234,11 +236,11 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 _ => continue,
             }
             let market: Market =
-                decoded_transaction.fetch_and_parse_account(market_pubkey, "Market", ix)?;
+                decoded_transaction.fetch_and_parse_account_borsh(market_pubkey, "Market", ix)?;
             let bids: BookSide =
-                decoded_transaction.fetch_and_parse_account(bids_pubkey, "Bids", ix)?;
+                *decoded_transaction.fetch_and_parse_account(bids_pubkey, "Bids", ix)?;
             let asks: BookSide =
-                decoded_transaction.fetch_and_parse_account(asks_pubkey, "Asks", ix)?;
+                *decoded_transaction.fetch_and_parse_account(asks_pubkey, "Asks", ix)?;
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
             let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
@@ -294,8 +296,10 @@ impl OpenbookV2 {
     ) -> Result<Option<OpenOrderUStateSchema>> {
         let mut user_bids: Vec<OrderBookSchemaEntry> = vec![];
         let mut user_asks: Vec<OrderBookSchemaEntry> = vec![];
-        let bid_tree = bid_side.nodes.nodes.iter();
-        let asks_tree = asks_side.nodes.nodes.iter();
+        let now_ts = time.timestamp() as u64;
+
+        let bid_tree = bid_side.iter_valid(now_ts, None);
+        let asks_tree = asks_side.iter_valid(now_ts, None);
 
         self.process_nodes(
             bid_tree,
@@ -303,7 +307,6 @@ impl OpenbookV2 {
             g_bids_side_orders,
             open_order_acc,
             &mut user_bids,
-            true,
         )?;
         self.process_nodes(
             asks_tree,
@@ -311,17 +314,15 @@ impl OpenbookV2 {
             g_asks_side_orders,
             open_order_acc,
             &mut user_asks,
-            false,
         )?;
 
         if let Some(open_order_acc) = open_order_acc {
-            user_bids.sort_by(|a, b| b.price.cmp(&a.price));
-            user_asks.sort_by(|a, b| a.price.cmp(&b.price));
-            let user_account: OpenOrdersAccount = decoded_transaction.fetch_and_parse_account(
-                open_order_acc,
-                "user open order",
-                "set_order_book_orders",
-            )?;
+            let user_account: OpenOrdersAccount = decoded_transaction
+                .fetch_and_parse_account_borsh(
+                    open_order_acc,
+                    "user open order",
+                    "set_order_book_orders",
+                )?;
             let open_order = OpenOrderUStateSchema {
                 time,
                 program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -339,17 +340,16 @@ impl OpenbookV2 {
         Ok(None)
     }
 
-    pub fn process_nodes(
+    pub fn process_nodes<'a>(
         &self,
-        tree_iter: Iter<AnyNode>,
+        tree_iter: impl Iterator<Item = BookSideIterItem<'a>>,
         market: &Market,
         global_side_orders: &mut Vec<OrderBookSchemaEntry>,
         open_order_acc: Option<&str>,
         user_orders: &mut Vec<OrderBookSchemaEntry>,
-        is_bid: bool,
     ) -> Result<()> {
         for node in tree_iter {
-            let leaf = LeafNode::try_from_slice(&node.data)?;
+            let leaf = node.node;
             let quantity = leaf.quantity as f64;
             if quantity == 0.0 {
                 continue;
@@ -382,12 +382,6 @@ impl OpenbookV2 {
                 };
                 user_orders.push(entry);
             }
-        }
-
-        if is_bid {
-            global_side_orders.sort_by(|a, b| b.price.cmp(&a.price));
-        } else {
-            global_side_orders.sort_by(|a, b| a.price.cmp(&b.price));
         }
 
         Ok(())

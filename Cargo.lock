@@ -268,7 +268,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=d236c324d2b3be142a54f93479b2dbeec2c19643#d236c324d2b3be142a54f93479b2dbeec2c19643"
 dependencies = [
  "anchor-generate-cpi-crate",
 ]
@@ -276,17 +276,18 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=d236c324d2b3be142a54f93479b2dbeec2c19643#d236c324d2b3be142a54f93479b2dbeec2c19643"
 dependencies = [
  "anchor-idl",
  "anchor-lang",
+ "darling 0.14.4",
  "syn 1.0.109",
 ]
 
 [[package]]
 name = "anchor-idl"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=d236c324d2b3be142a54f93479b2dbeec2c19643#d236c324d2b3be142a54f93479b2dbeec2c19643"
 dependencies = [
  "anchor-lang",
  "anchor-syn",
@@ -6212,6 +6213,7 @@ dependencies = [
  "anchor-gen",
  "anchor-lang",
  "anyhow",
+ "bytemuck",
 ]
 
 [[package]]
@@ -6223,10 +6225,12 @@ dependencies = [
  "base64 0.21.7",
  "borsh 0.10.3",
  "bs58 0.5.0",
+ "bytemuck",
  "chrono",
  "enum_dispatch",
  "log",
  "mpl-token-metadata",
+ "num_enum 0.7.2",
  "primitive-types",
  "redis",
  "reqwest 0.12.3",
@@ -6251,12 +6255,14 @@ dependencies = [
  "async-trait",
  "base64 0.21.7",
  "borsh 0.10.3",
+ "bytemuck",
  "bytes",
  "chrono",
  "enum_dispatch",
  "evalexpr",
  "holaplex-indexer-rabbitmq",
  "log",
+ "num_enum 0.7.2",
  "postgres-types",
  "primitive-types",
  "redis",

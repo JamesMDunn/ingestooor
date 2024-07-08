@@ -31,3 +31,5 @@ solana-client = { workspace = true }
 mpl-token-metadata = { workspace = true, features = ["serde"] }
 reqwest = { workspace = true, features = ["json"] }
 primitive-types = { workspace = true }
+bytemuck = { workspace = true }
+num_enum = { workspace = true }

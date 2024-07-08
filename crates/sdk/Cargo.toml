@@ -37,6 +37,8 @@ evalexpr = { workspace = true }
 indexer_rabbitmq = { workspace = true, features = ["geyser"] }
 ts-rs = { workspace = true, features = ["chrono-impl"] }
 primitive-types = { workspace = true }
+bytemuck = { workspace = true }
+num_enum = { workspace = true }
 
 step-ingestooor-derive = { path = "../derive" }
 step-common-rust = { workspace = true }
