@@ -1,4 +1,4 @@
-use std::{iter::Peekable, vec};
+use std::{iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
@@ -54,6 +54,11 @@ impl TransferDirection {
 pub enum TxAccountInfoStage {
     Pre,
     Post,
+}
+
+pub enum DeserializeFormat {
+    Borsh,
+    ZeroCopy,
 }
 
 pub trait TransactionLike: Send + Sync + Serialize {
@@ -331,7 +336,73 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
 
-    /// Gets account data after and parses it into a given type T
+
+
+    fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        custom_disc: Option<usize>,
+    ) -> Result<Box<T>> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+
+        let parsed_data: &T = bytemuck::try_from_bytes(&data[custom_disc.unwrap_or(8)..]).map_err(|e| {
+            anyhow!(
+                "Failed to parse {} data in {}: {}",
+                account_context,
+                ix_context,
+                e
+            )
+        })?;
+        Ok(Box::new(*parsed_data))    
+    }
+
+    fn get_account_data_parsed_borsh<T: BorshDeserialize>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        custom_disc: Option<usize>,
+    ) -> Result<T> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+
+        let parsed_data = T::try_from_slice(&data[custom_disc.unwrap_or(8)..]).map_err(|e| {
+            anyhow!(
+                "Failed to parse {} data in {}: {}",
+                account_context,
+                ix_context,
+                e
+            )
+        })?;
+        Ok(parsed_data)
+    }
+
+    // Gets account data after and parses it into a given type T
     fn fetch_and_parse_account_borsh<T: BorshDeserialize>(
         &self,
         account_pubkey: &str,
@@ -359,34 +430,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         })
     }
 
-    /// Gets account data after and parses it into a given type T that's Pod and Zeroable
-    fn fetch_and_parse_account<T: Pod + Zeroable>(
-        &self,
-        account_pubkey: &str,
-        account_context: &str,
-        ix_context: &str,
-    ) -> Result<Box<T>> {
-        let data = &self
-            .get_account_data_after(account_pubkey)?
-            .ok_or_else(|| {
-                anyhow!(
-                    "{} data not found in {}: {}",
-                    account_context,
-                    ix_context,
-                    account_pubkey
-                )
-            })?;
-
-        let parsed_data: &T = bytemuck::try_from_bytes(&data[8..]).map_err(|e| {
-            anyhow!(
-                "Failed to parse {} data in {}: {}",
-                account_context,
-                ix_context,
-                e
-            )
-        })?;
-        Ok(Box::new(*parsed_data))
-    }
 }
 
 impl FlattenedIxWithIndex<'_> {
