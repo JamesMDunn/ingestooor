@@ -17,7 +17,7 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
-use super::TransactionParserTrait;
+use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub struct SolTransfer;
 
@@ -26,8 +26,8 @@ impl TransactionParserTrait for SolTransfer {
     fn get_name(&self) -> &'static str {
         "SOL transfer"
     }
-    fn get_filters(&self) -> Vec<super::TransactionParserFilter> {
-        vec![super::TransactionParserFilter::ProgramId(
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        vec![TransactionParserFilter::ProgramId(
             SYSTEM_PROGRAM_ID.to_string(),
         )]
     }
