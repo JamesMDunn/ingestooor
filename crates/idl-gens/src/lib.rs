@@ -11,7 +11,7 @@ pub mod step_staking_gen {
 }
 
 pub mod tr_referrals_gen {
-    anchor_gen::generate_cpi_crate!("./tr_referrals.json");
+    anchor_gen::generate_cpi_crate!(idl_path = "./tr_referrals.json");
 }
 
 pub mod kamino_vaults_gen {

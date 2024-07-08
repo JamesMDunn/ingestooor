@@ -47,7 +47,6 @@ regex = "1.10.2"
 spl-token-2022 = "1.0.0"
 zstd = "0.13.0"
 base64 = "0.21.7"
-anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "d236c324d2b3be142a54f93479b2dbeec2c19643" }
 anchor-lang = "0.29.0"
 thread_local = "1.1.7"
 itertools = "0.12.1"
@@ -86,7 +85,7 @@ solana-ledger = "=1.18.15"
 
 step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.2" }
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "64ba0f813513af987b684e7abdf0452bbb1ba121" }
-anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "f1dc05cc7604110c52425fa67ad95d291defa240" }
+anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "d236c324d2b3be142a54f93479b2dbeec2c19643" }
 solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "ac1073e2c4d9d3a3bf5ad07154852c2ba24f601c" }
 
 [patch.crates-io]
