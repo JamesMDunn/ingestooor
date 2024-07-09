@@ -23,7 +23,7 @@ impl StepUtils {
         } else if metadata_uri.starts_with("https://cloudflare-ipfs.com/") {
             metadata_uri.replace("https://cloudflare-ipfs.com/", ipfs_gateway)
         } else if let Some(index) = metadata_uri.find("/ipfs/") {
-            format!("{}{}", ipfs_gateway, &metadata_uri[index..])
+            format!("{}{}", ipfs_gateway, &metadata_uri[index + 1..])
         } else if let Some(cid) = Regex::new(r"https?://([\d\w]+)\.ipfs\.nftstorage\.link")
             .unwrap()
             .captures(metadata_uri)
