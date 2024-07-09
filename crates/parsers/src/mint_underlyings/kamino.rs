@@ -75,75 +75,75 @@ impl TransactionParserTrait for KaminoVaults {
                 }
             };
 
-            let token_a_mint: String;
-            let token_b_mint: String;
+            let token_a_mint: &str;
+            let token_b_mint: &str;
 
-            let shares_mint: String;
+            let shares_mint: &str;
 
-            let vault_a_addr: String;
-            let vault_b_addr: String;
+            let vault_a_addr: &str;
+            let vault_b_addr: &str;
 
-            let tick_array_lower: String;
-            let tick_array_upper: String;
+            let tick_array_lower: &str;
+            let tick_array_upper: &str;
 
             // Only get vault data for instructions that **change** the vaults
             match ix_decoded {
                 InstructionUnion::Deposit(_) => {
-                    token_a_mint = part_dec.accounts[12].clone();
-                    token_b_mint = part_dec.accounts[13].clone();
-                    shares_mint = part_dec.accounts[15].clone();
-                    vault_a_addr = part_dec.accounts[7].clone();
-                    vault_b_addr = part_dec.accounts[8].clone();
-                    tick_array_lower = part_dec.accounts[5].clone();
-                    tick_array_upper = part_dec.accounts[6].clone();
+                    token_a_mint = &part_dec.accounts[12];
+                    token_b_mint = &part_dec.accounts[13];
+                    shares_mint = &part_dec.accounts[15];
+                    vault_a_addr = &part_dec.accounts[7];
+                    vault_b_addr = &part_dec.accounts[8];
+                    tick_array_lower = &part_dec.accounts[5];
+                    tick_array_upper = &part_dec.accounts[6];
                 }
                 InstructionUnion::DepositAndInvest(_) => {
-                    token_a_mint = part_dec.accounts[16].clone();
-                    token_b_mint = part_dec.accounts[17].clone();
-                    shares_mint = part_dec.accounts[19].clone();
-                    vault_a_addr = part_dec.accounts[7].clone();
-                    vault_b_addr = part_dec.accounts[8].clone();
-                    tick_array_lower = part_dec.accounts[11].clone();
-                    tick_array_upper = part_dec.accounts[12].clone();
+                    token_a_mint = &part_dec.accounts[16];
+                    token_b_mint = &part_dec.accounts[17];
+                    shares_mint = &part_dec.accounts[19];
+                    vault_a_addr = &part_dec.accounts[7];
+                    vault_b_addr = &part_dec.accounts[8];
+                    tick_array_lower = &part_dec.accounts[11];
+                    tick_array_upper = &part_dec.accounts[12];
                 }
                 InstructionUnion::SingleTokenDepositWithMin(_) => {
-                    token_a_mint = part_dec.accounts[12].clone();
-                    token_b_mint = part_dec.accounts[13].clone();
-                    shares_mint = part_dec.accounts[15].clone();
-                    vault_a_addr = part_dec.accounts[7].clone();
-                    vault_b_addr = part_dec.accounts[8].clone();
-                    tick_array_lower = part_dec.accounts[5].clone();
-                    tick_array_upper = part_dec.accounts[6].clone();
+                    token_a_mint = &part_dec.accounts[12];
+                    token_b_mint = &part_dec.accounts[13];
+                    shares_mint = &part_dec.accounts[15];
+                    vault_a_addr = &part_dec.accounts[7];
+                    vault_b_addr = &part_dec.accounts[8];
+                    tick_array_lower = &part_dec.accounts[5];
+                    tick_array_upper = &part_dec.accounts[6];
                 }
                 InstructionUnion::SingleTokenDepositAndInvestWithMin(_) => {
-                    token_a_mint = part_dec.accounts[16].clone();
-                    token_b_mint = part_dec.accounts[17].clone();
-                    shares_mint = part_dec.accounts[19].clone();
-                    vault_a_addr = part_dec.accounts[7].clone();
-                    vault_b_addr = part_dec.accounts[8].clone();
-                    tick_array_lower = part_dec.accounts[11].clone();
-                    tick_array_upper = part_dec.accounts[12].clone();
+                    token_a_mint = &part_dec.accounts[16];
+                    token_b_mint = &part_dec.accounts[17];
+                    shares_mint = &part_dec.accounts[19];
+                    vault_a_addr = &part_dec.accounts[7];
+                    vault_b_addr = &part_dec.accounts[8];
+                    tick_array_lower = &part_dec.accounts[11];
+                    tick_array_upper = &part_dec.accounts[12];
                 }
                 InstructionUnion::Withdraw(_) => {
-                    token_a_mint = part_dec.accounts[15].clone();
-                    token_b_mint = part_dec.accounts[16].clone();
-                    shares_mint = part_dec.accounts[18].clone();
-                    vault_a_addr = part_dec.accounts[8].clone();
-                    vault_b_addr = part_dec.accounts[9].clone();
-                    tick_array_lower = part_dec.accounts[6].clone();
-                    tick_array_upper = part_dec.accounts[7].clone();
+                    token_a_mint = &part_dec.accounts[14];
+                    token_b_mint = &part_dec.accounts[15];
+                    shares_mint = &part_dec.accounts[17];
+                    vault_a_addr = &part_dec.accounts[7];
+                    vault_b_addr = &part_dec.accounts[8];
+                    tick_array_lower = &part_dec.accounts[5];
+                    tick_array_upper = &part_dec.accounts[6];
                 }
                 _ => continue,
             }
 
-            let pool_addr = part_dec.accounts[3].clone();
+            let pool_addr = &part_dec.accounts[3];
             let pool_data = txn
-                .get_account_data_after(&pool_addr)?
+                .get_account_data_after(pool_addr)?
                 .ok_or_else(|| anyhow!("Missing pool post datum"))?;
 
-            let position_addr = part_dec.accounts[4].clone();
+            let position_addr = &part_dec.accounts[4];
             let position_data = txn
-                .get_account_data_after(&position_addr)?
+                .get_account_data_after(position_addr)?
                 .ok_or_else(|| anyhow!("Missing position post datum"))?;
 
             let kamino_underlying_info =
@@ -162,12 +162,12 @@ impl TransactionParserTrait for KaminoVaults {
                 }
                 KaminoUnderlyingPlatform::MeteoraInfo(position) => {
                     let lower_bin_array = txn
-                        .get_account_data_after(&tick_array_lower)?
+                        .get_account_data_after(tick_array_lower)?
                         .map(|bytes| meteora_dlmm_gen::BinArray::try_from_slice(&bytes[8..]))
                         .transpose()?
                         .ok_or_else(|| anyhow!("Missing lower bin array"))?;
                     let upper_bin_array = txn
-                        .get_account_data_after(&tick_array_upper)?
+                        .get_account_data_after(tick_array_upper)?
                         .map(|bytes| meteora_dlmm_gen::BinArray::try_from_slice(&bytes[8..]))
                         .transpose()?
                         .ok_or_else(|| anyhow!("Missing upper bin array"))?;
@@ -179,26 +179,32 @@ impl TransactionParserTrait for KaminoVaults {
             };
 
             let vault_a_post_balance = txn
-                .get_post_token_account_balance(&vault_a_addr)?
+                .get_post_token_account_balance(vault_a_addr)?
                 .ok_or_else(|| anyhow!("Missing vault A balance"))?;
             let vault_b_post_balance = txn
-                .get_post_token_account_balance(&vault_b_addr)?
+                .get_post_token_account_balance(vault_b_addr)?
                 .ok_or_else(|| anyhow!("Missing vault B balance"))?;
 
             let shares_mint_data = txn
-                .get_account_data_after(&shares_mint)?
+                .get_account_data_after(shares_mint)?
                 .ok_or_else(|| anyhow!("Missing mint data"))?;
             let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
 
-            let amt_token_a_per_parent =
-                (vault_a_post_balance as f64 + token_holdings.0 as f64) / (ktoken_supply as f64);
-            let amt_token_b_per_parent =
-                (vault_b_post_balance as f64 + token_holdings.1 as f64) / (ktoken_supply as f64);
+            let (amt_token_a_per_parent, amt_token_b_per_parent) = if ktoken_supply == 0 {
+                (0.0, 0.0)
+            } else {
+                (
+                    (vault_a_post_balance as f64 + token_holdings.0 as f64)
+                        / (ktoken_supply as f64),
+                    (vault_b_post_balance as f64 + token_holdings.1 as f64)
+                        / (ktoken_supply as f64),
+                )
+            };
 
             let mint_underlying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
-                mint_pubkey: shares_mint.clone(),
+                mint_pubkey: shares_mint.to_string(),
                 platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
-                mints: vec![token_a_mint, token_b_mint],
+                mints: vec![token_a_mint.to_string(), token_b_mint.to_string()],
                 mints_qty_per_one_parent: vec![amt_token_a_per_parent, amt_token_b_per_parent],
                 time: txn.get_blocktime_as_naive_datetime()?,
                 total_underlying_amounts: vec![

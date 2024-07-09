@@ -4,6 +4,7 @@ use lending::{LendingGStateSchema, LendingUStateSchema};
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
+pub mod account_metadata;
 pub mod clob_fill;
 pub mod lending;
 pub mod mint_metadata;
@@ -14,6 +15,7 @@ pub mod spl;
 pub mod swap;
 pub mod token_missing_owner;
 
+pub use account_metadata::*;
 #[doc(inline)]
 pub use clob_fill::*;
 #[doc(inline)]
@@ -55,6 +57,7 @@ pub enum Schema {
     SlotStats(SlotStatsSchema),
     TokenMissingOwner(TokenMissingOwnerSchema),
     MintMetadata(MintMetadataSchema),
+    AccountMetadata(AccountMetadata),
     NftActivity(NftActivitySchema),
     LendingGState(LendingGStateSchema),
     LendingUState(LendingUStateSchema),
@@ -79,6 +82,7 @@ impl ToSql for Schema {
             Schema::SlotStats(s) => s.to_sql(ty, out),
             Schema::TokenMissingOwner(s) => s.to_sql(ty, out),
             Schema::MintMetadata(s) => s.to_sql(ty, out),
+            Schema::AccountMetadata(s) => s.to_sql(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
             Schema::LendingGState(s) => s.to_sql(ty, out),
             Schema::LendingUState(s) => s.to_sql(ty, out),
@@ -111,6 +115,7 @@ impl ToSql for Schema {
             Schema::SlotStats(s) => s.to_sql_checked(ty, out),
             Schema::TokenMissingOwner(s) => s.to_sql_checked(ty, out),
             Schema::MintMetadata(s) => s.to_sql_checked(ty, out),
+            Schema::AccountMetadata(s) => s.to_sql_checked(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
             Schema::LendingGState(s) => s.to_sql_checked(ty, out),
             Schema::LendingUState(s) => s.to_sql_checked(ty, out),

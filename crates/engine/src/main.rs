@@ -43,31 +43,31 @@ pub struct IngestooorArgs {
     #[clap(long, env)]
     pub rabbitmq_prefetch: Option<u16>,
 
-    /// The postgress hostname
+    /// The postgres hostname
     #[clap(long, env)]
     pub pg_host: Option<String>,
 
-    /// The postgress port
+    /// The postgres port
     #[clap(long, env)]
     pub pg_port: Option<u16>,
 
-    /// The postgress username
+    /// The postgres username
     #[clap(long, env)]
     pub pg_user: Option<String>,
 
-    /// The postgress password
+    /// The postgres password
     #[clap(long, env)]
     pub pg_password: Option<String>,
 
-    /// The postgress database
+    /// The postgres database
     #[clap(long, env)]
     pub pg_database: Option<String>,
 
-    /// The postgress port
+    /// The postgres port
     #[clap(long, env)]
     pub pg_pool_size: Option<usize>,
 
-    /// The postgress port
+    /// The postgres port
     #[clap(long, env, default_value = "5")]
     pub pg_deadlock_retries: u8,
 

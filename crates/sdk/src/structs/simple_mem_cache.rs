@@ -114,6 +114,10 @@ impl CacheLike for SimpleMemCache {
         self.cache.remove(&key);
         Ok(())
     }
+
+    fn get_inner_cache(&mut self) -> Option<&mut redis::aio::Connection> {
+        None
+    }
 }
 
 // Serialize to put into cache
@@ -121,8 +125,9 @@ fn serialize_redis_value<V: ToRedisArgs>(v: V) -> Vec<Vec<u8>> {
     v.to_redis_args()
 }
 
-// Deserialize from cache
-// This is most likely enough to at least use for testing, but it's not a full implementation
+/// Deserialize from cache
+///
+/// This is most likely enough to at least use for testing, but it's not a full implementation
 fn deserialize_redis_value<V: FromRedisValue>(ser: Vec<Vec<u8>>) -> Result<V, redis::RedisError> {
     let redis_lib_value: redis::Value = match ser.len() {
         0 => {

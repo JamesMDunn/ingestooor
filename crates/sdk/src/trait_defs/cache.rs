@@ -13,6 +13,9 @@ pub trait CacheLike: Send {
         key: K,
     ) -> Result<V, RedisError>;
 
+    /// Set a value in the cache
+    ///
+    /// Set ttl to None to disable expiration
     async fn basic_set<V: ToRedisArgs + Send + Sync, K: ToRedisArgs + Into<String> + Send + Sync>(
         &mut self,
         key: K,
@@ -20,6 +23,10 @@ pub trait CacheLike: Send {
         ttl: Option<u64>,
     ) -> Result<(), RedisError>;
 
+    /// Set a value in the cache, if the cache blocktime is newer than the item blocktime,
+    /// it will not insert
+    ///
+    /// Set ttl to None to disable expiration
     async fn set<V: ToRedisArgs + Send + Sync>(
         &mut self,
         key: &str,
@@ -28,6 +35,11 @@ pub trait CacheLike: Send {
         ttl: Option<u64>,
     ) -> Result<(), RedisError>;
 
+    /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result
+    ///
+    /// This is checked using the associated blocktime, see [crate::structs::cache_manager::CacheManager::set] for more information
+    ///
+    /// Set ttl to None to disable expiration
     async fn get_or_set<V, F, Fut>(
         &mut self,
         key: &str,
@@ -40,6 +52,11 @@ pub trait CacheLike: Send {
         F: FnOnce() -> Fut + Send,
         Fut: Future<Output = anyhow::Result<V>> + Send;
 
+    /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result
+    ///
+    /// This does not use the associated blocktime, see [crate::structs::cache_manager::CacheManager::basic_set] for more information
+    ///
+    /// Set ttl to None to disable expiration
     async fn get_or_set_basic<V, F, Fut>(
         &mut self,
         key: &str,
@@ -55,4 +72,7 @@ pub trait CacheLike: Send {
         &mut self,
         key: K,
     ) -> Result<(), RedisError>;
+
+    /// If your cache type does not use a redis connection, return None
+    fn get_inner_cache(&mut self) -> Option<&mut redis::aio::Connection>;
 }
