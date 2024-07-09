@@ -1,4 +1,4 @@
-use std::{iter::Peekable, usize, vec};
+use std::{collections::VecDeque, iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
@@ -336,8 +336,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
 
-
-
     fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
         &self,
         account_pubkey: &str,
@@ -358,16 +356,33 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 account_pubkey
             )
         })?;
-
-        let parsed_data: &T = bytemuck::try_from_bytes(&data[custom_disc.unwrap_or(8)..]).map_err(|e| {
-            anyhow!(
-                "Failed to parse {} data in {}: {}",
+        let disc_offset = custom_disc.unwrap_or(8);
+        //move to a vecdeque, this does not copy
+        let mut data = VecDeque::from(data);
+        //split the discriminator off, this does not copy
+        let data = VecDeque::split_off(&mut data, disc_offset);
+        //move back to a Vec, this does not copy
+        let data = Vec::from(data);
+        // check if the data is the correct size
+        if data.len() != std::mem::size_of::<T>() {
+            return Err(anyhow!(
+                "Data size mismatch for {}: {}",
                 account_context,
-                ix_context,
-                e
-            )
-        })?;
-        Ok(Box::new(*parsed_data))    
+                ix_context
+            ));
+        }
+        //change into a boxed array, this does not copy
+        let data = data.into_boxed_slice();
+        //get a pointer to the array, this does not copy
+        let data = Box::into_raw(data);
+        //cast the pointer to the type, this does not copy
+        let data = data.cast::<T>();
+        unsafe {
+            //move the pointer into a Box<T>, this does not copy
+            //but is unsafe because now T must now own the memory
+            let data = Box::from_raw(data);
+            Ok(data)
+        }
     }
 
     fn get_account_data_parsed_borsh<T: BorshDeserialize>(
@@ -401,35 +416,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         })?;
         Ok(parsed_data)
     }
-
-    // Gets account data after and parses it into a given type T
-    fn fetch_and_parse_account_borsh<T: BorshDeserialize>(
-        &self,
-        account_pubkey: &str,
-        account_context: &str,
-        ix_context: &str,
-    ) -> Result<T> {
-        let data = &self
-            .get_account_data_after(account_pubkey)?
-            .ok_or_else(|| {
-                anyhow!(
-                    "{} data not found in {}: {}",
-                    account_context,
-                    ix_context,
-                    account_pubkey
-                )
-            })?;
-
-        T::try_from_slice(&data[8..]).map_err(|e| {
-            anyhow!(
-                "Failed to parse {} data in {}: {}",
-                account_context,
-                ix_context,
-                e
-            )
-        })
-    }
-
 }
 
 impl FlattenedIxWithIndex<'_> {

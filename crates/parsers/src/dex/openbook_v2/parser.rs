@@ -14,7 +14,10 @@ use step_ingestooor_sdk::{
     schema::{
         ClobFillSchema, OpenOrderUStateSchema, OrderBookGStateSchema, OrderBookSchemaEntry, Schema,
     },
-    trait_defs::{cache::CacheLike, transaction::{TransactionLike, TxAccountInfoStage}},
+    trait_defs::{
+        cache::CacheLike,
+        transaction::{TransactionLike, TxAccountInfoStage},
+    },
     utils::{
         events::get_program_events_from_logs, step_utils::StepUtils,
         util_fns::get_partially_decoded_variant,
@@ -68,7 +71,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 "Market",
                 "FillLog",
                 TxAccountInfoStage::Post,
-                None
+                None,
             )?;
 
             let base_decimals = market.base_decimals as u32;
@@ -237,12 +240,30 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 // }
                 _ => continue,
             }
-            let market: Market =
-                decoded_transaction.get_account_data_parsed_borsh(market_pubkey, "Market", ix, TxAccountInfoStage::Post, None)?;
-            let bids: BookSide =
-                *decoded_transaction.get_account_data_parsed_zerocopy(bids_pubkey, "Bids", ix, TxAccountInfoStage::Post, None)?;
-            let asks: BookSide =
-                *decoded_transaction.get_account_data_parsed_zerocopy(asks_pubkey, "Asks", ix, TxAccountInfoStage::Post, None)?;
+            let market: Market = decoded_transaction.get_account_data_parsed_borsh(
+                market_pubkey,
+                "Market",
+                ix,
+                TxAccountInfoStage::Post,
+                None,
+            )?;
+
+            let bids: Box<BookSide> = decoded_transaction.get_account_data_parsed_zerocopy(
+                bids_pubkey,
+                "Bids",
+                ix,
+                TxAccountInfoStage::Post,
+                None,
+            )?;
+
+            let asks: Box<BookSide> = decoded_transaction.get_account_data_parsed_zerocopy(
+                asks_pubkey,
+                "Asks",
+                ix,
+                TxAccountInfoStage::Post,
+                None,
+            )?;
+
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
             let mut bids_orders: Vec<OrderBookSchemaEntry> = vec![];
