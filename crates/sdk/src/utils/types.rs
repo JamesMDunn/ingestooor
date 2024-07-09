@@ -22,6 +22,7 @@ impl<T> Deref for ImmutableVec<T> {
 pub struct RedisValueBorshWrapper<T: BorshDeserialize + BorshSerialize>(pub T);
 
 impl<T: BorshDeserialize + BorshSerialize> FromRedisValue for RedisValueBorshWrapper<T> {
+    #[inline]
     fn from_redis_value(v: &redis::Value) -> redis::RedisResult<Self> {
         if let redis::Value::Data(b) = v {
             let value = T::try_from_slice(b);
@@ -39,6 +40,7 @@ impl<T: BorshDeserialize + BorshSerialize> FromRedisValue for RedisValueBorshWra
 }
 
 impl<T: BorshDeserialize + BorshSerialize> ToRedisArgs for RedisValueBorshWrapper<T> {
+    #[inline]
     fn write_redis_args<W>(&self, out: &mut W)
     where
         W: ?Sized + redis::RedisWrite,

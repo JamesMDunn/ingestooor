@@ -2,9 +2,11 @@ pub mod amm;
 pub mod dex;
 pub mod mint_metadata;
 pub mod mint_underlyings;
-pub mod sol_transfer;
+pub mod misc;
+pub mod spl;
+pub mod state_source;
 pub mod swaps;
-pub mod tokens;
+pub mod system;
 
 use std::sync::Arc;
 
@@ -25,11 +27,12 @@ pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
-pub use sol_transfer::SolTransfer;
+pub use system::sol_transfer::SolTransfer;
 
+use misc::tr_referrals::TeamRaccoonsReferrals;
+pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
-pub use tokens::TokenTransfer;
 use tokio::sync::Mutex;
 
 #[derive(Clone)]
@@ -65,6 +68,7 @@ pub enum TransactionParser {
     Openbook,
     RaydiumAmmV4,
     MetaplexTokenMetadata,
+    TeamRaccoonsReferrals,
     KaminoVaults,
     OpenbookV2,
 }
@@ -84,6 +88,9 @@ impl Clone for TransactionParser {
             TransactionParser::MetaplexTokenMetadata(_) => {
                 TransactionParser::MetaplexTokenMetadata(MetaplexTokenMetadata {})
             }
+            TransactionParser::TeamRaccoonsReferrals(_) => {
+                TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
+            }
             &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
         }
@@ -92,14 +99,15 @@ impl Clone for TransactionParser {
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
+        TransactionParser::from(TeamRaccoonsReferrals),
         TransactionParser::from(TokenTransfer),
-        TransactionParser::from(JupV6),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
         TransactionParser::from(XStepStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MetaplexTokenMetadata),
+        TransactionParser::from(JupV6),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
     ]

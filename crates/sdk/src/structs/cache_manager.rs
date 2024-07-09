@@ -14,12 +14,14 @@ pub struct CacheManager {
 
 #[async_trait]
 impl CacheLike for CacheManager {
+    #[inline]
     async fn new(redis_url: String) -> Self {
         let client = Client::open(redis_url).unwrap();
         let cache = client.get_tokio_connection().await.unwrap();
         Self { cache }
     }
 
+    #[inline]
     async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
         &mut self,
         key: K,
@@ -27,9 +29,7 @@ impl CacheLike for CacheManager {
         self.cache.get(key).await
     }
 
-    /// Set a value in the cache
-    ///
-    /// Set ttl to None to disable expiration
+    #[inline]
     async fn basic_set<
         V: ToRedisArgs + Send + Sync,
         K: ToRedisArgs + Into<String> + Send + Sync,
@@ -52,9 +52,7 @@ impl CacheLike for CacheManager {
         cmd_pipe.query_async(&mut self.cache).await
     }
 
-    /// Set a value in the cache, if the cache is newer than the blocktime, don't insert
-    ///
-    /// Set ttl to None to disable expiration
+    #[inline]
     async fn set<V: ToRedisArgs + Send + Sync>(
         &mut self,
         key: &str,
@@ -95,11 +93,7 @@ impl CacheLike for CacheManager {
         cmd_pipeline.query_async(&mut self.cache).await
     }
 
-    /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result
-    ///
-    /// This is checked using the associated blocktime, see [CacheManager::set] for more information
-    ///
-    /// Set ttl to None to disable expiration
+    #[inline]
     async fn get_or_set<V, F, Fut>(
         &mut self,
         key: &str,
@@ -123,11 +117,7 @@ impl CacheLike for CacheManager {
         }
     }
 
-    /// Get a value from the cache, if it doesn't exist, call the callback and set the value using the result
-    ///
-    /// This does not use the associated blocktime, see [CacheManager::basic_set] for more information
-    ///
-    /// Set ttl to None to disable expiration
+    #[inline]
     async fn get_or_set_basic<V, F, Fut>(
         &mut self,
         key: &str,
@@ -149,7 +139,13 @@ impl CacheLike for CacheManager {
         }
     }
 
+    #[inline]
     async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError> {
         self.cache.del(key).await
+    }
+
+    #[inline]
+    fn get_inner_cache(&mut self) -> Option<&mut redis::aio::Connection> {
+        Some(&mut self.cache)
     }
 }
