@@ -56,11 +56,6 @@ pub enum TxAccountInfoStage {
     Post,
 }
 
-pub enum DeserializeFormat {
-    Borsh,
-    ZeroCopy,
-}
-
 pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
