@@ -58,24 +58,31 @@ impl TransactionParserTrait for MarginFi {
             let user_account_addr: &str;
             let bank_addr: &str;
 
+            println!("SOMETHING!!!!!!!!!!!!!!!!!");
+
             match ix_decoded {
                 InstructionUnion::LendingAccountDeposit(_) => {
+                    println!("Deposit");
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountBorrow(_) => {
+                    println!("Borrow");
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountLiquidate(_) => {
+                    println!("Liq");
                     user_account_addr = &part_dec.accounts[5];
                     bank_addr = &part_dec.accounts[2];
                 }
                 InstructionUnion::LendingAccountRepay(_) => {
+                    println!("Repay");
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
                 InstructionUnion::LendingAccountWithdraw(_) => {
+                    println!("Withdraw");
                     user_account_addr = &part_dec.accounts[1];
                     bank_addr = &part_dec.accounts[3];
                 }
@@ -193,5 +200,31 @@ impl MarginFi {
             .balances
             .iter()
             .find(|bal| bal.bank_pk.to_string() == bank_pk)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
+    };
+
+    #[tokio::test]
+    async fn test_deserialization() {
+        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut schema = vec![];
+        let parser = MarginFi;
+
+        parser
+            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .await
+            .unwrap();
     }
 }
