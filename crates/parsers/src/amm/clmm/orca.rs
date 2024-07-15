@@ -313,12 +313,12 @@ impl TransactionParserTrait for OrcaWhirlies {
                 InstructionUnion::Swap(_) => {
                     let auth = &swap_decoded_ix.accounts[1];
                     swapper = auth.clone();
-                    let token_a_owner_acc = &swap_decoded_ix.accounts[3]; //in_mint
-                    let token_b_owner_acc = &swap_decoded_ix.accounts[5];
+                    let token_a_mint_account = &swap_decoded_ix.accounts[3]; //in_mint
+                    let token_b_mint_account = &swap_decoded_ix.accounts[5];
                     let in_ata_data =
-                        decoded_transaction.get_token_account_data_by_key(token_a_owner_acc)?;
+                        decoded_transaction.get_token_account_data_by_key(token_a_mint_account)?;
                     let out_ata_data =
-                        decoded_transaction.get_token_account_data_by_key(token_b_owner_acc)?;
+                        decoded_transaction.get_token_account_data_by_key(token_b_mint_account)?;
                     in_mint = in_ata_data.mint;
                     out_mint = out_ata_data.mint;
                 }
