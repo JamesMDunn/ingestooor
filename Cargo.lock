@@ -274,7 +274,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=eedb2e55c7f8be4e72cd8cea77b2cf6daf0109d5#eedb2e55c7f8be4e72cd8cea77b2cf6daf0109d5"
 dependencies = [
  "anchor-generate-cpi-crate",
 ]
@@ -282,17 +282,18 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=eedb2e55c7f8be4e72cd8cea77b2cf6daf0109d5#eedb2e55c7f8be4e72cd8cea77b2cf6daf0109d5"
 dependencies = [
  "anchor-idl",
  "anchor-lang",
+ "darling 0.14.4",
  "syn 1.0.109",
 ]
 
 [[package]]
 name = "anchor-idl"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=f1dc05cc7604110c52425fa67ad95d291defa240#f1dc05cc7604110c52425fa67ad95d291defa240"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=eedb2e55c7f8be4e72cd8cea77b2cf6daf0109d5#eedb2e55c7f8be4e72cd8cea77b2cf6daf0109d5"
 dependencies = [
  "anchor-lang",
  "anchor-syn",
