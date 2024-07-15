@@ -30,7 +30,7 @@ pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
-use crate::swaps::orca::*;
+use crate::amm::clmm::orca::OrcaWhirlies;
 use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -73,7 +73,7 @@ pub enum TransactionParser {
     TeamRaccoonsReferrals,
     KaminoVaults,
     MarginFi,
-    OrcaWhirlpool,
+    OrcaWhirlies,
 }
 
 impl Clone for TransactionParser {
@@ -96,9 +96,7 @@ impl Clone for TransactionParser {
             }
             &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
-            TransactionParser::OrcaWhirlpool(_) => {
-                TransactionParser::OrcaWhirlpool(OrcaWhirlpool {})
-            }
+            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
         }
     }
 }
@@ -116,6 +114,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(MarginFi),
-        TransactionParser::from(OrcaWhirlpool),
+        TransactionParser::from(OrcaWhirlies),
     ]
 }
