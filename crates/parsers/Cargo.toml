@@ -29,6 +29,7 @@ base64 = { workspace = true }
 slab_tree = { workspace = true }
 mpl-token-metadata = { workspace = true, features = ["serde"] }
 reqwest = { workspace = true, features = ["json"] }
+fixed = { workspace = true }
 tokio-stream = { workspace = true }
 bincode = { workspace = true }
 primitive-types = { workspace = true }
