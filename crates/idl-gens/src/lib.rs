@@ -1,6 +1,6 @@
 use anchor_lang::solana_program::pubkey::Pubkey;
 
-pub static ID: Pubkey = Pubkey::new_from_array([0; 32]);
+pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
 pub mod jup_v6_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./jup_v6.json");
