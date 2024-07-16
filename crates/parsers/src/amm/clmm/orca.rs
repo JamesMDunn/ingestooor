@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use primitive_types::U256;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::sync::Arc;
+use log::{error, info};
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::{Schema, SwapSchema};
@@ -275,6 +276,7 @@ impl TransactionParserTrait for OrcaWhirlies {
         let grouped_instructions =
             get_grouped_instructions(decoded_transaction, |ix| match ix.instruction {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
+                    info!("Processing instruction with program_id: {}", ix.program_id);
                     if ix.program_id != ORCA_WHIRLPOOL_PROGRAM {
                         return false;
                     }
@@ -293,24 +295,35 @@ impl TransactionParserTrait for OrcaWhirlies {
             })?;
 
         for grouped_ix in &grouped_instructions {
+            // let swap_decoded_ix = get_partially_decoded_variant(
+            //     grouped_ix.parent_instruction.instruction,
+            // )
+            // .ok_or(anyhow!(
+            //     "Bad predicate for orca swaps. Did not get a PartiallyDecoded variant in tx {}",
+            //     decoded_transaction.get_signature()
+            // ))?;
             let swap_decoded_ix = get_partially_decoded_variant(
                 grouped_ix.parent_instruction.instruction,
             )
-            .ok_or(anyhow!(
-                "Bad predicate for orca swaps. Did not get a PartiallyDecoded variant in tx {}",
-                decoded_transaction.get_signature()
-            ))?;
+                .ok_or_else(|| {
+                    error!("Failed to decode instruction variant for transaction: {}", decoded_transaction.get_signature());
+                    anyhow!("Failed to decode instruction variant")
+                })?;
             let swap_instruction_data = &swap_decoded_ix.data;
             let swap_instruction_data = bs58::decode(swap_instruction_data).into_vec()?;
             let parsed_swap_ix = InstructionUnion::try_from_slice(&swap_instruction_data)?;
+            // println!("parsed_swap_ix {:#?}", &parsed_swap_ix);
 
             let swapper: String;
 
-            let in_mint: String;
-            let out_mint: String;
+            // let in_mint: String;
+            // let out_mint: String;
 
             match parsed_swap_ix {
                 InstructionUnion::Swap(_) => {
+                    info!("Executing swap for transaction: {}", decoded_transaction.get_signature());
+
+                    // println!("swap decoded from swap {:#?}", &swap_decoded_ix);
                     let auth = &swap_decoded_ix.accounts[1];
                     swapper = auth.clone();
                     let token_a_mint_account = &swap_decoded_ix.accounts[3]; //in_mint
@@ -319,56 +332,164 @@ impl TransactionParserTrait for OrcaWhirlies {
                         decoded_transaction.get_token_account_data_by_key(token_a_mint_account)?;
                     let out_ata_data =
                         decoded_transaction.get_token_account_data_by_key(token_b_mint_account)?;
-                    in_mint = in_ata_data.mint;
-                    out_mint = out_ata_data.mint;
+                    let in_mint = in_ata_data.mint;
+                    let out_mint = out_ata_data.mint;
+
+                    let in_amount = get_total_transfer_amounts_for_pubkey(
+                        decoded_transaction,
+                        &grouped_ix.involved_instructions,
+                        &swapper,
+                        &in_mint,
+                        &TransferDirection::Send,
+                    )?
+                        .into();
+                    let out_amount = get_total_transfer_amounts_for_pubkey(
+                        decoded_transaction,
+                        &grouped_ix.involved_instructions,
+                        &swapper,
+                        &out_mint,
+                        &TransferDirection::Receive
+                        ,
+                    )?
+                        .into();
+                    let swap_schema = Schema::Swap(SwapSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        swap_auth_pubkey: swapper,
+                        in_mint_pubkey: in_mint,
+                        out_mint_pubkey: out_mint,
+                        in_amount,
+                        out_amount,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: None,
+                        market_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
+                    });
+                    schema.push(swap_schema);
                 }
                 InstructionUnion::TwoHopSwap(_) => {
+                    info!("Executing two-hop swap for transaction: {}", decoded_transaction.get_signature());
+                    // println!("swap decoded from twohopswap {:#?}", &swap_decoded_ix);
                     let auth = &swap_decoded_ix.accounts[1];
                     swapper = auth.clone();
-                    let token_a_owner_acc = &swap_decoded_ix.accounts[4]; //in_mint
-                    let token_b_owner_acc = &swap_decoded_ix.accounts[10];
-                    let in_ata_data =
-                        decoded_transaction.get_token_account_data_by_key(token_a_owner_acc)?;
-                    let out_ata_data =
-                        decoded_transaction.get_token_account_data_by_key(token_b_owner_acc)?;
-                    in_mint = in_ata_data.mint;
-                    out_mint = out_ata_data.mint;
+
+                    let token_owner_account_one_a = &swap_decoded_ix.accounts[4];
+                    let token_owner_account_one_b = &swap_decoded_ix.accounts[6];
+                    let in_ata_data_one =
+                        decoded_transaction.get_token_account_data_by_key(token_owner_account_one_a)?;
+                    let out_ata_data_one =
+                        decoded_transaction.get_token_account_data_by_key(token_owner_account_one_b)?;
+                    let in_mint_one = in_ata_data_one.mint;
+                    println!("in_mint_one {:#?}", &in_mint_one);
+                    let out_mint_one = out_ata_data_one.mint;
+                    println!("out_mint_one {:#?}", &out_mint_one);
+
+                    let in_amount_one = get_total_transfer_amounts_for_pubkey(
+                        decoded_transaction,
+                        &grouped_ix.involved_instructions,
+                        &swapper,
+                        &in_mint_one,
+                        &TransferDirection::Send,
+                    )?
+                    .into();
+                    let out_amount_one = get_total_transfer_amounts_for_pubkey(
+                        decoded_transaction,
+                        &grouped_ix.involved_instructions,
+                        &swapper,
+                        &out_mint_one,
+                        &TransferDirection::Receive
+                        ,
+                    )?
+                    .into();
+                    let swap_schema_one = Schema::Swap(SwapSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        swap_auth_pubkey: swapper.clone(),
+                        in_mint_pubkey: in_mint_one.clone(),
+                        out_mint_pubkey: out_mint_one.clone(),
+                        in_amount: in_amount_one,
+                        out_amount: out_amount_one,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: None,
+                        market_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
+                    });
+                    schema.push(swap_schema_one);
+                    // println!("schema1 {:#?}", &schema[0]);
+
+
+                    let token_owner_account_two_a = &swap_decoded_ix.accounts[8];
+                    let token_owner_account_two_b = &swap_decoded_ix.accounts[10];
+                    let in_ata_data_two =
+                        decoded_transaction.get_token_account_data_by_key(token_owner_account_two_a)?;
+                    let out_ata_data_two =
+                        decoded_transaction.get_token_account_data_by_key(token_owner_account_two_b)?;
+                    let in_mint_two = in_ata_data_two.mint;
+                    println!("in_mint_two {:#?}", &in_mint_two);
+                    let out_mint_two = out_ata_data_two.mint;
+                    println!("out_mint_two {:#?}", &out_mint_two);
+
+                    let in_amount_two = get_total_transfer_amounts_for_pubkey(
+                        decoded_transaction,
+                        &grouped_ix.involved_instructions,
+                        &swapper,
+                        &in_mint_two,
+                        &TransferDirection::Send
+                        ,
+                    )?
+                        .into();
+
+                    let out_amount_two = get_total_transfer_amounts_for_pubkey(
+                        decoded_transaction,
+                        &grouped_ix.involved_instructions,
+                        &swapper,
+                        &out_mint_two,
+                        &TransferDirection::Receive,
+                    )?
+                        .into();
+                    let swap_schema_two = Schema::Swap(SwapSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        swap_auth_pubkey: swapper.clone(),
+                        in_mint_pubkey: in_mint_two,
+                        out_mint_pubkey: out_mint_two.clone(),
+                        in_amount: in_amount_two,
+                        out_amount: out_amount_two,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: None,
+                        market_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
+                    });
+                    schema.push(swap_schema_two);
+
+                    let swap_schema_three = Schema::Swap(SwapSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        swap_auth_pubkey: swapper.clone(),
+                        in_mint_pubkey: in_mint_one.clone(),
+                        out_mint_pubkey: out_mint_two.clone(),
+                        // in_amount: out_amount_one,
+                        in_amount: in_amount_one,
+                        // out_amount: in_amount_two,
+                        out_amount: out_amount_two,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: None,
+                        market_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
+                    });
+                    schema.push(swap_schema_three);
+                    // println!("schema {:#?}", &schema);
+
+                    // println!("schema3 {:#?}", &schema[2]);
+
                 }
                 _ => {
                     continue;
                 }
             };
-            let in_amount = get_total_transfer_amounts_for_pubkey(
-                decoded_transaction,
-                &grouped_ix.involved_instructions,
-                &swapper,
-                &in_mint,
-                &TransferDirection::Send,
-            )?
-            .into();
-            let out_amount = get_total_transfer_amounts_for_pubkey(
-                decoded_transaction,
-                &grouped_ix.involved_instructions,
-                &swapper,
-                &out_mint,
-                &TransferDirection::Receive,
-            )?
-            .into();
-            let swap_schema = Schema::Swap(SwapSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
-                swap_auth_pubkey: swapper,
-                in_mint_pubkey: in_mint,
-                out_mint_pubkey: out_mint,
-                in_amount,
-                out_amount,
-                referring_platform_account_pubkey: None,
-                platform_referral_fee: None,
-                parent_amm_program_pubkey: None,
-                market_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
-            });
-            schema.push(swap_schema);
+
         }
+        // info!("Completed parsing transaction: {}", decoded_transaction.get_signature());
         Ok(())
     }
 }
@@ -386,8 +507,37 @@ mod tests {
         trait_defs::cache::CacheLike,
     };
 
+    use std::sync::Once;
+    use env_logger::builder;
+    use log::LevelFilter;
+    use once_cell::sync::Lazy;
+
+    static INIT: Once = Once::new();
+
+    static TEST_SETUP: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
+
+    pub fn setup() {
+        let _guard = TEST_SETUP.lock();
+    }
+
+    fn setup_logging() {
+        let _ = env_logger::builder()
+            .filter_level(log::LevelFilter::Debug)
+            .is_test(true)
+            .try_init();
+    }
+
+    pub fn initialize() {
+        INIT.call_once(|| {
+            builder().is_test(true).filter_level(LevelFilter::Trace).init();
+        });
+    }
+
     #[tokio::test]
     async fn parser_invoke() {
+        initialize();
+        setup();
+        setup_logging();
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
@@ -404,13 +554,14 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(schema.len(), 3);
+        assert_eq!(schema.len(), 7);
+
+        // println!("{:#?}", schema);
 
         let Schema::Swap(route_ix) = &schema[0] else {
             panic!("Expected a swap schema");
         };
 
-        // sol->orca
         let expected_swapper = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
         let expected_in_mint = "So11111111111111111111111111111111111111112";
         let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
@@ -432,7 +583,49 @@ mod tests {
             panic!("Expected a swap schema");
         };
 
-        // sol->orca
+        let expected_swapper = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
+        let expected_in_mint = "So11111111111111111111111111111111111111112";
+        let expected_out_mint = "octo82drBEdm8CSDaEKBymVn86TBtgmPnDdmE64PTqJ";
+        let expected_in_amount = Decimal::from(1078140);
+        let expected_out_amount = Decimal::from(5593220329i64);
+
+        let actual_in_amount = route_ix.in_amount;
+        let actual_out_amount = route_ix.out_amount;
+        let actual_in_mint = &route_ix.in_mint_pubkey;
+        let actual_out_mint = &route_ix.out_mint_pubkey;
+        let actual_swapper = &route_ix.swap_auth_pubkey;
+        assert_eq!(actual_swapper, expected_swapper);
+        assert_eq!(actual_in_mint, expected_in_mint);
+        assert_eq!(actual_out_mint, expected_out_mint);
+        assert_eq!(actual_in_amount, expected_in_amount);
+        assert_eq!(actual_out_amount, expected_out_amount);
+
+        let Schema::Swap(route_ix) = &schema[2] else {
+            panic!("Expected a swap schema");
+        };
+
+
+        let expected_swapper = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
+        let expected_in_mint = "octo82drBEdm8CSDaEKBymVn86TBtgmPnDdmE64PTqJ";
+        let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
+        let expected_in_amount = Decimal::from(5593220329i64);
+        let expected_out_amount = Decimal::from(100000);
+
+        let actual_in_amount = route_ix.in_amount;
+        let actual_out_amount = route_ix.out_amount;
+        let actual_in_mint = &route_ix.in_mint_pubkey;
+        let actual_out_mint = &route_ix.out_mint_pubkey;
+        let actual_swapper = &route_ix.swap_auth_pubkey;
+        assert_eq!(actual_swapper, expected_swapper);
+        assert_eq!(actual_in_mint, expected_in_mint);
+        assert_eq!(actual_out_mint, expected_out_mint);
+        assert_eq!(actual_in_amount, expected_in_amount);
+        assert_eq!(actual_out_amount, expected_out_amount);
+
+        let Schema::Swap(route_ix) = &schema[3] else {
+            panic!("Expected a swap schema");
+        };
+
         let expected_swapper = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
         let expected_in_mint = "So11111111111111111111111111111111111111112";
         let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
@@ -450,16 +643,62 @@ mod tests {
         assert_eq!(actual_in_amount, expected_in_amount);
         assert_eq!(actual_out_amount, expected_out_amount);
 
-        let Schema::Swap(route_ix) = &schema[2] else {
+        let Schema::Swap(route_ix) = &schema[4] else {
             panic!("Expected a swap schema");
         };
 
-        // sol->bonk
         let expected_swapper = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
         let expected_in_mint = "So11111111111111111111111111111111111111112";
         let expected_out_mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
         let expected_in_amount = Decimal::from(1097300);
         let expected_out_amount = Decimal::from(633950781);
+
+        let actual_in_amount = route_ix.in_amount;
+        let actual_out_amount = route_ix.out_amount;
+        let actual_in_mint = &route_ix.in_mint_pubkey;
+        let actual_out_mint = &route_ix.out_mint_pubkey;
+        let actual_swapper = &route_ix.swap_auth_pubkey;
+        assert_eq!(actual_swapper, expected_swapper);
+        assert_eq!(actual_in_mint, expected_in_mint);
+        assert_eq!(actual_out_mint, expected_out_mint);
+        assert_eq!(actual_in_amount, expected_in_amount);
+        assert_eq!(actual_out_amount, expected_out_amount);
+
+        let Schema::Swap(route_ix) = &schema[5] else {
+            panic!("Expected a swap schema");
+        };
+
+        let expected_swapper = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
+        let expected_in_mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+        let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
+        let expected_in_amount = Decimal::from(633950781);
+        let expected_out_amount = Decimal::from(100000);
+
+        let actual_in_amount = route_ix.in_amount;
+        let actual_out_amount = route_ix.out_amount;
+        let actual_in_mint = &route_ix.in_mint_pubkey;
+        let actual_out_mint = &route_ix.out_mint_pubkey;
+        let actual_swapper = &route_ix.swap_auth_pubkey;
+
+        info!("Expected in_mint_two: {}", expected_in_mint);
+        info!("Actual in_mint_two: {}", actual_in_mint);
+
+        assert_eq!(actual_swapper, expected_swapper);
+        assert_eq!(actual_in_mint, expected_in_mint, "Mints do not match as expected.");
+        assert_eq!(actual_out_mint, expected_out_mint);
+        assert_eq!(actual_in_amount, expected_in_amount);
+        assert_eq!(actual_out_amount, expected_out_amount);
+
+
+        let Schema::Swap(route_ix) = &schema[6] else {
+            panic!("Expected a swap schema");
+        };
+
+        let expected_swapper = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
+        let expected_in_mint = "So11111111111111111111111111111111111111112";
+        let expected_out_mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+        let expected_in_amount = Decimal::from(1097300);
+        let expected_out_amount = Decimal::from(633950781i64);
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
