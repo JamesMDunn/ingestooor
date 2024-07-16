@@ -21,10 +21,10 @@ impl Bank {
         let total_liab_tokens = liab_val.checked_mul(liab_shares)?;
 
         if total_asset_tokens.is_positive() {
-            return total_liab_tokens.checked_div(total_asset_tokens);
+            total_liab_tokens.checked_div(total_asset_tokens)
         } else {
-            return Some(I80F48::ZERO);
-        };
+            Some(I80F48::ZERO)
+        }
     }
 
     /// Return (`lending_rate`, `borrowing_rate`, `group_fees_apr`, `insurance_fees_apr`)
