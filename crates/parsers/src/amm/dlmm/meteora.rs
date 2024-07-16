@@ -38,7 +38,6 @@ impl MeteoraDLMM {
 
     #[inline]
     fn get_bin_array_lower_upper_bin_id(idx: usize) -> (usize, usize) {
-        log::warn!("idx: {idx}");
         let lower_id = idx * Self::MAX_BIN_ARRAY_SIZE;
         let upper_id = lower_id + Self::MAX_BIN_ARRAY_SIZE - 1;
 
