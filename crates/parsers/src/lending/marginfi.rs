@@ -192,3 +192,29 @@ impl MarginFi {
             .find(|bal| bal.bank_pk.to_string() == bank_pk)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
+    };
+
+    #[tokio::test]
+    async fn test_deserialization() {
+        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut schema = vec![];
+        let parser = MarginFi;
+
+        parser
+            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .await
+            .unwrap();
+    }
+}
