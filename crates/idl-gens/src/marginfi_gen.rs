@@ -1,6 +1,6 @@
 use fixed::types::I80F48;
 
-anchor_gen::generate_cpi_crate!("./marginfi.json");
+anchor_gen::generate_cpi_crate!(idl_path = "./marginfi.json");
 
 impl From<WrappedI80F48> for I80F48 {
     fn from(wrapped: WrappedI80F48) -> I80F48 {
