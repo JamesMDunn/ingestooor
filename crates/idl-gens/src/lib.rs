@@ -19,6 +19,10 @@ pub mod kamino_vaults_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./kamino_vaults.json");
 }
 
+pub mod openbook_v2_gen {
+    anchor_gen::generate_cpi_crate!(idl_path = "./openbook_v2.json",);
+}
+
 pub mod marginfi_gen {
     use fixed::types::I80F48;
 
