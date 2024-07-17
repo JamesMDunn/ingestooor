@@ -2170,15 +2170,6 @@
             "type": "publicKey"
           },
           {
-            "name": "auto_padding_0",
-            "type": {
-              "array": [
-                "u8",
-                6
-              ]
-            }
-          },
-          {
             "name": "borrowLimit",
             "type": "u64"
           },
@@ -2186,15 +2177,6 @@
             "name": "riskTier",
             "type": {
               "defined": "RiskTier"
-            }
-          },
-          {
-            "name": "auto_padding_1",
-            "type": {
-              "array": [
-                "u8",
-                7
-              ]
             }
           },
           {
