@@ -651,7 +651,7 @@ mod tests {
                                 mint: TOKEN_A_MINT.into(),
                                 owner: BOB_PUBKEY.into(),
                             },
-                            "kind": "intializeAccount3".to_string(),
+                            "type": "initializeAccount3".to_string(),
                         }),
                         program_id: TOKEN_PROGRAM_ID.into(),
                         program: TOKEN_PROGRAM_ID.into(),
