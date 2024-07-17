@@ -47,7 +47,11 @@ impl MeteoraDLMM {
     #[inline]
     fn get_bin_from_bin_array(bin_idx: i32, bin_array: &BinArray) -> Option<&Bin> {
         let (lower_id, ..) = Self::get_bin_array_lower_upper_bin_id(bin_array.index);
-        let offset = (bin_idx as i64).checked_sub(lower_id)?;
+        let offset = bin_idx as i64 - lower_id;
+        if offset < 0 {
+            return None;
+        }
+
         bin_array.bins.get(offset as usize)
     }
 
@@ -56,5 +60,27 @@ impl MeteoraDLMM {
         bin_arrays
             .iter()
             .find_map(|bin_array| Self::get_bin_from_bin_array(bin_idx, bin_array))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MeteoraDLMM;
+
+    #[test]
+    fn check_math_overflows() {
+        let bin_idx1: i64 = -5;
+        let bin_idx2: i64 = 5;
+        let bin_idx3: i64 = 1283109230119012;
+        let bin_idx4: i64 = -1283109230119012;
+
+        let (lower, ..) = MeteoraDLMM::get_bin_array_lower_upper_bin_id(bin_idx1);
+        let _calc_offset = bin_idx1 - lower;
+        let (lower, ..) = MeteoraDLMM::get_bin_array_lower_upper_bin_id(bin_idx2);
+        let _calc_offset = bin_idx2 - lower;
+        let (lower, ..) = MeteoraDLMM::get_bin_array_lower_upper_bin_id(bin_idx3);
+        let _calc_offset = bin_idx3 - lower;
+        let (lower, ..) = MeteoraDLMM::get_bin_array_lower_upper_bin_id(bin_idx4);
+        let _calc_offset = bin_idx4 - lower;
     }
 }
