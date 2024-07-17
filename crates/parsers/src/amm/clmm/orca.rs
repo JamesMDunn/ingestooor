@@ -344,14 +344,18 @@ impl TransactionParserTrait for OrcaWhirlies {
                             .get_token_account_data_by_key(&t_out.info.destination)?
                             .mint;
                         let out_amount = t_out.info.amount;
-
+                        let market_pubkey = t_out.info.authority;
+                        let mut parent_amm = None;
+                        for parent in inner {
+                            parent_amm = parent.get_ix_parent_program_id(decoded_transaction);
+                        }
                         swap_vector.push((
                             (
                                 in_mint,
                                 out_mint,
                                 swapper.clone(),
-                                None,
-                                Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
+                                Some(parent_amm.unwrap().clone()),
+                                Some(market_pubkey),
                             ),
                             (in_amount, out_amount),
                         ));
@@ -389,6 +393,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                             .mint;
                         let out_amount = t_out.info.amount;
                         let parent_amm = ORCA_WHIRLPOOL_PROGRAM.to_string();
+                        let market_pubkey = t_out.info.authority;
 
                         let new_entry = (
                             (
@@ -396,7 +401,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 out_mint.clone(),
                                 swapper.clone(),
                                 Some(parent_amm),
-                                None,
+                                Some(market_pubkey),
                             ),
                             (in_amount, out_amount),
                         );
@@ -429,12 +434,17 @@ impl TransactionParserTrait for OrcaWhirlies {
                                     "Found matching mints: {} (out) == {} (in)",
                                     out_mint, in_mint_other
                                 );
+                                let mut parent_amm = None;
+                                for parent in inner {
+                                    parent_amm =
+                                        parent.get_ix_parent_program_id(decoded_transaction);
+                                }
                                 let new_key = (
                                     in_mint.clone(),
                                     out_mint_other.clone(),
                                     swapper.clone(),
+                                    Some(parent_amm.unwrap().to_string()),
                                     None,
-                                    Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
                                 );
                                 let new_values = (*in_amount, *out_amount_other);
                                 to_insert.push((new_key.clone(), new_values));
@@ -555,6 +565,7 @@ mod tests {
             .await
             .unwrap();
 
+        // println!("{:#?}", schema);
         assert_eq!(schema.len(), 7);
 
         let Schema::Swap(route_ix) = &schema[0] else {
@@ -566,8 +577,16 @@ mod tests {
         let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
         let expected_in_amount = Decimal::from(3303105);
         let expected_out_amount = Decimal::from(300000);
-        let expected_parent_amm: Option<String> = None;
-        let expected_market_pubkey: Option<String> = Some(ORCA_WHIRLPOOL_PROGRAM.to_string());
+        let expected_parent_amm: Option<String> = Some(
+            "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+                .parse()
+                .unwrap(),
+        );
+        let expected_market_pubkey: Option<String> = Some(
+            "Hxw77h9fEx598afiiZunwHaX3vYu9UskDk9EpPNZp1mG"
+                .parse()
+                .unwrap(),
+        );
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
@@ -594,8 +613,16 @@ mod tests {
         let expected_out_mint = "octo82drBEdm8CSDaEKBymVn86TBtgmPnDdmE64PTqJ";
         let expected_in_amount = Decimal::from(1078140);
         let expected_out_amount = Decimal::from(5593220329i64);
-        let expected_parent_amm: Option<String> = Some(ORCA_WHIRLPOOL_PROGRAM.to_string());
-        let expected_market_pubkey: Option<String> = None;
+        let expected_parent_amm: Option<String> = Some(
+            "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+                .parse()
+                .unwrap(),
+        );
+        let expected_market_pubkey: Option<String> = Some(
+            "Df7vWhJQXNvtQACxiDBFYba8ogaAi7oqTGvsW7jYphHD"
+                .parse()
+                .unwrap(),
+        );
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
@@ -622,8 +649,16 @@ mod tests {
         let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
         let expected_in_amount = Decimal::from(5593220329i64);
         let expected_out_amount = Decimal::from(100000);
-        let expected_parent_amm: Option<String> = Some(ORCA_WHIRLPOOL_PROGRAM.to_string());
-        let expected_market_pubkey: Option<String> = None;
+        let expected_parent_amm: Option<String> = Some(
+            "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+                .parse()
+                .unwrap(),
+        );
+        let expected_market_pubkey: Option<String> = Some(
+            "3t5fcfQ7cLRe1Cydoy19miMWcLaF335V2FVEKTErom5N"
+                .parse()
+                .unwrap(),
+        );
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
@@ -650,8 +685,12 @@ mod tests {
         let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
         let expected_in_amount = Decimal::from(1078140);
         let expected_out_amount = Decimal::from(100000);
-        let expected_parent_amm: Option<String> = None;
-        let expected_market_pubkey: Option<String> = Some(ORCA_WHIRLPOOL_PROGRAM.to_string());
+        let expected_parent_amm: Option<String> = Some(
+            "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+                .parse()
+                .unwrap(),
+        );
+        let expected_market_pubkey: Option<String> = None;
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
@@ -678,8 +717,16 @@ mod tests {
         let expected_out_mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
         let expected_in_amount = Decimal::from(1097300);
         let expected_out_amount = Decimal::from(633950781);
-        let expected_parent_amm: Option<String> = Some(ORCA_WHIRLPOOL_PROGRAM.to_string());
-        let expected_market_pubkey: Option<String> = None;
+        let expected_parent_amm: Option<String> = Some(
+            "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+                .parse()
+                .unwrap(),
+        );
+        let expected_market_pubkey: Option<String> = Some(
+            "3ne4mWqdYuNiYrYZC9TrA3FcfuFdErghH97vNPbjicr1"
+                .parse()
+                .unwrap(),
+        );
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
@@ -706,8 +753,16 @@ mod tests {
         let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
         let expected_in_amount = Decimal::from(633950781);
         let expected_out_amount = Decimal::from(100000);
-        let expected_parent_amm: Option<String> = Some(ORCA_WHIRLPOOL_PROGRAM.to_string());
-        let expected_market_pubkey: Option<String> = None;
+        let expected_parent_amm: Option<String> = Some(
+            "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+                .parse()
+                .unwrap(),
+        );
+        let expected_market_pubkey: Option<String> = Some(
+            "6u3MNQnnaRsc3rJ4fiKsQ2SZZZmNenhEigJDGRFUTQYS"
+                .parse()
+                .unwrap(),
+        );
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
@@ -737,8 +792,12 @@ mod tests {
         let expected_out_mint = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
         let expected_in_amount = Decimal::from(1097300);
         let expected_out_amount = Decimal::from(100000);
-        let expected_parent_amm: Option<String> = None;
-        let expected_market_pubkey: Option<String> = Some(ORCA_WHIRLPOOL_PROGRAM.to_string());
+        let expected_parent_amm: Option<String> = Some(
+            "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+                .parse()
+                .unwrap(),
+        );
+        let expected_market_pubkey: Option<String> = None;
 
         let actual_in_amount = route_ix.in_amount;
         let actual_out_amount = route_ix.out_amount;
