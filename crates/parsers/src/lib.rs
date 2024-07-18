@@ -15,7 +15,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use enum_dispatch::enum_dispatch;
 
-use lending::marginfi::MarginFi;
+use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
@@ -71,7 +71,7 @@ pub enum TransactionParser {
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     KaminoVaults,
-    MarginFi,
+    Marginfi,
 }
 
 impl Clone for TransactionParser {
@@ -93,7 +93,7 @@ impl Clone for TransactionParser {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
             &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
-            TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
+            TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
         }
     }
 }
@@ -110,6 +110,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(KaminoVaults),
-        TransactionParser::from(MarginFi),
+        TransactionParser::from(Marginfi),
     ]
 }
