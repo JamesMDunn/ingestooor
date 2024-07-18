@@ -213,7 +213,7 @@ impl StateSource for Marginfi {
             NaiveDateTime::from_timestamp_opt(config.unwrap().parse::<i64>().unwrap(), 0).unwrap();
 
         let bank_disc = [0x8e, 0x31, 0xa6, 0xf2, 0x32, 0x42, 0x61, 0xbc];
-        let user_acct_disc = [0x43, 0xb2, 0x82, 0x6d, 0x7e, 0x72, 0x1c];
+        let user_acct_disc = [0x43, 0xb2, 0x82, 0x6d, 0x7e, 0x72, 0x1c, 0x2a];
 
         let all_accts =
             acct_provider.program_accounts(Pubkey::from_str(MARGINFI_PROGRAM).unwrap(), None);
