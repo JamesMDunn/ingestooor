@@ -159,6 +159,5 @@ pub struct SystemTransferWithSeedIx {
     pub destination: String,
     pub lamports: u64,
     pub source_seed: String,
-    pub base: String,
     pub source_owner: String,
 }
