@@ -267,6 +267,7 @@ impl StateSource for Marginfi {
                     let bank_pk = balance.bank_pk;
 
                     let Some(bank) = banks.get(&bank_pk) else {
+                        // No bank found in our map for this acct,
                         // We'll come back to these later
                         let entry = user_accts_missing_banks
                             .entry(key)
@@ -293,13 +294,12 @@ impl StateSource for Marginfi {
         }
 
         // Circle back and try to pair every user balance with a Bank
-        for (_, balances) in user_accts_missing_banks {
-            let (acct, balances) = balances;
+        for (user_acct_pk, (acct, balances)) in user_accts_missing_banks {
             for balance in balances {
                 let bank_pk = balance.bank_pk;
 
                 let Some(bank) = banks.get(&bank_pk) else {
-                    log::error!("Bank {bank_pk} still not found on second run of Marginfi accounts! Snapshot may be incomplete!");
+                    log::error!("Bank {bank_pk} still not found on second run of Marginfi accounts for user acct {user_acct_pk}! Snapshot may be incomplete!");
                     continue;
                 };
 
