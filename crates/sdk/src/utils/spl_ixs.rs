@@ -39,7 +39,7 @@ pub enum TokenParsedInstruction {
         alias = "initializeAccount3"
     )]
     TokenInitializeAccount(TokenInitializeAccountIx),
-    #[serde(alias = "initializeMultiSig", alias = "initializeMultiSig2")]
+    #[serde(alias = "initializeMultisig", alias = "initializeMultisig2")]
     TokenInitializeMultiSig(TokenInitializeMultiSigIx),
     #[serde(alias = "approve")]
     TokenApprove(TokenApproveIx),
@@ -334,7 +334,7 @@ impl HasAuthority for TokenInitializeAccountIx {
     }
 }
 
-/// `intializeMultisig` and `intializeMultisig2`
+/// `initializeMultisig` and `initializeMultisig2`
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenInitializeMultiSigIx {
