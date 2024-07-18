@@ -272,7 +272,7 @@ impl StateSource for Marginfi {
                         let entry = user_accts_missing_banks
                             .entry(key)
                             .or_insert((user_acct, vec![]));
-                        entry.1.push(balance.clone());
+                        entry.1.push(*balance);
                         continue;
                     };
 
