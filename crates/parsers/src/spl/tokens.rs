@@ -8,6 +8,7 @@ use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::schema::MintMetadataSchema;
+use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -18,7 +19,7 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
-        spl_ixs::SPLParsedInstruction,
+        spl_ixs::TokenParsedInstruction,
         util_fns::{get_program_id_of_ix, get_spl_version_from_program_id, unpack_mint_any_size},
     },
 };
@@ -62,24 +63,9 @@ impl TransactionParserTrait for TokenTransfer {
                 {
                     continue;
                 }
+
                 let des_ix =
-                    match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                        Ok(des_ix) => des_ix,
-                        Err(e) => {
-                            match e.classify() {
-                                serde_json::error::Category::Data => {
-                                    // Valid JSON, etc, but is unknown variant of SPLParsedInstruction, skip
-                                    continue;
-                                }
-                                _ => {
-                                    return Err(anyhow!(
-                                        "Error deserializing parsed instruction: {}",
-                                        e
-                                    ));
-                                }
-                            }
-                        }
-                    };
+                    serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())?;
 
                 // Transfer values
                 let amount: Decimal;
@@ -95,9 +81,9 @@ impl TransactionParserTrait for TokenTransfer {
                 let circulating_supply: Option<Decimal> = None; // None for now, will be calculated later
 
                 // One off check for new mints, to upsert decimals in db
-                if let SPLParsedInstruction::TokenInitializeMint(init_ix) = &des_ix {
-                    let new_mint = init_ix.info.mint.clone();
-                    let decimals: i16 = init_ix.info.decimals.into();
+                if let TokenParsedInstruction::InitializeMint(init_ix) = &des_ix {
+                    let new_mint = init_ix.mint.clone();
+                    let decimals: i16 = init_ix.decimals.into();
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
 
                     let metadata_row = Schema::MintMetadata(MintMetadataSchema {
@@ -115,34 +101,34 @@ impl TransactionParserTrait for TokenTransfer {
                 }
 
                 match &des_ix {
-                    SPLParsedInstruction::TokenTransfer(transfer_ix) => {
-                        destination_ata = Some(&transfer_ix.info.destination);
-                        source_ata = Some(&transfer_ix.info.source);
+                    TokenParsedInstruction::TokenTransfer(transfer_ix) => {
+                        destination_ata = Some(&transfer_ix.destination);
+                        source_ata = Some(&transfer_ix.source);
                         let token_account_data = decoded_transaction
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
                         let destination_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
-                        source = Some(transfer_ix.info.authority.clone());
-                        amount = transfer_ix.info.amount.into();
+                        source = Some(transfer_ix.get_authority()?.to_string());
+                        amount = transfer_ix.amount.into();
                         mint = token_account_data.mint;
                     }
-                    SPLParsedInstruction::TokenTransferChecked(transfer_ix) => {
-                        destination_ata = Some(&transfer_ix.info.destination);
-                        source_ata = Some(&transfer_ix.info.source);
+                    TokenParsedInstruction::TokenTransferChecked(transfer_ix) => {
+                        destination_ata = Some(&transfer_ix.destination);
+                        source_ata = Some(&transfer_ix.source);
                         let token_account_data = decoded_transaction
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
                         let destination_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
-                        source = Some(transfer_ix.info.authority.clone());
-                        amount = transfer_ix.info.token_amount.amount.parse()?;
+                        source = Some(transfer_ix.get_authority()?.to_string());
+                        amount = transfer_ix.token_amount.amount.parse()?;
                         mint = token_account_data.mint;
                     }
-                    SPLParsedInstruction::TokenMintTo(mint_ix) => {
-                        destination_ata = Some(&mint_ix.info.account);
+                    TokenParsedInstruction::TokenMintTo(mint_ix) => {
+                        destination_ata = Some(&mint_ix.account);
                         source_ata = None;
                         let token_account_data = decoded_transaction
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
@@ -150,12 +136,12 @@ impl TransactionParserTrait for TokenTransfer {
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
-                        amount = mint_ix.info.amount.into();
+                        amount = mint_ix.amount.into();
                         source = None;
-                        mint = mint_ix.info.mint.clone();
+                        mint = mint_ix.mint.clone();
                     }
-                    SPLParsedInstruction::TokenMintToChecked(mint_checked) => {
-                        destination_ata = Some(&mint_checked.info.account);
+                    TokenParsedInstruction::TokenMintToChecked(mint_checked) => {
+                        destination_ata = Some(&mint_checked.account);
                         source_ata = None;
                         let token_account_data = decoded_transaction
                             .get_token_account_data_by_key(destination_ata.unwrap())?;
@@ -163,12 +149,12 @@ impl TransactionParserTrait for TokenTransfer {
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
-                        amount = mint_checked.info.token_amount.amount.parse()?;
+                        amount = mint_checked.token_amount.amount.parse()?;
                         source = None;
-                        mint = mint_checked.info.mint.clone();
+                        mint = mint_checked.mint.clone();
                     }
-                    SPLParsedInstruction::TokenBurn(burn_ix) => {
-                        source_ata = Some(&burn_ix.info.account);
+                    TokenParsedInstruction::TokenBurn(burn_ix) => {
+                        source_ata = Some(&burn_ix.account);
                         destination_ata = None;
                         let token_account_data = decoded_transaction
                             .get_token_account_data_by_key(source_ata.unwrap())?;
@@ -177,11 +163,11 @@ impl TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         source = Some(source_auth);
                         destination = None;
-                        amount = burn_ix.info.amount.into();
-                        mint = burn_ix.info.mint.clone();
+                        amount = burn_ix.amount.into();
+                        mint = burn_ix.mint.clone();
                     }
-                    SPLParsedInstruction::TokenBurnChecked(burn_ix) => {
-                        source_ata = Some(&burn_ix.info.account);
+                    TokenParsedInstruction::TokenBurnChecked(burn_ix) => {
+                        source_ata = Some(&burn_ix.account);
                         destination_ata = None;
                         let token_account_data = decoded_transaction
                             .get_token_account_data_by_key(source_ata.unwrap())?;
@@ -190,8 +176,8 @@ impl TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         source = Some(source_auth);
                         destination = None;
-                        amount = burn_ix.info.token_amount.amount.parse()?;
-                        mint = burn_ix.info.mint.clone();
+                        amount = burn_ix.token_amount.amount.parse()?;
+                        mint = burn_ix.mint.clone();
                     }
                     _ => {
                         continue;
@@ -277,10 +263,10 @@ impl TransactionParserTrait for TokenTransfer {
 
                 // Do supply change checks
                 match &des_ix {
-                    SPLParsedInstruction::TokenBurn(_)
-                    | SPLParsedInstruction::TokenBurnChecked(_)
-                    | SPLParsedInstruction::TokenMintTo(_)
-                    | SPLParsedInstruction::TokenMintToChecked(_) => {
+                    TokenParsedInstruction::TokenBurn(_)
+                    | TokenParsedInstruction::TokenBurnChecked(_)
+                    | TokenParsedInstruction::TokenMintTo(_)
+                    | TokenParsedInstruction::TokenMintToChecked(_) => {
                         let mint_account_data =
                             decoded_transaction.get_account_data_after(&mint)?;
                         if let Some(account_data) = mint_account_data {
