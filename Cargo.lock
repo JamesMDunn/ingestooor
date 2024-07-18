@@ -7629,6 +7629,7 @@ dependencies = [
  "itertools 0.12.1",
  "log",
  "redis",
+ "regex",
  "serde",
  "serde_json",
  "solana-client",

@@ -3,6 +3,8 @@ use std::{path::Path, thread};
 use clap::Parser;
 use itertools::Itertools;
 use log::{debug, info};
+use regex::Regex;
+use solana_client::rpc_config::RpcBlockConfig;
 use solana_snapshot_etl::{append_vec_iter, archived::ArchiveSnapshotExtractor, SnapshotExtractor};
 use std::sync::mpsc;
 use step_ingestooor_parsers::state_source::{
@@ -55,6 +57,9 @@ pub struct Args {
 
     #[clap(long, env, default_value = "5")]
     pub pg_deadlock_retries: u8,
+
+    #[clap(long, env)]
+    pub rpc_url: String,
 }
 
 #[tokio::main]
@@ -95,6 +100,29 @@ async fn main() -> anyhow::Result<()> {
     thread::spawn(move || {
         //Setup bank
         let snapshot_path = args.snapshot_path.clone();
+        let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
+        let slot = slot_regex
+            .captures(&snapshot_path)
+            .expect("No slot found in snapshot path")
+            .get(1)
+            .expect("No slot found in snapshot path")
+            .as_str()
+            .parse::<u64>()
+            .expect("Failed to parse slot from snapshot path");
+
+        info!("getting block time for slot {}", slot);
+        let solana_client = solana_client::rpc_client::RpcClient::new(args.rpc_url);
+        let block = solana_client
+            .get_block_with_config(
+                slot,
+                RpcBlockConfig {
+                    max_supported_transaction_version: Some(2),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let block_time = block.block_time.unwrap();
+        info!("blocktime is: {}", block_time);
         info!("setting up snapshot extrator from {}", &snapshot_path);
         let acct_provider = ArchiveSnapshotAccountProvider { snapshot_path };
 
@@ -104,7 +132,7 @@ async fn main() -> anyhow::Result<()> {
             .expect("No parser found with this name!");
 
         info!("getting state data stream from parser");
-        parser.get_state(precursor_data, acct_provider, tx);
+        parser.get_state(precursor_data, acct_provider, tx, block_time);
     });
 
     let mut cnt = 0u64;

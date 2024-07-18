@@ -30,6 +30,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
+        block_time: i64,
     );
 
     fn get_name(&self) -> &'static str;

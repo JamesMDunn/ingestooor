@@ -149,6 +149,7 @@ impl StateSource for TeamRaccoonsReferrals {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
+        _block_time: i64,
     ) {
         info!("begin get state for team raccoons referrals");
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];
