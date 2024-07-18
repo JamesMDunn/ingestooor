@@ -96,10 +96,10 @@ impl TransactionParserTrait for MarginFi {
             let blocktime = txn.get_blocktime_as_naive_datetime()?;
             let mint = bank_acct.mint.to_string();
 
-            let liability_share_val: I80F48 = bank_acct.liability_share_value.into();
-            let asset_share_val: I80F48 = bank_acct.asset_share_value.into();
-            let borrows_value_ratio = liability_share_val.to_num::<f64>();
-            let deposits_value_ratio = asset_share_val.to_num::<f64>();
+            let (lending_apr, borrow_apr, ..) = bank_acct.get_rates().unwrap_or_default();
+
+            let supply_apr = lending_apr.to_num::<f64>();
+            let borrow_apr = borrow_apr.to_num::<f64>();
 
             let global_lending_state = Schema::LendingGState(LendingGStateSchema {
                 mint: mint.clone(),
@@ -107,8 +107,8 @@ impl TransactionParserTrait for MarginFi {
                 time: blocktime,
                 total_borrows,
                 total_deposits,
-                borrows_value_ratio,
-                deposits_value_ratio,
+                borrow_apr,
+                supply_apr,
             });
 
             schema.push(global_lending_state);
