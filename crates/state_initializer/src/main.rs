@@ -101,7 +101,7 @@ async fn main() -> anyhow::Result<()> {
         // Find the parser matching this name
         info!("setting up parser manager");
         let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
-            .expect("No parser found with this name!");
+            .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
 
         info!("getting state data stream from parser");
         parser.get_state(precursor_data, acct_provider, tx);

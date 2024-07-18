@@ -1,5 +1,8 @@
+use std::collections::VecDeque;
+
 use anyhow::{anyhow, Result};
 use base64::prelude::*;
+use bytemuck::{Pod, Zeroable};
 use solana_sdk::{program_pack::Pack, pubkey::Pubkey};
 use solana_transaction_status::{
     parse_instruction::ParsedInstruction, UiInstruction, UiParsedInstruction,
@@ -83,6 +86,36 @@ pub fn decode_base64_compressed_data(data: &str) -> Result<Vec<u8>> {
     let decoded = BASE64_STANDARD.decode(data)?;
     let decompressed = zstd::decode_all(decoded.as_slice())?;
     Ok(decompressed)
+}
+
+pub fn zerocopy_data<T: Pod + Zeroable>(
+    data: Vec<u8>,
+    disc_offset: Option<usize>,
+) -> Result<Box<T>> {
+    //move to a vecdeque, this does not copy
+    let mut data = VecDeque::from(data);
+    //split the discriminator off, this does not copy
+    let mut data = VecDeque::split_off(&mut data, disc_offset.unwrap_or(8));
+    // check if the data is larger than T
+    if data.len() < std::mem::size_of::<T>() {
+        return Err(anyhow!("Data size mismatch in zerocopy_data"));
+    }
+    // Take all the bytes to size of T
+    data.truncate(std::mem::size_of::<T>());
+    //move back to a Vec, this does not copy
+    let data = Vec::from(data);
+    //change into a boxed array, this does not copy
+    let data = data.into_boxed_slice();
+    //get a pointer to the array, this does not copy
+    let data = Box::into_raw(data);
+    //cast the pointer to the type, this does not copy
+    let data = data.cast::<T>();
+    unsafe {
+        //move the pointer into a Box<T>, this does not copy
+        //but is unsafe because now T must now own the memory
+        let data = Box::from_raw(data);
+        Ok(data)
+    }
 }
 
 pub async fn get_mint(

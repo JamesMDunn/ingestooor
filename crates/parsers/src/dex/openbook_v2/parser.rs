@@ -1,11 +1,17 @@
 use core::f64;
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{mpsc::SyncSender, Arc},
+};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
-use chrono::NaiveDateTime;
+use borsh::BorshDeserialize;
+use chrono::{Local, NaiveDateTime};
+use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::openbook_v2_gen::{
     EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
 };
@@ -19,13 +25,17 @@ use step_ingestooor_sdk::{
         transaction::{TransactionLike, TxAccountInfoStage},
     },
     utils::{
-        events::get_program_events_from_logs, step_utils::StepUtils,
-        util_fns::get_partially_decoded_variant,
+        events::get_program_events_from_logs,
+        step_utils::StepUtils,
+        util_fns::{get_partially_decoded_variant, zerocopy_data},
     },
 };
 use tokio::sync::Mutex;
 
-use crate::TransactionParserFilter;
+use crate::{
+    state_source::{AccountProvider, StateSource},
+    TransactionParserFilter,
+};
 
 use super::bookside::{BookSide, BookSideIterItem};
 
@@ -36,7 +46,7 @@ pub struct OpenbookV2;
 #[async_trait]
 impl crate::TransactionParserTrait for OpenbookV2 {
     fn get_name(&self) -> &'static str {
-        "Openbook v2"
+        "OpenbookV2"
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
@@ -101,7 +111,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 taker_fee,
                 base_mint_pubkey: market.base_mint.to_string(),
                 maker_pubkey: fill.maker.to_string(),
-                program_id: 54,
+                program_id: 3200240,
                 buy_side,
                 market_pubkey,
                 quote_mint_pubkey: market.quote_mint.to_string(),
@@ -330,6 +340,7 @@ impl OpenbookV2 {
             g_bids_side_orders,
             open_order_acc,
             &mut user_bids,
+            None,
         )?;
         self.process_nodes(
             asks_tree,
@@ -337,6 +348,7 @@ impl OpenbookV2 {
             g_asks_side_orders,
             open_order_acc,
             &mut user_asks,
+            None,
         )?;
 
         if let Some(open_order_acc) = open_order_acc {
@@ -372,7 +384,9 @@ impl OpenbookV2 {
         global_side_orders: &mut Vec<OrderBookSchemaEntry>,
         open_order_acc: Option<&str>,
         user_orders: &mut Vec<OrderBookSchemaEntry>,
+        skip_global_order_push: Option<bool>,
     ) -> Result<()> {
+        let skip_push = skip_global_order_push.unwrap_or(false);
         for node in tree_iter {
             let leaf = node.node;
             let quantity = leaf.quantity as f64;
@@ -393,13 +407,18 @@ impl OpenbookV2 {
             let converted_quantity =
                 quantity * market.base_lot_size as f64 / base_decimals_big as f64;
 
+            // Skip only during a state intialization as would have the state of this book
+            // in 1 iteration
+            if !skip_push {
+                let global_entry = OrderBookSchemaEntry {
+                    price,
+                    quantity: converted_quantity.try_into()?,
+                };
+                global_side_orders.push(global_entry);
+            }
+
             // owner is the open orders account
             let open_order_leaf_acc = leaf.owner.to_string();
-            let global_entry = OrderBookSchemaEntry {
-                price,
-                quantity: converted_quantity.try_into()?,
-            };
-            global_side_orders.push(global_entry);
             if open_order_acc == Some(&open_order_leaf_acc) {
                 let entry = OrderBookSchemaEntry {
                     price,
@@ -453,6 +472,144 @@ impl OpenbookV2 {
         cache.insert(open_order.account.to_owned(), true);
         schema.push(Schema::OpenOrder(open_order));
         Ok(())
+    }
+}
+
+impl StateSource for OpenbookV2 {
+    fn get_name(&self) -> &'static str {
+        "OpenbookV2"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
+        info!("begin get state for Openbook v2");
+        let disc_market = &solana_sdk::hash::hash("account:Market".as_bytes()).to_bytes()[0..8];
+        let disc_bookside = [72, 44, 225, 141, 178, 130, 97, 57];
+        let disc_open_orders =
+            &solana_sdk::hash::hash("global:OpenOrders".as_bytes()).to_bytes()[0..8];
+
+        let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM).unwrap();
+
+        //Todo check this length
+        let all_accounts: Vec<_> = acct_provider.program_accounts(program_id, None).collect();
+
+        println!("all_accounts: {:?}", all_accounts.len());
+
+        let mut markets: HashMap<String, Market> = HashMap::new();
+        let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();
+        // open_orders is market_string -> Vec<(OO String, OpenOrdersAccount)>
+        let mut open_orders: HashMap<String, Vec<(String, OpenOrdersAccount)>> = HashMap::new();
+
+        for acc in all_accounts {
+            let (acc_disc, mut data) = acc.account.data().split_at(8);
+            if acc_disc == disc_market {
+                debug!("found openbook market account");
+                let market: Market = Market::deserialize(&mut data).unwrap();
+                markets.insert(acc.pubkey.to_string(), market);
+                println!("bids account {}", market.bids.to_string());
+            } else if acc_disc == disc_bookside {
+                debug!("found openbook BookSide account");
+                debug!(
+                    "bookside data length {} {}",
+                    data.len(),
+                    acc.pubkey.to_string()
+                );
+                let book_side: Box<BookSide> =
+                    zerocopy_data::<BookSide>(data.to_vec(), Some(0)).unwrap();
+                book_sides.insert(acc.pubkey.to_string(), book_side);
+            } else if acc_disc == disc_open_orders {
+                debug!("found openbook OpenOrdersAccount account");
+                let open_order: OpenOrdersAccount =
+                    OpenOrdersAccount::deserialize(&mut data).unwrap();
+                let market = open_order.market.to_string();
+                open_orders
+                    .entry(market)
+                    .or_insert(Vec::new())
+                    .push((acc.pubkey.to_string(), open_order));
+            }
+        }
+
+        for (market_acc, market) in markets.iter() {
+            let mut submitted_g_state = false;
+            let bids_key = market.bids.to_string();
+            let asks_key = market.asks.to_string();
+            let base_mint = market.base_mint.to_string();
+            let quote_mint = market.quote_mint.to_string();
+            let Some(bids) = book_sides.get(&bids_key) else {
+                debug!("This bids branch shouldn't hit with a full snapshot");
+                continue;
+            };
+            let Some(asks) = book_sides.get(&asks_key) else {
+                debug!("This asks branch shouldn't hit with a full snapshot");
+                continue;
+            };
+            let now_ts = Local::now().timestamp_micros();
+            let Some(market_open_orders) = open_orders.get(market_acc) else {
+                debug!("This market_open_orders branch shouldn't hit with a full snapshot");
+                continue;
+            };
+
+            for (open_order_key, open_order) in market_open_orders.iter() {
+                let mut g_bids: Vec<OrderBookSchemaEntry> = vec![];
+                let mut g_asks: Vec<OrderBookSchemaEntry> = vec![];
+                let mut user_bids: Vec<OrderBookSchemaEntry> = vec![];
+                let mut user_asks: Vec<OrderBookSchemaEntry> = vec![];
+                let bid_tree = bids.iter_valid(now_ts as u64, None);
+                let asks_tree = asks.iter_valid(now_ts as u64, None);
+                self.process_nodes(
+                    bid_tree,
+                    market,
+                    &mut g_bids,
+                    Some(open_order_key),
+                    &mut user_bids,
+                    Some(submitted_g_state),
+                )
+                .expect("expected to process bids");
+                self.process_nodes(
+                    asks_tree,
+                    market,
+                    &mut g_asks,
+                    Some(open_order_key),
+                    &mut user_asks,
+                    Some(submitted_g_state),
+                )
+                .expect("expected to process asks");
+
+                submitted_g_state = true;
+
+                let naive_time = chrono::NaiveDateTime::from_timestamp_micros(now_ts)
+                    .expect("expected to create NaiveDateTime");
+                let open_order = OpenOrderUStateSchema {
+                    time: naive_time,
+                    program: OPENBOOK_V2_PROGRAM.to_string(),
+                    owner: open_order.owner.to_string(),
+                    account: open_order_key.to_string(),
+                    market: market_acc.to_string(),
+                    bids: user_bids,
+                    asks: user_asks,
+                    base_mint: market.base_mint.to_string(),
+                    quote_mint: market.quote_mint.to_string(),
+                };
+
+                tx.send(Schema::OpenOrder(open_order)).unwrap();
+
+                let global_book = OrderBookGStateSchema {
+                    program: OPENBOOK_V2_PROGRAM.to_string(),
+                    time: naive_time,
+                    market: market_acc.to_string(),
+                    bids: g_bids,
+                    asks: g_asks,
+                    quote_mint: quote_mint.to_string(),
+                    base_mint: base_mint.to_string(),
+                };
+
+                tx.send(Schema::OrderBook(global_book)).unwrap();
+            }
+        }
     }
 }
 
