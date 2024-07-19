@@ -489,20 +489,22 @@ impl StateSource for OpenbookV2 {
         info!("begin get state for Openbook v2");
         let disc_market = &solana_sdk::hash::hash("account:Market".as_bytes()).to_bytes()[0..8];
         let disc_bookside = [72, 44, 225, 141, 178, 130, 97, 57];
-        let disc_open_orders =
-            &solana_sdk::hash::hash("global:OpenOrders".as_bytes()).to_bytes()[0..8];
+        let disc_open_orders = [255, 194, 78, 123, 16, 105, 208, 165];
 
         let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM).unwrap();
 
-        //Todo check this length
+        // Length is atleast 3k on a 50Gb snapshot. Largest acc being 90k others being ~1k
+        // Using 90k as all * 3k = Max 270MB  
         let all_accounts: Vec<_> = acct_provider.program_accounts(program_id, None).collect();
-
+        let block_time = acct_provider.get_block_time();
+        let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
+        let now_ts = time.timestamp() as u64;
         println!("all_accounts: {:?}", all_accounts.len());
 
         let mut markets: HashMap<String, Market> = HashMap::new();
         let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();
-        // open_orders is market_string -> Vec<(OO String, OpenOrdersAccount)>
-        let mut open_orders: HashMap<String, Vec<(String, OpenOrdersAccount)>> = HashMap::new();
+        // open_orders is market_string -> Hashmap<(OO String, OpenOrdersAccount)>
+        let mut open_orders: HashMap<String, HashMap<String, OpenOrdersAccount>> = HashMap::new();
 
         for acc in all_accounts {
             let (acc_disc, mut data) = acc.account.data().split_at(8);
@@ -510,14 +512,8 @@ impl StateSource for OpenbookV2 {
                 debug!("found openbook market account");
                 let market: Market = Market::deserialize(&mut data).unwrap();
                 markets.insert(acc.pubkey.to_string(), market);
-                println!("bids account {}", market.bids.to_string());
             } else if acc_disc == disc_bookside {
                 debug!("found openbook BookSide account");
-                debug!(
-                    "bookside data length {} {}",
-                    data.len(),
-                    acc.pubkey.to_string()
-                );
                 let book_side: Box<BookSide> =
                     zerocopy_data::<BookSide>(data.to_vec(), Some(0)).unwrap();
                 book_sides.insert(acc.pubkey.to_string(), book_side);
@@ -528,8 +524,8 @@ impl StateSource for OpenbookV2 {
                 let market = open_order.market.to_string();
                 open_orders
                     .entry(market)
-                    .or_insert(Vec::new())
-                    .push((acc.pubkey.to_string(), open_order));
+                    .or_insert(HashMap::new())
+                    .insert(acc.pubkey.to_string(), open_order);
             }
         }
 
@@ -540,16 +536,24 @@ impl StateSource for OpenbookV2 {
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
             let Some(bids) = book_sides.get(&bids_key) else {
-                debug!("This bids branch shouldn't hit with a full snapshot");
+                debug!(
+                    "This bids branch shouldn't hit with a full snapshot {}",
+                    bids_key
+                );
                 continue;
             };
             let Some(asks) = book_sides.get(&asks_key) else {
-                debug!("This asks branch shouldn't hit with a full snapshot");
+                debug!(
+                    "This asks branch shouldn't hit with a full snapshot {}",
+                    asks_key
+                );
                 continue;
             };
-            let now_ts = Local::now().timestamp_micros();
             let Some(market_open_orders) = open_orders.get(market_acc) else {
-                debug!("This market_open_orders branch shouldn't hit with a full snapshot");
+                debug!(
+                    "This market_open_orders branch shouldn't hit with a full snapshot {}",
+                    market_acc
+                );
                 continue;
             };
 
@@ -558,8 +562,9 @@ impl StateSource for OpenbookV2 {
                 let mut g_asks: Vec<OrderBookSchemaEntry> = vec![];
                 let mut user_bids: Vec<OrderBookSchemaEntry> = vec![];
                 let mut user_asks: Vec<OrderBookSchemaEntry> = vec![];
-                let bid_tree = bids.iter_valid(now_ts as u64, None);
-                let asks_tree = asks.iter_valid(now_ts as u64, None);
+                let bid_tree = bids.iter_valid(now_ts, None);
+                let asks_tree = asks.iter_valid(now_ts, None);
+                debug!("market-account {}-{}", market_acc, open_order_key);
                 self.process_nodes(
                     bid_tree,
                     market,
@@ -581,10 +586,8 @@ impl StateSource for OpenbookV2 {
 
                 submitted_g_state = true;
 
-                let naive_time = chrono::NaiveDateTime::from_timestamp_micros(now_ts)
-                    .expect("expected to create NaiveDateTime");
                 let open_order = OpenOrderUStateSchema {
-                    time: naive_time,
+                    time,
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                     owner: open_order.owner.to_string(),
                     account: open_order_key.to_string(),
@@ -599,7 +602,7 @@ impl StateSource for OpenbookV2 {
 
                 let global_book = OrderBookGStateSchema {
                     program: OPENBOOK_V2_PROGRAM.to_string(),
-                    time: naive_time,
+                    time,
                     market: market_acc.to_string(),
                     bids: g_bids,
                     asks: g_asks,
