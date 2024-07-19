@@ -124,7 +124,10 @@ async fn main() -> anyhow::Result<()> {
         let block_time = block.block_time.unwrap();
         info!("blocktime is: {}", block_time);
         info!("setting up snapshot extrator from {}", &snapshot_path);
-        let acct_provider = ArchiveSnapshotAccountProvider { snapshot_path, block_time };
+        let acct_provider = ArchiveSnapshotAccountProvider {
+            snapshot_path,
+            block_time,
+        };
 
         // Find the parser matching this name
         info!("setting up parser manager");
