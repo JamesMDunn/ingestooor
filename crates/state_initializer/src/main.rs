@@ -124,7 +124,7 @@ async fn main() -> anyhow::Result<()> {
         let block_time = block.block_time.unwrap();
         info!("blocktime is: {}", block_time);
         info!("setting up snapshot extrator from {}", &snapshot_path);
-        let acct_provider = ArchiveSnapshotAccountProvider { snapshot_path };
+        let acct_provider = ArchiveSnapshotAccountProvider { snapshot_path, block_time };
 
         // Find the parser matching this name
         info!("setting up parser manager");
@@ -132,7 +132,7 @@ async fn main() -> anyhow::Result<()> {
             .expect("No parser found with this name!");
 
         info!("getting state data stream from parser");
-        parser.get_state(precursor_data, acct_provider, tx, block_time);
+        parser.get_state(precursor_data, acct_provider, tx);
     });
 
     let mut cnt = 0u64;
@@ -154,9 +154,13 @@ async fn main() -> anyhow::Result<()> {
 #[derive(Clone, Debug)]
 pub struct ArchiveSnapshotAccountProvider {
     snapshot_path: String,
+    block_time: i64,
 }
 
 impl AccountProvider for ArchiveSnapshotAccountProvider {
+    fn get_block_time(&self) -> i64 {
+        self.block_time
+    }
     fn all_accounts(&self) -> impl Iterator<Item = AccountProviderAccount> {
         let (tx, rx) = mpsc::sync_channel(ACCT_READ_BUFFER_SIZE);
 

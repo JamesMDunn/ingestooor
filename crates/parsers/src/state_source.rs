@@ -30,7 +30,6 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
-        block_time: i64,
     );
 
     fn get_name(&self) -> &'static str;
@@ -60,6 +59,7 @@ impl PartialEq for AccountProviderAccount {
 }
 
 pub trait AccountProvider {
+    fn get_block_time(&self) -> i64;
     fn all_accounts(&self) -> impl Iterator<Item = AccountProviderAccount>;
     fn program_accounts(
         &self,
