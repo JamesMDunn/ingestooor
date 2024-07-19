@@ -59,6 +59,7 @@ impl PartialEq for AccountProviderAccount {
 }
 
 pub trait AccountProvider {
+    fn get_block_time(&self) -> i64;
     fn all_accounts(&self) -> impl Iterator<Item = AccountProviderAccount>;
     fn program_accounts(
         &self,
