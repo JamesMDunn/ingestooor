@@ -33,6 +33,7 @@ fixed = { workspace = true }
 tokio-stream = { workspace = true }
 bincode = { workspace = true }
 primitive-types = { workspace = true }
+bytemuck = { workspace = true }
 
 solana-client = { workspace = true }
 solana-account-decoder = { workspace = true }
