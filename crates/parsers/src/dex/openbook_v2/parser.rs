@@ -8,7 +8,7 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::BorshDeserialize;
-use chrono::{Local, NaiveDateTime};
+use chrono::NaiveDateTime;
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
@@ -499,7 +499,6 @@ impl StateSource for OpenbookV2 {
         let block_time = acct_provider.get_block_time();
         let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
         let now_ts = time.timestamp() as u64;
-        println!("all_accounts: {:?}", all_accounts.len());
 
         let mut markets: HashMap<String, Market> = HashMap::new();
         let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();
@@ -509,7 +508,7 @@ impl StateSource for OpenbookV2 {
         for acc in all_accounts {
             let (acc_disc, mut data) = acc.account.data().split_at(8);
             if acc_disc == disc_market {
-                debug!("found openbook market account");
+                debug!("found openbook market account {}", acc.pubkey.to_string());
                 let market: Market = Market::deserialize(&mut data).unwrap();
                 markets.insert(acc.pubkey.to_string(), market);
             } else if acc_disc == disc_bookside {
@@ -522,9 +521,10 @@ impl StateSource for OpenbookV2 {
                 let open_order: OpenOrdersAccount =
                     OpenOrdersAccount::deserialize(&mut data).unwrap();
                 let market = open_order.market.to_string();
+                debug!("OpenOrdersAccount market: {}", market);
                 open_orders
                     .entry(market)
-                    .or_insert(HashMap::new())
+                    .or_default()
                     .insert(acc.pubkey.to_string(), open_order);
             }
         }
@@ -535,7 +535,7 @@ impl StateSource for OpenbookV2 {
             let asks_key = market.asks.to_string();
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
-            let Some(bids) = book_sides.get(&bids_key) else {
+            let Some(bids) = book_sides.get(&bids_key) else { 
                 debug!(
                     "This bids branch shouldn't hit with a full snapshot {}",
                     bids_key
@@ -550,8 +550,10 @@ impl StateSource for OpenbookV2 {
                 continue;
             };
             let Some(market_open_orders) = open_orders.get(market_acc) else {
+                // this branch will hit likely due to markets exist but not one open order. 
+                // that is fine. The market will get created once there are orders during realtime.
                 debug!(
-                    "This market_open_orders branch shouldn't hit with a full snapshot {}",
+                    "Unable to get open orders from market: {}",
                     market_acc
                 );
                 continue;
