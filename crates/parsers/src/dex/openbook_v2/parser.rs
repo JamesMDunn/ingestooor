@@ -494,7 +494,7 @@ impl StateSource for OpenbookV2 {
         let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM).unwrap();
 
         // Length is atleast 3k on a 50Gb snapshot. Largest acc being 90k others being ~1k
-        // Using 90k as all * 3k = Max 270MB  
+        // Using 90k as all * 3k = Max 270MB
         let all_accounts: Vec<_> = acct_provider.program_accounts(program_id, None).collect();
         let block_time = acct_provider.get_block_time();
         let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
@@ -535,7 +535,7 @@ impl StateSource for OpenbookV2 {
             let asks_key = market.asks.to_string();
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
-            let Some(bids) = book_sides.get(&bids_key) else { 
+            let Some(bids) = book_sides.get(&bids_key) else {
                 debug!(
                     "This bids branch shouldn't hit with a full snapshot {}",
                     bids_key
@@ -550,12 +550,9 @@ impl StateSource for OpenbookV2 {
                 continue;
             };
             let Some(market_open_orders) = open_orders.get(market_acc) else {
-                // this branch will hit likely due to markets exist but not one open order. 
+                // this branch will hit likely due to markets exist but not one open order.
                 // that is fine. The market will get created once there are orders during realtime.
-                debug!(
-                    "Unable to get open orders from market: {}",
-                    market_acc
-                );
+                debug!("Unable to get open orders from market: {}", market_acc);
                 continue;
             };
 
@@ -586,8 +583,6 @@ impl StateSource for OpenbookV2 {
                 )
                 .expect("expected to process asks");
 
-                submitted_g_state = true;
-
                 let open_order = OpenOrderUStateSchema {
                     time,
                     program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -602,17 +597,19 @@ impl StateSource for OpenbookV2 {
 
                 tx.send(Schema::OpenOrder(open_order)).unwrap();
 
-                let global_book = OrderBookGStateSchema {
-                    program: OPENBOOK_V2_PROGRAM.to_string(),
-                    time,
-                    market: market_acc.to_string(),
-                    bids: g_bids,
-                    asks: g_asks,
-                    quote_mint: quote_mint.to_string(),
-                    base_mint: base_mint.to_string(),
-                };
-
-                tx.send(Schema::OrderBook(global_book)).unwrap();
+                if !submitted_g_state {
+                    let global_book = OrderBookGStateSchema {
+                        program: OPENBOOK_V2_PROGRAM.to_string(),
+                        time,
+                        market: market_acc.to_string(),
+                        bids: g_bids,
+                        asks: g_asks,
+                        quote_mint: quote_mint.to_string(),
+                        base_mint: base_mint.to_string(),
+                    };
+                    tx.send(Schema::OrderBook(global_book)).unwrap();
+                    submitted_g_state = true;
+                }
             }
         }
     }
