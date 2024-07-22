@@ -11,7 +11,7 @@ use solana_transaction_status::{
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
-    spl_ixs::SPLParsedInstruction,
+    spl_ixs::{get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction},
     util_fns::{decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix},
 };
 
@@ -256,17 +256,16 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
         // Not found in balances, search for temp creations
         for ix in self.get_flattened_ixs() {
-            if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {
-                if let Ok(SPLParsedInstruction::TokenInitializeAccount(info)) =
-                    serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone())
-                {
-                    if info.info.account == *token_account {
-                        return Ok(TokenAccountInfo {
-                            account_index: index as u8,
-                            mint: info.info.mint,
-                            owner: Option::from(info.info.owner),
-                        });
-                    }
+            let Some(info) = get_parsed_token_program_instruction(ix.instruction)? else {
+                continue;
+            };
+            if let TokenParsedInstruction::TokenInitializeAccount(info) = info {
+                if info.account == *token_account {
+                    return Ok(TokenAccountInfo {
+                        account_index: index as u8,
+                        mint: info.mint,
+                        owner: Some(info.owner),
+                    });
                 }
             }
         }
@@ -436,83 +435,59 @@ pub fn get_total_transfer_amounts_for_pubkey(
         let transfer_amount: u64;
 
         // Grab max amount of information we can just from the JSON
-        match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-            Ok(p) => {
-                match p {
-                    SPLParsedInstruction::TokenBurn(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        source_authority = Some(ix.info.authority);
-                        transfer_amount = ix.info.amount;
-                    }
-                    SPLParsedInstruction::TokenBurnChecked(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        source_authority = Some(ix.info.authority);
-                        transfer_amount = ix.info.token_amount.amount.parse()?;
-                    }
-                    SPLParsedInstruction::TokenMintTo(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        destination = Some(ix.info.account);
-                        transfer_amount = ix.info.amount;
-                    }
-                    SPLParsedInstruction::TokenMintToChecked(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        destination = Some(ix.info.account);
-                        transfer_amount = ix.info.token_amount.amount.parse()?;
-                    }
-                    SPLParsedInstruction::TokenTransfer(ix) => {
-                        source_authority = Some(ix.info.authority);
-                        source = Some(ix.info.source);
-                        destination = Some(ix.info.destination);
-                        transfer_amount = ix.info.amount;
-                    }
-                    SPLParsedInstruction::TokenTransferChecked(ix) => {
-                        source_authority = Some(ix.info.authority);
-                        source = Some(ix.info.source);
-                        destination = Some(ix.info.destination);
-                        transfer_amount = ix.info.token_amount.amount.parse()?;
-                    }
-                    _ => {
-                        continue;
-                    }
-                };
-
-                // Check against existing data.
-                // If some requirements not found, then we'll have to go searching in the token account data
-                match direction {
-                    TransferDirection::Receive => {
-                        // For receives we need destination_authority and cmp_mint
-                        if let Some((destination_authority, cmp_mint)) =
-                            get_missing_ata_info(txn, destination, destination_authority, cmp_mint)?
-                        {
-                            if cmp_mint != *mint || destination_authority != *key {
-                                continue;
-                            }
-
-                            result += transfer_amount;
-                        }
-                    }
-                    TransferDirection::Send => {
-                        // For sends we need source_authority and cmp_mint
-                        if let Some((source_authority, cmp_mint)) =
-                            get_missing_ata_info(txn, source, source_authority, cmp_mint)?
-                        {
-                            if cmp_mint != *mint || source_authority != *key {
-                                continue;
-                            }
-
-                            result += transfer_amount;
-                        }
-                    }
-                }
+        match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())? {
+            TokenParsedInstruction::TokenBurn(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                cmp_mint = Some(ix.mint);
+                transfer_amount = ix.amount;
             }
-            Err(e) => match e.classify() {
-                serde_json::error::Category::Data => {
-                    continue;
-                }
-                _ => {
-                    return Err(anyhow!("Error parsing token instruction: {:?}", e));
-                }
-            },
+            TokenParsedInstruction::TokenBurnChecked(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                cmp_mint = Some(ix.mint);
+                transfer_amount = ix.token_amount.amount.parse()?;
+            }
+            TokenParsedInstruction::TokenMintTo(ix) => {
+                cmp_mint = Some(ix.mint);
+                destination = Some(ix.account);
+                transfer_amount = ix.amount;
+            }
+            TokenParsedInstruction::TokenMintToChecked(ix) => {
+                cmp_mint = Some(ix.mint);
+                destination = Some(ix.account);
+                transfer_amount = ix.token_amount.amount.parse()?;
+            }
+            TokenParsedInstruction::TokenTransfer(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                source = Some(ix.source);
+                destination = Some(ix.destination);
+                transfer_amount = ix.amount;
+            }
+            TokenParsedInstruction::TokenTransferChecked(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                source = Some(ix.source);
+                destination = Some(ix.destination);
+                transfer_amount = ix.token_amount.amount.parse()?;
+            }
+            _ => {
+                continue;
+            }
+        }
+
+        // Check against existing data.
+        // If some requirements not found, then we'll have to go searching in the token account data
+        let (token_account_key, authority) = match direction {
+            TransferDirection::Receive => (destination, destination_authority),
+            TransferDirection::Send => (source, source_authority),
+        };
+
+        if let Some((auth, cmp_mint)) =
+            get_missing_ata_info(txn, token_account_key, authority, cmp_mint)?
+        {
+            if cmp_mint != *mint || auth != *key {
+                continue;
+            }
+
+            result += transfer_amount;
         }
     }
 
@@ -577,8 +552,7 @@ mod tests {
     };
 
     use crate::utils::{
-        spl_ixs::{SPLParsedIxWithInfo, TokenInitializeAccountIx},
-        util_fns::get_partially_decoded_variant,
+        spl_ixs::TokenInitializeAccountIx, util_fns::get_partially_decoded_variant,
     };
 
     use super::*;
@@ -671,15 +645,14 @@ mod tests {
                 instructions: vec![
                     // Temp creation
                     UiInstruction::Parsed(UiParsedInstruction::Parsed(ParsedInstruction {
-                        parsed: serde_json::to_value(SPLParsedIxWithInfo {
-                            info: TokenInitializeAccountIx {
+                        parsed: json!({
+                            "info": TokenInitializeAccountIx {
                                 account: BOB_ATA_A_PUBKEY.into(),
                                 mint: TOKEN_A_MINT.into(),
                                 owner: BOB_PUBKEY.into(),
                             },
-                            kind: "intializeAccount3".into(),
-                        })
-                        .unwrap(),
+                            "type": "initializeAccount3".to_string(),
+                        }),
                         program_id: TOKEN_PROGRAM_ID.into(),
                         program: TOKEN_PROGRAM_ID.into(),
                         stack_height: Some(2),
@@ -962,8 +935,8 @@ mod tests {
             grouped[0].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
                     _ => false,
                 }
             });
@@ -974,8 +947,8 @@ mod tests {
             grouped[1].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
                     _ => false,
                 }
             });
