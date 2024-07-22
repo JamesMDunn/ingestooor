@@ -73,7 +73,7 @@ evalexpr = "11.3.0"
 primitive-types = "0.12.2"
 tokio-stream = "0.1.15"
 async-stream = "0.3.5"
-bytemuck = "1.16.1"
+bytemuck = { version = "1.16.1", features = ["derive", "min_const_generics"] }
 
 solana-client = "=1.18.15"
 solana-sdk = "=1.18.15"
