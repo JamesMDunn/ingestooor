@@ -96,10 +96,10 @@ impl TransactionParserTrait for MarginFi {
             let blocktime = txn.get_blocktime_as_naive_datetime()?;
             let mint = bank_acct.mint.to_string();
 
-            let liability_share_val: I80F48 = bank_acct.liability_share_value.into();
-            let asset_share_val: I80F48 = bank_acct.asset_share_value.into();
-            let borrows_value_ratio = liability_share_val.to_num::<f64>();
-            let deposits_value_ratio = asset_share_val.to_num::<f64>();
+            let (lending_apr, borrow_apr, ..) = bank_acct.get_rates().unwrap_or_default();
+
+            let supply_apr = lending_apr.to_num::<f64>();
+            let borrow_apr = borrow_apr.to_num::<f64>();
 
             let global_lending_state = Schema::LendingGState(LendingGStateSchema {
                 mint: mint.clone(),
@@ -107,8 +107,8 @@ impl TransactionParserTrait for MarginFi {
                 time: blocktime,
                 total_borrows,
                 total_deposits,
-                borrows_value_ratio,
-                deposits_value_ratio,
+                borrow_apr,
+                supply_apr,
             });
 
             schema.push(global_lending_state);
@@ -190,5 +190,31 @@ impl MarginFi {
             .balances
             .iter()
             .find(|bal| bal.bank_pk.to_string() == bank_pk)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
+    };
+
+    #[tokio::test]
+    async fn test_deserialization() {
+        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut schema = vec![];
+        let parser = MarginFi;
+
+        parser
+            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .await
+            .unwrap();
     }
 }
