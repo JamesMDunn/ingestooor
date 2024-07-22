@@ -1,6 +1,8 @@
-use std::{iter::Peekable, vec};
+use std::{collections::VecDeque, iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
+use borsh::BorshDeserialize;
+use bytemuck::{Pod, Zeroable};
 use chrono::NaiveDateTime;
 use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
@@ -326,6 +328,87 @@ pub trait TransactionLike: Send + Sync + Serialize {
     /// Returns the uncompressed `pre_datum` account bytes for a given account key.
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
+    }
+
+    fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        custom_disc: Option<usize>,
+    ) -> Result<Box<T>> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+        let disc_offset = custom_disc.unwrap_or(8);
+        //move to a vecdeque, this does not copy
+        let mut data = VecDeque::from(data);
+        //split the discriminator off, this does not copy
+        let data = VecDeque::split_off(&mut data, disc_offset);
+        //move back to a Vec, this does not copy
+        let data = Vec::from(data);
+        // check if the data is the correct size
+        if data.len() != std::mem::size_of::<T>() {
+            return Err(anyhow!(
+                "Data size mismatch for {}: {}",
+                account_context,
+                ix_context
+            ));
+        }
+        //change into a boxed array, this does not copy
+        let data = data.into_boxed_slice();
+        //get a pointer to the array, this does not copy
+        let data = Box::into_raw(data);
+        //cast the pointer to the type, this does not copy
+        let data = data.cast::<T>();
+        unsafe {
+            //move the pointer into a Box<T>, this does not copy
+            //but is unsafe because now T must now own the memory
+            let data = Box::from_raw(data);
+            Ok(data)
+        }
+    }
+
+    fn get_account_data_parsed_borsh<T: BorshDeserialize>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        custom_disc: Option<usize>,
+    ) -> Result<T> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+
+        let parsed_data = T::try_from_slice(&data[custom_disc.unwrap_or(8)..]).map_err(|e| {
+            anyhow!(
+                "Failed to parse {} data in {}: {}",
+                account_context,
+                ix_context,
+                e
+            )
+        })?;
+        Ok(parsed_data)
     }
 }
 
