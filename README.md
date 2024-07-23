@@ -17,10 +17,14 @@ There is no code organization or naming convention to identify the schema type. 
 These are schemas that define things that are global in nature, that is, not user specific.  The data they generate can be used by the dashboard to calculate values of positions, such as the MintUnderlyings which defines the amount of
 token underlying a unit of a certain mint (like an LP or Kamino position).  This data is definitely used by analytics to show values of LP over time, or lending rates over time (sometimes not even over time and is just static data, like mint metadata).  **A global state schema would not have a wallet pubkey as a field.**
 
+All state emitted is assumed to be the state at the END of the transaction.  No intermediary states are emitted.
+
 ### User State Schema
 
 These are schemas that define a point in time state of a particular wallet - such as Token Balance or some position in a protocol.  They would have a wallet pubkey as one of the fields, and may or may not rely on other global state 
 data to determine a position value.  These would almost exclusively be used by the Dashboard api (fetchers) to determine the value of a users position.
+
+All state emitted is assumed to be the state at the END of the transaction.  No intermediary states are emitted.
 
 ### Event Schema
 

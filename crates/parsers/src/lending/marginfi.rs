@@ -10,10 +10,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{
-        lending::{LendingGStateSchema, LendingUStateSchema},
-        Schema,
-    },
+    schema::{lending::LendingGStateSchema, LendingUStateSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
@@ -95,6 +92,17 @@ impl TransactionParserTrait for Marginfi {
                 .map(|bytes| Bank::try_from_slice(&bytes[8..]))
                 .transpose()?
                 .ok_or_else(|| anyhow!("Missing bank account post datum"))?;
+
+            // One day these will work :( ....
+            // let lending_acct = bytemuck::try_from_bytes::<MarginfiAccount>(&lending_acct_data[8..])
+            //     .map_err(|err| {
+            //         anyhow!("Failed to deserialize lending account post datum ({err:?})")
+            //     })?;
+
+            // let bank_acct =
+            //     bytemuck::try_from_bytes::<Bank>(&bank_acct_data[8..]).map_err(|err| {
+            //         anyhow!("Failed to deserialize bank account post datum ({err:?})")
+            //     })?;
 
             let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct);
 
@@ -334,6 +342,22 @@ mod tests {
     async fn test_deserialization() {
         let (cache, rpc, utils) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut schema = vec![];
+        let parser = Marginfi;
+
+        parser
+            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_deserialization_2() {
+        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/deser_2.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
