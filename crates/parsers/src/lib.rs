@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
-use lending::marginfi::MarginFi;
+use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
@@ -74,7 +74,7 @@ pub enum TransactionParser {
     TeamRaccoonsReferrals,
     KaminoVaults,
     OpenbookV2,
-    MarginFi,
+    Marginfi,
     OrcaWhirlies,
 }
 
@@ -98,7 +98,7 @@ impl Clone for TransactionParser {
             }
             &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
-            TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
+            TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
         }
     }
@@ -117,7 +117,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
-        TransactionParser::from(MarginFi),
+        TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
     ]
 }

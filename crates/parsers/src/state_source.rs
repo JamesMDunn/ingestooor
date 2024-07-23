@@ -6,6 +6,7 @@ use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 
+use crate::lending::marginfi::Marginfi;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 
 pub struct StateSourceParserManager;
@@ -13,7 +14,10 @@ pub struct StateSourceParserManager;
 impl StateSourceParserManager {
     fn all_parsers() -> Vec<StateSourcingParser> {
         // Add all parsers that support StateSource here
-        vec![StateSourcingParser::from(TeamRaccoonsReferrals)]
+        vec![
+            StateSourcingParser::from(TeamRaccoonsReferrals),
+            StateSourcingParser::from(Marginfi),
+        ]
     }
 
     pub fn get_parser_by_name(name: &str) -> Option<StateSourcingParser> {
@@ -38,6 +42,7 @@ pub trait StateSource {
 #[enum_dispatch(StateSource)]
 pub enum StateSourcingParser {
     TeamRaccoonsReferrals,
+    Marginfi,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
