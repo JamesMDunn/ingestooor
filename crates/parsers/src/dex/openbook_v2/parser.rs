@@ -149,7 +149,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 
             let ix: &str;
             let market_pubkey: &str;
-            let mut user_order_acc_pubkey: Option<&str> = None;
+            let user_order_acc_pubkey: Option<&str>;
             let bids_pubkey: &str;
             let asks_pubkey: &str;
 
@@ -158,12 +158,10 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     market_pubkey = &part_dec.accounts[2];
                     bids_pubkey = &part_dec.accounts[4];
                     asks_pubkey = &part_dec.accounts[5];
-                    // TODO this actually isn't available all the time
-                    // how do i update the orderbook if i don't have the maker's pubkey?
-                    // let maker_user_open_orders_pubkey = &part_dec.accounts[16];
+                    // this isn't available all the time but if it does, lets update the makers
+                    // order
+                    user_order_acc_pubkey = part_dec.accounts.get(16).map(|x| x.as_str());
                     ix = "PlaceTakeOrder";
-                    // in this case we are only interested in the maker's orders?
-                    // let maker_pubkey = maker_user_open_orders.owner.to_string();
                 }
                 InstructionUnion::PlaceOrder(_) => {
                     user_order_acc_pubkey = Some(&part_dec.accounts[1]);
@@ -493,9 +491,7 @@ impl StateSource for OpenbookV2 {
 
         let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM).unwrap();
 
-        // Length is atleast 3k on a 50Gb snapshot. Largest acc being 90k others being ~1k
-        // Using 90k as all * 3k = Max 270MB
-        let all_accounts: Vec<_> = acct_provider.program_accounts(program_id, None).collect();
+        let all_accounts = acct_provider.program_accounts(program_id, None);
         let block_time = acct_provider.get_block_time();
         let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
         let now_ts = time.timestamp() as u64;
@@ -506,7 +502,11 @@ impl StateSource for OpenbookV2 {
         let mut open_orders: HashMap<String, HashMap<String, OpenOrdersAccount>> = HashMap::new();
 
         for acc in all_accounts {
-            let (acc_disc, mut data) = acc.account.data().split_at(8);
+            let account_data = acc.account.data();
+            if account_data.len() < 8 {
+                continue;
+            }
+            let (acc_disc, mut data) = account_data.split_at(8);
             if acc_disc == disc_market {
                 debug!("found openbook market account {}", acc.pubkey.to_string());
                 let market: Market = Market::deserialize(&mut data).unwrap();
@@ -707,6 +707,66 @@ mod tests {
             .unwrap();
 
         assert_eq!(schema.len(), 2);
-        // first event
+    }
+
+    #[tokio::test]
+    async fn openbook_v2_place_take_order() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let message_json = fs::read_to_string("./tests/openbook_v2/place_take_order.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let mut schema = vec![];
+        let parser = OpenbookV2;
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        parser
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .await
+            .unwrap();
+
+        let global_schema = schema.get(1).unwrap();
+        // maker
+        let user_schema = schema.get(2).unwrap();
+
+        assert_eq!(schema.len(), 3);
+
+        let quantity_one = "1256928.87";
+        let quantity_two = "0.08";
+
+        match user_schema {
+            Schema::OpenOrder(open_order) => {
+                assert_eq!(
+                    open_order.owner,
+                    "5Cebzty8iwgAUx9jyfZVAT2iMvXBECLwEVgT6T8KYmvS"
+                );
+                assert_eq!(
+                    open_order.account,
+                    "HNrdSGVvu6e8UjwA9KbLPe5JBqmVUgq9eZDxR3TYNTLe"
+                );
+                assert_eq!(open_order.bids[0].quantity.to_string(), quantity_one);
+                assert_eq!(open_order.bids[1].quantity.to_string(), quantity_two);
+            }
+            _ => (),
+        }
+        match global_schema {
+            Schema::OpenOrder(open_order) => {
+                assert_eq!(
+                    open_order.owner,
+                    "5Cebzty8iwgAUx9jyfZVAT2iMvXBECLwEVgT6T8KYmvS"
+                );
+                assert_eq!(
+                    open_order.account,
+                    "HNrdSGVvu6e8UjwA9KbLPe5JBqmVUgq9eZDxR3TYNTLe"
+                );
+                assert_eq!(open_order.bids[0].quantity.to_string(), quantity_one);
+                assert_eq!(open_order.bids[1].quantity.to_string(), quantity_two);
+            }
+            _ => (),
+        }
     }
 }
