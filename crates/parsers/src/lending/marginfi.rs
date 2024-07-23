@@ -222,7 +222,7 @@ impl StateSource for Marginfi {
             HashMap::new();
 
         for acct in all_accts {
-            let mut data = acct.account.data();
+            let data = acct.account.data();
             let key = acct.pubkey;
             let Some(disc_slice) = data.get(0..8) else {
                 continue;
