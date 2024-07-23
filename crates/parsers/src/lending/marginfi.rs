@@ -230,7 +230,7 @@ impl StateSource for Marginfi {
 
             if disc_slice == bank_disc {
                 // Bank acct.
-                let Ok(bank) = Bank::deserialize(&mut data) else {
+                let Ok(bank) = Bank::deserialize(&mut &data[8..]) else {
                     log::warn!("Failed to deserialize Bank {key}");
                     continue;
                 };
@@ -258,7 +258,7 @@ impl StateSource for Marginfi {
                 tx.send(global_lending_state).unwrap();
             } else if disc_slice == user_acct_disc {
                 // MarginfiAccount acct.
-                let Ok(user_acct) = MarginfiAccount::deserialize(&mut data) else {
+                let Ok(user_acct) = MarginfiAccount::deserialize(&mut &data[8..]) else {
                     log::warn!("Failed to deserialize MarginfiAccount {key}");
                     continue;
                 };
