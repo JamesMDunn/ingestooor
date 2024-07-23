@@ -91,6 +91,17 @@ impl TransactionParserTrait for MarginFi {
                 .transpose()?
                 .ok_or_else(|| anyhow!("Missing bank account post datum"))?;
 
+            // One day these will work :( ....
+            // let lending_acct = bytemuck::try_from_bytes::<MarginfiAccount>(&lending_acct_data[8..])
+            //     .map_err(|err| {
+            //         anyhow!("Failed to deserialize lending account post datum ({err:?})")
+            //     })?;
+
+            // let bank_acct =
+            //     bytemuck::try_from_bytes::<Bank>(&bank_acct_data[8..]).map_err(|err| {
+            //         anyhow!("Failed to deserialize bank account post datum ({err:?})")
+            //     })?;
+
             let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct);
 
             let blocktime = txn.get_blocktime_as_naive_datetime()?;
@@ -206,6 +217,22 @@ mod tests {
     async fn test_deserialization() {
         let (cache, rpc, utils) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut schema = vec![];
+        let parser = MarginFi;
+
+        parser
+            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_deserialization_2() {
+        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/deser_2.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 

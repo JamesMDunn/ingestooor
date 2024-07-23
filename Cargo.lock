@@ -274,7 +274,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=db90316b5b0394692e82889dca86c7ed37218e68#db90316b5b0394692e82889dca86c7ed37218e68"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=30f3779f44615aa931e7701bba554133cbbb1b4f#30f3779f44615aa931e7701bba554133cbbb1b4f"
 dependencies = [
  "anchor-generate-cpi-crate",
 ]
@@ -282,7 +282,7 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=db90316b5b0394692e82889dca86c7ed37218e68#db90316b5b0394692e82889dca86c7ed37218e68"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=30f3779f44615aa931e7701bba554133cbbb1b4f#30f3779f44615aa931e7701bba554133cbbb1b4f"
 dependencies = [
  "anchor-idl",
  "anchor-lang",
@@ -293,7 +293,7 @@ dependencies = [
 [[package]]
 name = "anchor-idl"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=db90316b5b0394692e82889dca86c7ed37218e68#db90316b5b0394692e82889dca86c7ed37218e68"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=30f3779f44615aa931e7701bba554133cbbb1b4f#30f3779f44615aa931e7701bba554133cbbb1b4f"
 dependencies = [
  "anchor-lang",
  "anchor-syn",
@@ -1659,9 +1659,9 @@ dependencies = [
 
 [[package]]
 name = "bytemuck"
-version = "1.14.3"
+version = "1.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2ef034f05691a48569bd920a96c81b9d91bbad1ab5ac7c4616c1f6ef36cb79f"
+checksum = "b236fc92302c97ed75b38da1f4917b5cdda4984745740f153a5d3059e48d725e"
 dependencies = [
  "bytemuck_derive",
 ]

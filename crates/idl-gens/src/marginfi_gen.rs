@@ -2,7 +2,37 @@ use fixed::types::I80F48;
 
 anchor_gen::generate_cpi_crate!(
     idl_path = "./marginfi.json",
-    c_representation(BankConfigCompact, InterestRateConfigCompact),
+    borsh(
+        WrappedI80F48,
+        BankConfigCompact,
+        InterestRateConfigCompact,
+        InterestRateConfig,
+        Bank,
+        BankConfig,
+        MarginfiAccount,
+        LendingAccount,
+        Balance,
+    ),
+    zero_copy(InterestRateConfig, WrappedI80F48),
+    zero_copy_unsafe(
+        BankConfig,
+        Bank,
+        MarginfiAccount,
+        LendingAccount,
+        Balance,
+        LendingAccount
+    ),
+    c_representation(
+        BankConfig,
+        Bank,
+        BankConfigCompact,
+        InterestRateConfigCompact,
+        MarginfiAccount,
+        LendingAccount,
+        Balance,
+        InterestRateConfig
+    ),
+    c_align_8_representation(WrappedI80F48),
     u8_representation(BankOperationalState, OracleSetup),
     u64_representation(RiskTier)
 );
