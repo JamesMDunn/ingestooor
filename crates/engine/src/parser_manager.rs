@@ -17,6 +17,7 @@ pub struct ParserManager {
     parser_infos: ImmutableVec<InnerParserInfo>,
     program_id_to_parser: HashMap<String, Vec<usize>>,
     account_id_to_parser: HashMap<String, Vec<usize>>,
+    parsers_for_all_txs: Vec<TransactionParser>,
     slot_stats_parser: SlotStatsParser,
 }
 
@@ -47,6 +48,7 @@ impl ParserManager {
 
         let mut program_id_to_parser: HashMap<String, Vec<usize>> = HashMap::new();
         let mut account_id_to_parser: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut parsers_for_all_txs = Vec::new();
         for (idx, parser_info) in parser_infos.iter().enumerate() {
             debug!("Adding parser to lookup maps: {:?}", parser_info.name);
             for filter in parser_info.filters.iter() {
@@ -63,6 +65,9 @@ impl ParserManager {
                             .or_default()
                             .push(idx);
                     }
+                    &None => {
+                        parsers_for_all_txs.push(parser_info.parser.clone());
+                    }
                 }
             }
         }
@@ -73,6 +78,7 @@ impl ParserManager {
             program_id_to_parser,
             account_id_to_parser,
             slot_stats_parser: SlotStatsParser::new(),
+            parsers_for_all_txs,
         }
     }
 
@@ -94,6 +100,7 @@ impl ParserManager {
             .chain(account_parser_indexes)
             .unique()
             .map(|a| &self.parser_infos[*a].parser)
+            .chain(self.parsers_for_all_txs.iter().map(|a| a))
     }
 
     pub fn get_slot_stats_parser(&self) -> &SlotStatsParser {

@@ -43,6 +43,7 @@ use tokio::sync::Mutex;
 pub enum TransactionParserFilter {
     ProgramId(String),
     AccountId(String),
+    None,
 }
 
 #[async_trait]

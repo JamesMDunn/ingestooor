@@ -31,9 +31,7 @@ impl TransactionParserTrait for SolBalance {
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
         vec![
-            TransactionParserFilter::ProgramId(SYSTEM_PROGRAM_ID.to_string()),
-            TransactionParserFilter::ProgramId(TOKEN_PROGRAM_ID.to_string()),
-            TransactionParserFilter::ProgramId(TOKEN_2022_PROGRAM_ID.to_string()),
+            TransactionParserFilter::None,
         ]
     }
 
@@ -45,6 +43,16 @@ impl TransactionParserTrait for SolBalance {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+
+        decoded_transaction.get_account_keys().iter().for_each(|a| {
+            let diff = decoded_transaction.get_pre_balances() - decoded_transaction.get_post_balances();
+            schema.concat(Schema::SolBalance(SolBalanceSchema {
+                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                owner_pubkey: a,
+                balance: Decimal::from(decoded_transaction.get_post_balances()),
+            }));
+        });
+
         for ix in decoded_transaction.get_flattened_ixs() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = &ix.instruction {
                 if parsed.program_id != SYSTEM_PROGRAM_ID {

@@ -6,10 +6,10 @@ use step_ingestooor_derive::Schema;
 use ts_rs::TS;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_time_token_balance")]
+#[postgres(name = "type_time_sol_balance")]
 #[schema(
-    name = "SolTokenBalance",
-    proc = "indexer.fn_insert_time_token_balance"
+    name = "SolBalance",
+    proc = "indexer.fn_insert_time_sol_balance"
 )]
 pub struct SolBalanceSchema {
     pub time: NaiveDateTime,
