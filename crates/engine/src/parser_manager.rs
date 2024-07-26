@@ -100,7 +100,7 @@ impl ParserManager {
             .chain(account_parser_indexes)
             .unique()
             .map(|a| &self.parser_infos[*a].parser)
-            .chain(self.parsers_for_all_txs.iter().map(|a| a))
+            .chain(self.parsers_for_all_txs.iter())
     }
 
     pub fn get_slot_stats_parser(&self) -> &SlotStatsParser {
