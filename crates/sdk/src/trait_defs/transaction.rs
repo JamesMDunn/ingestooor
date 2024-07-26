@@ -410,6 +410,8 @@ pub trait TransactionLike: Send + Sync + Serialize {
         })?;
         Ok(parsed_data)
     }
+    fn get_post_balances(&self) -> &Vec<u64>;
+    fn get_pre_balances(&self) -> &Vec<u64>;
 }
 
 impl FlattenedIxWithIndex<'_> {
@@ -625,14 +627,12 @@ mod tests {
     //!
     //! - One info-complete swap as outer, calling inner txfers
     //! - Another swap (inner) with an intermediate OUT token account, that gets sent to a different location after the swap
-
-    use std::vec;
-
     use serde_json::json;
     use solana_account_decoder::parse_token::UiTokenAmount;
     use solana_transaction_status::{
         parse_instruction::ParsedInstruction, UiPartiallyDecodedInstruction,
     };
+    use std::vec;
 
     use crate::utils::{
         spl_ixs::TokenInitializeAccountIx, util_fns::get_partially_decoded_variant,
@@ -667,6 +667,8 @@ mod tests {
         post_token_balances: OptionSerializer<Vec<UiTransactionTokenBalance>>,
         outers: Vec<UiInstruction>,
         inners: OptionSerializer<Vec<UiInnerInstructions>>,
+        pre_balances: Vec<u64>,
+        post_balances: Vec<u64>,
     }
 
     impl UtilFuncsTestTransaction {
@@ -899,6 +901,8 @@ mod tests {
                         },
                     },
                 ]),
+                post_balances: vec![100, 420, 100, 69, 20, 69],
+                pre_balances: vec![],
             }
         }
     }
@@ -930,6 +934,14 @@ mod tests {
 
         fn get_post_token_balances(&self) -> &OptionSerializer<Vec<UiTransactionTokenBalance>> {
             &self.post_token_balances
+        }
+
+        fn get_pre_balances(&self) -> &Vec<u64> {
+            unimplemented!()
+        }
+
+        fn get_post_balances(&self) -> &Vec<u64> {
+            unimplemented!()
         }
 
         fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
