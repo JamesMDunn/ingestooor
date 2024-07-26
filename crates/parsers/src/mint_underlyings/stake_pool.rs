@@ -82,7 +82,7 @@ impl crate::TransactionParserTrait for StakePool {
             let pool_acct_data =
                 decode_base64_compressed_data(post_data_string).context("decompress and decode")?;
 
-            if pool_acct_data.len() != 619 {
+            if pool_acct_data.len() != 611 {
                 return Err(anyhow!("account wrong size"));
             };
 
@@ -128,7 +128,7 @@ impl StateSource for StakePool {
         );
         for acct in accts {
             let data = acct.account.data();
-            if data.len() != 619 {
+            if data.len() != 611 {
                 log::info!("account wrong size {}", acct.pubkey);
                 continue;
             }
