@@ -1,9 +1,10 @@
-use std::sync::Arc;
+use std::sync::{mpsc::SyncSender, Arc};
 
 use anyhow::{anyhow, Context, Result};
 
 use async_trait::async_trait;
-use solana_sdk::pubkey::Pubkey;
+use chrono::NaiveDateTime;
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use solana_transaction_status::UiInstruction;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -12,6 +13,8 @@ use step_ingestooor_sdk::{
     utils::{step_utils::StepUtils, util_fns::decode_base64_compressed_data},
 };
 use tokio::sync::Mutex;
+
+use crate::state_source::{AccountProvider, StateSource};
 
 pub struct StakePool;
 
@@ -44,9 +47,12 @@ impl crate::TransactionParserTrait for StakePool {
             .traverse_level_order()
             .skip(1)
             .filter_map(|a| {
-                let UiInstruction::Compiled(ix) = a.data().to_owned()? else {
+                let UiInstruction::Compiled(ix) = a.data().unwrap() else {
                     return None;
                 };
+                //if there was more than 1 stake pool program we'd have to somehow
+                //hold onto which we matched so we can use in the platform_program_pubkey
+                //in the output schema
                 if accounts[ix.program_id_index as usize].pubkey
                     == SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM
                 {
@@ -89,6 +95,7 @@ impl crate::TransactionParserTrait for StakePool {
             };
 
             let price_per_sol = vault as f64 / supply as f64;
+
             schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
                 time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 mint_pubkey: mint.to_string(),
@@ -99,5 +106,36 @@ impl crate::TransactionParserTrait for StakePool {
             }));
         }
         Ok(())
+    }
+}
+
+impl StateSource for StakePool {
+    fn get_name(&self) -> &'static str {
+        "Stake Pool"
+    }
+    
+    fn get_state(&self,config:Option<String>,acct_provider:impl AccountProvider,tx:SyncSender<Schema>,) {
+        let accts = acct_provider.program_accounts(SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(), Some(&[0x01b,0xe5b,0x43b,0x29b,0x00b,0xe0b,0x47b,0x76b]));
+        for acct in accts {
+            let data = acct.account.data();
+            if data.len() != 619 {
+                log::info!("account wrong size {}", acct.pubkey);
+                continue;
+            }
+            let mint = Pubkey::new_from_array(data[170..202].try_into().expect("mint fail"));
+            let vault = u64::from_le_bytes(data[274..282].try_into().expect("vault fail"));
+            let supply = u64::from_le_bytes(data[266..274].try_into().expect("supply fail"));
+
+            let price_per_sol = vault as f64 / supply as f64;
+
+            tx.send(Schema::MintUnderlyings(MintUnderlyingSchema {
+                time: NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap(),
+                mint_pubkey: mint.to_string(),
+                platform_program_pubkey: SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
+                mints: vec!["So11111111111111111111111111111111111111112".to_string()],
+                mints_qty_per_one_parent: vec![price_per_sol],
+                total_underlying_amounts: vec![vault.into()],
+            })).expect("send fail");
+        }
     }
 }
