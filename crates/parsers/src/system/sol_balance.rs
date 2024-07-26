@@ -1,8 +1,8 @@
-use anyhow::Result;
-use std::sync::Arc;
 use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::Result;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
+use std::sync::Arc;
 use step_ingestooor_sdk::schema::SolBalanceSchema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::{
@@ -11,7 +11,6 @@ use step_ingestooor_sdk::{
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
 };
 use tokio::sync::Mutex;
-use crate::state_source::{AccountProvider, StateSource};
 
 pub struct SolBalance;
 #[async_trait]
@@ -37,7 +36,7 @@ impl TransactionParserTrait for SolBalance {
         let post_balances = decoded_transaction.get_post_balances();
 
         for (index, a) in account_keys.iter().enumerate() {
-            if a.writable == false {
+            if !a.writable {
                 continue;
             }
             let pre_balance = pre_balances.get(index).unwrap();
@@ -57,6 +56,7 @@ impl TransactionParserTrait for SolBalance {
         Ok(())
     }
 }
+
 #[cfg(test)]
 mod tests {
     use std::{fs, rc::Rc};
