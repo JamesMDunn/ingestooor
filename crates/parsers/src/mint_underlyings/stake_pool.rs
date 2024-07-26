@@ -87,8 +87,8 @@ impl crate::TransactionParserTrait for StakePool {
             };
 
             let mint = Pubkey::new_from_array(pool_acct_data[162..194].try_into()?);
-            let supply = u64::from_le_bytes(pool_acct_data[258..266].try_into()?);
-            let vault = u64::from_le_bytes(pool_acct_data[266..274].try_into()?);
+            let vault = u64::from_le_bytes(pool_acct_data[258..266].try_into()?);
+            let supply = u64::from_le_bytes(pool_acct_data[266..274].try_into()?);
 
             if supply == 0 {
                 continue;
@@ -133,8 +133,8 @@ impl StateSource for StakePool {
                 continue;
             }
             let mint = Pubkey::new_from_array(data[162..194].try_into().expect("mint fail"));
-            let supply = u64::from_le_bytes(data[258..266].try_into().expect("supply fail"));
-            let vault = u64::from_le_bytes(data[266..274].try_into().expect("vault fail"));
+            let vault = u64::from_le_bytes(data[258..266].try_into().expect("vault fail"));
+            let supply = u64::from_le_bytes(data[266..274].try_into().expect("supply fail"));
 
             let price_per_sol = vault as f64 / supply as f64;
 
