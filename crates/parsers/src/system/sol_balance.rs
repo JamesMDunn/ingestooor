@@ -1,11 +1,12 @@
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
-use rust_decimal::Decimal;
-use std::sync::Arc;
-use std::sync::mpsc::SyncSender;
 use chrono::NaiveDateTime;
+use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+use std::sync::mpsc::SyncSender;
+use std::sync::Arc;
 use step_ingestooor_sdk::schema::SolBalanceSchema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::{
@@ -14,7 +15,6 @@ use step_ingestooor_sdk::{
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
 };
 use tokio::sync::Mutex;
-use crate::state_source::{AccountProvider, StateSource};
 
 pub struct SolBalance;
 #[async_trait]
@@ -62,7 +62,12 @@ impl TransactionParserTrait for SolBalance {
 }
 
 impl StateSource for SolBalance {
-    fn get_state(&self, _config: Option<String>, acct_provider: impl AccountProvider, tx: SyncSender<Schema>) {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
         let time = acct_provider.get_block_time();
         acct_provider.all_accounts().for_each(|a| {
             let owner_pubkey = a.account.owner();
