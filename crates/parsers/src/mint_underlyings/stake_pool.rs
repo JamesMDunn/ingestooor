@@ -86,9 +86,9 @@ impl crate::TransactionParserTrait for StakePool {
                 return Err(anyhow!("account wrong size"));
             };
 
-            let mint = Pubkey::new_from_array(pool_acct_data[170..202].try_into()?);
-            let vault = u64::from_le_bytes(pool_acct_data[274..282].try_into()?);
-            let supply = u64::from_le_bytes(pool_acct_data[266..274].try_into()?);
+            let mint = Pubkey::new_from_array(pool_acct_data[162..194].try_into()?);
+            let supply = u64::from_le_bytes(pool_acct_data[258..266].try_into()?);
+            let vault = u64::from_le_bytes(pool_acct_data[266..274].try_into()?);
 
             if supply == 0 {
                 continue;
@@ -132,9 +132,9 @@ impl StateSource for StakePool {
                 log::info!("account wrong size {}", acct.pubkey);
                 continue;
             }
-            let mint = Pubkey::new_from_array(data[170..202].try_into().expect("mint fail"));
-            let vault = u64::from_le_bytes(data[274..282].try_into().expect("vault fail"));
-            let supply = u64::from_le_bytes(data[266..274].try_into().expect("supply fail"));
+            let mint = Pubkey::new_from_array(data[162..194].try_into().expect("mint fail"));
+            let supply = u64::from_le_bytes(data[258..266].try_into().expect("supply fail"));
+            let vault = u64::from_le_bytes(data[266..274].try_into().expect("vault fail"));
 
             let price_per_sol = vault as f64 / supply as f64;
 
