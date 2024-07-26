@@ -141,7 +141,7 @@ mod tests {
             account_ids: vec!["c".to_string(), "d".to_string()],
         };
         let parsers = parser_manager.get_parsers_for_transaction(&tx);
-        assert_eq!(parsers.collect::<Vec<_>>().len(), 0);
+        assert_eq!(parsers.collect::<Vec<_>>().len(), 1);
     }
 
     #[test]
@@ -152,7 +152,7 @@ mod tests {
             account_ids: vec![],
         };
         let parsers = parser_manager.get_parsers_for_transaction(&tx);
-        assert_eq!(parsers.collect::<Vec<_>>().len(), 1);
+        assert_eq!(parsers.collect::<Vec<_>>().len(), 2);
     }
 
     #[test]
@@ -163,6 +163,6 @@ mod tests {
             account_ids: vec!["JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4".to_string()],
         };
         let parsers = parser_manager.get_parsers_for_transaction(&tx);
-        assert_eq!(parsers.collect::<Vec<_>>().len(), 1);
+        assert_eq!(parsers.collect::<Vec<_>>().len(), 2);
     }
 }

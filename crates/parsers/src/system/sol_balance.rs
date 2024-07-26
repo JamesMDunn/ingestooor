@@ -1,17 +1,17 @@
 use anyhow::Result;
 use std::sync::Arc;
 
+use crate::{TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::schema::SolBalanceSchema;
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::Schema,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
 };
 use tokio::sync::Mutex;
-use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub struct SolBalance;
 #[async_trait]
@@ -36,20 +36,21 @@ impl TransactionParserTrait for SolBalance {
         let pre_balances = decoded_transaction.get_pre_balances();
         let post_balances = decoded_transaction.get_post_balances();
 
-        account_keys
-            .iter()
-            .enumerate()
-            .for_each(|(index,a)| {
-                if (a.writable.to_string().eq("true")) && (post_balances.get(index).unwrap() != pre_balances.get(index).unwrap()) {
-                    let owner_pubkey = a.pubkey.to_string();
-                    let balance = post_balances.get(index).unwrap();
-                    let balance_schema = Schema::SolBalance(SolBalanceSchema {
-                        time: decoded_transaction.get_blocktime_as_naive_datetime().unwrap(),
-                        owner_pubkey,
-                        balance:Decimal::from(*balance),
-                    });
-                    schema.push(balance_schema.clone());
-                }
+        account_keys.iter().enumerate().for_each(|(index, a)| {
+            if (a.writable.to_string().eq("true"))
+                && (post_balances.get(index).unwrap() != pre_balances.get(index).unwrap())
+            {
+                let owner_pubkey = a.pubkey.to_string();
+                let balance = post_balances.get(index).unwrap();
+                let balance_schema = Schema::SolBalance(SolBalanceSchema {
+                    time: decoded_transaction
+                        .get_blocktime_as_naive_datetime()
+                        .unwrap(),
+                    owner_pubkey,
+                    balance: Decimal::from(*balance),
+                });
+                schema.push(balance_schema.clone());
+            }
         });
         Ok(())
     }
@@ -163,7 +164,5 @@ mod tests {
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
         assert_eq!(expected_balance, actual_balance);
-
-
     }
 }
