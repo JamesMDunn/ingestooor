@@ -101,4 +101,3 @@ impl crate::TransactionParserTrait for StakePool {
         Ok(())
     }
 }
-
