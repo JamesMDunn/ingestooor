@@ -2,27 +2,18 @@ use anyhow::Result;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rust_decimal::prelude::Zero;
 use rust_decimal::Decimal;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
-
 use step_ingestooor_sdk::schema::SolBalanceSchema;
-use step_ingestooor_sdk::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::Schema,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{
-        constants::SYSTEM_PROGRAM_ID, step_utils::StepUtils,
-        sys_ixs::SystemProgramParsedInstruction,
-    },
 };
 use tokio::sync::Mutex;
-
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub struct SolBalance;
-
 #[async_trait]
 impl TransactionParserTrait for SolBalance {
     fn get_name(&self) -> &'static str {
@@ -30,9 +21,7 @@ impl TransactionParserTrait for SolBalance {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![
-            TransactionParserFilter::None,
-        ]
+        vec![TransactionParserFilter::None]
     }
 
     async fn invoke(
@@ -43,44 +32,28 @@ impl TransactionParserTrait for SolBalance {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let account_keys = decoded_transaction.get_account_keys();
+        let pre_balances = decoded_transaction.get_pre_balances();
+        let post_balances = decoded_transaction.get_post_balances();
 
-        decoded_transaction.get_account_keys().iter().for_each(|a| {
-            let diff = decoded_transaction.get_pre_balances() - decoded_transaction.get_post_balances();
-            schema.concat(Schema::SolBalance(SolBalanceSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                owner_pubkey: a,
-                balance: Decimal::from(decoded_transaction.get_post_balances()),
-            }));
+        account_keys
+            .iter()
+            .enumerate()
+            .for_each(|(index,a)| {
+                if (a.writable.to_string().eq("true")) && (post_balances.get(index).unwrap() != pre_balances.get(index).unwrap()) {
+                    let owner_pubkey = a.pubkey.to_string();
+                    let balance = post_balances.get(index).unwrap();
+                    let balance_schema = Schema::SolBalance(SolBalanceSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime().unwrap(),
+                        owner_pubkey,
+                        balance:Decimal::from(*balance),
+                    });
+                    schema.push(balance_schema.clone());
+                }
         });
-
-        for ix in decoded_transaction.get_flattened_ixs() {
-            if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = &ix.instruction {
-                if parsed.program_id != SYSTEM_PROGRAM_ID {
-                    continue;
-                }
-
-                let des_ix = serde_json::from_value::<SystemProgramParsedInstruction>(
-                    parsed.parsed.clone(),
-                )?;
-
-                if let SystemProgramParsedInstruction::SystemTransfer(sol_balance_ix) = des_ix {
-                    let transferred_amount = sol_balance_ix.lamports;
-                    let post_balances = decoded_transaction.get_post_balances();
-                    if !transferred_amount.is_zero() {
-                        let sol_schema = Schema::SolBalance(SolBalanceSchema {
-                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                            owner_pubkey: sol_balance_ix.source,
-                            balance: Decimal::from(post_balances[0]),
-                        });
-                        schema.push(sol_schema.clone());
-                    }
-                }
-            }
-        }
         Ok(())
     }
 }
-
 #[cfg(test)]
 mod tests {
     use std::{fs, rc::Rc};
@@ -100,7 +73,7 @@ mod tests {
         ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
 
-        let message_json = fs::read_to_string("./tests/sol_balance/sol_transfer.json").unwrap();
+        let message_json = fs::read_to_string("./tests/sol_balance/sol_balance.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
@@ -111,17 +84,86 @@ mod tests {
             .await
             .unwrap();
 
+        println!("schema: {:#?}", schema);
+
         let Schema::SolBalance(balance_schema) = &schema[0] else {
             panic!("Expected a sol balance schema");
         };
 
-        let expected_owner_pubkey = "HNarxovTeqhyjdVgn6jvDkkFRtbmGGPo5VoP4n9u31Ba";
-        let expected_balance = Decimal::from(1966801401);
+        let expected_owner_pubkey = "HzuK5PCN6gi8gaKHZwRMhXS4sJiHyUFM3dtBHXLykVQU";
+        let expected_balance = Decimal::from(1504951441);
 
         let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
         let actual_balance = balance_schema.balance;
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
         assert_eq!(expected_balance, actual_balance);
+
+        let Schema::SolBalance(balance_schema) = &schema[1] else {
+            panic!("Expected a sol balance schema");
+        };
+
+        let expected_owner_pubkey = "CKttbFuPAN6pEnX3Wz5Fva2U23gWyq5h4ekb8dyncURX";
+        let expected_balance = Decimal::from(130567965520u64);
+
+        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_balance = balance_schema.balance;
+
+        assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
+        assert_eq!(expected_balance, actual_balance);
+
+        let Schema::SolBalance(balance_schema) = &schema[2] else {
+            panic!("Expected a sol balance schema");
+        };
+
+        let expected_owner_pubkey = "DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL";
+        let expected_balance = Decimal::from(954046);
+
+        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_balance = balance_schema.balance;
+
+        assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
+        assert_eq!(expected_balance, actual_balance);
+
+        let Schema::SolBalance(balance_schema) = &schema[3] else {
+            panic!("Expected a sol balance schema");
+        };
+
+        let expected_owner_pubkey = "5PAmrLHaPnH95QqiCQ5x9Hn5MPGQZmQhKuL1kyS24r7G";
+        let expected_balance = Decimal::from(72891868450u64);
+
+        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_balance = balance_schema.balance;
+
+        assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
+        assert_eq!(expected_balance, actual_balance);
+
+        let Schema::SolBalance(balance_schema) = &schema[4] else {
+            panic!("Expected a sol balance schema");
+        };
+
+        let expected_owner_pubkey = "AbcuyoPeYnddzFoFQudsiFka8qd6tTwvLgxwtpTKTpKC";
+        let expected_balance = Decimal::from(1480573676862u64);
+
+        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_balance = balance_schema.balance;
+
+        assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
+        assert_eq!(expected_balance, actual_balance);
+
+        let Schema::SolBalance(balance_schema) = &schema[5] else {
+            panic!("Expected a sol balance schema");
+        };
+
+        let expected_owner_pubkey = "B6YvSdbUpH3NH7oWp9LM7rXCh4agtJQmwvyKpiYqqz5s";
+        let expected_balance = Decimal::from(51355343737u64);
+
+        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_balance = balance_schema.balance;
+
+        assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
+        assert_eq!(expected_balance, actual_balance);
+
+
     }
 }

@@ -65,7 +65,7 @@ impl ParserManager {
                             .or_default()
                             .push(idx);
                     }
-                    &None => {
+                    TransactionParserFilter::None => {
                         parsers_for_all_txs.push(parser_info.parser.clone());
                     }
                 }
