@@ -23,6 +23,7 @@ pub struct MintUnderlyingSchema {
     #[topic]
     pub platform_program_pubkey: String,
     pub mints: Vec<String>,
+    #[ts(type = "Array<number>")]
     pub mints_qty_per_one_parent: Vec<f64>,
     #[ts(type = "Array<number>")]
     pub total_underlying_amounts: Vec<Decimal>,
