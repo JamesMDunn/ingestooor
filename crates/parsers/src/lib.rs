@@ -80,26 +80,26 @@ pub enum TransactionParser {
 
 impl Clone for TransactionParser {
     fn clone(&self) -> Self {
-        match self {
-            &TransactionParser::TokenTransfer(_) => {
+        match *self {
+            TransactionParser::TokenTransfer(_) => {
                 TransactionParser::TokenTransfer(TokenTransfer {})
             }
-            &TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
-            &TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
-            &TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
-            &TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
-            &TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
-            &TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
-            &TransactionParser::MetaplexTokenMetadata(_) => {
+            TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
+            TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
+            TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
+            TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
+            TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
+            TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::MetaplexTokenMetadata(_) => {
                 TransactionParser::MetaplexTokenMetadata(MetaplexTokenMetadata {})
             }
-            &TransactionParser::TeamRaccoonsReferrals(_) => {
+            TransactionParser::TeamRaccoonsReferrals(_) => {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
-            &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
-            &TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
-            &TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
-            &TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
+            TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
+            TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
+            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
+            TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
         }
     }
 }
