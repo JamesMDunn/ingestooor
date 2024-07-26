@@ -113,9 +113,19 @@ impl StateSource for StakePool {
     fn get_name(&self) -> &'static str {
         "Stake Pool"
     }
-    
-    fn get_state(&self,config:Option<String>,acct_provider:impl AccountProvider,tx:SyncSender<Schema>,) {
-        let accts = acct_provider.program_accounts(SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(), Some(&[0x01b,0xe5b,0x43b,0x29b,0x00b,0xe0b,0x47b,0x76b]));
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
+        let accts = acct_provider.program_accounts(
+            SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM
+                .try_into()
+                .unwrap(),
+            Some(&[0x01u8, 0xe5u8, 0x43u8, 0x29u8, 0x00u8, 0xe0u8, 0x47u8, 0x76u8]),
+        );
         for acct in accts {
             let data = acct.account.data();
             if data.len() != 619 {
@@ -135,7 +145,8 @@ impl StateSource for StakePool {
                 mints: vec!["So11111111111111111111111111111111111111112".to_string()],
                 mints_qty_per_one_parent: vec![price_per_sol],
                 total_underlying_amounts: vec![vault.into()],
-            })).expect("send fail");
+            }))
+            .expect("send fail");
         }
     }
 }
