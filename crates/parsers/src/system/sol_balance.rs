@@ -1,6 +1,5 @@
 use anyhow::Result;
 use std::sync::Arc;
-
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
@@ -12,6 +11,7 @@ use step_ingestooor_sdk::{
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
 };
 use tokio::sync::Mutex;
+use crate::state_source::{AccountProvider, StateSource};
 
 pub struct SolBalance;
 #[async_trait]
@@ -36,22 +36,24 @@ impl TransactionParserTrait for SolBalance {
         let pre_balances = decoded_transaction.get_pre_balances();
         let post_balances = decoded_transaction.get_post_balances();
 
-        account_keys.iter().enumerate().for_each(|(index, a)| {
-            if (a.writable.to_string().eq("true"))
-                && (post_balances.get(index).unwrap() != pre_balances.get(index).unwrap())
-            {
+        for (index, a) in account_keys.iter().enumerate() {
+            if a.writable == false {
+                continue;
+            }
+            let pre_balance = pre_balances.get(index).unwrap();
+            let post_balance = post_balances.get(index).unwrap();
+            if pre_balance != post_balance {
                 let owner_pubkey = a.pubkey.to_string();
-                let balance = post_balances.get(index).unwrap();
                 let balance_schema = Schema::SolBalance(SolBalanceSchema {
                     time: decoded_transaction
                         .get_blocktime_as_naive_datetime()
                         .unwrap(),
                     owner_pubkey,
-                    balance: Decimal::from(*balance),
+                    balance: Decimal::from(*post_balance),
                 });
                 schema.push(balance_schema.clone());
             }
-        });
+        }
         Ok(())
     }
 }
