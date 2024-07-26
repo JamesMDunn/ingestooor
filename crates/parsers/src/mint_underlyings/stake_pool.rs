@@ -124,7 +124,9 @@ impl StateSource for StakePool {
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM
                 .try_into()
                 .unwrap(),
-            Some(&[0x01u8, 0xe5u8, 0x43u8, 0x29u8, 0x00u8, 0xe0u8, 0x47u8, 0x76u8]),
+            Some(&[
+                0x01u8, 0xe5u8, 0x43u8, 0x29u8, 0x00u8, 0xe0u8, 0x47u8, 0x76u8,
+            ]),
         );
         for acct in accts {
             let data = acct.account.data();
