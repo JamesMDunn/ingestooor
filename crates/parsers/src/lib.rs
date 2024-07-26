@@ -13,9 +13,10 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
+use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
-use lending::marginfi::MarginFi;
+use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
 use mint_underlyings::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
@@ -73,7 +74,8 @@ pub enum TransactionParser {
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     KaminoVaults,
-    MarginFi,
+    OpenbookV2,
+    Marginfi,
     OrcaWhirlies,
     StakePool,
 }
@@ -97,7 +99,8 @@ impl Clone for TransactionParser {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
-            TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
+            TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
+            TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
         }
@@ -116,7 +119,8 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(KaminoVaults),
-        TransactionParser::from(MarginFi),
+        TransactionParser::from(OpenbookV2),
+        TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(StakePool),
     ]
