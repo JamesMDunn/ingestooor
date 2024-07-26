@@ -20,7 +20,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
-            StateSourcingParser::from(SolBalance)
+            StateSourcingParser::from(SolBalance),
         ]
     }
 
