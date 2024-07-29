@@ -70,7 +70,7 @@ impl StateSource for SolBalance {
     ) {
         let time = acct_provider.get_block_time();
         acct_provider.all_accounts().for_each(|a| {
-            let owner_pubkey = a.account.owner();
+            let owner_pubkey = a.pubkey.to_string();
             let balance_schema = Schema::SolBalance(SolBalanceSchema {
                 time: NaiveDateTime::from_timestamp_opt(time, 0).unwrap(),
                 owner_pubkey: owner_pubkey.to_string(),
