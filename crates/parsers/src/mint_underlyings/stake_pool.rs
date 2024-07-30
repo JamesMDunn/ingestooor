@@ -5,12 +5,11 @@ use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use solana_transaction_status::UiInstruction;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::decode_base64_compressed_data},
+    utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
 
@@ -27,7 +26,7 @@ impl crate::TransactionParserTrait for StakePool {
         "Stake Pool (Sanctum only rn)"
     }
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
-        vec![crate::TransactionParserFilter::AccountId(
+        vec![crate::TransactionParserFilter::ProgramId(
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
         )]
     }
@@ -39,49 +38,30 @@ impl crate::TransactionParserTrait for StakePool {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        //hold onto the accounts for later use
         let accounts = decoded_transaction.get_account_keys();
-        let tree = decoded_transaction.get_ix_tree()?;
-        let ixs = tree
-            .root()
-            .context("no root")?
-            .traverse_level_order()
-            .skip(1)
-            .filter_map(|a| {
-                let UiInstruction::Compiled(ix) = a.data().unwrap() else {
-                    return None;
-                };
-                //if there was more than 1 stake pool program we'd have to somehow
-                //hold onto which we matched so we can use in the platform_program_pubkey
-                //in the output schema
-                if accounts[ix.program_id_index as usize].pubkey
-                    == SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM
-                {
-                    Some(ix)
-                } else {
-                    None
-                }
-            });
-        for ix in ixs {
+
+        log::debug!("processing ix");
+
+        //get all the stake pool ixs
+        for ix in decoded_transaction
+            .get_non_parsed_program_ixs(SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM)
+        {
             //check if is writable
-            let stake_account = &accounts[ix.accounts[0] as usize];
-            if !stake_account.writable {
+            let stake_account = &ix.accounts[0];
+            let pa = accounts
+                .iter()
+                .find(|a| &a.pubkey == stake_account)
+                .context("stake account not in keys")?;
+            if !pa.writable {
                 continue;
             }
 
-            let post_datums = decoded_transaction
-                .get_post_datums()
-                .as_ref()
-                .context("post datums")?;
-            let post_data_string = post_datums
-                //stake pool is first account in ALL ixs
-                .get(ix.accounts[0] as usize)
-                .context("finding account index")?
-                .as_ref()
-                .context("data exists")?;
+            //todo need PRE data to do a delta
 
-            let pool_acct_data =
-                decode_base64_compressed_data(post_data_string).context("decompress and decode")?;
-
+            let pool_acct_data = decoded_transaction
+                .get_account_data_after(stake_account)?
+                .context("didn't find account data for stake account")?;
             if pool_acct_data.len() != 611 {
                 return Err(anyhow!("account wrong size"));
             };
@@ -91,6 +71,7 @@ impl crate::TransactionParserTrait for StakePool {
             let supply = u64::from_le_bytes(pool_acct_data[266..274].try_into()?);
 
             if supply == 0 {
+                log::debug!("supply is 0");
                 continue;
             };
 
