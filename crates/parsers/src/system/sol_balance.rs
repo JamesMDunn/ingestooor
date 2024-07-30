@@ -73,7 +73,7 @@ impl StateSource for SolBalance {
             let owner_pubkey = a.pubkey.to_string();
             let balance_schema = Schema::SolBalance(SolBalanceSchema {
                 time: NaiveDateTime::from_timestamp_opt(time, 0).unwrap(),
-                owner_pubkey: owner_pubkey.to_string(),
+                owner_pubkey,
                 balance: Decimal::from(a.account.lamports()),
             });
             tx.send(balance_schema).unwrap();
