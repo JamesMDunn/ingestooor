@@ -18,11 +18,11 @@ pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 
 #[derive(Serialize, Deserialize)]
 pub struct DecodedTransaction {
-    pub block_time: i64,
-    pub meta: InnerMeta,
-    pub instructions: Vec<UiInstruction>,
-    pub accounts: Vec<ParsedAccount>,
-    pub signature: String,
+    block_time: i64,
+    meta: InnerMeta,
+    instructions: Vec<UiInstruction>,
+    accounts: Vec<ParsedAccount>,
+    signature: String,
 }
 
 pub trait ProgramAndAccountIdsProvider {
