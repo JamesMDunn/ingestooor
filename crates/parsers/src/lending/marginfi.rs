@@ -365,7 +365,7 @@ mod tests {
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
         let mut schema = vec![];
-        let parser = MarginFi;
+        let parser = Marginfi;
 
         parser
             .invoke(&decoded, &mut schema, cache, rpc, &utils)
