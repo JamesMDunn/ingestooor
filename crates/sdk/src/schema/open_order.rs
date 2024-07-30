@@ -1,10 +1,9 @@
 use chrono::NaiveDateTime;
 use postgres_types::ToSql;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_derive::Schema;
 use ts_rs::TS;
-
-use super::OrderBookSchemaEntry;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_time_open_order")]
@@ -21,8 +20,12 @@ pub struct OpenOrderUStateSchema {
     pub account: String,
     #[topic]
     pub market: String,
-    pub bids: Vec<OrderBookSchemaEntry>,
-    pub asks: Vec<OrderBookSchemaEntry>,
+    pub order_id: i64,
+    pub is_buy: bool,
+    #[ts(type = "number")]
+    pub price: Decimal,
+    #[ts(type = "number")]
+    pub unfilled_qty: Decimal,
     #[topic]
     pub base_mint: String,
     #[topic]

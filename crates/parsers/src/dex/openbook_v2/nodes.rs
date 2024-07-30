@@ -109,7 +109,7 @@ pub enum NodeTag {
     LastFreeNode = 4,
 }
 
-#[derive(Copy, Clone, bytemuck::Zeroable, bytemuck::Pod)]
+#[derive(Copy, Clone, Debug, bytemuck::Zeroable, bytemuck::Pod)]
 #[repr(C)]
 pub struct AnyNode {
     pub tag: u8,
