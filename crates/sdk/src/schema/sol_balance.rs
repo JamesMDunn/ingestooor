@@ -11,7 +11,7 @@ use ts_rs::TS;
 pub struct SolBalanceSchema {
     pub time: NaiveDateTime,
     #[topic]
-    pub owner_pubkey: String,
+    pub account_pubkey: String,
     #[ts(type = "number")]
     pub balance: Decimal,
 }
