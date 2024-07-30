@@ -6,7 +6,7 @@ resolver = "2"
 
 
 # update this if schema changes!
-version = "0.2.1"
+version = "0.2.2"
 
 
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
@@ -73,6 +73,7 @@ evalexpr = "11.3.0"
 primitive-types = "0.12.2"
 tokio-stream = "0.1.15"
 async-stream = "0.3.5"
+bytemuck = { version = "1.16.1", features = ["derive", "min_const_generics"] }
 
 solana-client = "=1.18.15"
 solana-sdk = "=1.18.15"
@@ -83,7 +84,8 @@ solana-ledger = "=1.18.15"
 
 step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.2" }
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "64ba0f813513af987b684e7abdf0452bbb1ba121" }
-anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "db90316b5b0394692e82889dca86c7ed37218e68" }
+anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "30f3779f44615aa931e7701bba554133cbbb1b4f" }
+# anchor-gen = { path = "../anchor-gen/crates/anchor-generate-cpi-crate", package = "anchor-generate-cpi-crate" }
 solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "ac1073e2c4d9d3a3bf5ad07154852c2ba24f601c" }
 
 [patch.crates-io]

@@ -7,6 +7,7 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 
 use crate::lending::marginfi::Marginfi;
+use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 
 pub struct StateSourceParserManager;
@@ -17,6 +18,7 @@ impl StateSourceParserManager {
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(Marginfi),
+            StateSourcingParser::from(StakePool),
         ]
     }
 
@@ -43,6 +45,7 @@ pub trait StateSource {
 pub enum StateSourcingParser {
     TeamRaccoonsReferrals,
     Marginfi,
+    StakePool,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

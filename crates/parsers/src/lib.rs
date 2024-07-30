@@ -17,6 +17,7 @@ use enum_dispatch::enum_dispatch;
 
 use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
+use mint_underlyings::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::rpc::RpcInstance;
@@ -30,6 +31,7 @@ pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
+use crate::amm::clmm::orca::OrcaWhirlies;
 use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -72,11 +74,13 @@ pub enum TransactionParser {
     TeamRaccoonsReferrals,
     KaminoVaults,
     Marginfi,
+    OrcaWhirlies,
+    StakePool,
 }
 
 impl Clone for TransactionParser {
     fn clone(&self) -> Self {
-        match self {
+        match *self {
             TransactionParser::TokenTransfer(_) => {
                 TransactionParser::TokenTransfer(TokenTransfer {})
             }
@@ -92,8 +96,10 @@ impl Clone for TransactionParser {
             TransactionParser::TeamRaccoonsReferrals(_) => {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
-            &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
+            TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
+            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
+            TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
         }
     }
 }
@@ -111,5 +117,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(Marginfi),
+        TransactionParser::from(OrcaWhirlies),
+        TransactionParser::from(StakePool),
     ]
 }
