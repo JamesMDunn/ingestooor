@@ -1,7 +1,11 @@
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
+use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
+use solana_sdk::account::ReadableAccount;
+use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use step_ingestooor_sdk::schema::SolBalanceSchema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -47,13 +51,37 @@ impl TransactionParserTrait for SolBalance {
                     time: decoded_transaction
                         .get_blocktime_as_naive_datetime()
                         .unwrap(),
-                    owner_pubkey,
+                    account_pubkey: owner_pubkey,
                     balance: Decimal::from(*post_balance),
                 });
                 schema.push(balance_schema.clone());
             }
         }
         Ok(())
+    }
+}
+
+impl StateSource for SolBalance {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
+        let time = acct_provider.get_block_time();
+        let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
+        acct_provider.all_accounts().for_each(|a| {
+            let account_pubkey = a.pubkey.to_string();
+            let balance_schema = Schema::SolBalance(SolBalanceSchema {
+                time: time_stamp,
+                account_pubkey,
+                balance: Decimal::from(a.account.lamports()),
+            });
+            tx.send(balance_schema).unwrap();
+        });
+    }
+    fn get_name(&self) -> &'static str {
+        "SOL Balance"
     }
 }
 
@@ -96,7 +124,7 @@ mod tests {
         let expected_owner_pubkey = "HzuK5PCN6gi8gaKHZwRMhXS4sJiHyUFM3dtBHXLykVQU";
         let expected_balance = Decimal::from(1504951441);
 
-        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_owner_pubkey = balance_schema.account_pubkey.to_string();
         let actual_balance = balance_schema.balance;
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
@@ -109,7 +137,7 @@ mod tests {
         let expected_owner_pubkey = "CKttbFuPAN6pEnX3Wz5Fva2U23gWyq5h4ekb8dyncURX";
         let expected_balance = Decimal::from(130567965520u64);
 
-        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_owner_pubkey = balance_schema.account_pubkey.to_string();
         let actual_balance = balance_schema.balance;
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
@@ -122,7 +150,7 @@ mod tests {
         let expected_owner_pubkey = "DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL";
         let expected_balance = Decimal::from(954046);
 
-        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_owner_pubkey = balance_schema.account_pubkey.to_string();
         let actual_balance = balance_schema.balance;
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
@@ -135,7 +163,7 @@ mod tests {
         let expected_owner_pubkey = "5PAmrLHaPnH95QqiCQ5x9Hn5MPGQZmQhKuL1kyS24r7G";
         let expected_balance = Decimal::from(72891868450u64);
 
-        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_owner_pubkey = balance_schema.account_pubkey.to_string();
         let actual_balance = balance_schema.balance;
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
@@ -148,7 +176,7 @@ mod tests {
         let expected_owner_pubkey = "AbcuyoPeYnddzFoFQudsiFka8qd6tTwvLgxwtpTKTpKC";
         let expected_balance = Decimal::from(1480573676862u64);
 
-        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_owner_pubkey = balance_schema.account_pubkey.to_string();
         let actual_balance = balance_schema.balance;
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
@@ -161,7 +189,7 @@ mod tests {
         let expected_owner_pubkey = "B6YvSdbUpH3NH7oWp9LM7rXCh4agtJQmwvyKpiYqqz5s";
         let expected_balance = Decimal::from(51355343737u64);
 
-        let actual_owner_pubkey = balance_schema.owner_pubkey.to_string();
+        let actual_owner_pubkey = balance_schema.account_pubkey.to_string();
         let actual_balance = balance_schema.balance;
 
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
