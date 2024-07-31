@@ -1,10 +1,12 @@
-use std::sync::Arc;
+use std::{collections::HashMap, str::FromStr, sync::Arc};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use chrono::NaiveDateTime;
 use fixed::types::I80F48;
 use rust_decimal::{prelude::Zero, Decimal};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -17,16 +19,16 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
-use crate::{TransactionParserFilter, TransactionParserTrait};
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const MARGINFI_PROGRAM: &str = "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA";
 
-pub struct MarginFi;
+pub struct Marginfi;
 
 #[async_trait]
-impl TransactionParserTrait for MarginFi {
+impl TransactionParserTrait for Marginfi {
     fn get_name(&self) -> &'static str {
-        "MarginFi"
+        "Marginfi"
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
@@ -149,7 +151,7 @@ impl TransactionParserTrait for MarginFi {
     }
 }
 
-impl MarginFi {
+impl Marginfi {
     #[inline]
     pub fn get_bank_token_totals(bank: &Bank) -> (Decimal, Decimal) {
         let asset_share_value: I80F48 = bank.asset_share_value.into();
@@ -207,6 +209,129 @@ impl MarginFi {
     }
 }
 
+impl StateSource for Marginfi {
+    fn get_name(&self) -> &'static str {
+        "Marginfi"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl crate::state_source::AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Schema>,
+    ) {
+        let bt = acct_provider.get_block_time();
+        let blocktime = NaiveDateTime::from_timestamp_opt(bt, 0).unwrap();
+
+        let bank_disc = [0x8e, 0x31, 0xa6, 0xf2, 0x32, 0x42, 0x61, 0xbc];
+        let user_acct_disc = [0x43, 0xb2, 0x82, 0x6d, 0x7e, 0x72, 0x1c, 0x2a];
+
+        let all_accts =
+            acct_provider.program_accounts(Pubkey::from_str(MARGINFI_PROGRAM).unwrap(), None);
+        let mut banks: HashMap<Pubkey, Bank> = HashMap::new();
+        let mut user_accts_missing_banks: HashMap<Pubkey, (MarginfiAccount, Vec<Balance>)> =
+            HashMap::new();
+
+        for acct in all_accts {
+            let data = acct.account.data();
+            let key = acct.pubkey;
+            let Some(disc_slice) = data.get(0..8) else {
+                continue;
+            };
+
+            if disc_slice == bank_disc {
+                // Bank acct.
+                let Ok(bank) = Bank::deserialize(&mut &data[8..]) else {
+                    log::warn!("Failed to deserialize Bank {key}");
+                    continue;
+                };
+
+                banks.insert(key, bank);
+
+                let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank);
+                let (lending_apr, borrow_apr, ..) = bank.get_rates().unwrap_or_default();
+
+                let supply_apr = lending_apr.to_num::<f64>();
+                let borrow_apr = borrow_apr.to_num::<f64>();
+
+                let mint = bank.mint.to_string();
+
+                let global_lending_state = Schema::LendingGState(LendingGStateSchema {
+                    mint: mint.clone(),
+                    platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                    time: blocktime,
+                    total_borrows,
+                    total_deposits,
+                    borrow_apr,
+                    supply_apr,
+                });
+
+                tx.send(global_lending_state).unwrap();
+            } else if disc_slice == user_acct_disc {
+                // MarginfiAccount acct.
+                let Ok(user_acct) = MarginfiAccount::deserialize(&mut &data[8..]) else {
+                    log::warn!("Failed to deserialize MarginfiAccount {key}");
+                    continue;
+                };
+
+                for balance in user_acct.lending_account.balances.iter() {
+                    let bank_pk = balance.bank_pk;
+
+                    let Some(bank) = banks.get(&bank_pk) else {
+                        // No bank found in our map for this acct,
+                        // We'll come back to these later
+                        let entry = user_accts_missing_banks
+                            .entry(key)
+                            .or_insert((user_acct, vec![]));
+                        entry.1.push(*balance);
+                        continue;
+                    };
+
+                    let (user_deposits, user_borrows) =
+                        Self::get_user_balance_token_amounts(balance, bank);
+
+                    let user_lending_state = Schema::LendingUState(LendingUStateSchema {
+                        borrows: user_borrows,
+                        deposits: user_deposits,
+                        time: blocktime,
+                        platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                        mint: bank.mint.to_string(),
+                        user_pubkey: user_acct.authority.to_string(),
+                    });
+
+                    tx.send(user_lending_state).unwrap();
+                }
+            }
+        }
+
+        // Circle back and try to pair every user balance with a Bank
+        for (user_acct_pk, (acct, balances)) in user_accts_missing_banks {
+            for balance in balances {
+                let bank_pk = balance.bank_pk;
+
+                let Some(bank) = banks.get(&bank_pk) else {
+                    log::error!("Bank {bank_pk} still not found on second run of Marginfi accounts for user acct {user_acct_pk}! Snapshot may be incomplete!");
+                    continue;
+                };
+
+                let (user_deposits, user_borrows) =
+                    Self::get_user_balance_token_amounts(&balance, bank);
+
+                let user_lending_state = Schema::LendingUState(LendingUStateSchema {
+                    borrows: user_borrows,
+                    deposits: user_deposits,
+                    time: blocktime,
+                    platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                    mint: bank.mint.to_string(),
+                    user_pubkey: acct.authority.to_string(),
+                });
+
+                tx.send(user_lending_state).unwrap();
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,7 +349,7 @@ mod tests {
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
         let mut schema = vec![];
-        let parser = MarginFi;
+        let parser = Marginfi;
 
         parser
             .invoke(&decoded, &mut schema, cache, rpc, &utils)
@@ -240,7 +365,7 @@ mod tests {
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
         let mut schema = vec![];
-        let parser = MarginFi;
+        let parser = Marginfi;
 
         parser
             .invoke(&decoded, &mut schema, cache, rpc, &utils)
