@@ -19,7 +19,9 @@ use step_ingestooor_sdk::schema::{
     SwapSchema,
 };
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
-use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
+use step_ingestooor_sdk::trait_defs::transaction::{
+    get_grouped_instructions, TransactionLike, TxAccountInfoStage,
+};
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
 };
@@ -1395,5 +1397,93 @@ mod tests {
         assert_eq!(actual_out_amount, expected_out_amount);
         assert_eq!(*actual_parent_amm, expected_parent_amm);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn add_liquidity_parser_invoke() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let message_json = fs::read_to_string("./tests/orca/orca_add_liq.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+
+        println!("schema {:#?}", schema);
+        let Schema::Liquidity(liquidity_event) = &schema[0] else {
+            panic!("Expected a liquidity schema");
+        };
+        let expected_owner = "A47qNLeoZLTEW1dB6Bv197BPbBn4Eg4ppCqeiaau2CyV";
+        let expected_pool = "G2FiE1yn9N9ZJx5e1E2LxxMnHvb1H3hCuHLPfKJ98smA";
+        let expected_mint_1 = "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL";
+        let expected_mint_2 = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
+
+        let expected_amount_1 = Decimal::from(135114078445u64);
+        let expected_amount_2 = Decimal::from(2416900362u64);
+
+        let actual_owner = &liquidity_event.owner;
+        let actual_pool = &liquidity_event.pool;
+        let actual_mint_1 = &liquidity_event.mint[0];
+        let actual_mint_2 = &liquidity_event.mint[1];
+        let actual_amount_1 = &liquidity_event.amount[0];
+        let actual_amount_2 = &liquidity_event.amount[1];
+
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(actual_mint_1, expected_mint_1);
+        assert_eq!(actual_mint_2, expected_mint_2);
+        assert_eq!(*actual_amount_1, expected_amount_1);
+        assert_eq!(*actual_amount_2, expected_amount_2);
+    }
+    #[tokio::test]
+
+    async fn remove_liquidity_parser_invoke() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let message_json = fs::read_to_string("./tests/orca/orca_remove_liq.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+
+        let Schema::Liquidity(liquidity_event) = &schema[0] else {
+            panic!("Expected a liquidity schema");
+        };
+        let expected_owner = "811bpQ2V56LDFE24uNa4uFaAtshWdF4fGfE3VB7DE9pV";
+        let expected_pool = "FpCMFDFGYotvufJ7HrFHsWEiiQCGbkLCtwHiDnh7o28Q";
+        let expected_mint_1 = "So11111111111111111111111111111111111111112";
+        let expected_mint_2 = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+        let expected_amount_1 = Decimal::from(5747949576u64) * Decimal::NEGATIVE_ONE;
+        let expected_amount_2 = Decimal::from(1845740531u64) * Decimal::NEGATIVE_ONE;
+
+        let actual_owner = &liquidity_event.owner;
+        let actual_pool = &liquidity_event.pool;
+        let actual_mint_1 = &liquidity_event.mint[0];
+        let actual_mint_2 = &liquidity_event.mint[1];
+        let actual_amount_1 = &liquidity_event.amount[0];
+        let actual_amount_2 = &liquidity_event.amount[1];
+
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(actual_mint_1, expected_mint_1);
+        assert_eq!(actual_mint_2, expected_mint_2);
+        assert_eq!(*actual_amount_1, expected_amount_1);
+        assert_eq!(*actual_amount_2, expected_amount_2);
     }
 }
