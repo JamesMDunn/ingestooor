@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 /// This schema represents an Orca Liquidity changes.
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_pool_liquidity_change")]
+#[postgres(name = "type_pool_liquidity_changes")]
 #[schema(
     name = "LiquidityChangeEvent",
     proc = "indexer.fn_insert_time_pool_liquidity_change"
