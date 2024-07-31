@@ -8,9 +8,11 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::sync::Arc;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{Schema, SwapSchema};
+use step_ingestooor_sdk::schema::{LiquidityChangeEventSchema, Schema, SwapSchema};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
-use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
+use step_ingestooor_sdk::trait_defs::transaction::{
+    get_grouped_instructions, TransactionLike, TxAccountInfoStage,
+};
 use step_ingestooor_sdk::utils::spl_ixs::{HasAuthority, TokenParsedInstruction};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_parsed_variant, get_partially_decoded_variant};
@@ -284,7 +286,12 @@ impl TransactionParserTrait for OrcaWhirlies {
                         if let Ok(possible_ix) = InstructionUnion::try_from_slice(&bytes) {
                             return matches!(
                                 possible_ix,
-                                InstructionUnion::Swap(_) | InstructionUnion::TwoHopSwap(_)
+                                InstructionUnion::Swap(_)
+                                    | InstructionUnion::TwoHopSwap(_)
+                                    | InstructionUnion::IncreaseLiquidity(_)
+                                    | InstructionUnion::OpenPosition(_)
+                                    | InstructionUnion::OpenPositionWithMetadata(_)
+                                    | InstructionUnion::DecreaseLiquidity(_) // | InstructionUnion::ClosePosition(_)
                             );
                         }
                     }
@@ -317,6 +324,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                 .get_ix_parent_program_id(decoded_transaction)
                 .cloned();
 
+            // let mut pool_owner_vec: Vec<&String> = vec![];
             match parsed_swap_ix {
                 InstructionUnion::Swap(_) => {
                     //a standalone swap is simple, we output one schema for it and that's it
@@ -454,6 +462,92 @@ impl TransactionParserTrait for OrcaWhirlies {
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
+                    }));
+                }
+                // InstructionUnion::OpenPosition(_) => {
+                //     let pool_owner = &swap_decoded_ix.accounts[1];
+                //     pool_owner_vec.push(pool_owner);
+                // }
+                // InstructionUnion::OpenPositionWithMetadata(_) => {
+                //     let pool_owner = &swap_decoded_ix.accounts[1];
+                //     pool_owner_vec.push(pool_owner);
+                // }
+                InstructionUnion::IncreaseLiquidity(_) => {
+                    let pool_owner = &swap_decoded_ix.accounts[2];
+                    let token_owner_acc_a = &swap_decoded_ix.accounts[5];
+                    let token_mint_a = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_a)
+                        .unwrap()
+                        .mint;
+                    let token_owner_acc_b = &swap_decoded_ix.accounts[6];
+                    let token_mint_b = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_b)
+                        .unwrap()
+                        .mint;
+                    let token_vault_a = &swap_decoded_ix.accounts[7];
+                    let vault_a_balance_pre = &decoded_transaction
+                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Pre)
+                        .unwrap();
+                    let vault_a_balance_post = &decoded_transaction
+                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Post)
+                        .unwrap();
+                    let change_a = vault_a_balance_post.unwrap() - vault_a_balance_pre.unwrap();
+                    let token_vault_b = &swap_decoded_ix.accounts[8];
+                    let vault_b_balance_pre = &decoded_transaction
+                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Pre)
+                        .unwrap();
+                    let vault_b_balance_post = &decoded_transaction
+                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Post)
+                        .unwrap();
+                    let change_b = vault_b_balance_post.unwrap() - vault_b_balance_pre.unwrap();
+                    let whirlpool = &swap_decoded_ix.accounts[0];
+                    schema.push(Schema::Liquidity(LiquidityChangeEventSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        owner: pool_owner.to_string(),
+                        pool: whirlpool.parse().unwrap(),
+                        mint: vec![token_mint_a.parse().unwrap(), token_mint_b.parse().unwrap()],
+                        amount: vec![Decimal::from(change_a), Decimal::from(change_b)],
+                    }));
+                }
+                InstructionUnion::DecreaseLiquidity(_) => {
+                    let pool_owner = &swap_decoded_ix.accounts[2];
+                    let token_owner_acc_a = &swap_decoded_ix.accounts[5];
+                    let token_mint_a = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_a)
+                        .unwrap()
+                        .mint;
+                    let token_owner_acc_b = &swap_decoded_ix.accounts[6];
+                    let token_mint_b = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_b)
+                        .unwrap()
+                        .mint;
+                    let token_vault_a = &swap_decoded_ix.accounts[7];
+                    let vault_a_balance_pre = &decoded_transaction
+                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Pre)
+                        .unwrap();
+                    let vault_a_balance_post = &decoded_transaction
+                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Post)
+                        .unwrap();
+                    let change_a = vault_a_balance_pre.unwrap() - vault_a_balance_post.unwrap();
+                    let token_vault_b = &swap_decoded_ix.accounts[8];
+                    let vault_b_balance_pre = &decoded_transaction
+                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Pre)
+                        .unwrap();
+                    let vault_b_balance_post = &decoded_transaction
+                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Post)
+                        .unwrap();
+                    let change_b = vault_b_balance_pre.unwrap() - vault_b_balance_post.unwrap();
+                    let whirlpool = &swap_decoded_ix.accounts[0];
+
+                    schema.push(Schema::Liquidity(LiquidityChangeEventSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        owner: pool_owner.to_string(),
+                        pool: whirlpool.parse().unwrap(),
+                        mint: vec![token_mint_a.parse().unwrap(), token_mint_b.parse().unwrap()],
+                        amount: vec![
+                            Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
+                            Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
+                        ],
                     }));
                 }
                 _ => {
@@ -735,5 +829,93 @@ mod tests {
         assert_eq!(actual_out_amount, expected_out_amount);
         assert_eq!(*actual_parent_amm, expected_parent_amm);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn add_liquidity_parser_invoke() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let message_json = fs::read_to_string("./tests/orca/orca_add_liq.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+
+        println!("schema {:#?}", schema);
+        let Schema::Liquidity(liquidity_event) = &schema[0] else {
+            panic!("Expected a liquidity schema");
+        };
+        let expected_owner = "A47qNLeoZLTEW1dB6Bv197BPbBn4Eg4ppCqeiaau2CyV";
+        let expected_pool = "G2FiE1yn9N9ZJx5e1E2LxxMnHvb1H3hCuHLPfKJ98smA";
+        let expected_mint_1 = "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL";
+        let expected_mint_2 = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
+
+        let expected_amount_1 = Decimal::from(135114078445u64);
+        let expected_amount_2 = Decimal::from(2416900362u64);
+
+        let actual_owner = &liquidity_event.owner;
+        let actual_pool = &liquidity_event.pool;
+        let actual_mint_1 = &liquidity_event.mint[0];
+        let actual_mint_2 = &liquidity_event.mint[1];
+        let actual_amount_1 = &liquidity_event.amount[0];
+        let actual_amount_2 = &liquidity_event.amount[1];
+
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(actual_mint_1, expected_mint_1);
+        assert_eq!(actual_mint_2, expected_mint_2);
+        assert_eq!(*actual_amount_1, expected_amount_1);
+        assert_eq!(*actual_amount_2, expected_amount_2);
+    }
+    #[tokio::test]
+
+    async fn remove_liquidity_parser_invoke() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let message_json = fs::read_to_string("./tests/orca/orca_remove_liq.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+
+        let Schema::Liquidity(liquidity_event) = &schema[0] else {
+            panic!("Expected a liquidity schema");
+        };
+        let expected_owner = "811bpQ2V56LDFE24uNa4uFaAtshWdF4fGfE3VB7DE9pV";
+        let expected_pool = "FpCMFDFGYotvufJ7HrFHsWEiiQCGbkLCtwHiDnh7o28Q";
+        let expected_mint_1 = "So11111111111111111111111111111111111111112";
+        let expected_mint_2 = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+        let expected_amount_1 = Decimal::from(5747949576u64) * Decimal::NEGATIVE_ONE;
+        let expected_amount_2 = Decimal::from(1845740531u64) * Decimal::NEGATIVE_ONE;
+
+        let actual_owner = &liquidity_event.owner;
+        let actual_pool = &liquidity_event.pool;
+        let actual_mint_1 = &liquidity_event.mint[0];
+        let actual_mint_2 = &liquidity_event.mint[1];
+        let actual_amount_1 = &liquidity_event.amount[0];
+        let actual_amount_2 = &liquidity_event.amount[1];
+
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(actual_mint_1, expected_mint_1);
+        assert_eq!(actual_mint_2, expected_mint_2);
+        assert_eq!(*actual_amount_1, expected_amount_1);
+        assert_eq!(*actual_amount_2, expected_amount_2);
     }
 }
