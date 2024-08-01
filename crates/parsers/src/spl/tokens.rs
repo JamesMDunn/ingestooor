@@ -1,10 +1,15 @@
+use anyhow::{anyhow, Result};
 use std::collections::HashSet;
+use std::str::FromStr;
+use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
-use anyhow::{anyhow, Result};
-
 use async_trait::async_trait;
+use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
+use solana_account_decoder::parse_token::{parse_token, TokenAccountType};
+use solana_sdk::account::ReadableAccount;
+use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::schema::MintMetadataSchema;
@@ -25,6 +30,7 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub struct TokenTransfer;
@@ -294,5 +300,58 @@ impl TransactionParserTrait for TokenTransfer {
             }
         }
         Ok(())
+    }
+}
+
+impl StateSource for TokenTransfer {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
+        let time = acct_provider.get_block_time();
+        let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
+        let all_acc =
+            acct_provider.program_accounts(Pubkey::from_str(TOKEN_PROGRAM_ID).unwrap(), None);
+        all_acc.for_each(|a| {
+            let account_pubkey = a.pubkey.to_string();
+            let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
+            if let Ok(TokenAccountType::Account(ui_token_acc)) =
+                parse_token(a.account.data(), Some(9))
+            {
+                let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
+                    balance: ui_token_acc.token_amount.amount.parse().unwrap(),
+                    time: time_stamp,
+                    mint_pubkey: ui_token_acc.mint,
+                    owner_pubkey: ui_token_acc.owner,
+                    token_account_pubkey: account_pubkey,
+                    spl_version,
+                });
+                tx.send(balance_schema_rows).unwrap();
+            };
+        });
+        let all_acc_22 =
+            acct_provider.program_accounts(Pubkey::from_str(TOKEN_2022_PROGRAM_ID).unwrap(), None);
+        all_acc_22.for_each(|a| {
+            let account_pubkey = a.pubkey.to_string();
+            let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
+            if let Ok(TokenAccountType::Account(ui_token_acc)) =
+                parse_token(a.account.data(), Some(9))
+            {
+                let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
+                    balance: ui_token_acc.token_amount.amount.parse().unwrap(),
+                    time: time_stamp,
+                    mint_pubkey: ui_token_acc.mint,
+                    owner_pubkey: ui_token_acc.owner,
+                    token_account_pubkey: account_pubkey,
+                    spl_version,
+                });
+                tx.send(balance_schema_rows).unwrap();
+            };
+        });
+    }
+    fn get_name(&self) -> &'static str {
+        "Token transfer"
     }
 }
