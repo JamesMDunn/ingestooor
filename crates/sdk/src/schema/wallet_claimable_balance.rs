@@ -6,8 +6,11 @@ use step_ingestooor_derive::Schema;
 use ts_rs::TS;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_time_order_book")]
-#[schema(name = "OrderBook", proc = "indexer.fn_insert_time_order_book")]
+#[postgres(name = "type_time_wallet_claimable_balance")]
+#[schema(
+    name = "WalletClaimableBalance",
+    proc = "indexer.fn_insert_time_wallet_claimable_balance"
+)]
 pub struct WalletClaimableBalance {
     pub time: NaiveDateTime,
     #[topic]

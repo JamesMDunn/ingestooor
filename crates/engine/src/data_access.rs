@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use deadpool_postgres::{Config, Pool, Runtime, Transaction};
+use deadpool_postgres::{Config, GenericClient, Object, Pool, Runtime, Transaction};
 use itertools::Itertools;
 use metrics_cloudwatch::metrics;
 use step_ingestooor_sdk::schema::SchemaTrait;
@@ -91,5 +91,23 @@ impl DataWriter {
 
         transaction.commit().await?;
         Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct DataReader {
+    connection_pool: Pool,
+}
+
+impl DataReader {
+    pub async fn new(config: Config) -> Result<Self> {
+        let connection_pool = config.create_pool(Some(Runtime::Tokio1), NoTls)?;
+
+        Ok(Self { connection_pool })
+    }
+
+    pub async fn get(&self) -> Result<Object> {
+        let client = self.connection_pool.get().await?;
+        Ok(client)
     }
 }

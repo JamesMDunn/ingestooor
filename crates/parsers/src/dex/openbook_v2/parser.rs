@@ -10,6 +10,8 @@ use async_trait::async_trait;
 
 use borsh::BorshDeserialize;
 use chrono::NaiveDateTime;
+use deadpool_postgres::{Manager, Object};
+use futures::{pin_mut, StreamExt};
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey, signer::Signer};
@@ -502,7 +504,7 @@ impl OpenbookV2 {
                 // only existed in pre
                 (Some(before_order), None) => {
                     println!("Closed Order: {:?}", before_order);
-                    // delete from redis
+                    // TODO maybe not delete this from redis unless the account is closed
                     let oo_acc = before_order.owner.to_string();
                     let owner = self.read_from_cache(cache, &oo_acc).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
@@ -519,7 +521,6 @@ impl OpenbookV2 {
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                     }));
-                    self.delete_from_cache(cache, &oo_acc).await?;
                 }
                 // only existed in post
                 (None, Some(after_order)) => {
@@ -574,7 +575,8 @@ impl OpenbookV2 {
 
         let base_decimals_big = 10u64.pow(market.base_decimals as u32);
         let converted_quantity = quantity * market.base_lot_size as f64 / base_decimals_big as f64;
-        Ok((price, converted_quantity.try_into()?))
+        let qty: Decimal = converted_quantity.try_into()?;
+        Ok((price, qty))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -632,134 +634,180 @@ impl StateSource for OpenbookV2 {
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
     ) {
-        //     info!("begin get state for Openbook v2");
-        //     let disc_market = &solana_sdk::hash::hash("account:Market".as_bytes()).to_bytes()[0..8];
-        //     let disc_bookside = [72, 44, 225, 141, 178, 130, 97, 57];
-        //     let disc_open_orders = [255, 194, 78, 123, 16, 105, 208, 165];
+        info!("begin get state for Openbook v2");
 
-        //     let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM).unwrap();
-        //
-        //     let all_accounts = acct_provider.program_accounts(program_id, None);
-        //     let block_time = acct_provider.get_block_time();
-        //     let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
-        //     let now_ts = time.timestamp() as u64;
+        let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM).unwrap();
 
-        //     let mut markets: HashMap<String, Market> = HashMap::new();
-        //     let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();
-        //     // open_orders is market_string -> Hashmap<(OO String, OpenOrdersAccount)>
-        //     let mut open_orders: HashMap<String, HashMap<String, OpenOrdersAccount>> = HashMap::new();
+        let all_accounts = acct_provider.program_accounts(program_id, None);
+        let block_time = acct_provider.get_block_time();
+        let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
+        let now_ts = time.timestamp() as u64;
 
-        //     for acc in all_accounts {
-        //         let account_data = acc.account.data();
-        //         if account_data.len() < 8 {
-        //             continue;
-        //         }
-        //         let (acc_disc, mut data) = account_data.split_at(8);
-        //         if acc_disc == disc_market {
-        //             debug!("found openbook market account {}", acc.pubkey.to_string());
-        //             let market: Market = Market::deserialize(&mut data).unwrap();
-        //             markets.insert(acc.pubkey.to_string(), market);
-        //         } else if acc_disc == disc_bookside {
-        //             debug!("found openbook BookSide account");
-        //             let book_side: Box<BookSide> =
-        //                 zerocopy_data::<BookSide>(data.to_vec(), Some(0)).unwrap();
-        //             book_sides.insert(acc.pubkey.to_string(), book_side);
-        //         } else if acc_disc == disc_open_orders {
-        //             debug!("found openbook OpenOrdersAccount account");
-        //             let open_order: OpenOrdersAccount =
-        //                 OpenOrdersAccount::deserialize(&mut data).unwrap();
-        //             let market = open_order.market.to_string();
-        //             debug!("OpenOrdersAccount market: {}", market);
-        //             open_orders
-        //                 .entry(market)
-        //                 .or_default()
-        //                 .insert(acc.pubkey.to_string(), open_order);
-        //         }
-        //     }
+        let mut markets: HashMap<String, Market> = HashMap::new();
+        let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();
+        // open_orders is market_string -> Hashmap<(OO String, OpenOrdersAccount)>
+        let mut open_orders: HashMap<String, HashMap<String, OpenOrdersAccount>> = HashMap::new();
 
-        //     for (market_acc, market) in markets.iter() {
-        //         let mut submitted_g_state = false;
-        //         let bids_key = market.bids.to_string();
-        //         let asks_key = market.asks.to_string();
-        //         let base_mint = market.base_mint.to_string();
-        //         let quote_mint = market.quote_mint.to_string();
-        //         let Some(bids) = book_sides.get(&bids_key) else {
-        //             debug!(
-        //                 "This bids branch shouldn't hit with a full snapshot {}",
-        //                 bids_key
-        //             );
-        //             continue;
-        //         };
-        //         let Some(asks) = book_sides.get(&asks_key) else {
-        //             debug!(
-        //                 "This asks branch shouldn't hit with a full snapshot {}",
-        //                 asks_key
-        //             );
-        //             continue;
-        //         };
-        //         let Some(market_open_orders) = open_orders.get(market_acc) else {
-        //             // this branch will hit likely due to markets exist but not one open order.
-        //             // that is fine. The market will get created once there are orders during realtime.
-        //             debug!("Unable to get open orders from market: {}", market_acc);
-        //             continue;
-        //         };
+        for acc in all_accounts {
+            let account_data = acc.account.data();
+            if account_data.len() < 8 {
+                continue;
+            }
+            let (acc_disc, mut data) = account_data.split_at(8);
+            if acc_disc == DISC_MARKET {
+                debug!("found openbook market account {}", acc.pubkey.to_string());
+                let market: Market = Market::deserialize(&mut data).unwrap();
+                markets.insert(acc.pubkey.to_string(), market);
+            } else if acc_disc == DISC_BOOKSIDE {
+                debug!("found openbook BookSide account");
+                let book_side: Box<BookSide> =
+                    zerocopy_data::<BookSide>(data.to_vec(), Some(0)).unwrap();
+                book_sides.insert(acc.pubkey.to_string(), book_side);
+            } else if acc_disc == DISC_OPEN_ORDERS {
+                debug!("found openbook OpenOrdersAccount account");
+                let open_order: OpenOrdersAccount =
+                    OpenOrdersAccount::deserialize(&mut data).unwrap();
+                let market = open_order.market.to_string();
+                debug!("OpenOrdersAccount market: {}", market);
+                open_orders
+                    .entry(market)
+                    .or_default()
+                    .insert(acc.pubkey.to_string(), open_order);
+            }
+        }
 
-        //         for (open_order_key, open_order) in market_open_orders.iter() {
-        //             let mut g_bids: Vec<OrderBookSchemaEntry> = vec![];
-        //             let mut g_asks: Vec<OrderBookSchemaEntry> = vec![];
-        //             let mut user_bids: Vec<OrderBookSchemaEntry> = vec![];
-        //             let mut user_asks: Vec<OrderBookSchemaEntry> = vec![];
-        //             let bid_tree = bids.iter_valid(now_ts, None);
-        //             let asks_tree = asks.iter_valid(now_ts, None);
-        //             debug!("market-account {}-{}", market_acc, open_order_key);
-        //             self.process_nodes(
-        //                 bid_tree,
-        //                 market,
-        //                 &mut g_bids,
-        //                 Some(open_order_key),
-        //                 &mut user_bids,
-        //                 Some(submitted_g_state),
-        //             )
-        //             .expect("expected to process bids");
-        //             self.process_nodes(
-        //                 asks_tree,
-        //                 market,
-        //                 &mut g_asks,
-        //                 Some(open_order_key),
-        //                 &mut user_asks,
-        //                 Some(submitted_g_state),
-        //             )
-        //             .expect("expected to process asks");
+        for (market_acc, market) in markets.iter() {
+            let mut submitted_g_state = false;
+            let mut g_bids: Vec<OrderBookSchemaEntry> = vec![];
+            let mut g_asks: Vec<OrderBookSchemaEntry> = vec![];
+            let bids_key = market.bids.to_string();
+            let asks_key = market.asks.to_string();
+            let base_mint = market.base_mint.to_string();
+            let quote_mint = market.quote_mint.to_string();
+            let Some(bids) = book_sides.get(&bids_key) else {
+                debug!(
+                    "This bids branch shouldn't hit with a full snapshot {}",
+                    bids_key
+                );
+                continue;
+            };
+            let Some(asks) = book_sides.get(&asks_key) else {
+                debug!(
+                    "This asks branch shouldn't hit with a full snapshot {}",
+                    asks_key
+                );
+                continue;
+            };
+            let Some(market_open_orders) = open_orders.get(market_acc) else {
+                // this branch will hit likely due to markets exist but not one open order.
+                // that is fine. The market will get created once there are orders during realtime.
+                debug!("Unable to get open orders from market: {}", market_acc);
+                continue;
+            };
 
-        //             let open_order = OpenOrderUStateSchema {
-        //                 time,
-        //                 program: OPENBOOK_V2_PROGRAM.to_string(),
-        //                 owner: open_order.owner.to_string(),
-        //                 account: open_order_key.to_string(),
-        //                 market: market_acc.to_string(),
-        //                 bids: user_bids,
-        //                 asks: user_asks,
-        //                 base_mint: market.base_mint.to_string(),
-        //                 quote_mint: market.quote_mint.to_string(),
-        //             };
+            for (open_order_key, open_order) in market_open_orders.iter() {
+                let claimable_base = WalletClaimableBalance {
+                    time,
+                    mint: base_mint.to_string(),
+                    owner: open_order.owner.to_string(),
+                    relates_to: market_acc.to_string(),
+                    amount: open_order
+                        .position
+                        .base_free_native
+                        .try_into()
+                        .expect("expected to set amount to decimal"), // TODO format,
+                    program: OPENBOOK_V2_PROGRAM.to_string(),
+                };
+                let claimable_quote = WalletClaimableBalance {
+                    time,
+                    mint: quote_mint.to_string(),
+                    owner: open_order.owner.to_string(),
+                    relates_to: market_acc.to_string(),
+                    amount: open_order
+                        .position
+                        .quote_free_native
+                        .try_into()
+                        .expect("expected to set amount to decimal"), // TODO format,
+                    program: OPENBOOK_V2_PROGRAM.to_string(),
+                };
 
-        //             tx.send(Schema::OpenOrder(open_order)).unwrap();
+                tx.send(Schema::WalletClaimableBalance(claimable_base))
+                    .unwrap();
+                tx.send(Schema::WalletClaimableBalance(claimable_quote))
+                    .unwrap();
 
-        //             if !submitted_g_state {
-        //                 let global_book = OrderBookGStateSchema {
-        //                     program: OPENBOOK_V2_PROGRAM.to_string(),
-        //                     time,
-        //                     market: market_acc.to_string(),
-        //                     bids: g_bids,
-        //                     asks: g_asks,
-        //                     quote_mint: quote_mint.to_string(),
-        //                     base_mint: base_mint.to_string(),
-        //                 };
-        //                 tx.send(Schema::OrderBook(global_book)).unwrap();
-        //                 submitted_g_state = true;
-        //             }
-        //         }
-        //     }
+                for bid in bids.iter_valid(now_ts, None) {
+                    let leaf = bid.node;
+                    let (price, quantity) = self
+                        .calculate_price_and_quantity(&leaf, market)
+                        .expect("expected to have price, qty");
+                    let oo = OpenOrderUStateSchema {
+                        time,
+                        price,
+                        unfilled_qty: quantity,
+                        market: market_acc.to_string(),
+                        owner: open_order.owner.to_string(),
+                        is_buy: true,
+                        program: OPENBOOK_V2_PROGRAM.to_string(),
+                        account: open_order_key.to_string(),
+                        order_id: leaf.client_order_id as i64,
+                        base_mint: base_mint.to_string(),
+                        quote_mint: quote_mint.to_string(),
+                    };
+                    tx.send(Schema::OpenOrder(oo)).unwrap();
+                    if !submitted_g_state {
+                        g_bids.push(OrderBookSchemaEntry { price, quantity });
+                    }
+                }
+
+                for ask in asks.iter_valid(now_ts, None) {
+                    let leaf = ask.node;
+                    let (price, quantity) = self
+                        .calculate_price_and_quantity(&leaf, market)
+                        .expect("expected to have price, qty");
+                    let oo = OpenOrderUStateSchema {
+                        time,
+                        price,
+                        unfilled_qty: quantity,
+                        market: market_acc.to_string(),
+                        owner: open_order.owner.to_string(),
+                        is_buy: false,
+                        program: OPENBOOK_V2_PROGRAM.to_string(),
+                        account: open_order_key.to_string(),
+                        order_id: leaf.client_order_id as i64,
+                        base_mint: base_mint.to_string(),
+                        quote_mint: quote_mint.to_string(),
+                    };
+                    tx.send(Schema::OpenOrder(oo)).unwrap();
+                    if !submitted_g_state {
+                        g_asks.push(OrderBookSchemaEntry { price, quantity });
+                    }
+                }
+                if !submitted_g_state {
+                    let global = OrderBookGStateSchema {
+                        quote_mint: quote_mint.to_string(),
+                        base_mint: base_mint.to_string(),
+                        program: OPENBOOK_V2_PROGRAM.to_string(),
+                        market: market_acc.to_string(),
+                        time,
+                        bids: g_bids.clone(), // only cloned once, should be fine
+                        asks: g_asks.clone(),
+                    };
+                    tx.send(Schema::OrderBook(global)).unwrap();
+                    submitted_g_state = true;
+                }
+            }
+        }
+    }
+    async fn get_cache(
+        &self,
+        _config: Option<String>,
+        client: Object,
+        mut cache: impl CacheLike,
+    ) -> Result<()> {
+        println!("made it to openbook v2");
+
+        Ok(())
     }
 }
 
