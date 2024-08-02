@@ -18,7 +18,6 @@ impl StateSourceParserManager {
         // Add all parsers that support StateSource here
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
-            StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
@@ -47,8 +46,8 @@ pub trait StateSource {
 #[enum_dispatch(StateSource)]
 pub enum StateSourcingParser {
     TeamRaccoonsReferrals,
-    Marginfi,
     StakePool,
+    Marginfi,
     SolBalance,
 }
 pub struct AccountProviderAccount {

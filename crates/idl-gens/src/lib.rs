@@ -21,6 +21,10 @@ pub mod kamino_vaults_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./kamino_vaults.json");
 }
 
+pub mod openbook_v2_gen {
+    anchor_gen::generate_cpi_crate!(idl_path = "./openbook_v2.json",);
+}
+
 pub mod meteora_dlmm_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./meteora_dlmm.json");
 }
