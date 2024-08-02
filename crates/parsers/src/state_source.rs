@@ -9,6 +9,7 @@ use step_ingestooor_sdk::schema::Schema;
 use crate::lending::marginfi::Marginfi;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::system::sol_balance::SolBalance;
 
 pub struct StateSourceParserManager;
 
@@ -19,6 +20,8 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
+            StateSourcingParser::from(Marginfi),
+            StateSourcingParser::from(SolBalance),
         ]
     }
 
@@ -46,6 +49,7 @@ pub enum StateSourcingParser {
     TeamRaccoonsReferrals,
     Marginfi,
     StakePool,
+    SolBalance,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
