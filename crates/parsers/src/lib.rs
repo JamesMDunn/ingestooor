@@ -32,6 +32,7 @@ pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
+use crate::system::sol_balance::*;
 use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -42,6 +43,7 @@ use tokio::sync::Mutex;
 pub enum TransactionParserFilter {
     ProgramId(String),
     AccountId(String),
+    None,
 }
 
 #[async_trait]
@@ -75,6 +77,7 @@ pub enum TransactionParser {
     KaminoVaults,
     Marginfi,
     OrcaWhirlies,
+    SolBalance,
     StakePool,
 }
 
@@ -99,6 +102,7 @@ impl Clone for TransactionParser {
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
+            TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
         }
     }
@@ -118,6 +122,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
+        TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
     ]
 }

@@ -97,6 +97,16 @@ impl TransactionLike for DecodedTransaction {
     }
 
     #[inline]
+    fn get_post_balances(&self) -> &Vec<u64> {
+        &self.meta.post_balances
+    }
+
+    #[inline]
+    fn get_pre_balances(&self) -> &Vec<u64> {
+        &self.meta.pre_balances
+    }
+
+    #[inline]
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
         &self.meta.pre_datum
     }
