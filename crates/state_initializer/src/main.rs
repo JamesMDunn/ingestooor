@@ -1,6 +1,6 @@
 use std::{path::Path, thread};
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use itertools::Itertools;
 use log::{debug, info};
 use regex::Regex;
@@ -10,6 +10,7 @@ use std::sync::mpsc;
 use step_ingestooor_parsers::state_source::{
     AccountProvider, AccountProviderAccount, StateSource, StateSourceParserManager,
 };
+use step_ingestooor_sdk::{structs::cache_manager::CacheManager, trait_defs::cache::CacheLike};
 
 const SCHEMA_CHANNEL_BUFFER_SIZE: usize = 500;
 const ACCT_READ_BUFFER_SIZE: usize = 1_000;
@@ -20,9 +21,6 @@ pub struct Args {
     /// The name of the parser to run
     #[clap(short, long)]
     parser: String,
-
-    #[clap(long, env)]
-    pub snapshot_path: String,
 
     /// The data to pass to the parser, if any.
     /// Interpreted as a `String`, but can be deserialized by the parser (manually) as needed
@@ -55,43 +53,44 @@ pub struct Args {
     #[clap(long, env)]
     pub pg_pool_size: Option<usize>,
 
-    #[clap(long, env, default_value = "5")]
-    pub pg_deadlock_retries: u8,
+    #[clap(subcommand)]
+    pub target: StateTarget,
+}
+
+#[derive(Subcommand)]
+pub enum StateTarget {
+    DB(DBTarget),
+    Redis(RedisTarget),
+}
+
+#[derive(Parser)]
+pub struct RedisTarget {
+    #[clap(long, env)]
+    pub redis_url: String,
+}
+
+#[derive(Parser)]
+pub struct DBTarget {
+    #[clap(long, env)]
+    pub snapshot_path: String,
 
     #[clap(long, env)]
     pub rpc_url: String,
+
+    #[clap(long, env, default_value = "5")]
+    pub pg_deadlock_retries: u8,
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    dotenv::dotenv().ok();
-    env_logger::init();
-    let args = Args::parse();
-    let parser_name = args.parser;
-    let precursor_data = args.data;
-
-    // Open db connection to start writing schemas
-    info!("Setting up postgres connection");
-    let mut config = deadpool_postgres::Config::new();
-
-    // You can set url to use a connection string if desired
-    if args.pg_url.is_none() {
-        config.host = args.pg_host;
-    }
-    config.url = args.pg_url;
-
-    config.port = args.pg_port;
-    config.user = args.pg_user;
-    config.password = args.pg_password;
-    config.dbname = args.pg_database;
-    config.pool = Some(deadpool_postgres::PoolConfig {
-        max_size: args.pg_pool_size.unwrap_or(5),
-        ..Default::default()
-    });
-    info!("PG deadlock retries: {}", args.pg_deadlock_retries);
+async fn init_database(
+    config: deadpool_postgres::Config,
+    db: DBTarget,
+    parser_name: String,
+    precursor_data: Option<String>,
+) -> anyhow::Result<()> {
+    info!("PG deadlock retries: {}", db.pg_deadlock_retries);
     info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
     let data_writer =
-        step_ingestooor_engine::data_access::DataWriter::new(config, args.pg_deadlock_retries)
+        step_ingestooor_engine::data_access::DataWriter::new(config, db.pg_deadlock_retries)
             .await
             .unwrap();
 
@@ -99,7 +98,7 @@ async fn main() -> anyhow::Result<()> {
 
     thread::spawn(move || {
         //Setup bank
-        let snapshot_path = args.snapshot_path.clone();
+        let snapshot_path = db.snapshot_path.clone();
         let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
         let slot = slot_regex
             .captures(&snapshot_path)
@@ -111,7 +110,7 @@ async fn main() -> anyhow::Result<()> {
             .expect("Failed to parse slot from snapshot path");
 
         info!("getting block time for slot {}", slot);
-        let solana_client = solana_client::rpc_client::RpcClient::new(args.rpc_url);
+        let solana_client = solana_client::rpc_client::RpcClient::new(db.rpc_url);
         let block = solana_client
             .get_block_with_config(
                 slot,
@@ -150,6 +149,60 @@ async fn main() -> anyhow::Result<()> {
     }
 
     info!("writing state completed - {} schemas written", cnt);
+    Ok(())
+}
+
+async fn init_redis(
+    config: deadpool_postgres::Config,
+    redis: RedisTarget,
+    parser_name: String,
+    precursor_data: Option<String>,
+) -> anyhow::Result<()> {
+    let data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
+        .await
+        .unwrap();
+    let cache = CacheManager::new(redis.redis_url).await;
+    info!("setting up parser manager");
+    let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
+        .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
+    let client = data_reader.get().await?;
+    parser.get_cache(precursor_data, client, cache).await?;
+
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    dotenv::dotenv().ok();
+    env_logger::init();
+    let args = Args::parse();
+
+    // Open db connection to start writing schemas
+    info!("Setting up postgres connection");
+    let mut config = deadpool_postgres::Config::new();
+
+    // You can set url to use a connection string if desired
+    if args.pg_url.is_none() {
+        config.host = args.pg_host;
+    }
+    config.url = args.pg_url;
+
+    config.port = args.pg_port;
+    config.user = args.pg_user;
+    config.password = args.pg_password;
+    config.dbname = args.pg_database.clone();
+    config.pool = Some(deadpool_postgres::PoolConfig {
+        max_size: args.pg_pool_size.unwrap_or(5),
+        ..Default::default()
+    });
+
+    let parser_name = args.parser;
+    let precursor_data = args.data;
+
+    match args.target {
+        StateTarget::DB(db) => init_database(config, db, parser_name, precursor_data).await?,
+        StateTarget::Redis(redis) => init_redis(config, redis, parser_name, precursor_data).await?,
+    };
 
     Ok(())
 }
