@@ -15,6 +15,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use enum_dispatch::enum_dispatch;
 
+use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
 use mint_underlyings::stake_pool::StakePool;
@@ -79,6 +80,7 @@ pub enum TransactionParser {
     OrcaWhirlies,
     SolBalance,
     StakePool,
+    KaminoLend,
 }
 
 impl Clone for TransactionParser {
@@ -104,6 +106,7 @@ impl Clone for TransactionParser {
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
+            TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
         }
     }
 }
@@ -124,5 +127,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
+        TransactionParser::from(KaminoLend),
     ]
 }

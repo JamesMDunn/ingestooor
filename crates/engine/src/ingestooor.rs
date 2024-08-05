@@ -385,7 +385,7 @@ impl Ingestooor {
                 let TransactionNotify {
                     transaction:
                         EncodedConfirmedTransactionWithStatusMeta {
-                            slot: _,
+                            slot,
                             block_time,
                             transaction:
                                 EncodedTransactionWithStatusMeta {
@@ -405,6 +405,7 @@ impl Ingestooor {
                     block_time.expect("tx has no block time"),
                     transaction,
                     meta.unwrap(),
+                    slot,
                 ) {
                     Ok(value) => value,
 

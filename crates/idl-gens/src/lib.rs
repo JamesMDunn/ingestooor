@@ -2,6 +2,7 @@ use anchor_lang::solana_program::pubkey::Pubkey;
 
 pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
+pub mod kamino_lend_gen;
 pub mod marginfi_gen;
 
 pub mod jup_v6_gen {
