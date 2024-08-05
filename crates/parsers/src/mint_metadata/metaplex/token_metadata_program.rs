@@ -4,7 +4,10 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
-use mpl_token_metadata::{accounts::Metadata, types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses}};
+use mpl_token_metadata::{
+    accounts::Metadata,
+    types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
+};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
@@ -291,7 +294,7 @@ impl MetaplexTokenMetadata {
     }
 
     // ripped from https://github.com/metaplex-foundation/mpl-token-metadata/blob/main/programs/token-metadata/program/src/utils/metadata.rs#L205
-    
+
     // Custom deserialization function to handle NFTs with corrupted data.
     // This function is used in a custom deserialization implementation for the
     // `Metadata` struct, so should never have `msg` macros used in it as it may be used client side
@@ -312,7 +315,8 @@ impl MetaplexTokenMetadata {
         // V1.2
         let token_standard_res: Result<Option<TokenStandard>, BorshError> =
             BorshDeserialize::deserialize(buf);
-        let collection_res: Result<Option<Collection>, BorshError> = BorshDeserialize::deserialize(buf);
+        let collection_res: Result<Option<Collection>, BorshError> =
+            BorshDeserialize::deserialize(buf);
         let uses_res: Result<Option<Uses>, BorshError> = BorshDeserialize::deserialize(buf);
 
         // V1.3
@@ -326,12 +330,13 @@ impl MetaplexTokenMetadata {
         // We can have accidentally valid, but corrupted data, particularly on the Collection struct,
         // so to increase probability of catching errors. If any of these deserializations fail, set
         // all values to None.
-        let (token_standard, collection, uses) = match (token_standard_res, collection_res, uses_res) {
-            (Ok(token_standard_res), Ok(collection_res), Ok(uses_res)) => {
-                (token_standard_res, collection_res, uses_res)
-            }
-            _ => (None, None, None),
-        };
+        let (token_standard, collection, uses) =
+            match (token_standard_res, collection_res, uses_res) {
+                (Ok(token_standard_res), Ok(collection_res), Ok(uses_res)) => {
+                    (token_standard_res, collection_res, uses_res)
+                }
+                _ => (None, None, None),
+            };
 
         // V1.3
         let collection_details = match collection_details_res {
@@ -363,9 +368,7 @@ impl MetaplexTokenMetadata {
 
         Ok(metadata)
     }
-
 }
-
 
 //test deserialization
 #[cfg(test)]
@@ -377,7 +380,9 @@ mod tests {
     #[test]
     fn test_deserialize() {
         let data = "KLUv/WCnAUULAAQVBNPOEbAXvBmYTRWHBKfHJEgFy9MiuR7QuaDPbDRUbr+saIr7fVrigUksOOpmXWJIEYXOacqnS/yD3AsPO/PnQd0gAAAARmFuY3kgRnJlbmNoaWVzICM4NTQ5AArIAAAAaHR0cHM6Ly9hcndlYXZlLm5ldC9qUEszN1VpOXJucXo2VGJOUDV2eEFnYkhCXzRMY0NJMGNNUkQ1UkNBSkZz6AMBAwAAAAwv5WLhv0DtDHKUkuX4HGIu0pE3Wqh6OYpx+7rrcYSSAQC15Jc1bMMF0kV2IszBkRzKesRvn2VRaD/5yyy1Km+I9AAyfDX8ATB6/6vFweBiZgtsqi59LcZxuQARffYamStnlM0AMgEBAf0AAACPWd1NatUjSGEWw8ARQhemWuzfD1V8KV2iABZ0HhIe/zy45PYFFnksWYhAAQcg2JiirKIIJFA1ENrXSgALBwAtoCB2hEx4nmLwAjSh1I6ybNtAFA==";
-        let data = base64::engine::general_purpose::STANDARD.decode(data).unwrap();
+        let data = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .unwrap();
         let data = zstd::decode_all(&*data).unwrap();
         MetaplexTokenMetadata::meta_deser_unchecked(&mut &*data).unwrap();
     }
