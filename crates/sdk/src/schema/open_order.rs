@@ -20,7 +20,6 @@ pub struct OpenOrderUStateSchema {
     pub account: String,
     #[topic]
     pub market: String,
-    pub order_id: i64,
     pub is_buy: bool,
     #[ts(type = "number")]
     pub price: Decimal,

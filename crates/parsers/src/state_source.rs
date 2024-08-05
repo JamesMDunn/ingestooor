@@ -2,7 +2,7 @@ use std::hash::Hash;
 use std::sync::mpsc::SyncSender;
 
 use anyhow::Result;
-use deadpool_postgres::{Manager, Object};
+use deadpool_postgres::Object;
 use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
@@ -41,6 +41,7 @@ pub trait StateSource {
 
     fn get_name(&self) -> &'static str;
 
+    #[allow(async_fn_in_trait)]
     async fn get_cache(
         &self,
         _config: Option<String>,

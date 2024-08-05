@@ -21,6 +21,8 @@ pub struct WalletClaimableBalance {
     #[topic]
     pub relates_to: String,
     #[topic]
+    pub relates_to_type: String,
+    #[topic]
     pub mint: String,
     #[ts(type = "number")]
     pub amount: Decimal,
