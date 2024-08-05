@@ -76,31 +76,31 @@ async-stream = "0.3.5"
 bytemuck = { version = "1.16.1", features = ["derive", "min_const_generics"] }
 num_enum = "0.7.2"
 
-solana-client = "=1.18.15"
-solana-sdk = "=1.18.15"
-solana-program = "=1.18.15"
-solana-transaction-status = "=1.18.15"
-solana-account-decoder = "=1.18.15"
-solana-ledger = "=1.18.15"
+solana-client = "=1.18.20"
+solana-sdk = "=1.18.20"
+solana-program = "=1.18.20"
+solana-transaction-status = "=1.18.20"
+solana-account-decoder = "=1.18.20"
+solana-ledger = "=1.18.20"
 
 step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.2" }
-indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "64ba0f813513af987b684e7abdf0452bbb1ba121" }
+indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "28ea54d9b00f28230fe1e04c5a5c782d42355613" }
 anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "30f3779f44615aa931e7701bba554133cbbb1b4f" }
 # anchor-gen = { path = "../anchor-gen/crates/anchor-generate-cpi-crate", package = "anchor-generate-cpi-crate" }
-solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "ac1073e2c4d9d3a3bf5ad07154852c2ba24f601c" }
+solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "13f9c351f92ea2f7dff5ae1df63c3423f0014317" }
 
 [patch.crates-io]
-solana-cost-model = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-merkle-tree = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-ledger = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-storage-bigtable = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-storage-proto = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-runtime = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-accounts-db = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-client = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-transaction-status = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-sdk = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-logger = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-program = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-metrics = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
-solana-account-decoder = { git = 'https://github.com/step-finance/solana.git', rev = "ee3d0d65501e7fd3b7dfc1543e381b46b7357a2c" }
+solana-cost-model = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-merkle-tree = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-ledger = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-storage-bigtable = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-storage-proto = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-runtime = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-accounts-db = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-client = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-transaction-status = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-sdk = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-logger = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-program = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-metrics = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }
+solana-account-decoder = { git = 'https://github.com/step-finance/solana.git', rev = "04b3633afd99c5d02f0d2e844d29ad766d6f1ba8" }

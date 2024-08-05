@@ -120,6 +120,11 @@ impl TransactionLike for DecodedTransaction {
     fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
         &self.meta.log_messages
     }
+
+    #[inline]
+    fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
+        &self.meta.post_owners
+    }
 }
 
 impl DecodedTransaction {
