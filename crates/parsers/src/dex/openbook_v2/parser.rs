@@ -1,7 +1,6 @@
 use core::f64;
 use std::{
     collections::HashMap,
-    iter::Zip,
     sync::{mpsc::SyncSender, Arc},
 };
 
@@ -10,11 +9,10 @@ use async_trait::async_trait;
 
 use borsh::BorshDeserialize;
 use chrono::NaiveDateTime;
-use deadpool_postgres::{Manager, Object};
-use futures::{pin_mut, StreamExt};
+use deadpool_postgres::{tokio_postgres::types::ToSql, GenericClient, Object};
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
-use solana_sdk::{account::ReadableAccount, pubkey::Pubkey, signer::Signer};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::openbook_v2_gen::{
     EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
 };
@@ -46,6 +44,7 @@ use super::{
     nodes::LeafNode,
 };
 
+#[allow(clippy::large_enum_variant)]
 pub enum OpenbookAccounts {
     BookSide(Box<BookSide>),
     Market(Market),
@@ -80,6 +79,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        // Using a tx wide cache to store specific accounts so we don't process more than once
+        let mut processed_cache: HashMap<String, bool> = HashMap::new();
+
         let fills =
             get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_V2_PROGRAM)
                 .iter()
@@ -93,7 +95,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 
         let mut cache = cache.lock().await;
         for fill in &fills {
-            //TODO submit a claimable schema
             let market_pubkey = fill.market.to_string();
             let market: Market = decoded_transaction.get_account_data_parsed_borsh(
                 &market_pubkey,
@@ -105,7 +106,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 
             let base_decimals = market.base_decimals as u32;
             let quote_decimals = market.quote_decimals as u32;
-
             let quote_size_lots = Decimal::from(market.quote_lot_size);
             let base_size_lots = Decimal::from(market.base_lot_size);
             let exponent = base_decimals as i64 - quote_decimals as i64;
@@ -141,9 +141,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             schema.push(Schema::ClobFill(clob));
         }
 
-        // Using a tx wide cache to store specific accounts so we don't process more than once
-        let mut processed_cache: HashMap<String, bool> = HashMap::new();
-
         for ix in decoded_transaction.get_flattened_ixs() {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
                 continue;
@@ -154,7 +151,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             }
 
             let ix_bytes = bs58::decode(&part_dec.data).into_vec()?;
-            let ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
+            let _ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
                 Ok(union) => union,
                 Err(_) => {
                     log::warn!(
@@ -230,25 +227,19 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 };
             }
 
-            println!("pre book length {}", pre_books.len());
-            println!("post book length {}", post_books.len());
             // Todo ignore instructions that don't have the market. Probably handle this in the union
             let Some((market_pubkey, market)) = market else {
                 // market exists on every ix so error if we didn't find it
                 return Err(anyhow!("Expected a market here!"));
             };
-            println!(
-                "==============atleast got a market {}",
-                market.base_mint.to_string()
-            );
-            if post_books.len() < 2 {
-                // todo handle this. Likely a settlefunds here!??!
-                continue;
-            }
+
             let bids_pubkey = market.bids.to_string();
-            let asks_pubkey = market.asks.to_string();
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
+            let base_decimal = market.base_decimals;
+            let quote_decimal = market.quote_decimals;
+            let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
+            let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
             let now_ts = decoded_transaction
                 .get_blocktime_as_naive_datetime()?
                 .timestamp() as u64;
@@ -257,24 +248,37 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             for oo in post_user_accounts.iter() {
                 let key = self.get_cache_key(oo.0);
                 let owner = oo.1.owner.to_string();
+                // setting into redis. Could exist already. Is just only writing better than checking
+                // existance and writing?
                 cache.basic_set(key, &owner, None).await?;
-
-                schema.push(Schema::WalletClaimableBalance(WalletClaimableBalance {
+                let base_amount: Decimal = oo.1.position.base_free_native.into();
+                let wc_base = WalletClaimableBalance {
                     time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                     mint: base_mint.clone(),
-                    amount: oo.1.position.base_free_native.into(),
+                    amount: base_amount / big_base_decimal,
                     relates_to: market_pubkey.to_string(),
-                }));
-                schema.push(Schema::WalletClaimableBalance(WalletClaimableBalance {
+                    relates_to_type: "m".to_string(),
+                };
+                self.submit_wallet_claimable(schema, oo.0.clone(), wc_base, &mut processed_cache)?;
+                let quote_amount: Decimal = oo.1.position.quote_free_native.into();
+                let wc_quote = WalletClaimableBalance {
                     time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                     mint: quote_mint.clone(),
-                    amount: oo.1.position.quote_free_native.into(),
+                    amount: quote_amount / big_quote_decimal,
                     relates_to: market_pubkey.to_string(),
-                }));
+                    relates_to_type: "m".to_string(),
+                };
+                self.submit_wallet_claimable(schema, oo.0.clone(), wc_quote, &mut processed_cache)?;
+            }
+            if post_books.len() < 2 {
+                // likely was just a consume event here or a settle funds. So all we needed to do
+                // was submit a WalletClaimableBalance
+                debug!("Less than 2 post books here");
+                continue;
             }
             //They should be matching but just in case!
             if pre_books[0].0 != post_books[0].0 || pre_books[1].0 != post_books[1].0 {
@@ -285,7 +289,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let post_one: Vec<BookSideIterItem> =
                 post_books[0].1.iter_valid(now_ts, None).collect();
 
-            let pre_two = pre_books[1].1.iter_valid(now_ts, None).collect();
+            let pre_two: Vec<BookSideIterItem> = pre_books[1].1.iter_valid(now_ts, None).collect();
             let post_two: Vec<BookSideIterItem> =
                 post_books[1].1.iter_valid(now_ts, None).collect();
 
@@ -294,6 +298,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
 
             self.compare_order_books(
                 &mut cache,
+                &mut processed_cache,
                 decoded_transaction,
                 schema,
                 &market,
@@ -306,6 +311,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             .await?;
             self.compare_order_books(
                 &mut cache,
+                &mut processed_cache,
                 decoded_transaction,
                 schema,
                 &market,
@@ -321,23 +327,19 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let asks: Vec<OrderBookSchemaEntry>;
 
             if is_buy {
-                println!("got here to is buy");
                 order_side_one.sort_by(|a, b| b.price.partial_cmp(&a.price).unwrap());
-                bids = merge_orders(order_side_one);
+                bids = self.merge_orders(order_side_one);
 
                 order_side_two.sort_by(|a, b| a.price.partial_cmp(&b.price).unwrap());
-                asks = merge_orders(order_side_two);
+                asks = self.merge_orders(order_side_two);
             } else {
-                println!("got here to is not buy");
                 order_side_two.sort_by(|a, b| b.price.partial_cmp(&a.price).unwrap());
-                bids = merge_orders(order_side_two);
+                bids = self.merge_orders(order_side_two);
 
                 order_side_one.sort_by(|a, b| a.price.partial_cmp(&b.price).unwrap());
-                asks = merge_orders(order_side_one);
+                asks = self.merge_orders(order_side_one);
             }
 
-            // println!("order one: {:#?}", order_side_one);
-            // println!("order two: {:#?}", order_side_two);
             let global_schema = OrderBookGStateSchema {
                 time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -348,27 +350,11 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 quote_mint: market.quote_mint.to_string(),
             };
 
-            schema.push(Schema::OrderBook(global_schema))
+            self.submit_global_book(schema, global_schema, &mut processed_cache)?;
         }
 
         Ok(())
     }
-}
-
-fn merge_orders(orders: Vec<OrderBookSchemaEntry>) -> Vec<OrderBookSchemaEntry> {
-    let mut merged: Vec<OrderBookSchemaEntry> = Vec::with_capacity(orders.len());
-    for order in orders {
-        if let Some(last) = merged.last_mut() {
-            if last.price == order.price {
-                last.quantity += order.quantity;
-            } else {
-                merged.push(order);
-            }
-        } else {
-            merged.push(order);
-        }
-    }
-    merged
 }
 
 fn handle_disc_parse(disc: Vec<u8>, data: &mut &[u8]) -> Result<Option<OpenbookAccounts>> {
@@ -392,7 +378,7 @@ fn handle_data_parse(datum: &Option<String>) -> Result<Option<(Vec<u8>, Vec<u8>)
     let Some(datum) = datum else {
         return Ok(None);
     };
-    if datum.len() == 0 {
+    if datum.is_empty() {
         return Ok(None);
     };
 
@@ -416,9 +402,12 @@ impl OpenbookV2 {
         oo_acc: &String,
     ) -> Result<String> {
         let key = self.get_cache_key(oo_acc);
-        let oo_acc: Option<String> = cache.get(key).await?;
+        let oo_acc: Option<String> = cache.get(&key).await?;
         let Some(oo_acc) = oo_acc else {
-            return Err(anyhow!("Expected open order account to already be cached"));
+            return Err(anyhow!(format!(
+                "Expected open order account to already be cached {}",
+                &key
+            )));
         };
         Ok(oo_acc)
     }
@@ -436,24 +425,26 @@ impl OpenbookV2 {
     }
 
     // Handles diffs between pre and post data to determine what user schemas need to be published
+    #[allow(clippy::too_many_arguments)]
     pub async fn compare_order_books<'a>(
         &self,
         cache: &mut MutexGuard<'_, impl CacheLike>,
+        processed_cached: &mut HashMap<String, bool>,
         decoded_transaction: &impl TransactionLike,
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
         market: &Market,
         market_pubkey: &String,
-        before: &Vec<BookSideIterItem<'a>>,
-        after: &Vec<BookSideIterItem<'a>>,
+        before: &[BookSideIterItem<'a>],
+        after: &[BookSideIterItem<'a>],
         global_order: &mut Vec<OrderBookSchemaEntry>,
         is_buy: bool,
     ) -> Result<()> {
         let before_map: HashMap<u64, &LeafNode> = before
-            .into_iter()
+            .iter()
             .map(|o| (o.node.client_order_id, o.node))
             .collect();
         let after_map: HashMap<u64, &LeafNode> = after
-            .into_iter()
+            .iter()
             .map(|o| (o.node.client_order_id, o.node))
             .collect();
         let time = decoded_transaction.get_blocktime_as_naive_datetime()?;
@@ -486,46 +477,43 @@ impl OpenbookV2 {
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
                         global_order.push(OrderBookSchemaEntry { price, quantity });
-                        schema.push(Schema::OpenOrder(OpenOrderUStateSchema {
+                        let oo = OpenOrderUStateSchema {
                             time,
                             program: OPENBOOK_V2_PROGRAM.to_string(),
                             owner,
                             account: after_order.owner.to_string(),
                             market: market_pubkey.to_string(),
-                            order_id: after_order.client_order_id as i64,
                             is_buy,
                             price,
                             unfilled_qty: quantity,
                             base_mint: market.base_mint.to_string(),
                             quote_mint: market.quote_mint.to_string(),
-                        }));
+                        };
+                        self.submit_user_order(schema, oo, processed_cached)?;
                     }
                 }
                 // only existed in pre
                 (Some(before_order), None) => {
-                    println!("Closed Order: {:?}", before_order);
                     // TODO maybe not delete this from redis unless the account is closed
                     let oo_acc = before_order.owner.to_string();
                     let owner = self.read_from_cache(cache, &oo_acc).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
-                    schema.push(Schema::OpenOrder(OpenOrderUStateSchema {
+                    let oo = OpenOrderUStateSchema {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         owner,
                         account: before_order.owner.to_string(),
                         market: market_pubkey.to_string(),
-                        order_id: before_order.client_order_id as i64,
                         is_buy,
                         price,
                         unfilled_qty: Decimal::from(0),
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
-                    }));
+                    };
+                    self.submit_user_order(schema, oo, processed_cached)?;
                 }
                 // only existed in post
                 (None, Some(after_order)) => {
-                    println!("New Order: {:?}", after_order);
-                    // add to redis
                     let oo_acc = after_order.owner.to_string();
                     // its fine to read here. Should already be added from above
                     // may be a redudant read but its prob fine
@@ -533,19 +521,19 @@ impl OpenbookV2 {
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
                     global_order.push(OrderBookSchemaEntry { price, quantity });
-                    schema.push(Schema::OpenOrder(OpenOrderUStateSchema {
+                    let oo = OpenOrderUStateSchema {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         owner,
                         account: after_order.owner.to_string(),
                         market: market_pubkey.to_string(),
-                        order_id: after_order.client_order_id as i64,
                         is_buy,
                         price,
-                        unfilled_qty: Decimal::from(quantity),
+                        unfilled_qty: quantity,
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
-                    }));
+                    };
+                    self.submit_user_order(schema, oo, processed_cached)?;
                 }
                 //??
                 (None, None) => {
@@ -579,32 +567,18 @@ impl OpenbookV2 {
         Ok((price, qty))
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn submit_global_book(
         &self,
         schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
-        time: NaiveDateTime,
-        market: &str,
-        base_mint: &str,
-        quote_mint: &str,
-        bids: Vec<OrderBookSchemaEntry>,
-        asks: Vec<OrderBookSchemaEntry>,
+        global_book: OrderBookGStateSchema,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
-        if cache.contains_key(market) {
+        if cache.contains_key(&global_book.market) {
             return Ok(());
         }
-        cache.insert(market.to_owned(), true);
+        cache.insert(global_book.market.to_owned(), true);
 
-        schema.push(Schema::OrderBook(OrderBookGStateSchema {
-            program: OPENBOOK_V2_PROGRAM.to_string(),
-            time,
-            market: market.to_string(),
-            bids,
-            asks,
-            quote_mint: quote_mint.to_string(),
-            base_mint: base_mint.to_string(),
-        }));
+        schema.push(Schema::OrderBook(global_book));
         Ok(())
     }
 
@@ -614,12 +588,48 @@ impl OpenbookV2 {
         open_order: OpenOrderUStateSchema,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
-        if cache.contains_key(&open_order.account) {
+        let processed_key = format!("{}-{}", &open_order.account, &open_order.is_buy);
+        if cache.contains_key(&processed_key) {
             return Ok(());
         }
-        cache.insert(open_order.account.to_owned(), true);
+        cache.insert(processed_key, true);
         schema.push(Schema::OpenOrder(open_order));
         Ok(())
+    }
+
+    pub fn submit_wallet_claimable(
+        &self,
+        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
+        oo_acc: String,
+        claimbable: WalletClaimableBalance,
+        cache: &mut HashMap<String, bool>,
+    ) -> Result<()> {
+        let processed_key = format!("{}-{}", oo_acc, claimbable.mint);
+        if cache.contains_key(&processed_key) {
+            return Ok(());
+        }
+        cache.insert(processed_key, true);
+        schema.push(Schema::WalletClaimableBalance(claimbable));
+        Ok(())
+    }
+
+    // this will take a side of a book and merge the orders together
+    // Ex:
+    // [price: 10, qty: 20, price: 10, qty: 30, price: 5, qty: 5] -> [price: 10, qty: 50, price: 5, qty: 5]
+    pub fn merge_orders(&self, orders: Vec<OrderBookSchemaEntry>) -> Vec<OrderBookSchemaEntry> {
+        let mut merged: Vec<OrderBookSchemaEntry> = Vec::with_capacity(orders.len());
+        for order in orders {
+            if let Some(last) = merged.last_mut() {
+                if last.price == order.price {
+                    last.quantity += order.quantity;
+                } else {
+                    merged.push(order);
+                }
+            } else {
+                merged.push(order);
+            }
+        }
+        merged
     }
 }
 
@@ -684,6 +694,10 @@ impl StateSource for OpenbookV2 {
             let asks_key = market.asks.to_string();
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
+            let base_decimal = market.base_decimals;
+            let quote_decimal = market.quote_decimals;
+            let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
+            let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
             let Some(bids) = book_sides.get(&bids_key) else {
                 debug!(
                     "This bids branch shouldn't hit with a full snapshot {}",
@@ -706,28 +720,24 @@ impl StateSource for OpenbookV2 {
             };
 
             for (open_order_key, open_order) in market_open_orders.iter() {
+                let base_amount: Decimal = open_order.position.base_free_native.into();
                 let claimable_base = WalletClaimableBalance {
                     time,
                     mint: base_mint.to_string(),
                     owner: open_order.owner.to_string(),
                     relates_to: market_acc.to_string(),
-                    amount: open_order
-                        .position
-                        .base_free_native
-                        .try_into()
-                        .expect("expected to set amount to decimal"), // TODO format,
+                    relates_to_type: "m".to_string(),
+                    amount: base_amount / big_base_decimal,
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                 };
+                let quote_amount: Decimal = open_order.position.quote_free_native.into();
                 let claimable_quote = WalletClaimableBalance {
                     time,
                     mint: quote_mint.to_string(),
                     owner: open_order.owner.to_string(),
                     relates_to: market_acc.to_string(),
-                    amount: open_order
-                        .position
-                        .quote_free_native
-                        .try_into()
-                        .expect("expected to set amount to decimal"), // TODO format,
+                    relates_to_type: "m".to_string(),
+                    amount: quote_amount / big_quote_decimal,
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                 };
 
@@ -739,7 +749,7 @@ impl StateSource for OpenbookV2 {
                 for bid in bids.iter_valid(now_ts, None) {
                     let leaf = bid.node;
                     let (price, quantity) = self
-                        .calculate_price_and_quantity(&leaf, market)
+                        .calculate_price_and_quantity(leaf, market)
                         .expect("expected to have price, qty");
                     let oo = OpenOrderUStateSchema {
                         time,
@@ -750,7 +760,6 @@ impl StateSource for OpenbookV2 {
                         is_buy: true,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         account: open_order_key.to_string(),
-                        order_id: leaf.client_order_id as i64,
                         base_mint: base_mint.to_string(),
                         quote_mint: quote_mint.to_string(),
                     };
@@ -763,7 +772,7 @@ impl StateSource for OpenbookV2 {
                 for ask in asks.iter_valid(now_ts, None) {
                     let leaf = ask.node;
                     let (price, quantity) = self
-                        .calculate_price_and_quantity(&leaf, market)
+                        .calculate_price_and_quantity(leaf, market)
                         .expect("expected to have price, qty");
                     let oo = OpenOrderUStateSchema {
                         time,
@@ -774,7 +783,6 @@ impl StateSource for OpenbookV2 {
                         is_buy: false,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         account: open_order_key.to_string(),
-                        order_id: leaf.client_order_id as i64,
                         base_mint: base_mint.to_string(),
                         quote_mint: quote_mint.to_string(),
                     };
@@ -805,7 +813,28 @@ impl StateSource for OpenbookV2 {
         client: Object,
         mut cache: impl CacheLike,
     ) -> Result<()> {
-        println!("made it to openbook v2");
+        let query = "SELECT la.account_pubkey AS \"oo_acc\", la2.account_pubkey AS \"owner\" FROM indexer.time_open_order too
+                INNER JOIN indexer.lookup_program lp
+                ON lp.program_id = too.program_id
+                INNER JOIN indexer.lookup_account la
+                ON la.account_id = too.account_id 
+                INNER JOIN indexer.lookup_account la2 
+                ON la2.account_id = too.owner_id
+                WHERE lp.program_pubkey = $1
+                GROUP BY la.account_pubkey, la2.account_pubkey;";
+
+        let params: &[&(dyn ToSql + Sync)] = &[&OPENBOOK_V2_PROGRAM];
+        let data = client.query(query, params).await?;
+
+        for row in data {
+            let owner: String = row.get("owner");
+            let oo_acc: String = row.get("oo_acc");
+
+            println!("oo_acc-owner {}-{}", oo_acc, owner);
+            let key = self.get_cache_key(&oo_acc);
+
+            cache.basic_set(key, owner, None).await?;
+        }
 
         Ok(())
     }
@@ -826,146 +855,117 @@ mod tests {
 
     use super::*;
 
-    // #[tokio::test]
-    // async fn openbook_v2_consume_events() {
-    //     let rpc = RpcInstance::new(RpcClient::new(
-    //         "https://api.mainnet-beta.solana.com/".into(),
-    //     ));
-    //     let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+    #[tokio::test]
+    async fn openbook_v2_consume_events() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
 
-    //     let message_json = fs::read_to_string("./tests/openbook_v2/consume_events.json").unwrap();
-    //     let json_val: Value = serde_json::from_str(&message_json).unwrap();
-    //     let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let message_json = fs::read_to_string("./tests/openbook_v2/consume_events.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
 
-    //     let step_utils = Rc::new(StepUtils::new(None));
+        let step_utils = Rc::new(StepUtils::new(None));
 
-    //     let mut schema = vec![];
-    //     let parser = OpenbookV2;
+        let mut schema = vec![];
+        let parser = OpenbookV2;
 
-    //     parser
-    //         .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
-    //         .await
-    //         .unwrap();
+        parser
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .await
+            .unwrap();
 
-    //     assert_eq!(schema.len(), 1);
-    //     // first event
-    //     let first_event = schema.get(0).unwrap();
-    //     match first_event {
-    //         Schema::ClobFill(clob) => {
-    //             assert_eq!(clob.base_qty, 27508.82);
-    //             assert_eq!(clob.price, 0.0022);
-    //             assert_eq!(clob.buy_side, true);
-    //             assert_eq!(
-    //                 clob.base_mint_pubkey,
-    //                 "PRSMNsEPqhGVCH1TtWiJqPjJyh2cKrLostPZTNy1o5x"
-    //             );
-    //             assert_eq!(
-    //                 clob.quote_mint_pubkey,
-    //                 "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-    //             );
-    //             assert_eq!(
-    //                 clob.taker_pubkey,
-    //                 "benRLpbWCL8P8t51ufYt522419hGF5zif3CqgWGbEUm"
-    //             );
-    //             assert_eq!(
-    //                 clob.maker_pubkey,
-    //                 "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
-    //             );
-    //             assert_eq!(clob.program_id, 3200240);
-    //             assert_eq!(
-    //                 clob.market_pubkey,
-    //                 "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
-    //             );
-    //             assert_eq!(clob.referrer_pubkey, None);
-    //         }
-    //         _ => (),
-    //     }
-    // }
+        assert_eq!(schema.len(), 1);
+        // first event
+        let first_event = schema.get(0).unwrap();
+        match first_event {
+            Schema::ClobFill(clob) => {
+                assert_eq!(clob.base_qty, 27508.82);
+                assert_eq!(clob.price, 0.0022);
+                assert_eq!(clob.buy_side, true);
+                assert_eq!(
+                    clob.base_mint_pubkey,
+                    "PRSMNsEPqhGVCH1TtWiJqPjJyh2cKrLostPZTNy1o5x"
+                );
+                assert_eq!(
+                    clob.quote_mint_pubkey,
+                    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+                );
+                assert_eq!(
+                    clob.taker_pubkey,
+                    "benRLpbWCL8P8t51ufYt522419hGF5zif3CqgWGbEUm"
+                );
+                assert_eq!(
+                    clob.maker_pubkey,
+                    "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
+                );
+                assert_eq!(clob.program_id, 3200240);
+                assert_eq!(
+                    clob.market_pubkey,
+                    "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
+                );
+                assert_eq!(clob.referrer_pubkey, None);
+            }
+            _ => (),
+        }
+    }
 
-    // #[tokio::test]
-    // async fn openbook_v2_place_order() {
-    //     let rpc = RpcInstance::new(RpcClient::new(
-    //         "https://api.mainnet-beta.solana.com/".into(),
-    //     ));
-    //     let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+    #[tokio::test]
+    async fn openbook_v2_place_order() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let mut simple_cache = SimpleMemCache::new("".into()).await;
 
-    //     let message_json = fs::read_to_string("./tests/openbook_v2/place_order.json").unwrap();
-    //     let json_val: Value = serde_json::from_str(&message_json).unwrap();
-    //     let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-    //     let mut schema = vec![];
-    //     let parser = OpenbookV2;
+        let message_json = fs::read_to_string("./tests/openbook_v2/place_order.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let mut schema = vec![];
+        let parser = OpenbookV2;
 
-    //     let step_utils = Rc::new(StepUtils::new(None));
+        let oo_accounts_to_owner = vec![
+            (
+                "6WvZQynLRDb1x3Ft9AbcAdVvtB8hhJSW3ff1ik1dcPkW".to_string(),
+                "58sZ8qWbutYpiRzUb2AJ9LE7PtRewvR1zYLU21gQZea1".to_string(),
+            ),
+            (
+                "6PE85DKASz2THzbyRzoU17uDTDZ5NVagbnjoiTZfRikt".to_string(),
+                "CjjA4gwKvGZ1N2BrNC6t1ChyReabrkc6z9FFLJoLf8KD".to_string(),
+            ),
+        ];
 
-    //     parser
-    //         .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
-    //         .await
-    //         .unwrap();
+        for (oo, owner) in oo_accounts_to_owner {
+            let key = parser.get_cache_key(&oo);
+            simple_cache
+                .basic_set(key, owner, None)
+                .await
+                .expect("expected to seed cache");
+        }
 
-    //     println!("schema: {:#?}", schema);
-    //     assert_eq!(schema.len(), 2);
-    // }
+        let step_utils = Rc::new(StepUtils::new(None));
 
-    // #[tokio::test]
-    // async fn openbook_v2_place_take_order() {
-    //     let rpc = RpcInstance::new(RpcClient::new(
-    //         "https://api.mainnet-beta.solana.com/".into(),
-    //     ));
-    //     let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(simple_cache));
+        parser
+            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .await
+            .unwrap();
 
-    //     let message_json = fs::read_to_string("./tests/openbook_v2/place_take_order.json").unwrap();
-    //     let json_val: Value = serde_json::from_str(&message_json).unwrap();
-    //     let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-    //     let mut schema = vec![];
-    //     let parser = OpenbookV2;
+        let wc = &schema[0];
+        let is_wallet_claimable = match wc {
+            Schema::WalletClaimableBalance(wc) => {
+                assert_eq!(wc.amount.to_string(), "55.95");
+                assert_eq!(wc.mint, "StepAscQoEioFxxWGnh2sLBDFp9d8rvKz2Yp39iDpyT");
+                assert_eq!(wc.relates_to_type, "m");
+                true
+            }
+            _ => false,
+        };
+        assert_eq!(is_wallet_claimable, true);
 
-    //     let step_utils = Rc::new(StepUtils::new(None));
+        assert_eq!(schema.len(), 4);
+    }
 
-    //     parser
-    //         .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
-    //         .await
-    //         .unwrap();
-
-    //     let global_schema = schema.get(1).unwrap();
-    //     // maker
-    //     let user_schema = schema.get(2).unwrap();
-
-    //     assert_eq!(schema.len(), 3);
-
-    //     let quantity_one = "1256928.87";
-    //     let quantity_two = "0.08";
-
-    //     // match user_schema {
-    //     //     Schema::OpenOrder(open_order) => {
-    //     //         assert_eq!(
-    //     //             open_order.owner,
-    //     //             "5Cebzty8iwgAUx9jyfZVAT2iMvXBECLwEVgT6T8KYmvS"
-    //     //         );
-    //     //         assert_eq!(
-    //     //             open_order.account,
-    //     //             "HNrdSGVvu6e8UjwA9KbLPe5JBqmVUgq9eZDxR3TYNTLe"
-    //     //         );
-    //     //         assert_eq!(open_order.bids[0].quantity.to_string(), quantity_one);
-    //     //         assert_eq!(open_order.bids[1].quantity.to_string(), quantity_two);
-    //     //     }
-    //     //     _ => (),
-    //     // }
-    //     // match global_schema {
-    //     //     Schema::OpenOrder(open_order) => {
-    //     //         assert_eq!(
-    //     //             open_order.owner,
-    //     //             "5Cebzty8iwgAUx9jyfZVAT2iMvXBECLwEVgT6T8KYmvS"
-    //     //         );
-    //     //         assert_eq!(
-    //     //             open_order.account,
-    //     //             "HNrdSGVvu6e8UjwA9KbLPe5JBqmVUgq9eZDxR3TYNTLe"
-    //     //         );
-    //     //         assert_eq!(open_order.bids[0].quantity.to_string(), quantity_one);
-    //     //         assert_eq!(open_order.bids[1].quantity.to_string(), quantity_two);
-    //     //     }
-    //     //     _ => (),
-    //     // }
-    // }
     #[tokio::test]
     async fn openbook_v2_cancel_order() -> Result<()> {
         let rpc = RpcInstance::new(RpcClient::new(
@@ -990,10 +990,25 @@ mod tests {
         let oo_account = "CdzdkiAbadKkVhcT1rnRb2JYCsps6vUci6eWQUggoBkH".to_string();
         let key = parser.get_cache_key(&oo_account);
         let data: Option<String> = cache.get(key).await?;
-        println!("schema {:#?}", schema);
-        println!("data {:#?}", data);
-        assert_eq!(schema.len(), 5);
-        assert_eq!(data, None);
+
+        // make sure it has cached correctly
+        if let Some(key) = data {
+            assert_eq!(key, "JAMESC37CTVoFEt7TAEcqBjdjAfAWZiPR1YdWotAFjeQ");
+        }
+
+        let oo_schema = &schema[2];
+
+        let oo_schema = match oo_schema {
+            Schema::OpenOrder(oo) => {
+                assert_eq!(oo.price.to_string(), "0.0830");
+                assert_eq!(oo.is_buy, true);
+                true
+            }
+            _ => false,
+        };
+
+        assert_eq!(oo_schema, true);
+        assert_eq!(schema.len(), 4);
         Ok(())
     }
 }

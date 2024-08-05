@@ -94,11 +94,14 @@ impl DataWriter {
     }
 }
 
+// this is used in state init crate so marking as dead_code here
+#[allow(dead_code)]
 #[derive(Clone)]
 pub struct DataReader {
     connection_pool: Pool,
 }
 
+#[allow(dead_code)]
 impl DataReader {
     pub async fn new(config: Config) -> Result<Self> {
         let connection_pool = config.create_pool(Some(Runtime::Tokio1), NoTls)?;
