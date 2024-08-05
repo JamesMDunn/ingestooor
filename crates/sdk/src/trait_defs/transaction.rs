@@ -68,6 +68,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
+    fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
 
     #[inline]
     fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
@@ -900,6 +901,10 @@ mod tests {
         }
 
         fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
+            unimplemented!()
+        }
+
+        fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
             unimplemented!()
         }
     }
