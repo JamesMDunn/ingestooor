@@ -1,6 +1,7 @@
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use async_trait::async_trait;
+use borsh::BorshDeserialize;
 use log::error;
 use primitive_types::U256;
 use rust_decimal::Decimal;
@@ -8,11 +9,9 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::sync::Arc;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{LiquidityChangeEventSchema, Schema, SwapSchema};
+use step_ingestooor_sdk::schema::{LPInfoSchema, LiquidityChangeEventSchema, Schema, SwapSchema};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
-use step_ingestooor_sdk::trait_defs::transaction::{
-    get_grouped_instructions, TransactionLike, TxAccountInfoStage,
-};
+use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
 use step_ingestooor_sdk::utils::spl_ixs::{HasAuthority, TokenParsedInstruction};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_parsed_variant, get_partially_decoded_variant};
@@ -324,7 +323,6 @@ impl TransactionParserTrait for OrcaWhirlies {
                 .get_ix_parent_program_id(decoded_transaction)
                 .cloned();
 
-            // let mut pool_owner_vec: Vec<&String> = vec![];
             match parsed_swap_ix {
                 InstructionUnion::Swap(_) => {
                     //a standalone swap is simple, we output one schema for it and that's it
@@ -464,14 +462,6 @@ impl TransactionParserTrait for OrcaWhirlies {
                         referring_platform_account_pubkey: None,
                     }));
                 }
-                // InstructionUnion::OpenPosition(_) => {
-                //     let pool_owner = &swap_decoded_ix.accounts[1];
-                //     pool_owner_vec.push(pool_owner);
-                // }
-                // InstructionUnion::OpenPositionWithMetadata(_) => {
-                //     let pool_owner = &swap_decoded_ix.accounts[1];
-                //     pool_owner_vec.push(pool_owner);
-                // }
                 InstructionUnion::IncreaseLiquidity(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[2];
                     let token_owner_acc_a = &swap_decoded_ix.accounts[5];
@@ -486,28 +476,82 @@ impl TransactionParserTrait for OrcaWhirlies {
                         .mint;
                     let token_vault_a = &swap_decoded_ix.accounts[7];
                     let vault_a_balance_pre = &decoded_transaction
-                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Pre)
-                        .unwrap();
+                        .get_pre_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
                     let vault_a_balance_post = &decoded_transaction
-                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Post)
-                        .unwrap();
-                    let change_a = vault_a_balance_post.unwrap() - vault_a_balance_pre.unwrap();
+                        .get_post_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = vault_a_balance_post - vault_a_balance_pre;
                     let token_vault_b = &swap_decoded_ix.accounts[8];
                     let vault_b_balance_pre = &decoded_transaction
-                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Pre)
-                        .unwrap();
+                        .get_pre_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
                     let vault_b_balance_post = &decoded_transaction
-                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Post)
-                        .unwrap();
-                    let change_b = vault_b_balance_post.unwrap() - vault_b_balance_pre.unwrap();
+                        .get_post_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = vault_b_balance_post - vault_b_balance_pre;
                     let whirlpool = &swap_decoded_ix.accounts[0];
-                    schema.push(Schema::Liquidity(LiquidityChangeEventSchema {
+                    let liq_change = Schema::Liquidity(LiquidityChangeEventSchema {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.parse().unwrap(),
                         mint: vec![token_mint_a.parse().unwrap(), token_mint_b.parse().unwrap()],
                         amount: vec![Decimal::from(change_a), Decimal::from(change_b)],
-                    }));
+                    });
+                    schema.push(liq_change);
+
+                    let pool_addr = &swap_decoded_ix.accounts[0];
+                    let pool_data = decoded_transaction
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+                    let underlying_pool_info = Whirlpool::try_from_slice(&pool_data[8..])?;
+
+                    let lp_info_schema = Schema::LiquidityInfo(LPInfoSchema {
+                        pool: pool_addr.to_string(),
+                        lp_mint: None,
+                        underlying_mints: vec![
+                            underlying_pool_info.token_mint_a.to_string(),
+                            underlying_pool_info.token_mint_b.to_string(),
+                        ],
+                        underlying_vaults: vec![
+                            underlying_pool_info.token_vault_a.to_string(),
+                            underlying_pool_info.token_vault_b.to_string(),
+                        ],
+                    });
+                    schema.push(lp_info_schema);
                 }
                 InstructionUnion::DecreaseLiquidity(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[2];
@@ -521,25 +565,51 @@ impl TransactionParserTrait for OrcaWhirlies {
                         .get_token_account_data_by_key(token_owner_acc_b)
                         .unwrap()
                         .mint;
+
                     let token_vault_a = &swap_decoded_ix.accounts[7];
                     let vault_a_balance_pre = &decoded_transaction
-                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Pre)
-                        .unwrap();
+                        .get_pre_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
                     let vault_a_balance_post = &decoded_transaction
-                        .get_token_account_balance(token_vault_a, TxAccountInfoStage::Post)
-                        .unwrap();
-                    let change_a = vault_a_balance_pre.unwrap() - vault_a_balance_post.unwrap();
+                        .get_post_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = vault_a_balance_pre - vault_a_balance_post;
+
                     let token_vault_b = &swap_decoded_ix.accounts[8];
                     let vault_b_balance_pre = &decoded_transaction
-                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Pre)
-                        .unwrap();
+                        .get_pre_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
                     let vault_b_balance_post = &decoded_transaction
-                        .get_token_account_balance(token_vault_b, TxAccountInfoStage::Post)
-                        .unwrap();
-                    let change_b = vault_b_balance_pre.unwrap() - vault_b_balance_post.unwrap();
+                        .get_post_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = vault_b_balance_pre - vault_b_balance_post;
                     let whirlpool = &swap_decoded_ix.accounts[0];
 
-                    schema.push(Schema::Liquidity(LiquidityChangeEventSchema {
+                    let liq_change = Schema::Liquidity(LiquidityChangeEventSchema {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.parse().unwrap(),
@@ -548,7 +618,38 @@ impl TransactionParserTrait for OrcaWhirlies {
                             Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
-                    }));
+                    });
+                    schema.push(liq_change);
+
+                    let pool_addr = &swap_decoded_ix.accounts[0];
+                    let pool_data = decoded_transaction
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+
+                    let underlying_pool_info = Whirlpool::try_from_slice(&pool_data[8..])?;
+
+                    let lp_info_schema = Schema::LiquidityInfo(LPInfoSchema {
+                        pool: pool_addr.to_string(),
+                        lp_mint: None,
+                        underlying_mints: vec![
+                            underlying_pool_info.token_mint_a.to_string(),
+                            underlying_pool_info.token_mint_b.to_string(),
+                        ],
+                        underlying_vaults: vec![
+                            underlying_pool_info.token_vault_a.to_string(),
+                            underlying_pool_info.token_vault_b.to_string(),
+                        ],
+                    });
+                    schema.push(lp_info_schema);
                 }
                 _ => {
                     continue;
@@ -848,17 +949,16 @@ mod tests {
             .await
             .unwrap();
 
-        println!("schema {:#?}", schema);
         let Schema::Liquidity(liquidity_event) = &schema[0] else {
             panic!("Expected a liquidity schema");
         };
-        let expected_owner = "A47qNLeoZLTEW1dB6Bv197BPbBn4Eg4ppCqeiaau2CyV";
-        let expected_pool = "G2FiE1yn9N9ZJx5e1E2LxxMnHvb1H3hCuHLPfKJ98smA";
-        let expected_mint_1 = "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL";
-        let expected_mint_2 = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
+        let expected_owner = "6jDxfurJaWDBoFyyLAuJBZi24vynka6EuEPbvS88RRuu";
+        let expected_pool = "ARs3pZiSyCutnm3X83MwP8zeg1BWCb5F7xeGszp4gHiz";
+        let expected_mint_1 = "So11111111111111111111111111111111111111112";
+        let expected_mint_2 = "5LafQUrVco6o7KMz42eqVEJ9LW31StPyGjeeu5sKoMtA";
 
-        let expected_amount_1 = Decimal::from(135114078445u64);
-        let expected_amount_2 = Decimal::from(2416900362u64);
+        let expected_amount_1 = Decimal::from(12056133);
+        let expected_amount_2 = Decimal::from(66769884520u64);
 
         let actual_owner = &liquidity_event.owner;
         let actual_pool = &liquidity_event.pool;
@@ -873,6 +973,31 @@ mod tests {
         assert_eq!(actual_mint_2, expected_mint_2);
         assert_eq!(*actual_amount_1, expected_amount_1);
         assert_eq!(*actual_amount_2, expected_amount_2);
+
+        let Schema::LiquidityInfo(liquidity_event) = &schema[1] else {
+            panic!("Expected a liquidity info schema");
+        };
+
+        let expected_pool = "ARs3pZiSyCutnm3X83MwP8zeg1BWCb5F7xeGszp4gHiz";
+        let expected_lp_mint = None;
+        let expected_underlying_mints_1 = "So11111111111111111111111111111111111111112";
+        let expected_underlying_mints_2 = "5LafQUrVco6o7KMz42eqVEJ9LW31StPyGjeeu5sKoMtA";
+        let expected_underlying_vaults_1 = "2FHRAVVyy2Y8EikzhQdGkAD8BaMM6Aap6W4UWTKPTgkJ";
+        let expected_underlying_vaults_2 = "EAaLireFfduJ9P6sygQ9kj7a827GM9EWR9kZCnutDSz4";
+
+        let actual_pool = &liquidity_event.pool;
+        let actual_lp_mint = &liquidity_event.lp_mint;
+        let actual_underlying_mints_1 = &liquidity_event.underlying_mints[0];
+        let actual_underlying_mints_2 = &liquidity_event.underlying_mints[1];
+        let actual_underlying_vaults_1 = &liquidity_event.underlying_vaults[0];
+        let actual_underlying_vaults_2 = &liquidity_event.underlying_vaults[1];
+
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(*actual_lp_mint, expected_lp_mint);
+        assert_eq!(actual_underlying_mints_1, expected_underlying_mints_1);
+        assert_eq!(actual_underlying_mints_2, expected_underlying_mints_2);
+        assert_eq!(actual_underlying_vaults_1, expected_underlying_vaults_1);
+        assert_eq!(actual_underlying_vaults_2, expected_underlying_vaults_2);
     }
     #[tokio::test]
 
@@ -896,13 +1021,14 @@ mod tests {
         let Schema::Liquidity(liquidity_event) = &schema[0] else {
             panic!("Expected a liquidity schema");
         };
-        let expected_owner = "811bpQ2V56LDFE24uNa4uFaAtshWdF4fGfE3VB7DE9pV";
-        let expected_pool = "FpCMFDFGYotvufJ7HrFHsWEiiQCGbkLCtwHiDnh7o28Q";
-        let expected_mint_1 = "So11111111111111111111111111111111111111112";
-        let expected_mint_2 = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
-        let expected_amount_1 = Decimal::from(5747949576u64) * Decimal::NEGATIVE_ONE;
-        let expected_amount_2 = Decimal::from(1845740531u64) * Decimal::NEGATIVE_ONE;
+        let expected_owner = "JC8m5y9D7atuzD7mToWN8VVrtxyxCXQ3SFWMHFiLZagN";
+        let expected_pool = "HGNEs8KUP9Ry2k2BAwxVByUYjQMUNXMSKDkAi3dX5B76";
+        let expected_mint_1 = "So11111111111111111111111111111111111111112";
+        let expected_mint_2 = "oreoN2tQbHXVaZsr3pf66A48miqcBXCDJozganhEJgz";
+
+        let expected_amount_1 = Decimal::from(38840912u64) * Decimal::NEGATIVE_ONE;
+        let expected_amount_2 = Decimal::from(1687820576u64) * Decimal::NEGATIVE_ONE;
 
         let actual_owner = &liquidity_event.owner;
         let actual_pool = &liquidity_event.pool;
@@ -917,5 +1043,30 @@ mod tests {
         assert_eq!(actual_mint_2, expected_mint_2);
         assert_eq!(*actual_amount_1, expected_amount_1);
         assert_eq!(*actual_amount_2, expected_amount_2);
+
+        let Schema::LiquidityInfo(liquidity_event) = &schema[1] else {
+            panic!("Expected a liquidity info schema");
+        };
+
+        let expected_pool = "HGNEs8KUP9Ry2k2BAwxVByUYjQMUNXMSKDkAi3dX5B76";
+        let expected_lp_mint = None;
+        let expected_underlying_mints_1 = "So11111111111111111111111111111111111111112";
+        let expected_underlying_mints_2 = "oreoN2tQbHXVaZsr3pf66A48miqcBXCDJozganhEJgz";
+        let expected_underlying_vaults_1 = "8Wk832KdnkWUAYyU8oM5udZmoDMSGGuHA91gjxWxPrpb";
+        let expected_underlying_vaults_2 = "DHrceskuqx22ktR7SdnqtewCTB5DEEUSYrGpk5RairDD";
+
+        let actual_pool = &liquidity_event.pool;
+        let actual_lp_mint = &liquidity_event.lp_mint;
+        let actual_underlying_mints_1 = &liquidity_event.underlying_mints[0];
+        let actual_underlying_mints_2 = &liquidity_event.underlying_mints[1];
+        let actual_underlying_vaults_1 = &liquidity_event.underlying_vaults[0];
+        let actual_underlying_vaults_2 = &liquidity_event.underlying_vaults[1];
+
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(*actual_lp_mint, expected_lp_mint);
+        assert_eq!(actual_underlying_mints_1, expected_underlying_mints_1);
+        assert_eq!(actual_underlying_mints_2, expected_underlying_mints_2);
+        assert_eq!(actual_underlying_vaults_1, expected_underlying_vaults_1);
+        assert_eq!(actual_underlying_vaults_2, expected_underlying_vaults_2);
     }
 }
