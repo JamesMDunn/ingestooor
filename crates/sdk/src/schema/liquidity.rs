@@ -2,6 +2,7 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use step_common_rust::evalexpr::ValueWrapper;
 use step_ingestooor_derive::Schema;
 use ts_rs::TS;
 
@@ -20,15 +21,46 @@ pub struct LiquidityChangeEventSchema {
     #[ts(type = "number")]
     pub amount: Vec<Decimal>,
 }
+
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_pool_liquidity_information")]
+#[postgres(name = "type_liquidity_pool_info")]
 #[schema(
     name = "Liquidity",
-    proc = "indexer.fn_insert_time_pool_liquidity_information"
+    proc = "indexer.fn_insert_time_liquidity_pool_info"
 )]
-pub struct LPInfoSchema {
+pub struct LPInfoGStateSchema {
     pub pool: String,
+    pub program: String,
+    //can be None on pools that dont share a common mint (ex. clmm)
     pub lp_mint: Option<String>,
     pub underlying_mints: Vec<String>,
     pub underlying_vaults: Vec<String>,
+    pub curve_type: CurveType,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+pub enum CurveType {
+    ConstantProduct,
+    ConstantPrice,
+    Stable,
+    ConstantProductWithOffset,
+    ConcentratedLiquidity, //aka CLMM; injecting into the "4" spot for backward compat
+    StableWithOffset,
+    #[default]
+    Unknown,
+}
+
+//for expressing curve type in an expression
+impl From<CurveType> for ValueWrapper {
+    fn from(curve_type: CurveType) -> Self {
+        match curve_type {
+            CurveType::ConstantProduct => "ConstantProduct".to_string().into(),
+            CurveType::ConstantPrice => "ConstantPrice".to_string().into(),
+            CurveType::Stable => "Stable".to_string().into(),
+            CurveType::ConstantProductWithOffset => "ConstantProductWithOffset".to_string().into(),
+            CurveType::ConcentratedLiquidity => "ConcentratedLiquidity".to_string().into(),
+            CurveType::StableWithOffset => "StableWithOffset".to_string().into(),
+            CurveType::Unknown => "Unknown".to_string().into(),
+        }
+    }
 }
