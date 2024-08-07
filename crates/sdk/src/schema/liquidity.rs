@@ -112,3 +112,15 @@ impl From<CurveType> for ValueWrapper {
         }
     }
 }
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[postgres(name = "type_pool_liquidity_information")]
+#[schema(
+    name = "Liquidity",
+    proc = "indexer.fn_insert_time_pool_liquidity_information"
+)]
+pub struct LPInfoSchema {
+    pub pool: String,
+    pub lp_mint: Option<String>,
+    pub underlying_mints: Vec<String>,
+    pub underlying_vaults: Vec<String>,
+}
