@@ -48,9 +48,10 @@ impl crate::TransactionParserTrait for PhoenixV1 {
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;
         for group in fill_events {
-            let market_data = txn
-                .get_account_data_after(&group.market)?
-                .ok_or_else(|| anyhow!("Market data not found: {}", &group.market))?;
+            let Some(market_data) = txn.get_account_data_after(&group.market)? else {
+                // Closed market
+                continue;
+            };
 
             let market = PhoenixMarket::try_from_slice(&market_data[..MARKET_LEN])
                 .map_err(|e| anyhow!("Failed to parse market: {}", e))?;
