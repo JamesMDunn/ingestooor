@@ -10,7 +10,7 @@ use ts_rs::TS;
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_pool_liquidity_changes")]
 #[schema(
-    name = "Liquidity",
+    name = "LiquidityChangeEvent",
     proc = "indexer.fn_insert_time_pool_liquidity_change"
 )]
 pub struct LiquidityChangeEventSchema {
@@ -18,24 +18,37 @@ pub struct LiquidityChangeEventSchema {
     pub owner: String,
     pub pool: String,
     pub mint: Vec<String>,
-    #[ts(type = "number")]
+    #[ts(type = "number[]")]
     pub amount: Vec<Decimal>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_liquidity_pool_info")]
 #[schema(
-    name = "Liquidity",
-    proc = "indexer.fn_insert_time_liquidity_pool_info"
+    name = "LiquidityInfo",
+    proc = "indexer.fn_insert_lookup_liquidity_pool_info"
 )]
 pub struct LPInfoGStateSchema {
     pub pool: String,
     pub program: String,
     //can be None on pools that dont share a common mint (ex. clmm)
     pub lp_mint: Option<String>,
-    pub underlying_mints: Vec<String>,
-    pub underlying_vaults: Vec<String>,
+    pub underlyings: Vec<LPInfoUnderlyingMintVault>,
+    #[ts(type = "number")]
     pub curve_type: CurveType,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+#[postgres(name = "type_underlying_mint_vault_text")]
+pub struct LPInfoUnderlyingMintVault {
+    pub mint: String,
+    pub vault: String,
+}
+
+impl From<LPInfoUnderlyingMintVault> for ValueWrapper {
+    fn from(underlying: LPInfoUnderlyingMintVault) -> Self {
+        format!("{}:{}", underlying.mint, underlying.vault).into()
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
