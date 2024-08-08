@@ -45,21 +45,17 @@ impl TransactionParserTrait for KaminoLend {
         _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let acc_iter = txn
+        let accounts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program.is_some_and(|v| v == KAMINO_LEND_PROGRAM));
+            .filter(|a| a.owner_program.is_some_and(|v| v == KAMINO_LEND_PROGRAM))
+            .map(|a| {
+                let unpacked = a
+                    .unpack_post_datum()
+                    .and_then(|pd| pd.ok_or_else(|| anyhow!("No post datum for KL acct!")));
 
-        // Make a new vec containing the unpacked data so that it lives long enough,
-        // so that our zero_copy references can be stored in the below collections
-        let mut accounts = vec![];
-        for acc in acc_iter {
-            let unpacked = acc
-                .clone()
-                .unpack_post_datum()?
-                .ok_or_else(|| anyhow!("No post datum for KL acct!"))?;
-
-            accounts.push((acc, unpacked))
-        }
+                (a, unpacked)
+            })
+            .collect::<Vec<_>>();
 
         let mut reserve_accts = HashMap::new();
         // Make GState Schemas from this
@@ -68,6 +64,7 @@ impl TransactionParserTrait for KaminoLend {
         let mut changed_user_accts = vec![];
 
         for (acc, data) in accounts.iter() {
+            let data = data.as_deref().map_err(|e| anyhow!(e))?;
             let disc = &data[0..8];
 
             let key = acc.pubkey;

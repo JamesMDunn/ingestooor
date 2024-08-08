@@ -398,7 +398,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_pre_balances(&self) -> &Vec<u64>;
 
     #[inline]
-    fn iter_accounts(&self) -> Box<dyn Iterator<Item = AccountDatumIterItem> + '_> {
+    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ {
         let keys = self.get_account_keys();
         let pre_dat = self.get_pre_datums().as_ref();
         let post_dat = self.get_post_datums().as_ref();
@@ -421,7 +421,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             }
         });
 
-        Box::new(iter)
+        iter
     }
 }
 
