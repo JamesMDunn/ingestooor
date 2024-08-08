@@ -84,7 +84,7 @@ impl TransactionParserTrait for KaminoLend {
                     changed_reserves.push(pk);
                 }
             } else if disc == Obligation::DISCRIMINATOR && acc.datum_changed {
-                // Only deser USER accounts that changed.
+                // Only deser user accounts that changed.
                 let ob: &Obligation = try_from_bytes(&data[8..])
                     .map_err(|e| anyhow!("Error deserializing KL Obligation account: {e}"))?;
 
@@ -97,12 +97,12 @@ impl TransactionParserTrait for KaminoLend {
             let user_pubkey = user_acc.owner.to_string();
             // User deposits
             for deposit in user_acc.deposits {
-                let amt = U68F60::from(deposit.deposited_amount);
                 let Some(reserve) = reserve_accts.get(&deposit.deposit_reserve) else {
                     // Not in `accounts` for this txn
                     continue;
                 };
-                let mint = reserve.collateral.mint_pubkey.to_string();
+                let amt = U68F60::from(deposit.deposited_amount);
+                let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
                 let deposit_schema = Schema::LendingUState(LendingUStateSchema {
@@ -119,12 +119,12 @@ impl TransactionParserTrait for KaminoLend {
 
             // User borrows
             for borrow in user_acc.borrows {
-                let amt = Self::sf_to_fixed(borrow.borrowed_amount_sf);
                 let Some(reserve) = reserve_accts.get(&borrow.borrow_reserve) else {
                     // Not in `accounts` for this txn
                     continue;
                 };
-                let mint = reserve.collateral.mint_pubkey.to_string();
+                let amt = Self::sf_to_fixed(borrow.borrowed_amount_sf);
+                let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
                 let borrow_schema = Schema::LendingUState(LendingUStateSchema {
@@ -146,7 +146,7 @@ impl TransactionParserTrait for KaminoLend {
                 .get(&res_key)
                 .ok_or_else(|| anyhow!("Reserve not found in txn {}", txn.get_signature()))?;
 
-            let mint = reserve.collateral.mint_pubkey.to_string();
+            let mint = reserve.liquidity.mint_pubkey.to_string();
 
             let (supply_apr, borrow_apr) = reserve.get_rates();
             let total_deposits =
@@ -174,13 +174,5 @@ impl TransactionParserTrait for KaminoLend {
 impl KaminoLend {
     pub fn sf_to_fixed(num: u128) -> U68F60 {
         U68F60::from_bits(num)
-    }
-
-    pub fn liquidity_val_to_collateral(rate: U68F60, liq_amt: u64) -> u64 {
-        (rate * u128::from(liq_amt)).floor().to_num()
-    }
-
-    pub fn collateral_to_liquidity(rate: U68F60, collateral_amt: U68F60) -> Decimal {
-        Decimal::from((collateral_amt / rate).floor().to_num::<u64>())
     }
 }
