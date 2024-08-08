@@ -51,11 +51,11 @@ impl TransactionParserTrait for KaminoLend {
             .map(|a| {
                 let unpacked = a
                     .unpack_post_datum()
-                    .and_then(|pd| pd.ok_or_else(|| anyhow!("No post datum for KL acct!")));
+                    .and_then(|pd| pd.ok_or_else(|| anyhow!("No post datum for KL acct!")))?;
 
-                (a, unpacked)
+                Ok((a, unpacked))
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>>>()?;
 
         let mut reserve_accts = HashMap::new();
         // Make GState Schemas from this
@@ -64,7 +64,6 @@ impl TransactionParserTrait for KaminoLend {
         let mut changed_user_accts = vec![];
 
         for (acc, data) in accounts.iter() {
-            let data = data.as_deref().map_err(|e| anyhow!(e))?;
             let disc = &data[0..8];
 
             let key = acc.pubkey;
