@@ -1,11 +1,11 @@
 use anyhow::{anyhow, Result};
 use std::collections::HashSet;
 use std::str::FromStr;
-use std::sync::mpsc::SyncSender;
-use std::sync::Arc;
+use std::sync::{mpsc::SyncSender, Arc};
 
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
+use rayon::prelude::*; // For parallel processing
 use rust_decimal::Decimal;
 use solana_account_decoder::parse_token::{parse_token, TokenAccountType};
 use solana_sdk::account::ReadableAccount;
@@ -312,45 +312,52 @@ impl StateSource for TokenTransfer {
     ) {
         let time = acct_provider.get_block_time();
         let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
-        let all_acc =
-            acct_provider.program_accounts(Pubkey::from_str(TOKEN_PROGRAM_ID).unwrap(), None);
-        all_acc.for_each(|a| {
+
+        // combine program_ids into a single vec
+        let program_ids = [
+            Pubkey::from_str(TOKEN_PROGRAM_ID).unwrap(),
+            Pubkey::from_str(TOKEN_2022_PROGRAM_ID).unwrap(),
+        ];
+
+        // fetch accounts & exclude UiMint accounts
+        let all_accs: Vec<_> = program_ids
+            .iter()
+            .flat_map(|&program_id| {
+                acct_provider
+                    .program_accounts(program_id, None)
+                    .filter(|a| {
+                        !matches!(
+                            parse_token(a.account.data(), Some(9)),
+                            Ok(TokenAccountType::Mint(_))
+                        )
+                    })
+            })
+            .collect();
+
+        // process accounts in parallel
+        all_accs.par_iter().for_each(|a| {
             let account_pubkey = a.pubkey.to_string();
+            let acc_data = a.account.data();
             let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
-            if let Ok(TokenAccountType::Account(ui_token_acc)) =
+
+            let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into().unwrap());
+
+            if let Ok(TokenAccountType::Account(_ui_token_acc)) =
                 parse_token(a.account.data(), Some(9))
             {
                 let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
-                    balance: ui_token_acc.token_amount.amount.parse().unwrap(),
+                    balance: Decimal::from(balance),
                     time: time_stamp,
-                    mint_pubkey: ui_token_acc.mint,
-                    owner_pubkey: ui_token_acc.owner,
-                    token_account_pubkey: account_pubkey,
+                    mint_pubkey: Pubkey::try_from(&acc_data[0..32]).unwrap().to_string(),
+                    owner_pubkey: Pubkey::try_from(&acc_data[32..64]).unwrap().to_string(),
+                    token_account_pubkey: account_pubkey.clone(),
                     spl_version,
                 });
                 tx.send(balance_schema_rows).unwrap();
-            };
-        });
-        let all_acc_22 =
-            acct_provider.program_accounts(Pubkey::from_str(TOKEN_2022_PROGRAM_ID).unwrap(), None);
-        all_acc_22.for_each(|a| {
-            let account_pubkey = a.pubkey.to_string();
-            let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
-            if let Ok(TokenAccountType::Account(ui_token_acc)) =
-                parse_token(a.account.data(), Some(9))
-            {
-                let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
-                    balance: ui_token_acc.token_amount.amount.parse().unwrap(),
-                    time: time_stamp,
-                    mint_pubkey: ui_token_acc.mint,
-                    owner_pubkey: ui_token_acc.owner,
-                    token_account_pubkey: account_pubkey,
-                    spl_version,
-                });
-                tx.send(balance_schema_rows).unwrap();
-            };
+            }
         });
     }
+
     fn get_name(&self) -> &'static str {
         "Token transfer"
     }
