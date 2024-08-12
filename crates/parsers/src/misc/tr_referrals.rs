@@ -143,12 +143,12 @@ impl StateSource for TeamRaccoonsReferrals {
         "TeamRaccoonsReferrals"
     }
 
-    fn get_state(
+    async fn get_state(
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
-    ) {
+    ) -> Result<()> {
         info!("begin get state for team raccoons referrals");
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];
         debug!("project disc is {:?}", disc_project);
@@ -304,5 +304,6 @@ impl StateSource for TeamRaccoonsReferrals {
             );
         }
         debug!("done with state source!");
+        Ok(())
     }
 }

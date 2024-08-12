@@ -95,12 +95,12 @@ impl StateSource for StakePool {
         "Stake Pool"
     }
 
-    fn get_state(
+    async fn get_state(
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
-    ) {
+    ) -> Result<()> {
         let accts = acct_provider.program_accounts(
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM
                 .try_into()
@@ -131,5 +131,6 @@ impl StateSource for StakePool {
             }))
             .expect("send fail");
         }
+        Ok(())
     }
 }

@@ -62,12 +62,12 @@ impl TransactionParserTrait for SolBalance {
 }
 
 impl StateSource for SolBalance {
-    fn get_state(
+    async fn get_state(
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
-    ) {
+    ) -> Result<()> {
         let time = acct_provider.get_block_time();
         let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
         acct_provider.all_accounts().for_each(|a| {
@@ -79,6 +79,7 @@ impl StateSource for SolBalance {
             });
             tx.send(balance_schema).unwrap();
         });
+        Ok(())
     }
     fn get_name(&self) -> &'static str {
         "SOL Balance"

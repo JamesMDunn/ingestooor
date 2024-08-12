@@ -95,6 +95,7 @@ impl TransactionParserTrait for TokenTransfer {
                         token_standard: None,
                         decimals: Some(decimals),
                         spl_version: Some(spl_version),
+                        metadata_uri: None,
                     });
 
                     schema.push(metadata_row);

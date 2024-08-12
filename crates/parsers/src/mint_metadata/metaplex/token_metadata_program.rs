@@ -4,22 +4,28 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
+use chrono::NaiveDateTime;
 use mpl_token_metadata::{
     accounts::Metadata,
     types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
 };
 use reqwest::Client;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use solana_sdk::pubkey::Pubkey;
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{MintMetadataSchema, Schema},
+    schema::{MintMetadataSchema, Schema, SupplySchema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
+    utils::{
+        constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
+        step_utils::StepUtils,
+        util_fns::{get_partially_decoded_variant, get_spl_version_from_program_id},
+    },
 };
 use tokio::sync::Mutex;
 
-use crate::{TransactionParserFilter, TransactionParserTrait};
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub struct MetaplexTokenMetadata;
 
@@ -194,8 +200,8 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 }
             }
 
-            if let Some(uri) = uri {
-                let metadata = Self::fetch_json_metadata(&uri, &http_client, step_utils)
+            if let Some(uri) = &uri {
+                let metadata = Self::fetch_json_metadata(uri, &http_client, step_utils)
                     .await
                     .unwrap_or_default()
                     .as_trimmed();
@@ -225,6 +231,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 token_standard,
                 decimals: None,
                 spl_version: None,
+                metadata_uri: uri,
             });
 
             schema.push(row);
@@ -265,9 +272,10 @@ impl MetaplexTokenMetadata {
         {
             Ok(resp) => resp,
             Err(e) => {
+                let timed_out = e.is_timeout();
                 // Something went wrong with the request itself
                 log::warn!(
-                    "Error with URI request to transformed: {uri_to_use} original {uri} : {e}"
+                    "Error with URI request to transformed: {uri_to_use} original {uri} : {e}. Timed out?: {timed_out}"
                 );
                 return None;
             }
@@ -367,6 +375,111 @@ impl MetaplexTokenMetadata {
         };
 
         Ok(metadata)
+    }
+}
+
+impl StateSource for MetaplexTokenMetadata {
+    fn get_name(&self) -> &'static str {
+        "Metaplex Token Metadata"
+    }
+    async fn get_state(
+        &self,
+        config: Option<String>,
+        acct_provider: impl crate::state_source::AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Schema>,
+    ) -> anyhow::Result<()> {
+        let http_client = Client::new();
+        let ipfs = config.expect("IPFS URL is required for Metaplex Token Metadata");
+        let step_utils = StepUtils::new(Some(ipfs));
+        let block_time = acct_provider.get_block_time();
+
+        for acc in acct_provider.all_accounts() {
+            let owner = acc.account.owner().to_string();
+
+            if owner != TOKEN_PROGRAM_ID
+                && owner != TOKEN_2022_PROGRAM_ID
+                && owner != MPL_TOKEN_METADATA_PROGRAM
+            {
+                continue;
+            }
+            if owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID {
+                let data = acc.account.data();
+                // this is a mint acc
+                if data.len() == 82 {
+                    let mint = acc.pubkey.to_string();
+                    let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                    let decimals = data[44] as i16;
+
+                    let dec_supply: Decimal = supply.into();
+                    let supply = SupplySchema {
+                        block_time: NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap(),
+                        mint: mint.clone(),
+                        total_supply: dec_supply,
+                        circulating_supply: None,
+                        spl_version: get_spl_version_from_program_id(&owner),
+                    };
+                    // Submit a schema here just for decimals?
+                    // Will have another schema for same mint if it has metadata
+                    let mint_metadata = MintMetadataSchema {
+                        mint,
+                        decimals: Some(decimals),
+                        ..Default::default()
+                    };
+
+                    tx.send(Schema::SupplyChange(supply)).unwrap();
+                    tx.send(Schema::MintMetadata(mint_metadata)).unwrap();
+                }
+            }
+            if owner == MPL_TOKEN_METADATA_PROGRAM {
+                let mut data = acc.account.data();
+                //04 is MetadataV1
+                if data.len() == 679 && data[0] == 0x04 {
+                    let mint = Pubkey::new_from_array(data[33..65].try_into().unwrap()).to_string();
+                    let data = MetaplexTokenMetadata::meta_deser_unchecked(&mut data).unwrap();
+                    let mut name = Some(MetaplexTokenMetadata::trim_padding_bytes(data.name));
+                    let mut symbol = Some(MetaplexTokenMetadata::trim_padding_bytes(data.symbol));
+                    let token_standard = data.token_standard.map(|s| s as i16);
+                    let metadata_uri = MetaplexTokenMetadata::trim_padding_bytes(data.uri);
+
+                    let data = MetaplexTokenMetadata::fetch_json_metadata(
+                        &metadata_uri,
+                        &http_client,
+                        &step_utils,
+                    )
+                    .await;
+
+                    let mut description = None;
+                    let mut logouri = None;
+                    if let Some(data) = data {
+                        logouri = data.image;
+                        description = data.description;
+                        // Use the name and symbol from the metadata if it exists
+                        if let Some(m_name) = data.name {
+                            name = Some(m_name);
+                        }
+
+                        if let Some(m_symbol) = data.symbol {
+                            symbol = Some(m_symbol);
+                        }
+                    }
+
+                    let metadata = MintMetadataSchema {
+                        mint,
+                        name,
+                        symbol,
+                        decimals: None,
+                        description,
+                        logouri,
+                        token_standard,
+                        spl_version: Some(get_spl_version_from_program_id(&owner)),
+                        metadata_uri: Some(metadata_uri),
+                    };
+
+                    tx.send(Schema::MintMetadata(metadata)).unwrap();
+                }
+            }
+        }
+        Ok(())
     }
 }
 

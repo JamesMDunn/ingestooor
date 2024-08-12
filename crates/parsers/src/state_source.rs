@@ -7,6 +7,7 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 
 use crate::lending::marginfi::Marginfi;
+use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::system::sol_balance::SolBalance;
@@ -22,6 +23,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(MetaplexTokenMetadata),
         ]
     }
 
@@ -33,13 +35,14 @@ impl StateSourceParserManager {
 }
 
 #[enum_dispatch]
+#[allow(async_fn_in_trait)]
 pub trait StateSource {
-    fn get_state(
+    async fn get_state(
         &self,
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
-    );
+    ) -> anyhow::Result<()>;
 
     fn get_name(&self) -> &'static str;
 }
@@ -50,6 +53,7 @@ pub enum StateSourcingParser {
     Marginfi,
     StakePool,
     SolBalance,
+    MetaplexTokenMetadata,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

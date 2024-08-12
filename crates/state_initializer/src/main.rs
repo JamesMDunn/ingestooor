@@ -1,4 +1,4 @@
-use std::{path::Path, thread};
+use std::path::Path;
 
 use clap::Parser;
 use itertools::Itertools;
@@ -97,7 +97,7 @@ async fn main() -> anyhow::Result<()> {
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
-    thread::spawn(move || {
+    tokio::spawn(async move {
         //Setup bank
         let snapshot_path = args.snapshot_path.clone();
         let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
@@ -135,7 +135,10 @@ async fn main() -> anyhow::Result<()> {
             .expect("No parser found with this name!");
 
         info!("getting state data stream from parser");
-        parser.get_state(precursor_data, acct_provider, tx);
+        parser
+            .get_state(precursor_data, acct_provider, tx)
+            .await
+            .unwrap();
     });
 
     let mut cnt = 0u64;
