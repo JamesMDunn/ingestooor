@@ -151,7 +151,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             }
 
             let ix_bytes = bs58::decode(&part_dec.data).into_vec()?;
-            let _ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
+            let ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
                 Ok(union) => union,
                 Err(_) => {
                     log::warn!(
@@ -162,6 +162,17 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     continue;
                 }
             };
+
+            match ix_decoded {
+                InstructionUnion::CloseOpenOrdersAccount(_) => {
+                    let oo_account = &part_dec.accounts[2];
+                    let key = self.get_cache_key(oo_account);
+                    self.delete_from_cache(&mut cache, &key).await?;
+                    continue;
+                }
+                _ => (),
+            }
+
             // if we made it here this is a openbook ix. Now we need to find the relevant accounts
             // this will get simplified later when we add owners to these accounts
             let transaction_accounts = decoded_transaction.get_account_keys();
@@ -277,7 +288,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             if post_books.len() < 2 {
                 // likely was just a consume event here or a settle funds. So all we needed to do
                 // was submit a WalletClaimableBalance
-                debug!("Less than 2 post books here");
+                debug!("Less than 2 post books here {:#?}", ix_decoded);
                 continue;
             }
             //They should be matching but just in case!
@@ -477,6 +488,7 @@ impl OpenbookV2 {
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
                         global_order.push(OrderBookSchemaEntry { price, quantity });
+                        let key = after_order.key;
                         let oo = OpenOrderUStateSchema {
                             time,
                             program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -484,6 +496,7 @@ impl OpenbookV2 {
                             account: after_order.owner.to_string(),
                             market: market_pubkey.to_string(),
                             is_buy,
+                            order_id: key.to_string(),
                             price,
                             unfilled_qty: quantity,
                             base_mint: market.base_mint.to_string(),
@@ -498,6 +511,7 @@ impl OpenbookV2 {
                     let oo_acc = before_order.owner.to_string();
                     let owner = self.read_from_cache(cache, &oo_acc).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
+                    let key = before_order.key;
                     let oo = OpenOrderUStateSchema {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -505,6 +519,7 @@ impl OpenbookV2 {
                         account: before_order.owner.to_string(),
                         market: market_pubkey.to_string(),
                         is_buy,
+                        order_id: key.to_string(),
                         price,
                         unfilled_qty: Decimal::from(0),
                         base_mint: market.base_mint.to_string(),
@@ -521,6 +536,7 @@ impl OpenbookV2 {
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
                     global_order.push(OrderBookSchemaEntry { price, quantity });
+                    let key = after_order.key;
                     let oo = OpenOrderUStateSchema {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -528,6 +544,7 @@ impl OpenbookV2 {
                         account: after_order.owner.to_string(),
                         market: market_pubkey.to_string(),
                         is_buy,
+                        order_id: key.to_string(),
                         price,
                         unfilled_qty: quantity,
                         base_mint: market.base_mint.to_string(),
@@ -751,12 +768,14 @@ impl StateSource for OpenbookV2 {
                     let (price, quantity) = self
                         .calculate_price_and_quantity(leaf, market)
                         .expect("expected to have price, qty");
+                    let key = leaf.key;
                     let oo = OpenOrderUStateSchema {
                         time,
                         price,
                         unfilled_qty: quantity,
                         market: market_acc.to_string(),
                         owner: open_order.owner.to_string(),
+                        order_id: key.to_string(),
                         is_buy: true,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         account: open_order_key.to_string(),
@@ -774,12 +793,14 @@ impl StateSource for OpenbookV2 {
                     let (price, quantity) = self
                         .calculate_price_and_quantity(leaf, market)
                         .expect("expected to have price, qty");
+                    let key = leaf.key;
                     let oo = OpenOrderUStateSchema {
                         time,
                         price,
                         unfilled_qty: quantity,
                         market: market_acc.to_string(),
                         owner: open_order.owner.to_string(),
+                        order_id: key.to_string(),
                         is_buy: false,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         account: open_order_key.to_string(),
@@ -813,21 +834,17 @@ impl StateSource for OpenbookV2 {
         client: Object,
         mut cache: impl CacheLike,
     ) -> Result<()> {
-        let query = "SELECT la.account_pubkey AS \"oo_acc\", la2.account_pubkey AS \"owner\" FROM indexer.time_open_order too
-                INNER JOIN indexer.lookup_program lp
-                ON lp.program_id = too.program_id
-                INNER JOIN indexer.lookup_account la
-                ON la.account_id = too.account_id 
-                INNER JOIN indexer.lookup_account la2 
-                ON la2.account_id = too.owner_id
-                WHERE lp.program_pubkey = $1
-                GROUP BY la.account_pubkey, la2.account_pubkey;";
+        let query = "SELECT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
+        INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.user_id
+        INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.account_id
+        INNER join indexer.lookup_program lp ON lp.program_id = cuoo.program_id
+        WHERE lp.program_pubkey = $1;";
 
         let params: &[&(dyn ToSql + Sync)] = &[&OPENBOOK_V2_PROGRAM];
         let data = client.query(query, params).await?;
 
         for row in data {
-            let owner: String = row.get("owner");
+            let owner: String = row.get("user_pubkey");
             let oo_acc: String = row.get("oo_acc");
 
             println!("oo_acc-owner {}-{}", oo_acc, owner);
