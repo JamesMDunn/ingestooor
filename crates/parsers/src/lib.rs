@@ -93,7 +93,9 @@ impl Clone for TransactionParser {
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
-            TransactionParser::StepStakingSwap(_) => TransactionParser::StepStakingSwap(StepStakingSwap {}),
+            TransactionParser::StepStakingSwap(_) => {
+                TransactionParser::StepStakingSwap(StepStakingSwap {})
+            }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
@@ -113,20 +115,20 @@ impl Clone for TransactionParser {
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
-        TransactionParser::from(TeamRaccoonsReferrals),
-        TransactionParser::from(TokenTransfer),
-        TransactionParser::from(PhoenixV1),
-        TransactionParser::from(SolTransfer),
-        TransactionParser::from(XStepStaking),
-        TransactionParser::from(Openbook),
-        TransactionParser::from(RaydiumAmmV4),
-        TransactionParser::from(MetaplexTokenMetadata),
-        TransactionParser::from(JupV6),
+        // TransactionParser::from(TeamRaccoonsReferrals),
+        // TransactionParser::from(TokenTransfer),
+        // TransactionParser::from(PhoenixV1),
+        // TransactionParser::from(SolTransfer),
+        // TransactionParser::from(XStepStaking),
+        // TransactionParser::from(Openbook),
+        // TransactionParser::from(RaydiumAmmV4),
+        // TransactionParser::from(MetaplexTokenMetadata),
+        // TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
-        TransactionParser::from(KaminoVaults),
-        TransactionParser::from(Marginfi),
-        TransactionParser::from(OrcaWhirlies),
-        TransactionParser::from(SolBalance),
-        TransactionParser::from(StakePool),
+        // TransactionParser::from(KaminoVaults),
+        // TransactionParser::from(Marginfi),
+        // TransactionParser::from(OrcaWhirlies),
+        // TransactionParser::from(SolBalance),
+        // TransactionParser::from(StakePool),
     ]
 }

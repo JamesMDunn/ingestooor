@@ -6,7 +6,9 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::utils::constants::{STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID};
-use step_ingestooor_sdk::utils::spl_ixs::{get_parsed_token_program_instruction, TokenParsedInstruction};
+use step_ingestooor_sdk::utils::spl_ixs::{
+    get_parsed_token_program_instruction, TokenParsedInstruction,
+};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{Schema, SwapSchema},
@@ -24,9 +26,9 @@ impl TransactionParserTrait for StepStakingSwap {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![
-            TransactionParserFilter::ProgramId(XSTEP_PROGRAM_ID.to_string()),
-        ]
+        vec![TransactionParserFilter::ProgramId(
+            XSTEP_PROGRAM_ID.to_string(),
+        )]
     }
 
     async fn invoke(
@@ -38,18 +40,21 @@ impl TransactionParserTrait for StepStakingSwap {
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
-        let ixs = tree.root().unwrap().traverse_level_order().skip(1).filter_map(|a|{
-            match a.data().unwrap() {
+        let ixs = tree
+            .root()
+            .unwrap()
+            .traverse_level_order()
+            .skip(1)
+            .filter_map(|a| match a.data().unwrap() {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                     if ix.program_id == XSTEP_PROGRAM_ID {
                         Some((ix, a.children().collect::<Vec<_>>()))
-                    } else { 
+                    } else {
                         None
                     }
                 }
-                _ => None
-            }
-        });
+                _ => None,
+            });
 
         for (_ix, kids) in ixs {
             if kids.len() != 2 {
@@ -134,7 +139,13 @@ mod test {
         let mut schema = vec![];
         let parser = StepStakingSwap;
         let _result = parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &Default::default())
+            .invoke(
+                &decoded_txn,
+                &mut schema,
+                cache.clone(),
+                rpc,
+                &Default::default(),
+            )
             .await
             .unwrap();
 
