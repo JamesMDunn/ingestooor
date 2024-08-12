@@ -3,10 +3,14 @@ use std::{collections::HashSet, sync::Arc, time::Duration};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
-use mpl_token_metadata::accounts::Metadata;
-
+use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
+use mpl_token_metadata::{
+    accounts::Metadata,
+    types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
+};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintMetadataSchema, Schema},
@@ -120,7 +124,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
 
                     Some(bytes)
                 })
-                .map(|d| Metadata::from_bytes(&d));
+                .map(|d| MetaplexTokenMetadata::meta_deser_unchecked(&mut &*d));
             let post_metadata = txn
                 .get_account_data_after(address)?
                 .and_then(|bytes| {
@@ -130,7 +134,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
 
                     Some(bytes)
                 })
-                .map(|d| Metadata::from_bytes(&d));
+                .map(|d| MetaplexTokenMetadata::meta_deser_unchecked(&mut &*d));
 
             let mint;
             let mut name;
@@ -287,5 +291,99 @@ impl MetaplexTokenMetadata {
                 }
             }
         }
+    }
+
+    // ripped from https://github.com/metaplex-foundation/mpl-token-metadata/blob/main/programs/token-metadata/program/src/utils/metadata.rs#L205
+
+    // Custom deserialization function to handle NFTs with corrupted data.
+    // This function is used in a custom deserialization implementation for the
+    // `Metadata` struct, so should never have `msg` macros used in it as it may be used client side
+    // either in tests or client code.
+    //
+    // It does not check `Key` type or account length and should only be used through the custom functions
+    // `from_account_info` and `deserialize` implemented on the Metadata struct.
+    pub fn meta_deser_unchecked(buf: &mut &[u8]) -> Result<Metadata, BorshError> {
+        // Metadata corruption shouldn't appear until after edition_nonce.
+        let key: Key = BorshDeserialize::deserialize(buf)?;
+        let update_authority: Pubkey = BorshDeserialize::deserialize(buf)?;
+        let mint: Pubkey = BorshDeserialize::deserialize(buf)?;
+        let data: Data = BorshDeserialize::deserialize(buf)?;
+        let primary_sale_happened: bool = BorshDeserialize::deserialize(buf)?;
+        let is_mutable: bool = BorshDeserialize::deserialize(buf)?;
+        let edition_nonce: Option<u8> = BorshDeserialize::deserialize(buf)?;
+
+        // V1.2
+        let token_standard_res: Result<Option<TokenStandard>, BorshError> =
+            BorshDeserialize::deserialize(buf);
+        let collection_res: Result<Option<Collection>, BorshError> =
+            BorshDeserialize::deserialize(buf);
+        let uses_res: Result<Option<Uses>, BorshError> = BorshDeserialize::deserialize(buf);
+
+        // V1.3
+        let collection_details_res: Result<Option<CollectionDetails>, BorshError> =
+            BorshDeserialize::deserialize(buf);
+
+        // pNFT - Programmable Config
+        let programmable_config_res: Result<Option<ProgrammableConfig>, BorshError> =
+            BorshDeserialize::deserialize(buf);
+
+        // We can have accidentally valid, but corrupted data, particularly on the Collection struct,
+        // so to increase probability of catching errors. If any of these deserializations fail, set
+        // all values to None.
+        let (token_standard, collection, uses) =
+            match (token_standard_res, collection_res, uses_res) {
+                (Ok(token_standard_res), Ok(collection_res), Ok(uses_res)) => {
+                    (token_standard_res, collection_res, uses_res)
+                }
+                _ => (None, None, None),
+            };
+
+        // V1.3
+        let collection_details = match collection_details_res {
+            Ok(details) => details,
+            Err(_) => None,
+        };
+
+        // Programmable Config
+        let programmable_config = programmable_config_res.unwrap_or(None);
+
+        let metadata = Metadata {
+            key,
+            update_authority,
+            mint,
+            name: data.name,
+            symbol: data.symbol,
+            uri: data.uri,
+            seller_fee_basis_points: data.seller_fee_basis_points,
+            creators: data.creators,
+            primary_sale_happened,
+            is_mutable,
+            edition_nonce,
+            token_standard,
+            collection,
+            uses,
+            collection_details,
+            programmable_config,
+        };
+
+        Ok(metadata)
+    }
+}
+
+//test deserialization
+#[cfg(test)]
+mod tests {
+    use base64::Engine;
+
+    use super::*;
+
+    #[test]
+    fn test_deserialize() {
+        let data = "KLUv/WCnAUULAAQVBNPOEbAXvBmYTRWHBKfHJEgFy9MiuR7QuaDPbDRUbr+saIr7fVrigUksOOpmXWJIEYXOacqnS/yD3AsPO/PnQd0gAAAARmFuY3kgRnJlbmNoaWVzICM4NTQ5AArIAAAAaHR0cHM6Ly9hcndlYXZlLm5ldC9qUEszN1VpOXJucXo2VGJOUDV2eEFnYkhCXzRMY0NJMGNNUkQ1UkNBSkZz6AMBAwAAAAwv5WLhv0DtDHKUkuX4HGIu0pE3Wqh6OYpx+7rrcYSSAQC15Jc1bMMF0kV2IszBkRzKesRvn2VRaD/5yyy1Km+I9AAyfDX8ATB6/6vFweBiZgtsqi59LcZxuQARffYamStnlM0AMgEBAf0AAACPWd1NatUjSGEWw8ARQhemWuzfD1V8KV2iABZ0HhIe/zy45PYFFnksWYhAAQcg2JiirKIIJFA1ENrXSgALBwAtoCB2hEx4nmLwAjSh1I6ybNtAFA==";
+        let data = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .unwrap();
+        let data = zstd::decode_all(&*data).unwrap();
+        MetaplexTokenMetadata::meta_deser_unchecked(&mut &*data).unwrap();
     }
 }

@@ -16,8 +16,9 @@ use async_trait::async_trait;
 use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
-use lending::marginfi::MarginFi;
+use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
+use mint_underlyings::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::rpc::RpcInstance;
@@ -31,6 +32,8 @@ pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
+use crate::amm::clmm::orca::OrcaWhirlies;
+use crate::system::sol_balance::*;
 use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -41,6 +44,7 @@ use tokio::sync::Mutex;
 pub enum TransactionParserFilter {
     ProgramId(String),
     AccountId(String),
+    None,
 }
 
 #[async_trait]
@@ -73,12 +77,15 @@ pub enum TransactionParser {
     TeamRaccoonsReferrals,
     KaminoVaults,
     OpenbookV2,
-    MarginFi,
+    Marginfi,
+    OrcaWhirlies,
+    SolBalance,
+    StakePool,
 }
 
 impl Clone for TransactionParser {
     fn clone(&self) -> Self {
-        match self {
+        match *self {
             TransactionParser::TokenTransfer(_) => {
                 TransactionParser::TokenTransfer(TokenTransfer {})
             }
@@ -94,9 +101,12 @@ impl Clone for TransactionParser {
             TransactionParser::TeamRaccoonsReferrals(_) => {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
-            &TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
+            TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
-            TransactionParser::MarginFi(_) => TransactionParser::MarginFi(MarginFi {}),
+            TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
+            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
+            TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
+            TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
         }
     }
 }
@@ -114,6 +124,9 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
-        TransactionParser::from(MarginFi),
+        TransactionParser::from(Marginfi),
+        TransactionParser::from(OrcaWhirlies),
+        TransactionParser::from(StakePool),
+        TransactionParser::from(SolBalance),
     ]
 }

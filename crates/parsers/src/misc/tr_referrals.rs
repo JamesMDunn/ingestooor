@@ -29,7 +29,6 @@ use crate::{
 pub struct TeamRaccoonsReferrals;
 
 pub const REFERRAL_PROGRAM_ID: &str = "REFER4ZgmyYx9c6He5XfaTMiGfdLwRnkV4RPp9t9iF3";
-pub const JUPITER_REFERRAL_PROJECT_ID: &str = "45ruCyfdRkWpRNGEqWzjCiXRHkZs8WXCLQ67Pnpye7Hp";
 
 #[async_trait]
 impl TransactionParserTrait for TeamRaccoonsReferrals {

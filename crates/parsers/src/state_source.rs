@@ -10,7 +10,10 @@ use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use crate::dex::openbook_v2::parser::OpenbookV2;
+use crate::lending::marginfi::Marginfi;
+use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::system::sol_balance::SolBalance;
 
 pub struct StateSourceParserManager;
 
@@ -20,6 +23,9 @@ impl StateSourceParserManager {
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(OpenbookV2),
+            StateSourcingParser::from(StakePool),
+            StateSourcingParser::from(Marginfi),
+            StateSourcingParser::from(SolBalance),
         ]
     }
 
@@ -56,6 +62,9 @@ pub trait StateSource {
 pub enum StateSourcingParser {
     TeamRaccoonsReferrals,
     OpenbookV2,
+    StakePool,
+    Marginfi,
+    SolBalance,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

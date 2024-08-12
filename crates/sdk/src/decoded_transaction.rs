@@ -18,11 +18,11 @@ pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 
 #[derive(Serialize, Deserialize)]
 pub struct DecodedTransaction {
-    pub block_time: i64,
-    pub meta: InnerMeta,
-    pub instructions: Vec<UiInstruction>,
-    pub accounts: Vec<ParsedAccount>,
-    pub signature: String,
+    block_time: i64,
+    meta: InnerMeta,
+    instructions: Vec<UiInstruction>,
+    accounts: Vec<ParsedAccount>,
+    signature: String,
 }
 
 pub trait ProgramAndAccountIdsProvider {
@@ -97,6 +97,16 @@ impl TransactionLike for DecodedTransaction {
     }
 
     #[inline]
+    fn get_post_balances(&self) -> &Vec<u64> {
+        &self.meta.post_balances
+    }
+
+    #[inline]
+    fn get_pre_balances(&self) -> &Vec<u64> {
+        &self.meta.pre_balances
+    }
+
+    #[inline]
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
         &self.meta.pre_datum
     }
@@ -109,6 +119,11 @@ impl TransactionLike for DecodedTransaction {
     #[inline]
     fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
         &self.meta.log_messages
+    }
+
+    #[inline]
+    fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
+        &self.meta.post_owners
     }
 }
 

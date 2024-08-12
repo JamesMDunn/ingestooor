@@ -8,7 +8,7 @@ use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
 use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
-    UiInstruction, UiParsedInstruction, UiTransactionTokenBalance,
+    UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
 };
 
 use crate::utils::{
@@ -72,7 +72,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
+    fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
 
+    #[inline]
     fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
         NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
             .ok_or_else(|| anyhow!("Invalid block time"))
@@ -102,7 +104,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 instruction: ix,
             });
 
-        if let OptionSerializer::Some(inner_ixs_vec) = &self.get_inner_instructions() {
+        if let OptionSerializer::Some(inner_ixs_vec) = self.get_inner_instructions() {
             let chained = outer_ixs.chain(inner_ixs_vec.iter().flat_map(|inner_ixs| {
                 inner_ixs
                     .instructions
@@ -118,6 +120,24 @@ pub trait TransactionLike: Send + Sync + Serialize {
         } else {
             Box::new(outer_ixs)
         }
+    }
+
+    #[inline]
+    fn get_non_parsed_program_ixs<'a>(
+        &'a self,
+        program_pubkey: &'a str,
+    ) -> impl Iterator<Item = &UiPartiallyDecodedInstruction> {
+        self.get_flattened_ixs()
+            .filter_map(move |ix| match ix.instruction {
+                &UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ref ix)) => {
+                    if ix.program_id == program_pubkey {
+                        Some(ix)
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            })
     }
 
     /// Returns a tree of the transaction's instructions.
@@ -276,6 +296,8 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
         Err(anyhow!("Token account not found"))
     }
+
+    #[inline]
     fn get_token_account_data_by_keys(
         &self,
         token_accounts: Vec<&str>,
@@ -317,17 +339,25 @@ pub trait TransactionLike: Send + Sync + Serialize {
             };
         Ok(token_account_balance)
     }
+
+    #[inline]
     fn get_pre_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
         self.get_token_account_balance(account, TxAccountInfoStage::Pre)
     }
+
+    #[inline]
     fn get_post_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
         self.get_token_account_balance(account, TxAccountInfoStage::Post)
     }
+
     /// Returns the uncompressed `post_datum` account bytes for a given account key.
+    #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Post)
     }
+
     /// Returns the uncompressed `pre_datum` account bytes for a given account key.
+    #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
@@ -386,6 +416,8 @@ pub trait TransactionLike: Send + Sync + Serialize {
         })?;
         Ok(parsed_data)
     }
+    fn get_post_balances(&self) -> &Vec<u64>;
+    fn get_pre_balances(&self) -> &Vec<u64>;
 }
 
 impl FlattenedIxWithIndex<'_> {
@@ -601,14 +633,12 @@ mod tests {
     //!
     //! - One info-complete swap as outer, calling inner txfers
     //! - Another swap (inner) with an intermediate OUT token account, that gets sent to a different location after the swap
-
-    use std::vec;
-
     use serde_json::json;
     use solana_account_decoder::parse_token::UiTokenAmount;
     use solana_transaction_status::{
         parse_instruction::ParsedInstruction, UiPartiallyDecodedInstruction,
     };
+    use std::vec;
 
     use crate::utils::{
         spl_ixs::TokenInitializeAccountIx, util_fns::get_partially_decoded_variant,
@@ -643,6 +673,8 @@ mod tests {
         post_token_balances: OptionSerializer<Vec<UiTransactionTokenBalance>>,
         outers: Vec<UiInstruction>,
         inners: OptionSerializer<Vec<UiInnerInstructions>>,
+        pre_balances: Vec<u64>,
+        post_balances: Vec<u64>,
     }
 
     impl UtilFuncsTestTransaction {
@@ -875,6 +907,8 @@ mod tests {
                         },
                     },
                 ]),
+                post_balances: vec![100, 420, 100, 69, 20, 69],
+                pre_balances: vec![],
             }
         }
     }
@@ -908,6 +942,14 @@ mod tests {
             &self.post_token_balances
         }
 
+        fn get_pre_balances(&self) -> &Vec<u64> {
+            unimplemented!()
+        }
+
+        fn get_post_balances(&self) -> &Vec<u64> {
+            unimplemented!()
+        }
+
         fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
             unimplemented!()
         }
@@ -917,6 +959,10 @@ mod tests {
         }
 
         fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
+            unimplemented!()
+        }
+
+        fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
             unimplemented!()
         }
     }

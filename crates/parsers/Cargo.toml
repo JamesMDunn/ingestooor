@@ -28,13 +28,14 @@ tokio = { workspace = true }
 deadpool-postgres = { workspace = true }
 base64 = { workspace = true }
 slab_tree = { workspace = true }
-mpl-token-metadata = { workspace = true, features = ["serde"] }
+mpl-token-metadata = { workspace = true }
 reqwest = { workspace = true, features = ["json"] }
 tokio-stream = { workspace = true }
 bincode = { workspace = true }
 fixed = { workspace = true }
 primitive-types = { workspace = true }
 bytemuck = { workspace = true }
+zstd = { workspace = true }
 num_enum = { workspace = true }
 
 solana-client = { workspace = true }
