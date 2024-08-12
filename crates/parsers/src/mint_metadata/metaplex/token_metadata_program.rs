@@ -404,11 +404,12 @@ impl StateSource for MetaplexTokenMetadata {
             }
             if owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID {
                 let data = acc.account.data();
-                // this is a mint acc
-                if data.len() == 82 {
+                // Mint is 82 length in tokenkeg and possibly larger in token 2022.
+                if data.len() >= 82 && data[0..4] == [0, 0, 0, 0] {
                     let mint = acc.pubkey.to_string();
                     let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
                     let decimals = data[44] as i16;
+                    let spl_version = get_spl_version_from_program_id(&owner);
 
                     let dec_supply: Decimal = supply.into();
                     let supply = SupplySchema {
@@ -416,13 +417,14 @@ impl StateSource for MetaplexTokenMetadata {
                         mint: mint.clone(),
                         total_supply: dec_supply,
                         circulating_supply: None,
-                        spl_version: get_spl_version_from_program_id(&owner),
+                        spl_version,
                     };
                     // Submit a schema here just for decimals?
                     // Will have another schema for same mint if it has metadata
                     let mint_metadata = MintMetadataSchema {
                         mint,
                         decimals: Some(decimals),
+                        spl_version: Some(spl_version),
                         ..Default::default()
                     };
 
