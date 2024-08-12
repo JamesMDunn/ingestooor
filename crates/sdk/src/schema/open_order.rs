@@ -12,14 +12,16 @@ pub struct OpenOrderUStateSchema {
     pub time: NaiveDateTime,
     #[topic]
     pub program: String,
-    //owner = user wallet
     #[topic]
-    pub owner: String,
+    pub market: String,
     // pubkey of the open order
     #[topic]
     pub account: String,
+    //owner = user wallet
     #[topic]
-    pub market: String,
+    pub owner: String,
+    // a u128 stringified
+    pub order_id: String,
     pub is_buy: bool,
     #[ts(type = "number")]
     pub price: Decimal,
