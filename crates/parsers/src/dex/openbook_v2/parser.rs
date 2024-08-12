@@ -163,14 +163,11 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 }
             };
 
-            match ix_decoded {
-                InstructionUnion::CloseOpenOrdersAccount(_) => {
-                    let oo_account = &part_dec.accounts[2];
-                    let key = self.get_cache_key(oo_account);
-                    self.delete_from_cache(&mut cache, &key).await?;
-                    continue;
-                }
-                _ => (),
+            if let InstructionUnion::CloseOpenOrdersAccount(_) = ix_decoded {
+                let oo_account = &part_dec.accounts[2];
+                let key = self.get_cache_key(oo_account);
+                self.delete_from_cache(&mut cache, &key).await?;
+                continue;
             }
 
             // if we made it here this is a openbook ix. Now we need to find the relevant accounts
