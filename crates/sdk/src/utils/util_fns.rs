@@ -105,8 +105,7 @@ pub async fn get_mint(
 }
 
 #[derive(Debug)]
-#[allow(dead_code)]
-enum TokenAccountType {
+pub enum TokenAccountType {
     TokenKegTokenAccount,
     TokenKegMint,
     TokenT22TokenAccount,
@@ -116,8 +115,7 @@ enum TokenAccountType {
     TokenT22Multisig,
 }
 
-#[allow(dead_code)]
-fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountType> {
+pub fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountType> {
     if pid == TOKEN_PROGRAM_ID {
         if data.len() == 82 {
             return Some(TokenAccountType::TokenKegMint);
