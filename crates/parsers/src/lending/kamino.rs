@@ -1,8 +1,9 @@
 use anyhow::{anyhow, Result};
-use bytemuck::checked::try_from_bytes;
+use bytemuck::checked::{from_bytes, try_from_bytes};
+use chrono::NaiveDateTime;
 use fixed::types::U68F60;
 use rust_decimal::Decimal;
-use solana_sdk::pubkey::Pubkey;
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 use step_ingestooor_idl_gens::kamino_lend_gen::{Obligation, Reserve};
@@ -19,7 +20,7 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
-use crate::{TransactionParserFilter, TransactionParserTrait};
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub struct KaminoLend;
 
@@ -170,5 +171,120 @@ impl TransactionParserTrait for KaminoLend {
 impl KaminoLend {
     pub fn sf_to_fixed(num: u128) -> U68F60 {
         U68F60::from_bits(num)
+    }
+}
+
+impl StateSource for KaminoLend {
+    fn get_name(&self) -> &'static str {
+        "KaminoLend"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl crate::state_source::AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Schema>,
+    ) {
+        let blocktime =
+            NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap();
+
+        // Hold on to datums for bytemuck refs
+        let mut reserve_datums = HashMap::new();
+        let mut obligation_datums = HashMap::new();
+
+        let mut reserves_de = HashMap::new();
+        // let mut obligations_de = HashMap::new();
+
+        let kamino_pubkey = Pubkey::from_str(KAMINO_LEND_PROGRAM).unwrap();
+        let acct_iter = acct_provider.program_accounts(kamino_pubkey, None);
+
+        for acct in acct_iter {
+            let data = acct.account.data();
+            let Some(discrim) = data.get(..8) else {
+                continue;
+            };
+
+            if discrim == Reserve::DISCRIMINATOR {
+                let data_copy = data[8..].to_vec();
+                reserve_datums.insert(acct.pubkey, data_copy);
+            } else if discrim == Obligation::DISCRIMINATOR {
+                let data_copy = data[8..].to_vec();
+                obligation_datums.insert(acct.pubkey, data_copy);
+            }
+        }
+
+        // Deser all reserves, make global schemas in the meantime
+        for (pubkey, datum) in reserve_datums.iter() {
+            let reserve: &Reserve = from_bytes(datum);
+            reserves_de.insert(*pubkey, reserve);
+
+            let mint = reserve.liquidity.mint_pubkey.to_string();
+            let (supply_apr, borrow_apr) = reserve.get_rates();
+            let total_deposits =
+                Decimal::from(reserve.liquidity.total_supply().floor().to_num::<u64>());
+            let total_borrows =
+                Decimal::from(reserve.liquidity.total_borrows().floor().to_num::<u64>());
+
+            let g_schema = Schema::LendingGState(LendingGStateSchema {
+                borrow_apr,
+                supply_apr,
+                mint,
+                platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                total_deposits,
+                total_borrows,
+                time: blocktime,
+            });
+
+            // Dry run first
+            tx.send(g_schema).unwrap();
+        }
+
+        for (_, datum) in obligation_datums.iter() {
+            let obligation: &Obligation = from_bytes(datum);
+            let user_pubkey = obligation.owner.to_string();
+            // User deposits first
+            for deposit in obligation.deposits.iter() {
+                let amt = U68F60::from(deposit.deposited_amount);
+                let reserve = reserves_de
+                    .get(&deposit.deposit_reserve)
+                    .expect("Should not fail finding deposit Reserve");
+                let mint = reserve.liquidity.mint_pubkey.to_string();
+                let token_amount = reserve.collateral_to_liquidity(amt);
+
+                let deposit_schema = Schema::LendingUState(LendingUStateSchema {
+                    borrows: Decimal::ZERO,
+                    deposits: token_amount,
+                    mint,
+                    platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                    user_pubkey: user_pubkey.clone(),
+                    time: blocktime,
+                });
+
+                // Dry run first
+                tx.send(deposit_schema).unwrap();
+            }
+
+            // User borrows
+            for borrow in obligation.borrows.iter() {
+                let amt = Self::sf_to_fixed(borrow.borrowed_amount_sf);
+                let reserve = reserves_de
+                    .get(&borrow.borrow_reserve)
+                    .expect("Should not fail finding borrow Reserve");
+                let mint = reserve.liquidity.mint_pubkey.to_string();
+                let token_amount = reserve.collateral_to_liquidity(amt);
+
+                let borrow_schema = Schema::LendingUState(LendingUStateSchema {
+                    borrows: token_amount,
+                    deposits: Decimal::ZERO,
+                    mint,
+                    platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                    user_pubkey: user_pubkey.clone(),
+                    time: blocktime,
+                });
+
+                // Dry run first
+                tx.send(borrow_schema).unwrap();
+            }
+        }
     }
 }
