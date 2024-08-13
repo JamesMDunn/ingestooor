@@ -116,15 +116,6 @@ enum TokenAccountType {
     TokenT22Multisig,
 }
 
-pub enum AccountType {
-    /// Marker for 0 data
-    Uninitialized,
-    /// Mint account with additional extensions
-    Mint,
-    /// Token holding account with additional extensions
-    Account,
-}
-
 #[allow(dead_code)]
 fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountType> {
     if pid == TOKEN_PROGRAM_ID {
@@ -139,6 +130,7 @@ fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountType> 
         } else if data.len() == 355 {
             return Some(TokenAccountType::TokenT22Multisig);
         } else if data.len() > 165 {
+            // 0 is Uninitialized, 1 is Mint, 2 is Account
             let descrim = data[165];
             if descrim == 1 {
                 return Some(TokenAccountType::TokenT22MintWithExtensions);
