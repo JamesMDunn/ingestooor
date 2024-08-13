@@ -1,9 +1,27 @@
-use primitive_types::U256;
-use step_ingestooor_idl_gens::raydium_clmm_gen::{PersonalPositionState, PoolState};
-
 use super::utils::mul_rsh;
+use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::anyhow;
+use async_trait::async_trait;
+use borsh::BorshDeserialize;
+use log::error;
+use primitive_types::U256;
+use rust_decimal::Decimal;
+use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use std::sync::Arc;
+use step_ingestooor_idl_gens::raydium_clmm_gen::{
+    InstructionUnion, PersonalPositionState, PoolState,
+};
+use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::schema::{LiquidityChangeEventSchema, Schema, LPInfoGStateSchema};
+use step_ingestooor_sdk::trait_defs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
+use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
+use tokio::sync::Mutex;
 
 pub struct RaydiumCLMM;
+
+pub const RAYDIUM_CLMM_PROGRAM_ID: &str = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK";
 
 impl RaydiumCLMM {
     /// See https://github.com/raydium-io/raydium-clmm/blob/master/programs/amm/src/libraries/liquidity_math.rs
@@ -173,3 +191,270 @@ impl RaydiumCLMM {
         ratio.as_u128()
     }
 }
+
+#[async_trait]
+
+impl TransactionParserTrait for RaydiumCLMM {
+    fn get_name(&self) -> &'static str {
+        "RaydiumCLMM"
+    }
+
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        vec![TransactionParserFilter::ProgramId(
+            RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+        )]
+    }
+
+    async fn invoke(
+        &self,
+        txn: &impl TransactionLike,
+        schema: &mut Vec<Schema>,
+        _cache: Arc<Mutex<impl CacheLike>>,
+        _connection: RpcInstance,
+        _step_utils: &StepUtils,
+    ) -> anyhow::Result<()> {
+        //get all orca swap ixs
+        let grouped_instructions = get_grouped_instructions(txn, |ix| match ix.instruction {
+            UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
+                if ix.program_id != RAYDIUM_CLMM_PROGRAM_ID {
+                    return false;
+                }
+                let bytes = bs58::decode(&ix.data).into_vec();
+                if let Ok(bytes) = bytes {
+                    if let Ok(possible_ix) = InstructionUnion::try_from_slice(&bytes) {
+                        return matches!(
+                            possible_ix,
+                            // InstructionUnion::IncreaseLiquidity(_)
+                                | InstructionUnion::IncreaseLiquidityV2(_)
+                                // | InstructionUnion::DecreaseLiquidity(_)
+                                | InstructionUnion::DecreaseLiquidityV2(_)
+                            // | InstructionUnion::Swap(_)
+                                |InstructionUnion::ClosePosition(_)
+                        );
+                    }
+                }
+                false
+            }
+            _ => false,
+        })?;
+
+        for grouped_ix in grouped_instructions {
+            // let inner = &grouped_ix.involved_instructions;
+
+            let decoded_ix =
+                get_partially_decoded_variant(grouped_ix.parent_instruction.instruction)
+                    .ok_or_else(|| {
+                        error!(
+                            "Failed to decode instruction variant for transaction: {}",
+                            txn.get_signature()
+                        );
+                        anyhow!("Failed to decode instruction variant")
+                    })?;
+
+            let instruction_data = &decoded_ix.data;
+            let instruction_data = bs58::decode(instruction_data).into_vec()?;
+            let parsed_ix = InstructionUnion::try_from_slice(&instruction_data)?;
+
+            match parsed_ix {
+                InstructionUnion::IncreaseLiquidityV2(_) => {
+                    let owner = &decoded_ix.accounts[0];
+                    let pool_addr = &decoded_ix.accounts[2];
+
+                    let pool_data = txn
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+
+                    let underlying_pool_info = PoolState::try_from_slice(&pool_data[8..])?;
+
+                    let token_mint_a = underlying_pool_info.token_mint0;
+                    let token_mint_b = underlying_pool_info.token_mint1;
+
+                    let token_vault_a = &decoded_ix.accounts[13];
+                    let vault_a_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_a_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = vault_a_balance_post - vault_a_balance_pre;
+
+                    let token_vault_b = &decoded_ix.accounts[14];
+                    let vault_b_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = vault_b_balance_post - vault_b_balance_pre;
+
+                    let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                        time: txn.get_blocktime_as_naive_datetime()?,
+                        owner: owner.parse().unwrap(),
+                        pool: pool_addr.to_string(),
+                        mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amount: vec![Decimal::from(change_a), Decimal::from(change_b)],
+                    });
+                    println!("liq_change: {:?}", liq_change);
+                    schema.push(liq_change);
+
+                    let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                        pool: pool_addr.to_string(),
+                        program: "".to_string(),
+                        lp_mint: None,
+                        // underlying_mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        // underlying_vaults: vec![
+                        //     underlying_pool_info.token_vault0.to_string(),
+                        //     underlying_pool_info.token_vault1.to_string(),
+                        // ],
+                        underlyings: vec![],
+                        curve_type: Default::default(),
+                    });
+                    println!("lp_info_schema: {:?}", lp_info_schema);
+                    schema.push(lp_info_schema);
+                }
+                InstructionUnion::DecreaseLiquidityV2(_) => {
+                    let owner = &decoded_ix.accounts[0];
+                    let pool_addr = &decoded_ix.accounts[2];
+
+                    let pool_data = txn
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+
+                    let underlying_pool_info = PoolState::try_from_slice(&pool_data[8..])?;
+
+                    let token_mint_a = underlying_pool_info.token_mint0;
+
+                    let token_mint_b = underlying_pool_info.token_mint1;
+
+                    let token_vault_a = &decoded_ix.accounts[13];
+                    let vault_a_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_a_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = vault_a_balance_pre - vault_a_balance_post;
+
+                    let token_vault_b = &decoded_ix.accounts[14];
+                    let vault_b_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = vault_b_balance_pre - vault_b_balance_post;
+
+                    let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                        time: txn.get_blocktime_as_naive_datetime()?,
+                        owner: owner.parse().unwrap(),
+                        pool: pool_addr.to_string(),
+                        mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amount: vec![
+                            Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
+                            Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
+                        ],
+                    });
+                    println!("liq_change: {:?}", liq_change);
+                    schema.push(liq_change);
+
+                    let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                        pool: pool_addr.to_string(),
+                        program: "".to_string(),
+                        lp_mint: None,
+                        // underlying_mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        // underlying_vaults: vec![
+                        //     underlying_pool_info.token_vault0.to_string(),
+                        //     underlying_pool_info.token_vault1.to_string(),
+                        // ],
+                        underlyings: vec![],
+                        curve_type: Default::default(),
+                    });
+                    println!("lp_info_schema: {:?}", lp_info_schema);
+                    schema.push(lp_info_schema);
+                }
+                // InstructionUnion::Swap(_) => {
+                //
+                // }
+                // InstructionUnion::ClosePosition(_) => {
+                //     let owner = &decoded_ix.accounts[0];
+                //
+                // }
+                _ => {
+                    continue;
+                }
+            };
+        }
+        Ok(())
+    }
+}
+//
+// #[cfg(test)]
+// mod tests {
+//
+// }
