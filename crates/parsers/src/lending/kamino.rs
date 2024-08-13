@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Result};
-use bytemuck::checked::{from_bytes, try_from_bytes};
+use bytemuck::checked::try_from_bytes;
 use chrono::NaiveDateTime;
 use fixed::types::U68F60;
 use rust_decimal::Decimal;
@@ -207,15 +207,20 @@ impl StateSource for KaminoLend {
             if discrim == Reserve::DISCRIMINATOR {
                 let data_copy = data[8..].to_vec();
                 reserve_datums.insert(acct.pubkey, data_copy);
+                log::debug!("Found reserve acct");
             } else if discrim == Obligation::DISCRIMINATOR {
                 let data_copy = data[8..].to_vec();
                 obligation_datums.insert(acct.pubkey, data_copy);
+                log::debug!("Found obligation acct");
             }
         }
 
         // Deser all reserves, make global schemas in the meantime
         for (pubkey, datum) in reserve_datums.iter() {
-            let reserve: &Reserve = from_bytes(datum);
+            let Ok(reserve) = try_from_bytes::<Reserve>(datum) else {
+                log::warn!("Failed to deserialize reserve: {pubkey}");
+                continue;
+            };
             reserves_de.insert(*pubkey, reserve);
 
             let mint = reserve.liquidity.mint_pubkey.to_string();
@@ -235,19 +240,23 @@ impl StateSource for KaminoLend {
                 time: blocktime,
             });
 
-            // Dry run first
             tx.send(g_schema).unwrap();
         }
 
-        for (_, datum) in obligation_datums.iter() {
-            let obligation: &Obligation = from_bytes(datum);
+        for (pubkey, datum) in obligation_datums.iter() {
+            let Ok(obligation) = try_from_bytes::<Obligation>(datum) else {
+                log::warn!("Failed to deserialize Obligation: {pubkey}");
+                continue;
+            };
             let user_pubkey = obligation.owner.to_string();
             // User deposits first
             for deposit in obligation.deposits.iter() {
                 let amt = U68F60::from(deposit.deposited_amount);
-                let reserve = reserves_de
-                    .get(&deposit.deposit_reserve)
-                    .expect("Should not fail finding deposit Reserve");
+                let Some(reserve) = reserves_de.get(&deposit.deposit_reserve) else {
+                    log::warn!("Reserve not found for obligation {pubkey}");
+                    continue;
+                };
+
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
@@ -260,16 +269,17 @@ impl StateSource for KaminoLend {
                     time: blocktime,
                 });
 
-                // Dry run first
                 tx.send(deposit_schema).unwrap();
             }
 
             // User borrows
             for borrow in obligation.borrows.iter() {
                 let amt = Self::sf_to_fixed(borrow.borrowed_amount_sf);
-                let reserve = reserves_de
-                    .get(&borrow.borrow_reserve)
-                    .expect("Should not fail finding borrow Reserve");
+                let Some(reserve) = reserves_de.get(&borrow.borrow_reserve) else {
+                    log::warn!("Reserve not found for obligation {pubkey}");
+                    continue;
+                };
+
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
@@ -282,7 +292,6 @@ impl StateSource for KaminoLend {
                     time: blocktime,
                 });
 
-                // Dry run first
                 tx.send(borrow_schema).unwrap();
             }
         }
