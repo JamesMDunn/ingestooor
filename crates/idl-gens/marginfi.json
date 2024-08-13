@@ -3,6 +3,16 @@
   "name": "marginfi",
   "instructions": [
     {
+      "name": "lendingPoolWithdrawFees",
+      "accounts": [],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "marginfiAccountClose",
       "accounts": [
         {
