@@ -1,5 +1,6 @@
 use regex::Regex;
 
+#[derive(Debug, Default)]
 pub struct StepUtils {
     pub ipfs_url: Option<String>,
 }
