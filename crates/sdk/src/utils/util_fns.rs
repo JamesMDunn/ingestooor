@@ -142,8 +142,6 @@ fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountType> 
             let descrim = data[165];
             if descrim == 1 {
                 return Some(TokenAccountType::TokenT22MintWithExtensions);
-            } else if descrim == 2 && data.len() == 165 {
-                return Some(TokenAccountType::TokenT22TokenAccount);
             } else if descrim == 2 && data.len() > 165 {
                 return Some(TokenAccountType::TokenT22TokenAccountWithExtensions);
             } else {
