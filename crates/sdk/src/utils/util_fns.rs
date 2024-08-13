@@ -9,7 +9,9 @@ use spl_token::state::Mint;
 use tokio::sync::MutexGuard;
 
 use crate::{
-    rpc::RpcInstance, trait_defs::cache::CacheLike, utils::constants::TOKEN_2022_PROGRAM_ID,
+    rpc::RpcInstance,
+    trait_defs::cache::CacheLike,
+    utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
 };
 
 #[inline]
@@ -100,4 +102,56 @@ pub async fn get_mint(
         .await?;
     let mint_acct = unpack_mint_any_size(&mint_data)?;
     Ok(mint_acct)
+}
+
+#[derive(Debug)]
+#[allow(dead_code)]
+enum TokenAccountType {
+    TokenKegTokenAccount,
+    TokenKegMint,
+    TokenT22TokenAccount,
+    TokenT22TokenAccountWithExtensions,
+    TokenT22Mint,
+    TokenT22MintWithExtensions,
+    TokenT22Multisig,
+}
+
+pub enum AccountType {
+    /// Marker for 0 data
+    Uninitialized,
+    /// Mint account with additional extensions
+    Mint,
+    /// Token holding account with additional extensions
+    Account,
+}
+
+#[allow(dead_code)]
+fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountType> {
+    if pid == TOKEN_PROGRAM_ID {
+        if data.len() == 82 {
+            return Some(TokenAccountType::TokenKegMint);
+        } else {
+            return Some(TokenAccountType::TokenKegTokenAccount);
+        }
+    } else if pid == TOKEN_2022_PROGRAM_ID {
+        if data.len() == 82 {
+            return Some(TokenAccountType::TokenT22Mint);
+        } else if data.len() == 355 {
+            return Some(TokenAccountType::TokenT22Multisig);
+        } else if data.len() > 165 {
+            let descrim = data[165];
+            if descrim == 1 {
+                return Some(TokenAccountType::TokenT22MintWithExtensions);
+            } else if descrim == 2 && data.len() == 165 {
+                return Some(TokenAccountType::TokenT22TokenAccount);
+            } else if descrim == 2 && data.len() > 165 {
+                return Some(TokenAccountType::TokenT22TokenAccountWithExtensions);
+            } else {
+                return None;
+            }
+        } else if data.len() == 165 {
+            return Some(TokenAccountType::TokenT22TokenAccount);
+        }
+    }
+    None
 }
