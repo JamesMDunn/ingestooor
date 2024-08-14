@@ -362,6 +362,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
 
+    fn get_post_balances(&self) -> &Vec<u64>;
+    fn get_pre_balances(&self) -> &Vec<u64>;
+
     fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
         &self,
         account_pubkey: &str,
@@ -416,8 +419,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         })?;
         Ok(parsed_data)
     }
-    fn get_post_balances(&self) -> &Vec<u64>;
-    fn get_pre_balances(&self) -> &Vec<u64>;
 }
 
 impl FlattenedIxWithIndex<'_> {

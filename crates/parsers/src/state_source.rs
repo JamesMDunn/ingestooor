@@ -61,10 +61,10 @@ pub trait StateSource {
 #[enum_dispatch(StateSource)]
 pub enum StateSourcingParser {
     TeamRaccoonsReferrals,
-    OpenbookV2,
-    StakePool,
     Marginfi,
+    StakePool,
     SolBalance,
+    OpenbookV2,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

@@ -132,7 +132,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
-        TransactionParser::from(StakePool),
         TransactionParser::from(SolBalance),
+        TransactionParser::from(StakePool),
     ]
 }
