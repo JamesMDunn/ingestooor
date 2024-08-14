@@ -40,6 +40,8 @@ impl TransactionParserTrait for StepStakingSwap {
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
+        //find all xstep program ixs and get the children and parent
+        //the children show us amounts via transfers
         let ixs = tree
             .root()
             .unwrap()
@@ -48,6 +50,7 @@ impl TransactionParserTrait for StepStakingSwap {
             .filter_map(|a| match a.data().unwrap() {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                     if ix.program_id == XSTEP_PROGRAM_ID {
+                        //grab the parent program id
                         let parent_program = a.parent().and_then(|p| match p.data().unwrap() {
                             UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                                 Some(ix.program_id.clone())
@@ -57,7 +60,7 @@ impl TransactionParserTrait for StepStakingSwap {
                             }
                             _ => None,
                         });
-                        Some((ix, a.children().collect::<Vec<_>>(), parent_program))
+                        Some((a.children().collect::<Vec<_>>(), parent_program))
                     } else {
                         None
                     }
@@ -65,7 +68,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 _ => None,
             });
 
-        for (_ix, kids, parent_program) in ixs {
+        for (kids, parent_program) in ixs {
             if kids.len() != 2 {
                 return Err(anyhow!("Expected 2 children, found {}", kids.len()));
             }
