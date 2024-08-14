@@ -48,7 +48,7 @@ impl TransactionParserTrait for StepStakingSwap {
             .filter_map(|a| match a.data().unwrap() {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                     if ix.program_id == XSTEP_PROGRAM_ID {
-                        Some((ix, a.children().collect::<Vec<_>>()))
+                        Some((ix, a.children().collect::<Vec<_>>(), a.parent()))
                     } else {
                         None
                     }
@@ -56,7 +56,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 _ => None,
             });
 
-        for (_ix, kids) in ixs {
+        for (ix, kids, parent) in ixs {
             if kids.len() != 2 {
                 return Err(anyhow!("Expected 2 children, found {}", kids.len()));
             }
@@ -95,6 +95,18 @@ impl TransactionParserTrait for StepStakingSwap {
                 }
             };
 
+            let parent = parent.map(|p| {
+                match p.data().unwrap() {
+                    UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
+                        Some(ix.program_id.clone())
+                    },
+                    UiInstruction::Parsed(UiParsedInstruction::Parsed(ix)) => {
+                        Some(ix.program_id.clone())
+                    },
+                    _ => None,
+                }
+            }).flatten();
+
             schema.push(Schema::Swap(SwapSchema {
                 in_amount,
                 in_mint_pubkey: in_mint,
@@ -105,7 +117,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
-                parent_amm_program_pubkey: None,
+                parent_amm_program_pubkey: parent,
                 market_pubkey: None,
             }));
         }
