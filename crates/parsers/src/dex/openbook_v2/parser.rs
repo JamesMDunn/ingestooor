@@ -203,7 +203,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 if let Some((pre_disc, pre_datum)) = pre_datum {
                     let ob_account = handle_disc_parse(pre_disc, &mut pre_datum.as_slice())?;
                     if let Some(ob_account) = ob_account {
-                        println!("parsed ob_account pre");
                         match ob_account {
                             OpenbookAccounts::BookSide(acc) => {
                                 pre_books.push((account, acc));
@@ -219,7 +218,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 if let Some((post_disc, post_datum)) = post_datum {
                     let ob_account = handle_disc_parse(post_disc, &mut post_datum.as_slice())?;
                     if let Some(ob_account) = ob_account {
-                        println!("parsed ob_account post");
                         match ob_account {
                             OpenbookAccounts::Market(acc) => {
                                 market = Some((account, acc));
@@ -426,9 +424,7 @@ impl OpenbookV2 {
         oo_acc: &String,
     ) -> Result<()> {
         let key = self.get_cache_key(oo_acc);
-        println!("trying to delete");
         cache.del(key).await?;
-        println!("deleted");
         Ok(())
     }
 
@@ -447,17 +443,13 @@ impl OpenbookV2 {
         global_order: &mut Vec<OrderBookSchemaEntry>,
         is_buy: bool,
     ) -> Result<()> {
-        let before_map: HashMap<u64, &LeafNode> = before
-            .iter()
-            .map(|o| (o.node.client_order_id, o.node))
-            .collect();
-        let after_map: HashMap<u64, &LeafNode> = after
-            .iter()
-            .map(|o| (o.node.client_order_id, o.node))
-            .collect();
+        let before_map: HashMap<u128, &LeafNode> =
+            before.iter().map(|o| (o.node.key, o.node)).collect();
+        let after_map: HashMap<u128, &LeafNode> =
+            after.iter().map(|o| (o.node.key, o.node)).collect();
         let time = decoded_transaction.get_blocktime_as_naive_datetime()?;
 
-        let mut all_ids: HashMap<u64, bool> = HashMap::new();
+        let mut all_ids: HashMap<u128, bool> = HashMap::new();
 
         // add all id's from pre & post to all map
         for id in before_map.keys() {
@@ -844,7 +836,6 @@ impl StateSource for OpenbookV2 {
             let owner: String = row.get("user_pubkey");
             let oo_acc: String = row.get("oo_acc");
 
-            println!("oo_acc-owner {}-{}", oo_acc, owner);
             let key = self.get_cache_key(&oo_acc);
 
             cache.basic_set(key, owner, None).await?;
