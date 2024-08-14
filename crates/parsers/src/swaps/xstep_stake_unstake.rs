@@ -51,11 +51,11 @@ impl TransactionParserTrait for StepStakingSwap {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                     if ix.program_id == XSTEP_PROGRAM_ID {
                         //grab the parent program id
-                        let parent_program = a.parent().and_then(|p| match p.data().unwrap() {
-                            UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
-                                Some(ix.program_id.clone())
-                            }
-                            UiInstruction::Parsed(UiParsedInstruction::Parsed(ix)) => {
+                        let parent_program = a.parent().and_then(|p| match p.data() {
+                            Some(UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(
+                                ix,
+                            ))) => Some(ix.program_id.clone()),
+                            Some(UiInstruction::Parsed(UiParsedInstruction::Parsed(ix))) => {
                                 Some(ix.program_id.clone())
                             }
                             _ => None,
