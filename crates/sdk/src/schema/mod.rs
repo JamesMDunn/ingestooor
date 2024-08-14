@@ -9,6 +9,7 @@ pub mod lending;
 pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod nft_activity;
+pub mod open_order;
 pub mod order_book;
 pub mod slot_stats;
 pub mod sol_balance;
@@ -26,6 +27,10 @@ pub use mint_metadata::*;
 pub use mint_underlyings::*;
 #[doc(inline)]
 pub use nft_activity::*;
+#[doc(inline)]
+pub use open_order::*;
+#[doc(inline)]
+pub use order_book::*;
 #[doc(inline)]
 pub use slot_stats::*;
 #[doc(inline)]
@@ -63,6 +68,8 @@ pub enum Schema {
     MintMetadata(MintMetadataSchema),
     AccountMetadata(AccountMetadata),
     NftActivity(NftActivitySchema),
+    OrderBook(OrderBookGStateSchema),
+    OpenOrder(OpenOrderUStateSchema),
     LendingGState(LendingGStateSchema),
     LendingUState(LendingUStateSchema),
     SolBalance(SolBalanceSchema),
@@ -89,6 +96,8 @@ impl ToSql for Schema {
             Schema::MintMetadata(s) => s.to_sql(ty, out),
             Schema::AccountMetadata(s) => s.to_sql(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
+            Schema::OrderBook(s) => s.to_sql(ty, out),
+            Schema::OpenOrder(s) => s.to_sql(ty, out),
             Schema::LendingGState(s) => s.to_sql(ty, out),
             Schema::LendingUState(s) => s.to_sql(ty, out),
             Schema::SolBalance(s) => s.to_sql(ty, out),
@@ -123,8 +132,8 @@ impl ToSql for Schema {
             Schema::MintMetadata(s) => s.to_sql_checked(ty, out),
             Schema::AccountMetadata(s) => s.to_sql_checked(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
-            // Schema::OrderBook(s) => s.to_sql_checked(ty, out),
-            // Schema::OpenOrder(s) => s.to_sql_checked(ty, out),
+            Schema::OrderBook(s) => s.to_sql_checked(ty, out),
+            Schema::OpenOrder(s) => s.to_sql_checked(ty, out),
             Schema::LendingGState(s) => s.to_sql_checked(ty, out),
             Schema::LendingUState(s) => s.to_sql_checked(ty, out),
             Schema::SolBalance(s) => s.to_sql_checked(ty, out),
