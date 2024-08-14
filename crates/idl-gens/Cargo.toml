@@ -10,5 +10,5 @@ edition.workspace = true
 anchor-gen = { workspace = true }
 anchor-lang = { workspace = true }
 anyhow = { workspace = true }
-bytemuck = { workspace = true }
 fixed = { workspace = true }
+bytemuck = { workspace = true }

@@ -3,6 +3,37 @@
   "name": "marginfi",
   "instructions": [
     {
+      "name": "lendingPoolWithdrawFees",
+      "accounts": [],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "marginfiAccountClose",
+      "accounts": [
+        {
+          "name": "marginfiAccount",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "authority",
+          "isMut": false,
+          "isSigner": true
+        },
+        {
+          "name": "feePayer",
+          "isMut": true,
+          "isSigner": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "marginfiGroupInitialize",
       "accounts": [
         {
@@ -2587,6 +2618,9 @@
           },
           {
             "name": "SwitchboardV2"
+          },
+          {
+            "name": "PythPushOracle"
           }
         ]
       }

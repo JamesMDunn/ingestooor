@@ -8,12 +8,12 @@ use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
 use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
-    UiInstruction, UiParsedInstruction, UiTransactionTokenBalance,
+    UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
 };
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
-    spl_ixs::SPLParsedInstruction,
+    spl_ixs::{get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction},
     util_fns::{
         decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix, zerocopy_data,
     },
@@ -72,7 +72,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
+    fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
 
+    #[inline]
     fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
         NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
             .ok_or_else(|| anyhow!("Invalid block time"))
@@ -102,7 +104,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 instruction: ix,
             });
 
-        if let OptionSerializer::Some(inner_ixs_vec) = &self.get_inner_instructions() {
+        if let OptionSerializer::Some(inner_ixs_vec) = self.get_inner_instructions() {
             let chained = outer_ixs.chain(inner_ixs_vec.iter().flat_map(|inner_ixs| {
                 inner_ixs
                     .instructions
@@ -118,6 +120,24 @@ pub trait TransactionLike: Send + Sync + Serialize {
         } else {
             Box::new(outer_ixs)
         }
+    }
+
+    #[inline]
+    fn get_non_parsed_program_ixs<'a>(
+        &'a self,
+        program_pubkey: &'a str,
+    ) -> impl Iterator<Item = &UiPartiallyDecodedInstruction> {
+        self.get_flattened_ixs()
+            .filter_map(move |ix| match ix.instruction {
+                &UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ref ix)) => {
+                    if ix.program_id == program_pubkey {
+                        Some(ix)
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            })
     }
 
     /// Returns a tree of the transaction's instructions.
@@ -260,23 +280,24 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
         // Not found in balances, search for temp creations
         for ix in self.get_flattened_ixs() {
-            if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {
-                if let Ok(SPLParsedInstruction::TokenInitializeAccount(info)) =
-                    serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone())
-                {
-                    if info.info.account == *token_account {
-                        return Ok(TokenAccountInfo {
-                            account_index: index as u8,
-                            mint: info.info.mint,
-                            owner: Option::from(info.info.owner),
-                        });
-                    }
+            let Some(info) = get_parsed_token_program_instruction(ix.instruction)? else {
+                continue;
+            };
+            if let TokenParsedInstruction::TokenInitializeAccount(info) = info {
+                if info.account == *token_account {
+                    return Ok(TokenAccountInfo {
+                        account_index: index as u8,
+                        mint: info.mint,
+                        owner: Some(info.owner),
+                    });
                 }
             }
         }
 
         Err(anyhow!("Token account not found"))
     }
+
+    #[inline]
     fn get_token_account_data_by_keys(
         &self,
         token_accounts: Vec<&str>,
@@ -318,20 +339,31 @@ pub trait TransactionLike: Send + Sync + Serialize {
             };
         Ok(token_account_balance)
     }
+
+    #[inline]
     fn get_pre_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
         self.get_token_account_balance(account, TxAccountInfoStage::Pre)
     }
+
+    #[inline]
     fn get_post_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
         self.get_token_account_balance(account, TxAccountInfoStage::Post)
     }
+
     /// Returns the uncompressed `post_datum` account bytes for a given account key.
+    #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Post)
     }
+
     /// Returns the uncompressed `pre_datum` account bytes for a given account key.
+    #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
+
+    fn get_post_balances(&self) -> &Vec<u64>;
+    fn get_pre_balances(&self) -> &Vec<u64>;
 
     fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
         &self,
@@ -495,83 +527,59 @@ pub fn get_total_transfer_amounts_for_pubkey(
         let transfer_amount: u64;
 
         // Grab max amount of information we can just from the JSON
-        match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-            Ok(p) => {
-                match p {
-                    SPLParsedInstruction::TokenBurn(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        source_authority = Some(ix.info.authority);
-                        transfer_amount = ix.info.amount;
-                    }
-                    SPLParsedInstruction::TokenBurnChecked(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        source_authority = Some(ix.info.authority);
-                        transfer_amount = ix.info.token_amount.amount.parse()?;
-                    }
-                    SPLParsedInstruction::TokenMintTo(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        destination = Some(ix.info.account);
-                        transfer_amount = ix.info.amount;
-                    }
-                    SPLParsedInstruction::TokenMintToChecked(ix) => {
-                        cmp_mint = Some(ix.info.mint);
-                        destination = Some(ix.info.account);
-                        transfer_amount = ix.info.token_amount.amount.parse()?;
-                    }
-                    SPLParsedInstruction::TokenTransfer(ix) => {
-                        source_authority = Some(ix.info.authority);
-                        source = Some(ix.info.source);
-                        destination = Some(ix.info.destination);
-                        transfer_amount = ix.info.amount;
-                    }
-                    SPLParsedInstruction::TokenTransferChecked(ix) => {
-                        source_authority = Some(ix.info.authority);
-                        source = Some(ix.info.source);
-                        destination = Some(ix.info.destination);
-                        transfer_amount = ix.info.token_amount.amount.parse()?;
-                    }
-                    _ => {
-                        continue;
-                    }
-                };
-
-                // Check against existing data.
-                // If some requirements not found, then we'll have to go searching in the token account data
-                match direction {
-                    TransferDirection::Receive => {
-                        // For receives we need destination_authority and cmp_mint
-                        if let Some((destination_authority, cmp_mint)) =
-                            get_missing_ata_info(txn, destination, destination_authority, cmp_mint)?
-                        {
-                            if cmp_mint != *mint || destination_authority != *key {
-                                continue;
-                            }
-
-                            result += transfer_amount;
-                        }
-                    }
-                    TransferDirection::Send => {
-                        // For sends we need source_authority and cmp_mint
-                        if let Some((source_authority, cmp_mint)) =
-                            get_missing_ata_info(txn, source, source_authority, cmp_mint)?
-                        {
-                            if cmp_mint != *mint || source_authority != *key {
-                                continue;
-                            }
-
-                            result += transfer_amount;
-                        }
-                    }
-                }
+        match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())? {
+            TokenParsedInstruction::TokenBurn(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                cmp_mint = Some(ix.mint);
+                transfer_amount = ix.amount;
             }
-            Err(e) => match e.classify() {
-                serde_json::error::Category::Data => {
-                    continue;
-                }
-                _ => {
-                    return Err(anyhow!("Error parsing token instruction: {:?}", e));
-                }
-            },
+            TokenParsedInstruction::TokenBurnChecked(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                cmp_mint = Some(ix.mint);
+                transfer_amount = ix.token_amount.amount.parse()?;
+            }
+            TokenParsedInstruction::TokenMintTo(ix) => {
+                cmp_mint = Some(ix.mint);
+                destination = Some(ix.account);
+                transfer_amount = ix.amount;
+            }
+            TokenParsedInstruction::TokenMintToChecked(ix) => {
+                cmp_mint = Some(ix.mint);
+                destination = Some(ix.account);
+                transfer_amount = ix.token_amount.amount.parse()?;
+            }
+            TokenParsedInstruction::TokenTransfer(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                source = Some(ix.source);
+                destination = Some(ix.destination);
+                transfer_amount = ix.amount;
+            }
+            TokenParsedInstruction::TokenTransferChecked(ix) => {
+                source_authority = Some(ix.get_authority()?.to_string());
+                source = Some(ix.source);
+                destination = Some(ix.destination);
+                transfer_amount = ix.token_amount.amount.parse()?;
+            }
+            _ => {
+                continue;
+            }
+        }
+
+        // Check against existing data.
+        // If some requirements not found, then we'll have to go searching in the token account data
+        let (token_account_key, authority) = match direction {
+            TransferDirection::Receive => (destination, destination_authority),
+            TransferDirection::Send => (source, source_authority),
+        };
+
+        if let Some((auth, cmp_mint)) =
+            get_missing_ata_info(txn, token_account_key, authority, cmp_mint)?
+        {
+            if cmp_mint != *mint || auth != *key {
+                continue;
+            }
+
+            result += transfer_amount;
         }
     }
 
@@ -626,18 +634,15 @@ mod tests {
     //!
     //! - One info-complete swap as outer, calling inner txfers
     //! - Another swap (inner) with an intermediate OUT token account, that gets sent to a different location after the swap
-
-    use std::vec;
-
     use serde_json::json;
     use solana_account_decoder::parse_token::UiTokenAmount;
     use solana_transaction_status::{
         parse_instruction::ParsedInstruction, UiPartiallyDecodedInstruction,
     };
+    use std::vec;
 
     use crate::utils::{
-        spl_ixs::{SPLParsedIxWithInfo, TokenInitializeAccountIx},
-        util_fns::get_partially_decoded_variant,
+        spl_ixs::TokenInitializeAccountIx, util_fns::get_partially_decoded_variant,
     };
 
     use super::*;
@@ -669,6 +674,8 @@ mod tests {
         post_token_balances: OptionSerializer<Vec<UiTransactionTokenBalance>>,
         outers: Vec<UiInstruction>,
         inners: OptionSerializer<Vec<UiInnerInstructions>>,
+        pre_balances: Vec<u64>,
+        post_balances: Vec<u64>,
     }
 
     impl UtilFuncsTestTransaction {
@@ -730,15 +737,14 @@ mod tests {
                 instructions: vec![
                     // Temp creation
                     UiInstruction::Parsed(UiParsedInstruction::Parsed(ParsedInstruction {
-                        parsed: serde_json::to_value(SPLParsedIxWithInfo {
-                            info: TokenInitializeAccountIx {
+                        parsed: json!({
+                            "info": TokenInitializeAccountIx {
                                 account: BOB_ATA_A_PUBKEY.into(),
                                 mint: TOKEN_A_MINT.into(),
                                 owner: BOB_PUBKEY.into(),
                             },
-                            kind: "intializeAccount3".into(),
-                        })
-                        .unwrap(),
+                            "type": "initializeAccount3".to_string(),
+                        }),
                         program_id: TOKEN_PROGRAM_ID.into(),
                         program: TOKEN_PROGRAM_ID.into(),
                         stack_height: Some(2),
@@ -902,6 +908,8 @@ mod tests {
                         },
                     },
                 ]),
+                post_balances: vec![100, 420, 100, 69, 20, 69],
+                pre_balances: vec![],
             }
         }
     }
@@ -935,6 +943,14 @@ mod tests {
             &self.post_token_balances
         }
 
+        fn get_pre_balances(&self) -> &Vec<u64> {
+            unimplemented!()
+        }
+
+        fn get_post_balances(&self) -> &Vec<u64> {
+            unimplemented!()
+        }
+
         fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
             unimplemented!()
         }
@@ -944,6 +960,10 @@ mod tests {
         }
 
         fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
+            unimplemented!()
+        }
+
+        fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
             unimplemented!()
         }
     }
@@ -1021,8 +1041,8 @@ mod tests {
             grouped[0].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
                     _ => false,
                 }
             });
@@ -1033,8 +1053,8 @@ mod tests {
             grouped[1].involved_instructions.iter().all(|ix| {
                 let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-                match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                    Ok(SPLParsedInstruction::TokenTransfer(_)) => true,
+                match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
+                    Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
                     _ => false,
                 }
             });
