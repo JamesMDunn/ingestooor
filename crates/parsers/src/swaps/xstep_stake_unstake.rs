@@ -95,17 +95,17 @@ impl TransactionParserTrait for StepStakingSwap {
                 }
             };
 
-            let parent = parent.map(|p| {
-                match p.data().unwrap() {
+            let parent = parent
+                .map(|p| match p.data().unwrap() {
                     UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                         Some(ix.program_id.clone())
-                    },
+                    }
                     UiInstruction::Parsed(UiParsedInstruction::Parsed(ix)) => {
                         Some(ix.program_id.clone())
-                    },
+                    }
                     _ => None,
-                }
-            }).flatten();
+                })
+                .flatten();
 
             schema.push(Schema::Swap(SwapSchema {
                 in_amount,
