@@ -7737,6 +7737,7 @@ dependencies = [
  "bs58 0.5.0",
  "bytemuck",
  "chrono",
+ "deadpool-postgres",
  "enum_dispatch",
  "fixed",
  "log",

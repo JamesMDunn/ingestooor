@@ -25,6 +25,7 @@ redis = { workspace = true }
 borsh = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
+deadpool-postgres = { workspace = true }
 base64 = { workspace = true }
 slab_tree = { workspace = true }
 mpl-token-metadata = { workspace = true }

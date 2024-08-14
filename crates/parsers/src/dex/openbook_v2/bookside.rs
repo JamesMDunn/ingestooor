@@ -9,7 +9,7 @@ use super::{
     ordertree::{OrderTreeIter, OrderTreeNodes, OrderTreeRoot},
 };
 
-#[derive(Copy, Clone, bytemuck::Zeroable, bytemuck::Pod)]
+#[derive(Copy, Clone, Debug, bytemuck::Zeroable, bytemuck::Pod)]
 #[repr(C)]
 pub struct BookSide {
     pub roots: [OrderTreeRoot; 2],

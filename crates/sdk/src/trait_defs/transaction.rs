@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, iter::Peekable, usize, vec};
+use std::{iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
@@ -14,7 +14,9 @@ use solana_transaction_status::{
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
     spl_ixs::{get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction},
-    util_fns::{decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix},
+    util_fns::{
+        decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix, zerocopy_data,
+    },
 };
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -360,13 +362,16 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
 
+    fn get_post_balances(&self) -> &Vec<u64>;
+    fn get_pre_balances(&self) -> &Vec<u64>;
+
     fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
         &self,
         account_pubkey: &str,
         account_context: &str,
         ix_context: &str,
         pre_post: TxAccountInfoStage,
-        custom_disc: Option<usize>,
+        disc_offset: Option<usize>,
     ) -> Result<Box<T>> {
         let data = match pre_post {
             TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
@@ -380,33 +385,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 account_pubkey
             )
         })?;
-        let disc_offset = custom_disc.unwrap_or(8);
-        //move to a vecdeque, this does not copy
-        let mut data = VecDeque::from(data);
-        //split the discriminator off, this does not copy
-        let data = VecDeque::split_off(&mut data, disc_offset);
-        //move back to a Vec, this does not copy
-        let data = Vec::from(data);
-        // check if the data is the correct size
-        if data.len() != std::mem::size_of::<T>() {
-            return Err(anyhow!(
-                "Data size mismatch for {}: {}",
-                account_context,
-                ix_context
-            ));
-        }
-        //change into a boxed array, this does not copy
-        let data = data.into_boxed_slice();
-        //get a pointer to the array, this does not copy
-        let data = Box::into_raw(data);
-        //cast the pointer to the type, this does not copy
-        let data = data.cast::<T>();
-        unsafe {
-            //move the pointer into a Box<T>, this does not copy
-            //but is unsafe because now T must now own the memory
-            let data = Box::from_raw(data);
-            Ok(data)
-        }
+        zerocopy_data(data, disc_offset)
     }
 
     fn get_account_data_parsed_borsh<T: BorshDeserialize>(
@@ -440,8 +419,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         })?;
         Ok(parsed_data)
     }
-    fn get_post_balances(&self) -> &Vec<u64>;
-    fn get_pre_balances(&self) -> &Vec<u64>;
 }
 
 impl FlattenedIxWithIndex<'_> {
