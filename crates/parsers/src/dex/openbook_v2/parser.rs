@@ -822,6 +822,7 @@ impl StateSource for OpenbookV2 {
         _config: Option<String>,
         client: Object,
         mut cache: impl CacheLike,
+        _dry_run: bool,
     ) -> Result<()> {
         let query = "SELECT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
         INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.user_id
@@ -883,12 +884,12 @@ mod tests {
 
         assert_eq!(schema.len(), 1);
         // first event
-        let first_event = schema.get(0).unwrap();
+        let first_event = schema.first().unwrap();
         match first_event {
             Schema::ClobFill(clob) => {
                 assert_eq!(clob.base_qty, 27508.82);
                 assert_eq!(clob.price, 0.0022);
-                assert_eq!(clob.buy_side, true);
+                assert!(clob.buy_side);
                 assert_eq!(
                     clob.base_mint_pubkey,
                     "PRSMNsEPqhGVCH1TtWiJqPjJyh2cKrLostPZTNy1o5x"
@@ -966,7 +967,7 @@ mod tests {
             }
             _ => false,
         };
-        assert_eq!(is_wallet_claimable, true);
+        assert!(is_wallet_claimable);
 
         assert_eq!(schema.len(), 4);
     }
@@ -1006,13 +1007,13 @@ mod tests {
         let oo_schema = match oo_schema {
             Schema::OpenOrder(oo) => {
                 assert_eq!(oo.price.to_string(), "0.0830");
-                assert_eq!(oo.is_buy, true);
+                assert!(oo.is_buy);
                 true
             }
             _ => false,
         };
 
-        assert_eq!(oo_schema, true);
+        assert!(oo_schema);
         assert_eq!(schema.len(), 4);
         Ok(())
     }

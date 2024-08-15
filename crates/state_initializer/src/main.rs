@@ -55,6 +55,9 @@ pub struct Args {
 
     #[clap(subcommand)]
     pub target: StateTarget,
+
+    #[clap(long, env, parse(try_from_str), default_value = "false")]
+    pub dry_run: bool,
 }
 
 #[derive(Subcommand)]
@@ -86,6 +89,7 @@ async fn init_database(
     db: DBTarget,
     parser_name: String,
     precursor_data: Option<String>,
+    dry_run: bool,
 ) -> anyhow::Result<()> {
     info!("PG deadlock retries: {}", db.pg_deadlock_retries);
     info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
@@ -138,17 +142,35 @@ async fn init_database(
     });
 
     let mut cnt = 0u64;
-    info!("starting writer loop");
-    for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
-        let schemas = schemas.collect::<Vec<_>>();
-        data_writer.write_many(&schemas).await.unwrap();
-        cnt += schemas.len() as u64;
-        if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-            debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+    if !dry_run {
+        info!("starting writer loop");
+        for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
+            let schemas = schemas.collect::<Vec<_>>();
+            data_writer.write_many(&schemas).await.unwrap();
+            cnt += schemas.len() as u64;
+            if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+            }
         }
+
+        info!("writing state completed - {} schemas written", cnt);
+    } else {
+        info!("[DRY RUN] - starting writer loop");
+        for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
+            let schemas = schemas.collect::<Vec<_>>();
+            cnt += schemas.len() as u64;
+            if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+            }
+            // Send into the void for dry run
+            drop(schemas);
+        }
+        info!(
+            "[DRY RUN] - writing state completed - {} schemas written",
+            cnt
+        );
     }
 
-    info!("writing state completed - {} schemas written", cnt);
     Ok(())
 }
 
@@ -157,6 +179,7 @@ async fn init_redis(
     redis: RedisTarget,
     parser_name: String,
     precursor_data: Option<String>,
+    dry_run: bool,
 ) -> anyhow::Result<()> {
     let data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
         .await
@@ -166,7 +189,9 @@ async fn init_redis(
     let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
         .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
     let client = data_reader.get().await?;
-    parser.get_cache(precursor_data, client, cache).await?;
+    parser
+        .get_cache(precursor_data, client, cache, dry_run)
+        .await?;
 
     Ok(())
 }
@@ -198,10 +223,15 @@ async fn main() -> anyhow::Result<()> {
 
     let parser_name = args.parser;
     let precursor_data = args.data;
+    let dry_run = args.dry_run;
 
     match args.target {
-        StateTarget::DB(db) => init_database(config, db, parser_name, precursor_data).await?,
-        StateTarget::Redis(redis) => init_redis(config, redis, parser_name, precursor_data).await?,
+        StateTarget::DB(db) => {
+            init_database(config, db, parser_name, precursor_data, dry_run).await?
+        }
+        StateTarget::Redis(redis) => {
+            init_redis(config, redis, parser_name, precursor_data, dry_run).await?
+        }
     };
 
     Ok(())
