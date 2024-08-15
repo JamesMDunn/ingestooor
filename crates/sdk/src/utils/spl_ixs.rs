@@ -5,6 +5,7 @@ use solana_account_decoder::{
     parse_token::{UiAccountState, UiTokenAmount},
     parse_token_extension::UiConfidentialTransferMint,
 };
+use solana_account_decoder::parse_token_extension::UiMemoTransfer;
 use solana_transaction_status::{
     parse_token::{UiAuthorityType, UiExtensionType},
     UiInstruction, UiParsedInstruction,
@@ -21,6 +22,8 @@ pub trait HasAuthority {
 pub enum TokenParsedInstruction {
     #[serde(alias = "initializeMint", alias = "initializeMint2")]
     InitializeMint(TokenInitializeMintIx),
+    #[serde(alias = "memo")]
+    CreateMemo(MemoIx),
     #[serde(alias = "transfer")]
     TokenTransfer(TokenTransferIx),
     #[serde(alias = "transferChecked")]
@@ -178,6 +181,13 @@ pub fn get_parsed_token_program_instruction(
     Ok(Some(serde_json::from_value::<TokenParsedInstruction>(
         parsed.parsed.clone(),
     )?))
+}
+
+/// `createMemo` instruction
+#[derive(Deserialize, Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoIx{
+    pub data: String,
 }
 
 /// Encompasses both `initializeMint` and `initializeMint2`
