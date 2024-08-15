@@ -61,7 +61,7 @@ pub struct Args {
     #[clap(long, env)]
     pub rpc_url: String,
 
-    #[clap(long, env, default_value = "false")]
+    #[clap(long, env, parse(try_from_str), default_value = "false")]
     pub dry_run: bool,
 }
 
