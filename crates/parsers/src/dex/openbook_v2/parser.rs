@@ -163,11 +163,23 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 }
             };
 
-            if let InstructionUnion::CloseOpenOrdersAccount(_) = ix_decoded {
-                let oo_account = &part_dec.accounts[2];
-                let key = self.get_cache_key(oo_account);
-                self.delete_from_cache(&mut cache, &key).await?;
-                continue;
+            // Handle IX's that don't have a market
+            match ix_decoded {
+                InstructionUnion::CloseOpenOrdersAccount(_) => {
+                    let oo_account = &part_dec.accounts[2];
+                    let key = self.get_cache_key(oo_account);
+                    self.delete_from_cache(&mut cache, &key).await?;
+                    continue;
+                }
+                InstructionUnion::CreateOpenOrdersIndexer(_) => continue,
+                InstructionUnion::CloseOpenOrdersIndexer(_) => continue,
+                InstructionUnion::SweepFees(_) => continue,
+                InstructionUnion::SetMarketExpired(_) => continue,
+                InstructionUnion::StubOracleCreate(_) => continue,
+                InstructionUnion::StubOracleClose(_) => continue,
+                InstructionUnion::StubOracleSet(_) => continue,
+                InstructionUnion::SetDelegate(_) => continue,
+                _ => (),
             }
 
             // if we made it here this is a openbook ix. Now we need to find the relevant accounts
@@ -233,9 +245,8 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 };
             }
 
-            // Todo ignore instructions that don't have the market. Probably handle this in the union
             let Some((market_pubkey, market)) = market else {
-                // market exists on every ix so error if we didn't find it
+                // market exists on every ix we care about so error if we didn't find it
                 return Err(anyhow!("Expected a market here!"));
             };
 
