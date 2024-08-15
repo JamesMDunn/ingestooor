@@ -325,7 +325,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 &pre_two,
                 &post_two,
                 &mut order_side_two,
-                is_buy,
+                !is_buy,
             )
             .await?;
 
@@ -1007,7 +1007,7 @@ mod tests {
         let oo_schema = match oo_schema {
             Schema::OpenOrder(oo) => {
                 assert_eq!(oo.price.to_string(), "0.0830");
-                assert!(oo.is_buy);
+                assert_eq!(oo.is_buy, false);
                 true
             }
             _ => false,
