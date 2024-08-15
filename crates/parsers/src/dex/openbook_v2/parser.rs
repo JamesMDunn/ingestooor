@@ -325,7 +325,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 &pre_two,
                 &post_two,
                 &mut order_side_two,
-                is_buy,
+                !is_buy,
             )
             .await?;
 
