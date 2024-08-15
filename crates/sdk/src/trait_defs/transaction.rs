@@ -1,6 +1,8 @@
-use std::{iter::Peekable, vec};
+use std::{iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
+use borsh::BorshDeserialize;
+use bytemuck::{Pod, Zeroable};
 use chrono::NaiveDateTime;
 use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
@@ -12,7 +14,9 @@ use solana_transaction_status::{
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
     spl_ixs::{get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction},
-    util_fns::{decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix},
+    util_fns::{
+        decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix, zerocopy_data,
+    },
 };
 
 #[derive(Clone)]
@@ -422,6 +426,61 @@ pub trait TransactionLike: Send + Sync + Serialize {
         });
 
         iter
+    }
+
+    fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        disc_offset: Option<usize>,
+    ) -> Result<Box<T>> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+        zerocopy_data(data, disc_offset)
+    }
+
+    fn get_account_data_parsed_borsh<T: BorshDeserialize>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        custom_disc: Option<usize>,
+    ) -> Result<T> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+
+        let parsed_data = T::try_from_slice(&data[custom_disc.unwrap_or(8)..]).map_err(|e| {
+            anyhow!(
+                "Failed to parse {} data in {}: {}",
+                account_context,
+                ix_context,
+                e
+            )
+        })?;
+        Ok(parsed_data)
     }
 }
 
