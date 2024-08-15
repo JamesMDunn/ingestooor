@@ -16,7 +16,7 @@ use crate::trait_defs::transaction::TransactionLike;
 
 pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Debug)]
 pub struct DecodedTransaction {
     block_time: i64,
     slot: u64,

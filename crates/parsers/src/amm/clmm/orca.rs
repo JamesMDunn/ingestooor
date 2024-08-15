@@ -3,7 +3,6 @@ use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use async_trait::async_trait;
-use borsh::BorshDeserialize;
 use log::error;
 use primitive_types::U256;
 use rust_decimal::Decimal;
@@ -891,6 +890,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
                     });
+                    println!("Liquidity Change dec v2: {:#?}", liq_change);
                     schema.push(liq_change);
                 }
                 _ => {

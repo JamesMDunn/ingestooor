@@ -1,3 +1,5 @@
+extern crate core;
+
 pub mod amm;
 pub mod dex;
 pub mod lending;
@@ -26,8 +28,8 @@ use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
-pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
+pub use amm::clmm::orca::OrcaWhirlies;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
@@ -84,6 +86,7 @@ pub enum TransactionParser {
     Marginfi,
     SolBalance,
     StakePool,
+    OrcaWhirlies,
     KaminoLend,
     RaydiumCLMM,
 }
@@ -114,6 +117,8 @@ impl Clone for TransactionParser {
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
+            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
+            TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
         }
     }
 }
@@ -135,6 +140,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
+        TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
     ]

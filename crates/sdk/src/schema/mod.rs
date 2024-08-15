@@ -113,7 +113,6 @@ impl ToSql for Schema {
             Schema::SolBalance(s) => s.to_sql(ty, out),
             Schema::LiquidityChangeEvent(s) => s.to_sql(ty, out),
             Schema::LPInfoGState(s) => s.to_sql(ty, out),
-            Schema::LiquidityInfo(s) => s.to_sql(ty, out),
         }
     }
 
@@ -153,7 +152,6 @@ impl ToSql for Schema {
             Schema::SolBalance(s) => s.to_sql_checked(ty, out),
             Schema::LiquidityChangeEvent(s) => s.to_sql_checked(ty, out),
             Schema::LPInfoGState(s) => s.to_sql_checked(ty, out),
-            Schema::LiquidityInfo(s) => s.to_sql_checked(ty, out),
         }
     }
 }
