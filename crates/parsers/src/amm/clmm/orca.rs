@@ -1,3 +1,4 @@
+use super::utils::mul_rsh;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use async_trait::async_trait;
@@ -8,15 +9,18 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::sync::Arc;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LiquidityChangeEventSchema, Schema, SwapSchema};
+use step_ingestooor_sdk::schema::{
+    CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LiquidityChangeEventSchema, Schema,
+    SwapSchema,
+};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
-use step_ingestooor_sdk::utils::spl_ixs::{HasAuthority, TokenParsedInstruction};
+use step_ingestooor_sdk::utils::spl_ixs::{
+    get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
+};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_parsed_variant, get_partially_decoded_variant};
 use tokio::sync::Mutex;
-
-use super::utils::mul_rsh;
 
 pub struct OrcaWhirlies;
 
@@ -388,51 +392,53 @@ impl TransactionParserTrait for OrcaWhirlies {
                     //a standalone swap is simple, we output one schema for it and that's it
                     let auth = &swap_decoded_ix.accounts[3];
                     let swapper = auth.clone();
+
+                    //inner should have 2 transfers
+                    let inner_transfers = inner
+                        .iter()
+                        .filter_map(|a| {
+                            get_parsed_token_program_instruction(a.instruction)
+                                .ok()
+                                .flatten()
+                        })
+                        .collect::<Vec<_>>();
+
+                    let mut in_mint: String = "".to_string();
+                    let mut out_mint: String = "".to_string();
+                    let mut in_amount: u64 = 0;
+                    let mut out_amount: u64 = 0;
+                    let mut market_pubkey: String = "".to_string();
+
                     //there are always 2 child ixs for a swap. they're the transfers in and out of the pool
-                    let tx_in = get_parsed_variant(inner[0].instruction)
-                        .ok_or(anyhow!("Error on getting inner instructions"))?;
-                    println!("tx_in: {:#?}", tx_in.parsed);
+                    if let TokenParsedInstruction::TokenTransferChecked(t_in) = &inner_transfers[0]
+                    {
+                        let in_amount_f64 = t_in.token_amount.ui_amount.unwrap();
+                        let in_am =
+                            in_amount_f64 * f64::powf(10.0, t_in.token_amount.decimals.into());
+                        in_amount = in_am.ceil() as u64;
 
-                    let TokenParsedInstruction::TokenTransferChecked(t_in) =
-                        serde_json::from_value(tx_in.parsed.clone())?
-                    else {
-                        if let TokenParsedInstruction::CreateMemo(t_in) = serde_json::from_value(tx_in.parsed.clone())? {
-                            println!("t_in: {:#?}",t_in);
-                            continue
-                        }
-                        return Err(anyhow!("Failed to parse in instruction"));
-                    };
+                        // //the transfer ix doesnt have the mint, so we grab it for each
+                        in_mint = decoded_transaction
+                            .get_token_account_data_by_key(&t_in.source)?
+                            .mint;
+                    }
 
-                    let tx_out = get_parsed_variant(inner[1].instruction)
-                        .ok_or(anyhow!("Error on getting inner instructions"))?;
-                    let TokenParsedInstruction::TokenTransferChecked(t_out) =
-                        serde_json::from_value(tx_out.parsed.clone())?
-                    else {
-                        if let TokenParsedInstruction::CreateMemo(t_out) = serde_json::from_value(tx_out.parsed.clone())? {
-                            println!("t_out: {:#?}",t_out);
-                            continue
-                        }
-                        return Err(anyhow!("Failed to parse in instruction"));
-                    };
+                    if let TokenParsedInstruction::TokenTransferChecked(t_out) = &inner_transfers[1]
+                    {
+                        let out_amount_f64 = t_out.token_amount.ui_amount.unwrap();
+                        let out_am =
+                            out_amount_f64 * f64::powf(10.0, t_out.token_amount.decimals.into());
+                        out_amount = out_am.ceil() as u64;
 
-                    //grab the amounts transferred
-                    let in_amount_f64 = t_in.token_amount.ui_amount.unwrap();
-                    let in_am = in_amount_f64 * f64::powf(10.0,t_in.token_amount.decimals.into() );
-                    let in_amount = in_am.ceil() as u64;
-                    let out_amount_f64 = t_out.token_amount.ui_amount.unwrap();
-                    let out_am = out_amount_f64 * f64::powf(10.0,t_out.token_amount.decimals.into() );
-                    let out_amount = out_am.ceil() as u64;
+                        // //the transfer ix doesnt have the mint, so we grab it for each
+                        out_mint = decoded_transaction
+                            .get_token_account_data_by_key(&t_out.destination)?
+                            .mint;
 
-                    //the transfer ix doesnt have the mint, so we grab it for each
-                    let in_mint = decoded_transaction
-                        .get_token_account_data_by_key(&t_in.source)?
-                        .mint;
-                    let out_mint = decoded_transaction
-                        .get_token_account_data_by_key(&t_out.destination)?
-                        .mint;
+                        // //the orca market pubkey is the authority of the pool token accounts, so we grab from there
+                        market_pubkey = t_out.get_authority()?.clone();
+                    }
 
-                    //the orca market pubkey is the authority of the pool token accounts, so we grab from there
-                    let market_pubkey = t_out.get_authority()?.clone();
                     let swap_sec = Schema::Swap(SwapSchema {
                         in_mint_pubkey: in_mint,
                         out_mint_pubkey: out_mint,
@@ -595,9 +601,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                             platform_referral_fee: None,
                             referring_platform_account_pubkey: None,
                         });
-                        println!("Schema_first: {:?}", schema_first);
                         schema.push(schema_first);
-
 
                         //hold onto things we need for our routed swap
                         if i == 0 {
@@ -623,11 +627,9 @@ impl TransactionParserTrait for OrcaWhirlies {
                         referring_platform_account_pubkey: None,
                     });
                     //now do the routed swap
-                    println!("Schema_sec twohop: {:?}", schema_sec);
                     schema.push(schema_sec);
                 }
                 InstructionUnion::InitializePoolV2(_) => {
-                    println!("InitializePoolV2");
                     token_mint_a = &swap_decoded_ix.accounts[1];
                     token_vault_a = &swap_decoded_ix.accounts[7];
                     token_mint_b = &swap_decoded_ix.accounts[2];
@@ -650,7 +652,6 @@ impl TransactionParserTrait for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    println!("LP Info Schema: {:#?}", lp_info_schema);
                     schema.push(lp_info_schema.clone());
                 }
                 InstructionUnion::IncreaseLiquidity(_) => {
@@ -715,7 +716,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     });
                     schema.push(liq_change);
                 }
-                InstructionUnion::IncreaseLiquidityV2(_) =>{
+                InstructionUnion::IncreaseLiquidityV2(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[4];
                     let token_owner_acc_a = &swap_decoded_ix.accounts[9];
                     let token_mint_a = &decoded_transaction
@@ -911,7 +912,6 @@ impl TransactionParserTrait for OrcaWhirlies {
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
                     });
-                    println!("Liquidity Change dec v2: {:#?}", liq_change);
                     schema.push(liq_change);
                 }
                 _ => {
@@ -1284,9 +1284,6 @@ mod tests {
     }
     #[tokio::test]
     async fn initialize_pool_parser_invoke() {
-        println!("initialize_pool_parser_invoke");
-
-
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
@@ -1303,7 +1300,6 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", schema);
         let Schema::LPInfoGState(lp_info) = &schema[0] else {
             panic!("Expected a LPInfoGState schema");
         };
@@ -1311,9 +1307,11 @@ mod tests {
         let expected_pool = "H4eUyVBFw7WcQcpEabuqmDc6w33VDZocgC93waBwqWMz";
         let expected_lp_mint: Option<String> = None;
         let expected_underlyings1_mint = "5z3EqYQo9HiCEs3R84RCDMu2n7anpDMxRhdK8PSWmrRC".to_string();
-        let expected_underlyings1_vault = "HDc5bxemLDk7JXo8GHezD7owMnbRFyXM3cEwtxJyMJ2F".to_string();
+        let expected_underlyings1_vault =
+            "HDc5bxemLDk7JXo8GHezD7owMnbRFyXM3cEwtxJyMJ2F".to_string();
         let expected_underlyings2_mint = "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3".to_string();
-        let expected_underlyings2_vault = "2A4YDAGEvjKwKc5DFhAHfoieiuMyreFtW6NpvZjoY2Aa".to_string();
+        let expected_underlyings2_vault =
+            "2A4YDAGEvjKwKc5DFhAHfoieiuMyreFtW6NpvZjoY2Aa".to_string();
 
         let actual_pool = &lp_info.pool;
         let actual_lp_mint = &lp_info.lp_mint;
@@ -1328,11 +1326,10 @@ mod tests {
         assert_eq!(actual_underlyings1_vault, &expected_underlyings1_vault);
         assert_eq!(actual_underlyings2_mint, &expected_underlyings2_mint);
         assert_eq!(actual_underlyings2_vault, &expected_underlyings2_vault);
-
     }
 
     #[tokio::test]
-    async fn swap_v2_parser(){
+    async fn swap_v2_parser() {
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
@@ -1350,18 +1347,19 @@ mod tests {
             .await
             .unwrap();
 
-        println!("{:#?}", schema);
         let Schema::Swap(swap) = &schema[0] else {
             panic!("Expected a Swap schema");
         };
 
-        let expected_swapper = "Awch9PiL7nwQqKNjXHzJd1KvTkFtauVqQDSjdUTqe28n";
-        let expected_in_mint = "So11111111111111111111111111111111111111112";
-        let expected_out_mint = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
-        let expected_in_amount = Decimal::from(112251240);
-        let expected_out_amount = Decimal::from(16228405);
-        let expected_parent_amm: Option<String> = "B4cUJzpPVNKdnjnN7x7MhhXzJT5Z9SpteFp3JK3Y7bow".parse().ok();
-        let expected_market_pubkey: Option<String> = "AhhoxZDmsg2snm85vPjqzYzEYESoKfb4KmTj4HrBBNwY".parse().ok();
+        let expected_swapper = "7iMGewmUKG7PXyQEi3NAhk424DJ6tNzNsRyDvW2k2jm5";
+        let expected_in_mint = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+        let expected_out_mint = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+        let expected_in_amount = Decimal::from(499000000);
+        let expected_out_amount = Decimal::from(498747529);
+        let expected_parent_amm: Option<String> =
+            "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4".parse().ok();
+        let expected_market_pubkey: Option<String> =
+            "39GrsozbzM9Sg1U7EDnEtQ69fsVF3pmVtmV2DGDAQQJ5".parse().ok();
 
         let actual_swapper = &swap.swap_auth_pubkey;
         let actual_in_mint = &swap.in_mint_pubkey;
@@ -1378,8 +1376,5 @@ mod tests {
         assert_eq!(actual_out_amount, expected_out_amount);
         assert_eq!(*actual_parent_amm, expected_parent_amm);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
-
-
-
     }
 }

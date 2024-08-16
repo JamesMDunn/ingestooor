@@ -82,7 +82,6 @@ pub enum TransactionParser {
     OrcaWhirlies,
     SolBalance,
     StakePool,
-    // RaydiumCLMM,
 }
 
 impl Clone for TransactionParser {
@@ -108,26 +107,25 @@ impl Clone for TransactionParser {
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
-            // TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
         }
     }
 }
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
-        // TransactionParser::from(TeamRaccoonsReferrals),
-        // TransactionParser::from(TokenTransfer),
-        // TransactionParser::from(PhoenixV1),
-        // TransactionParser::from(SolTransfer),
-        // TransactionParser::from(XStepStaking),
-        // TransactionParser::from(Openbook),
-        // TransactionParser::from(RaydiumAmmV4),
-        // TransactionParser::from(MetaplexTokenMetadata),
-        // TransactionParser::from(JupV6),
-        // TransactionParser::from(KaminoVaults),
-        // TransactionParser::from(Marginfi),
+        TransactionParser::from(TeamRaccoonsReferrals),
+        TransactionParser::from(TokenTransfer),
+        TransactionParser::from(PhoenixV1),
+        TransactionParser::from(SolTransfer),
+        TransactionParser::from(XStepStaking),
+        TransactionParser::from(Openbook),
+        TransactionParser::from(RaydiumAmmV4),
+        TransactionParser::from(MetaplexTokenMetadata),
+        TransactionParser::from(JupV6),
+        TransactionParser::from(KaminoVaults),
+        TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
-        // TransactionParser::from(SolBalance),
-        // TransactionParser::from(StakePool),
+        TransactionParser::from(SolBalance),
+        TransactionParser::from(StakePool),
     ]
 }
