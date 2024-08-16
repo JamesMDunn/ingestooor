@@ -37,6 +37,7 @@ use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
+pub use swaps::xstep_stake_unstake::*;
 use tokio::sync::Mutex;
 
 #[derive(Clone)]
@@ -70,6 +71,7 @@ pub enum TransactionParser {
     PhoenixV1,
     SolTransfer,
     XStepStaking,
+    StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
     MetaplexTokenMetadata,
@@ -91,6 +93,9 @@ impl Clone for TransactionParser {
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
+            TransactionParser::StepStakingSwap(_) => {
+                TransactionParser::StepStakingSwap(StepStakingSwap {})
+            }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
@@ -119,6 +124,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
+        TransactionParser::from(StepStakingSwap),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
