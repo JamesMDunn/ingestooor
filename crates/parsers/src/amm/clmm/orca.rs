@@ -890,7 +890,6 @@ impl TransactionParserTrait for OrcaWhirlies {
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
                     });
-                    println!("Liquidity Change dec v2: {:#?}", liq_change);
                     schema.push(liq_change);
                 }
                 _ => {
