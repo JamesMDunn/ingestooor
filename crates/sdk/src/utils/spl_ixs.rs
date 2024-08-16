@@ -5,7 +5,6 @@ use solana_account_decoder::{
     parse_token::{UiAccountState, UiTokenAmount},
     parse_token_extension::UiConfidentialTransferMint,
 };
-use solana_account_decoder::parse_token_extension::UiMemoTransfer;
 use solana_transaction_status::{
     parse_token::{UiAuthorityType, UiExtensionType},
     UiInstruction, UiParsedInstruction,
@@ -186,7 +185,7 @@ pub fn get_parsed_token_program_instruction(
 /// `createMemo` instruction
 #[derive(Deserialize, Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct MemoIx{
+pub struct MemoIx {
     pub data: String,
 }
 
