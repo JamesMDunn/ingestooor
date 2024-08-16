@@ -291,10 +291,10 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 };
                 self.submit_wallet_claimable(schema, oo.0.clone(), wc_quote, &mut processed_cache)?;
             }
-            if post_books.len() < 2 {
+            if pre_books.len() < 2 || post_books.len() < 2 {
                 // likely was just a consume event here or a settle funds. So all we needed to do
                 // was submit a WalletClaimableBalance
-                debug!("Less than 2 post books here {:#?}", ix_decoded);
+                debug!("Less than 2 pre/post books here {:#?}", ix_decoded);
                 continue;
             }
             //They should be matching but just in case!
