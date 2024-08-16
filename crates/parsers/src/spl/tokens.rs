@@ -323,9 +323,7 @@ impl StateSource for TokenTransfer {
             .flat_map(|&program_id| {
                 acct_provider
                     .program_accounts(program_id, None)
-                    .filter(|a| {
-                        a.account.data().len() >= 165
-                    })
+                    .filter(|a| a.account.data().len() >= 165)
             })
             .collect();
 
