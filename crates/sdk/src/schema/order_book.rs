@@ -7,8 +7,8 @@ use step_ingestooor_derive::Schema;
 use ts_rs::TS;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_time_order_book")]
-#[schema(name = "OrderBook", proc = "indexer.fn_insert_time_order_book")]
+#[postgres(name = "type_time_global_order_book")]
+#[schema(name = "OrderBook", proc = "indexer.fn_insert_time_global_order_book")]
 pub struct OrderBookGStateSchema {
     pub time: NaiveDateTime,
     #[topic]
@@ -26,7 +26,7 @@ pub struct OrderBookGStateSchema {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
-#[postgres(name = "type_time_order_book_entry")]
+#[postgres(name = "type_time_global_order_book_entry")]
 pub struct OrderBookSchemaEntry {
     #[ts(type = "number")]
     pub price: Decimal,
