@@ -1,11 +1,15 @@
 use super::utils::mul_rsh;
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use async_trait::async_trait;
+use borsh::BorshDeserialize;
 use log::error;
 use primitive_types::U256;
 use rust_decimal::Decimal;
+use solana_sdk::account::ReadableAccount;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::rpc::RpcInstance;
@@ -920,6 +924,49 @@ impl TransactionParserTrait for OrcaWhirlies {
             };
         }
         Ok(())
+    }
+}
+
+impl StateSource for OrcaWhirlies {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
+        let all_accs =
+            acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into().unwrap(), None);
+        for acct in all_accs {
+            let data = acct.account.data();
+            if data.len() == 653 {
+                //whirlpool acc
+                let pool = Whirlpool::try_from_slice(&data[8..]);
+                if let Ok(pool_data) = pool {
+                    let schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                        pool: acct.pubkey.to_string(),
+                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_data.token_mint_a.to_string(),
+                                vault: pool_data.token_vault_a.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_data.token_mint_b.to_string(),
+                                vault: pool_data.token_vault_b.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    println!("schema {:#?}", schema);
+                    tx.send(schema).unwrap();
+                }
+            }
+        }
+    }
+
+    fn get_name(&self) -> &'static str {
+        "Orca Whirlpool Program"
     }
 }
 
