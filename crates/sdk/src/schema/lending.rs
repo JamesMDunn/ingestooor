@@ -23,6 +23,7 @@ pub struct LendingGStateSchema {
     pub total_borrows: Decimal,
     pub supply_apr: f64,
     pub borrow_apr: f64,
+    pub pool_pubkey: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
@@ -43,4 +44,5 @@ pub struct LendingUStateSchema {
     pub deposits: Decimal,
     #[ts(type = "number")]
     pub borrows: Decimal,
+    pub pool_pubkey: Option<String>,
 }
