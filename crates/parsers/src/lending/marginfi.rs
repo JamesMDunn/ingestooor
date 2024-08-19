@@ -117,6 +117,8 @@ impl TransactionParserTrait for Marginfi {
             let supply_apr = lending_apr.to_num::<f64>();
             let borrow_apr = borrow_apr.to_num::<f64>();
 
+            let market = bank_acct.group.to_string();
+
             let global_lending_state = Schema::LendingGState(LendingGStateSchema {
                 mint: mint.clone(),
                 platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
@@ -125,6 +127,7 @@ impl TransactionParserTrait for Marginfi {
                 total_deposits,
                 borrow_apr,
                 supply_apr,
+                pool_pubkey: Some(market.clone()),
             });
 
             schema.push(global_lending_state);
@@ -142,6 +145,7 @@ impl TransactionParserTrait for Marginfi {
                 platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                 mint,
                 user_pubkey: lending_acct.authority.to_string(),
+                pool_pubkey: Some(market.clone()),
             });
 
             schema.push(user_lending_state);
@@ -256,6 +260,8 @@ impl StateSource for Marginfi {
 
                 let mint = bank.mint.to_string();
 
+                let market = bank.group.to_string();
+
                 let global_lending_state = Schema::LendingGState(LendingGStateSchema {
                     mint: mint.clone(),
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
@@ -264,6 +270,7 @@ impl StateSource for Marginfi {
                     total_deposits,
                     borrow_apr,
                     supply_apr,
+                    pool_pubkey: Some(market),
                 });
 
                 tx.send(global_lending_state).unwrap();
@@ -287,6 +294,8 @@ impl StateSource for Marginfi {
                         continue;
                     };
 
+                    let market = bank.group.to_string();
+
                     let (user_deposits, user_borrows) =
                         Self::get_user_balance_token_amounts(balance, bank);
 
@@ -297,6 +306,7 @@ impl StateSource for Marginfi {
                         platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                         mint: bank.mint.to_string(),
                         user_pubkey: user_acct.authority.to_string(),
+                        pool_pubkey: Some(market),
                     });
 
                     tx.send(user_lending_state).unwrap();
@@ -314,6 +324,8 @@ impl StateSource for Marginfi {
                     continue;
                 };
 
+                let market = bank.group.to_string();
+
                 let (user_deposits, user_borrows) =
                     Self::get_user_balance_token_amounts(&balance, bank);
 
@@ -324,6 +336,7 @@ impl StateSource for Marginfi {
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                     mint: bank.mint.to_string(),
                     user_pubkey: acct.authority.to_string(),
+                    pool_pubkey: Some(market),
                 });
 
                 tx.send(user_lending_state).unwrap();

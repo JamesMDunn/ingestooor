@@ -15,6 +15,39 @@ use crate::utils::{
     util_fns::{decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix},
 };
 
+#[derive(Clone)]
+pub struct AccountDatumIterItem<'a> {
+    pub pubkey: &'a str,
+    /// Strictly is if `pre_datum != post_datum`.
+    ///
+    /// Does not consider pre_datum being `None` and post_datum being `Some` due to
+    /// geyser config.
+    /// This scenario would be `true`
+    pub datum_changed: bool,
+    pub owner_program: Option<&'a str>,
+    pub pre_datum: Option<&'a str>,
+    pub post_datum: Option<&'a str>,
+}
+
+impl<'a> AccountDatumIterItem<'a> {
+    fn unpack_datum(&self, pre_or_post: TxAccountInfoStage) -> Result<Option<Vec<u8>>> {
+        let datum = match pre_or_post {
+            TxAccountInfoStage::Pre => self.pre_datum,
+            TxAccountInfoStage::Post => self.post_datum,
+        };
+
+        datum.map(decode_base64_compressed_data).transpose()
+    }
+
+    pub fn unpack_post_datum(&self) -> Result<Option<Vec<u8>>> {
+        self.unpack_datum(TxAccountInfoStage::Post)
+    }
+
+    pub fn unpack_pre_datum(&self) -> Result<Option<Vec<u8>>> {
+        self.unpack_datum(TxAccountInfoStage::Pre)
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FlattenedIxWithIndex<'a> {
     pub instruction: &'a UiInstruction,
@@ -57,8 +90,9 @@ pub enum TxAccountInfoStage {
 pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
-    /// In secconds
+    /// In seconds
     fn get_block_time(&self) -> i64;
+    fn get_slot(&self) -> u64;
     fn get_signature(&self) -> &str;
     fn get_outer_instructions(&self) -> &Vec<UiInstruction>;
     fn get_inner_instructions(&self) -> &OptionSerializer<Vec<UiInnerInstructions>>;
@@ -69,6 +103,8 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
     fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
+
+    // Util fns
 
     #[inline]
     fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
@@ -360,6 +396,33 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     fn get_post_balances(&self) -> &Vec<u64>;
     fn get_pre_balances(&self) -> &Vec<u64>;
+
+    #[inline]
+    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ {
+        let keys = self.get_account_keys();
+        let pre_dat = self.get_pre_datums().as_ref();
+        let post_dat = self.get_post_datums().as_ref();
+        let owners = self.get_post_owners().as_ref();
+
+        // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
+        // Enumerate that and use `get`
+        let iter = keys.iter().enumerate().map(move |(idx, acc)| {
+            let pubkey = &acc.pubkey;
+            let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+
+            AccountDatumIterItem {
+                pubkey,
+                pre_datum,
+                post_datum,
+                owner_program: owner,
+                datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
+            }
+        });
+
+        iter
+    }
 }
 
 impl FlattenedIxWithIndex<'_> {
@@ -857,6 +920,10 @@ mod tests {
 
     impl TransactionLike for UtilFuncsTestTransaction {
         fn get_block_time(&self) -> i64 {
+            unimplemented!()
+        }
+
+        fn get_slot(&self) -> u64 {
             unimplemented!()
         }
 
