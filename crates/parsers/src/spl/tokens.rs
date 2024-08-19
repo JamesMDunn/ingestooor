@@ -11,9 +11,12 @@ use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
+use crate::state_source::{AccountProvider, StateSource};
+use crate::{TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::schema::MintMetadataSchema;
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
+use step_ingestooor_sdk::utils::util_fns::{check_token_account_type, TokenAccountType};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
@@ -28,9 +31,6 @@ use step_ingestooor_sdk::{
     },
 };
 use tokio::sync::Mutex;
-use step_ingestooor_sdk::utils::util_fns::{check_token_account_type, TokenAccountType};
-use crate::state_source::{AccountProvider, StateSource};
-use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub struct TokenTransfer;
 
@@ -317,7 +317,6 @@ impl StateSource for TokenTransfer {
             Pubkey::from_str(TOKEN_2022_PROGRAM_ID).unwrap(),
         ];
 
-
         // fetch accounts & exclude
         let all_accs: Vec<_> = program_ids
             .iter()
@@ -325,11 +324,13 @@ impl StateSource for TokenTransfer {
                 acct_provider
                     .program_accounts(program_id, None)
                     .filter_map(move |a| {
-                        if let Some(token_account_type) = check_token_account_type(&program_id.to_string(), a.account.data()) {
+                        if let Some(token_account_type) =
+                            check_token_account_type(&program_id.to_string(), a.account.data())
+                        {
                             match token_account_type {
-                                TokenAccountType::TokenKegTokenAccount |
-                                TokenAccountType::TokenT22TokenAccount |
-                                TokenAccountType::TokenT22TokenAccountWithExtensions => Some(a),
+                                TokenAccountType::TokenKegTokenAccount
+                                | TokenAccountType::TokenT22TokenAccount
+                                | TokenAccountType::TokenT22TokenAccountWithExtensions => Some(a),
                                 _ => None,
                             }
                         } else {
@@ -354,7 +355,7 @@ impl StateSource for TokenTransfer {
                 token_account_pubkey: account_pubkey.clone(),
                 spl_version,
             });
-            println!("{:#?}",balance_schema_rows);
+            println!("{:#?}", balance_schema_rows);
             tx.send(balance_schema_rows).unwrap();
         });
     }
