@@ -28,7 +28,7 @@ use step_ingestooor_sdk::{
     },
 };
 use tokio::sync::Mutex;
-
+use step_ingestooor_sdk::utils::util_fns::{check_token_account_type, TokenAccountType};
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
@@ -317,13 +317,25 @@ impl StateSource for TokenTransfer {
             Pubkey::from_str(TOKEN_2022_PROGRAM_ID).unwrap(),
         ];
 
-        // fetch accounts & exclude UiMint accounts (Account -> 165 bytes (Token22 165+) Mint -> 82 bytes
+
+        // fetch accounts & exclude
         let all_accs: Vec<_> = program_ids
             .iter()
             .flat_map(|&program_id| {
                 acct_provider
                     .program_accounts(program_id, None)
-                    .filter(|a| a.account.data().len() >= 165)
+                    .filter_map(move |a| {
+                        if let Some(token_account_type) = check_token_account_type(&program_id.to_string(), a.account.data()) {
+                            match token_account_type {
+                                TokenAccountType::TokenKegTokenAccount |
+                                TokenAccountType::TokenT22TokenAccount |
+                                TokenAccountType::TokenT22TokenAccountWithExtensions => Some(a),
+                                _ => None,
+                            }
+                        } else {
+                            None
+                        }
+                    })
             })
             .collect();
 
@@ -342,6 +354,7 @@ impl StateSource for TokenTransfer {
                 token_account_pubkey: account_pubkey.clone(),
                 spl_version,
             });
+            println!("{:#?}",balance_schema_rows);
             tx.send(balance_schema_rows).unwrap();
         });
     }
