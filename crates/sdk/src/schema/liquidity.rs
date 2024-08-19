@@ -25,7 +25,7 @@ pub struct LiquidityChangeEventSchema {
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_liquidity_pool_info")]
 #[schema(
-    name = "LiquidityInfo",
+    name = "LPInfoGState",
     proc = "indexer.fn_insert_lookup_liquidity_pool_info"
 )]
 pub struct LPInfoGStateSchema {
