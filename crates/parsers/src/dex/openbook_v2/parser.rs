@@ -769,20 +769,22 @@ impl StateSource for OpenbookV2 {
                         .calculate_price_and_quantity(leaf, market)
                         .expect("expected to have price, qty");
                     let key = leaf.key;
-                    let oo = OpenOrderUStateSchema {
-                        time,
-                        price,
-                        unfilled_qty: quantity,
-                        market: market_acc.to_string(),
-                        owner: open_order.owner.to_string(),
-                        order_id: key.to_string(),
-                        is_buy: true,
-                        program: OPENBOOK_V2_PROGRAM.to_string(),
-                        account: open_order_key.to_string(),
-                        base_mint: base_mint.to_string(),
-                        quote_mint: quote_mint.to_string(),
-                    };
-                    tx.send(Schema::OpenOrder(oo)).unwrap();
+                    if leaf.owner.to_string() == *open_order_key {
+                        let oo = OpenOrderUStateSchema {
+                            time,
+                            price,
+                            unfilled_qty: quantity,
+                            market: market_acc.to_string(),
+                            owner: open_order.owner.to_string(),
+                            order_id: key.to_string(),
+                            is_buy: true,
+                            program: OPENBOOK_V2_PROGRAM.to_string(),
+                            account: open_order_key.to_string(),
+                            base_mint: base_mint.to_string(),
+                            quote_mint: quote_mint.to_string(),
+                        };
+                        tx.send(Schema::OpenOrder(oo)).unwrap();
+                    }
                     if !submitted_g_state {
                         g_bids.push(OrderBookSchemaEntry { price, quantity });
                     }
@@ -794,20 +796,22 @@ impl StateSource for OpenbookV2 {
                         .calculate_price_and_quantity(leaf, market)
                         .expect("expected to have price, qty");
                     let key = leaf.key;
-                    let oo = OpenOrderUStateSchema {
-                        time,
-                        price,
-                        unfilled_qty: quantity,
-                        market: market_acc.to_string(),
-                        owner: open_order.owner.to_string(),
-                        order_id: key.to_string(),
-                        is_buy: false,
-                        program: OPENBOOK_V2_PROGRAM.to_string(),
-                        account: open_order_key.to_string(),
-                        base_mint: base_mint.to_string(),
-                        quote_mint: quote_mint.to_string(),
-                    };
-                    tx.send(Schema::OpenOrder(oo)).unwrap();
+                    if leaf.owner.to_string() == *open_order_key {
+                        let oo = OpenOrderUStateSchema {
+                            time,
+                            price,
+                            unfilled_qty: quantity,
+                            market: market_acc.to_string(),
+                            owner: open_order.owner.to_string(),
+                            order_id: key.to_string(),
+                            is_buy: false,
+                            program: OPENBOOK_V2_PROGRAM.to_string(),
+                            account: open_order_key.to_string(),
+                            base_mint: base_mint.to_string(),
+                            quote_mint: quote_mint.to_string(),
+                        };
+                        tx.send(Schema::OpenOrder(oo)).unwrap();
+                    }
                     if !submitted_g_state {
                         g_asks.push(OrderBookSchemaEntry { price, quantity });
                     }
