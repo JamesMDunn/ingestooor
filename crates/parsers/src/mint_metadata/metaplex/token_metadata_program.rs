@@ -20,7 +20,10 @@ use step_ingestooor_sdk::{
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
-        util_fns::{get_partially_decoded_variant, get_spl_version_from_program_id},
+        util_fns::{
+            check_token_account_type, get_partially_decoded_variant,
+            get_spl_version_from_program_id, TokenAccountType,
+        },
     },
 };
 use tokio::sync::Mutex;
@@ -404,8 +407,14 @@ impl StateSource for MetaplexTokenMetadata {
             }
             if owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID {
                 let data = acc.account.data();
-                // Mint is 82 length in tokenkeg and possibly larger in token 2022.
-                if data.len() >= 82 && data[0..4] == [0, 0, 0, 0] {
+                let token_account = check_token_account_type(&owner, data);
+                let Some(token_account) = token_account else {
+                    continue;
+                };
+                if token_account == TokenAccountType::TokenKegMint
+                    || token_account == TokenAccountType::TokenT22Mint
+                    || token_account == TokenAccountType::TokenT22MintWithExtensions
+                {
                     let mint = acc.pubkey.to_string();
                     let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
                     let decimals = data[44] as i16;
@@ -438,10 +447,10 @@ impl StateSource for MetaplexTokenMetadata {
                 if data.len() == 679 && data[0] == 0x04 {
                     let mint = Pubkey::new_from_array(data[33..65].try_into().unwrap()).to_string();
                     let data = MetaplexTokenMetadata::meta_deser_unchecked(&mut data).unwrap();
-                    let mut name = Some(MetaplexTokenMetadata::trim_padding_bytes(data.name));
-                    let mut symbol = Some(MetaplexTokenMetadata::trim_padding_bytes(data.symbol));
+                    let mut name = Some(data.name.replace('\0', ""));
+                    let mut symbol = Some(data.symbol.replace('\0', ""));
                     let token_standard = data.token_standard.map(|s| s as i16);
-                    let metadata_uri = MetaplexTokenMetadata::trim_padding_bytes(data.uri);
+                    let metadata_uri = data.uri.replace('\0', "");
 
                     let data = MetaplexTokenMetadata::fetch_json_metadata(
                         &metadata_uri,

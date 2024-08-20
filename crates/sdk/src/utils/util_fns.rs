@@ -104,7 +104,7 @@ pub async fn get_mint(
     Ok(mint_acct)
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum TokenAccountType {
     TokenKegTokenAccount,
     TokenKegMint,
