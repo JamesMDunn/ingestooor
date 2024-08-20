@@ -7745,7 +7745,6 @@ dependencies = [
  "mpl-token-metadata",
  "num_enum 0.7.2",
  "primitive-types",
- "rayon",
  "redis",
  "reqwest 0.12.3",
  "rust_decimal",
