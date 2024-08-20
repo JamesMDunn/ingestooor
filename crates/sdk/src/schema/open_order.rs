@@ -6,8 +6,8 @@ use step_ingestooor_derive::Schema;
 use ts_rs::TS;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_time_open_order")]
-#[schema(name = "OpenOrder", proc = "indexer.fn_insert_time_open_order")]
+#[postgres(name = "type_time_user_open_order")]
+#[schema(name = "OpenOrder", proc = "indexer.fn_insert_time_user_open_order")]
 pub struct OpenOrderUStateSchema {
     pub time: NaiveDateTime,
     #[topic]

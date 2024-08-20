@@ -55,6 +55,9 @@ pub struct Args {
 
     #[clap(subcommand)]
     pub target: StateTarget,
+
+    #[clap(long, env, parse(try_from_str), default_value = "false")]
+    pub dry_run: bool,
 }
 
 #[derive(Subcommand)]
@@ -149,6 +152,7 @@ async fn init_database(
                 debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
             }
         }
+
         info!("writing state completed - {} schemas written", cnt);
     } else {
         info!("[DRY RUN] - starting writer loop");
@@ -175,6 +179,7 @@ async fn init_redis(
     redis: RedisTarget,
     parser_name: String,
     precursor_data: Option<String>,
+    dry_run: bool,
 ) -> anyhow::Result<()> {
     let data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
         .await
@@ -184,7 +189,9 @@ async fn init_redis(
     let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
         .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
     let client = data_reader.get().await?;
-    parser.get_cache(precursor_data, client, cache).await?;
+    parser
+        .get_cache(precursor_data, client, cache, dry_run)
+        .await?;
 
     Ok(())
 }
@@ -216,10 +223,13 @@ async fn main() -> anyhow::Result<()> {
 
     let parser_name = args.parser;
     let precursor_data = args.data;
+    let dry_run = args.dry_run;
 
     match args.target {
         StateTarget::DB(db) => init_database(config, db, parser_name, precursor_data).await?,
-        StateTarget::Redis(redis) => init_redis(config, redis, parser_name, precursor_data).await?,
+        StateTarget::Redis(redis) => {
+            init_redis(config, redis, parser_name, precursor_data, dry_run).await?
+        }
     };
 
     Ok(())

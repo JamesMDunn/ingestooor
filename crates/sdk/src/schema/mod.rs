@@ -1,6 +1,5 @@
 use bytes::BytesMut;
 use enum_dispatch::enum_dispatch;
-use lending::{LendingGStateSchema, LendingUStateSchema};
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +20,8 @@ pub mod wallet_claimable_balance;
 pub use account_metadata::*;
 #[doc(inline)]
 pub use clob_fill::*;
+#[doc(inline)]
+pub use lending::*;
 #[doc(inline)]
 pub use mint_metadata::*;
 #[doc(inline)]

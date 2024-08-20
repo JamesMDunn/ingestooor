@@ -56,6 +56,7 @@ pub trait StateSource {
         _config: Option<String>,
         _client: Object,
         _cache: impl CacheLike,
+        _dry_run: bool,
     ) -> Result<()> {
         Ok(())
     }
