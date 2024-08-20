@@ -8,7 +8,7 @@ use step_ingestooor_idl_gens::{
     kamino_vaults_gen::InstructionUnion,
     meteora_dlmm_gen,
     orca_whirlies_gen::{self},
-    raydium_clmm_gen,
+    raydium_clmm_gen, RefFromByteRef,
 };
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
@@ -161,20 +161,25 @@ impl TransactionParserTrait for KaminoVaults {
                     RaydiumCLMM::get_token_amounts_from_position(&pool, &position)
                 }
                 KaminoUnderlyingPlatform::MeteoraInfo(position) => {
-                    let lower_bin_array = txn
+                    let lower_bin_array_data = txn
                         .get_account_data_after(tick_array_lower)?
-                        .map(|bytes| meteora_dlmm_gen::BinArray::try_from_slice(&bytes[8..]))
-                        .transpose()?
                         .ok_or_else(|| anyhow!("Missing lower bin array"))?;
-                    let upper_bin_array = txn
+
+                    let lower_bin_array =
+                        meteora_dlmm_gen::BinArray::from_bytes(&lower_bin_array_data[8..])
+                            .map_err(|e| anyhow!(e))?;
+
+                    let upper_bin_array_data = txn
                         .get_account_data_after(tick_array_upper)?
-                        .map(|bytes| meteora_dlmm_gen::BinArray::try_from_slice(&bytes[8..]))
-                        .transpose()?
                         .ok_or_else(|| anyhow!("Missing upper bin array"))?;
+
+                    let upper_bin_array =
+                        meteora_dlmm_gen::BinArray::from_bytes(&upper_bin_array_data[8..])
+                            .map_err(|e| anyhow!(e))?;
 
                     let bin_arrays = vec![lower_bin_array, upper_bin_array];
 
-                    MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, &position)
+                    MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, position)
                 }
             };
 
@@ -221,8 +226,8 @@ impl TransactionParserTrait for KaminoVaults {
 }
 
 #[derive(Debug)]
-pub enum KaminoUnderlyingPlatform {
-    MeteoraInfo(Box<meteora_dlmm_gen::PositionV2>),
+pub enum KaminoUnderlyingPlatform<'a> {
+    MeteoraInfo(&'a meteora_dlmm_gen::PositionV2),
     OrcaInfo(Box<(orca_whirlies_gen::Whirlpool, orca_whirlies_gen::Position)>),
     RaydiumInfo(
         Box<(
@@ -232,14 +237,12 @@ pub enum KaminoUnderlyingPlatform {
     ),
 }
 
-impl KaminoUnderlyingPlatform {
-    pub fn try_from_slice(pool_bytes: &[u8], position_bytes: &[u8]) -> Result<Self> {
+impl<'a> KaminoUnderlyingPlatform<'a> {
+    pub fn try_from_slice(pool_bytes: &[u8], position_bytes: &'a [u8]) -> Result<Self> {
         // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
-        let meteora_position = meteora_dlmm_gen::PositionV2::try_from_slice(position_bytes);
+        let meteora_position = meteora_dlmm_gen::PositionV2::from_bytes(position_bytes);
         if let Ok(meteora_position) = meteora_position {
-            return Ok(KaminoUnderlyingPlatform::MeteoraInfo(Box::new(
-                meteora_position,
-            )));
+            return Ok(KaminoUnderlyingPlatform::MeteoraInfo(meteora_position));
         }
 
         let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes);
