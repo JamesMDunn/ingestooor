@@ -92,6 +92,7 @@ impl TransactionParserTrait for KaminoLend {
         // Go through user accounts and create schemas
         for user_acc in changed_user_accts {
             let user_pubkey = user_acc.owner.to_string();
+            let market = user_acc.lending_market.to_string();
             // User deposits
             for deposit in user_acc.deposits {
                 let Some(reserve) = reserve_accts.get(&deposit.deposit_reserve) else {
@@ -109,6 +110,7 @@ impl TransactionParserTrait for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_blocktime_as_naive_datetime()?,
+                    pool_pubkey: Some(market.clone()),
                 });
 
                 schemas.push(deposit_schema);
@@ -131,6 +133,7 @@ impl TransactionParserTrait for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_blocktime_as_naive_datetime()?,
+                    pool_pubkey: Some(market.clone()),
                 });
 
                 schemas.push(borrow_schema);
@@ -144,6 +147,7 @@ impl TransactionParserTrait for KaminoLend {
                 .ok_or_else(|| anyhow!("Reserve not found in txn {}", txn.get_signature()))?;
 
             let mint = reserve.liquidity.mint_pubkey.to_string();
+            let market = reserve.lending_market.to_string();
 
             let (supply_apr, borrow_apr) = reserve.get_rates();
             let total_deposits =
@@ -159,6 +163,7 @@ impl TransactionParserTrait for KaminoLend {
                 total_deposits,
                 total_borrows,
                 time: txn.get_blocktime_as_naive_datetime()?,
+                pool_pubkey: Some(market),
             });
 
             schemas.push(g_schema);
@@ -224,6 +229,7 @@ impl StateSource for KaminoLend {
             reserves_de.insert(*pubkey, reserve);
 
             let mint = reserve.liquidity.mint_pubkey.to_string();
+            let market = reserve.lending_market.to_string();
             let (supply_apr, borrow_apr) = reserve.get_rates();
             let total_deposits =
                 Decimal::from(reserve.liquidity.total_supply().floor().to_num::<u64>());
@@ -238,6 +244,7 @@ impl StateSource for KaminoLend {
                 total_deposits,
                 total_borrows,
                 time: blocktime,
+                pool_pubkey: Some(market),
             });
 
             tx.send(g_schema).unwrap();
@@ -249,6 +256,7 @@ impl StateSource for KaminoLend {
                 continue;
             };
             let user_pubkey = obligation.owner.to_string();
+            let market = obligation.lending_market.to_string();
             // User deposits first
             for deposit in obligation.deposits.iter() {
                 let amt = U68F60::from(deposit.deposited_amount);
@@ -267,6 +275,7 @@ impl StateSource for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
+                    pool_pubkey: Some(market.clone()),
                 });
 
                 tx.send(deposit_schema).unwrap();
@@ -290,6 +299,7 @@ impl StateSource for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
+                    pool_pubkey: Some(market.clone()),
                 });
 
                 tx.send(borrow_schema).unwrap();
