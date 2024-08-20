@@ -10,10 +10,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{
-        lending::{LendingGStateSchema, LendingUStateSchema},
-        Schema,
-    },
+    schema::{lending::LendingGStateSchema, LendingUStateSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
