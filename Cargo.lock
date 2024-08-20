@@ -7743,7 +7743,6 @@ dependencies = [
  "log",
  "mpl-token-metadata",
  "primitive-types",
- "rayon",
  "redis",
  "reqwest 0.12.3",
  "rust_decimal",

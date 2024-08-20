@@ -39,4 +39,3 @@ zstd = { workspace = true }
 solana-client = { workspace = true }
 solana-account-decoder = { workspace = true }
 solana-snapshot-etl = { workspace = true }
-rayon = "1.8.1"
