@@ -1,11 +1,9 @@
 use anyhow::{anyhow, Result};
 use std::collections::HashSet;
-use std::str::FromStr;
 use std::sync::{mpsc::SyncSender, Arc};
 
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
-use rayon::prelude::*;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -312,36 +310,24 @@ impl StateSource for TokenTransfer {
         let time = acct_provider.get_block_time();
         let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
 
-        let program_ids = [
-            Pubkey::from_str(TOKEN_PROGRAM_ID).unwrap(),
-            Pubkey::from_str(TOKEN_2022_PROGRAM_ID).unwrap(),
-        ];
-
-        // fetch accounts & exclude
-        let all_accs: Vec<_> = program_ids
-            .iter()
-            .flat_map(|&program_id| {
-                acct_provider
-                    .program_accounts(program_id, None)
-                    .filter_map(move |a| {
-                        if let Some(token_account_type) =
-                            check_token_account_type(&program_id.to_string(), a.account.data())
-                        {
-                            match token_account_type {
-                                TokenAccountType::TokenKegTokenAccount
-                                | TokenAccountType::TokenT22TokenAccount
-                                | TokenAccountType::TokenT22TokenAccountWithExtensions => Some(a),
-                                _ => None,
-                            }
-                        } else {
-                            None
-                        }
-                    })
-            })
-            .collect();
+        let accs_iter = acct_provider.all_accounts().filter_map(|acc| {
+            let acc_data = acc.account.data();
+            let owner_id = acc.account.owner().to_string();
+            if let Some(token_account_type) = check_token_account_type(&owner_id, acc_data) {
+                if matches!(
+                    token_account_type,
+                    TokenAccountType::TokenKegTokenAccount
+                        | TokenAccountType::TokenT22TokenAccount
+                        | TokenAccountType::TokenT22TokenAccountWithExtensions
+                ) {
+                    return Some(acc);
+                }
+            }
+            None
+        });
 
         // process accounts in parallel
-        all_accs.par_iter().for_each(|a| {
+        for a in accs_iter {
             let account_pubkey = a.pubkey.to_string();
             let acc_data = a.account.data();
             let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
@@ -355,12 +341,12 @@ impl StateSource for TokenTransfer {
                 token_account_pubkey: account_pubkey.clone(),
                 spl_version,
             });
-            println!("{:#?}", balance_schema_rows);
+            log::debug!("{:#?}", balance_schema_rows);
             tx.send(balance_schema_rows).unwrap();
-        });
+        }
     }
 
     fn get_name(&self) -> &'static str {
-        "Token transfer"
+        "TokenTransfer"
     }
 }
