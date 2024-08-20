@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
+use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
 use lending::kamino::KaminoLend;
@@ -78,6 +79,7 @@ pub enum TransactionParser {
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     KaminoVaults,
+    OpenbookV2,
     Marginfi,
     OrcaWhirlies,
     SolBalance,
@@ -107,6 +109,7 @@ impl Clone for TransactionParser {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
+            TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
@@ -129,6 +132,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(KaminoVaults),
+        TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(SolBalance),
