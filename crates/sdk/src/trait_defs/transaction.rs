@@ -398,36 +398,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
 
-    fn get_post_balances(&self) -> &Vec<u64>;
-    fn get_pre_balances(&self) -> &Vec<u64>;
-
-    #[inline]
-    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ {
-        let keys = self.get_account_keys();
-        let pre_dat = self.get_pre_datums().as_ref();
-        let post_dat = self.get_post_datums().as_ref();
-        let owners = self.get_post_owners().as_ref();
-
-        // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
-        // Enumerate that and use `get`
-        let iter = keys.iter().enumerate().map(move |(idx, acc)| {
-            let pubkey = &acc.pubkey;
-            let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-            let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-            let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-
-            AccountDatumIterItem {
-                pubkey,
-                pre_datum,
-                post_datum,
-                owner_program: owner,
-                datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
-            }
-        });
-
-        iter
-    }
-
     fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
         &self,
         account_pubkey: &str,
@@ -481,6 +451,36 @@ pub trait TransactionLike: Send + Sync + Serialize {
             )
         })?;
         Ok(parsed_data)
+    }
+
+    fn get_post_balances(&self) -> &Vec<u64>;
+    fn get_pre_balances(&self) -> &Vec<u64>;
+
+    #[inline]
+    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ {
+        let keys = self.get_account_keys();
+        let pre_dat = self.get_pre_datums().as_ref();
+        let post_dat = self.get_post_datums().as_ref();
+        let owners = self.get_post_owners().as_ref();
+
+        // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
+        // Enumerate that and use `get`
+        let iter = keys.iter().enumerate().map(move |(idx, acc)| {
+            let pubkey = &acc.pubkey;
+            let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+
+            AccountDatumIterItem {
+                pubkey,
+                pre_datum,
+                post_datum,
+                owner_program: owner,
+                datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
+            }
+        });
+
+        iter
     }
 }
 
