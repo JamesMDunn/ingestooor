@@ -921,7 +921,7 @@ mod tests {
                     clob.maker_pubkey,
                     "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
                 );
-                assert_eq!(clob.program_id, 3200240);
+                assert_eq!(clob.program_id, OPENBOOK_V2_PROGRAM.to_string());
                 assert_eq!(
                     clob.market_pubkey,
                     "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
