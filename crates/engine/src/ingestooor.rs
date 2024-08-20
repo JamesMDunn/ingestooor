@@ -20,6 +20,7 @@ use solana_transaction_status::{
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::SchemaTrait;
 use step_ingestooor_sdk::structs::cache_manager::CacheInstance;
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::{
     decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
     schema::Schema,
@@ -384,7 +385,7 @@ impl Ingestooor {
                 let TransactionNotify {
                     transaction:
                         EncodedConfirmedTransactionWithStatusMeta {
-                            slot: _,
+                            slot,
                             block_time,
                             transaction:
                                 EncodedTransactionWithStatusMeta {
@@ -404,6 +405,7 @@ impl Ingestooor {
                     block_time.expect("tx has no block time"),
                     transaction,
                     meta.unwrap(),
+                    slot,
                 ) {
                     Ok(value) => value,
 
@@ -416,7 +418,7 @@ impl Ingestooor {
 
                 log::trace!(
                     "decoded transaction: {}",
-                    decoded_transaction.signature.as_str()
+                    decoded_transaction.get_signature()
                 );
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
                     let redis_conn_copy = redis_conn.clone();
@@ -445,7 +447,7 @@ impl Ingestooor {
                             log::error!(
                                 "parser {} failed on tx: {} with error: {:#?}",
                                 parser_name,
-                                decoded_transaction.signature,
+                                decoded_transaction.get_signature(),
                                 e
                             );
                             return Err(e);

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 
 use async_trait::async_trait;
 
@@ -11,8 +11,8 @@ use step_ingestooor_sdk::{
     schema::{Schema, SolTransferSchema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
-        constants::SYSTEM_PROGRAM_ID, spl_ixs::SPLParsedInstruction, step_utils::StepUtils,
-        util_fns::get_program_id_of_ix,
+        constants::SYSTEM_PROGRAM_ID, step_utils::StepUtils,
+        sys_ixs::SystemProgramParsedInstruction, util_fns::get_program_id_of_ix,
     },
 };
 use tokio::sync::Mutex;
@@ -44,31 +44,9 @@ impl TransactionParserTrait for SolTransfer {
                 if parsed.program_id != SYSTEM_PROGRAM_ID {
                     continue;
                 }
-                let des_ix =
-                    match serde_json::from_value::<SPLParsedInstruction>(parsed.parsed.clone()) {
-                        Ok(des_ix) => des_ix,
-                        Err(e) => {
-                            match e.classify() {
-                                serde_json::error::Category::Data => {
-                                    // Valid JSON, etc, but is unknown variant of SPLParsedInstruction, skip
-                                    continue;
-                                }
-                                _ => {
-                                    return Err(anyhow!(
-                                        "Error deserializing parsed instruction: {}",
-                                        e
-                                    ));
-                                }
-                            }
-                        }
-                    };
+                let des_ix = serde_json::from_value(parsed.parsed.clone())?;
 
-                if let SPLParsedInstruction::SOLTransfer(sol_transfer_ix) = des_ix {
-                    // Sanity check that we're dealing with a transfer
-                    if sol_transfer_ix.kind != "transfer" {
-                        continue;
-                    }
-
+                if let SystemProgramParsedInstruction::SystemTransfer(sol_transfer_ix) = des_ix {
                     let mut parent_program: Option<String> = None;
                     // Check if we're even iterating through the inners
                     if parsed.stack_height.is_some() {
@@ -81,9 +59,9 @@ impl TransactionParserTrait for SolTransfer {
                     }
 
                     let sol_schema = Schema::SolTransfer(SolTransferSchema {
-                        amount: sol_transfer_ix.info.lamports.try_into()?,
-                        destination_pubkey: sol_transfer_ix.info.destination,
-                        source_pubkey: sol_transfer_ix.info.source,
+                        amount: sol_transfer_ix.lamports.try_into()?,
+                        destination_pubkey: sol_transfer_ix.destination,
+                        source_pubkey: sol_transfer_ix.source,
                         parent_program,
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                     });

@@ -9,8 +9,12 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
+use crate::lending::kamino::KaminoLend;
+use crate::lending::marginfi::Marginfi;
+use crate::mint_underlyings::stake_pool::StakePool;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::system::sol_balance::SolBalance;
 
 pub struct StateSourceParserManager;
 
@@ -18,8 +22,14 @@ impl StateSourceParserManager {
     fn all_parsers() -> Vec<StateSourcingParser> {
         // Add all parsers that support StateSource here
         vec![
+            
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(OpenbookV2),
+            StateSourcingParser::from(Marginfi),
+            StateSourcingParser::from(StakePool),
+            StateSourcingParser::from(Marginfi),
+            StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(KaminoLend),
         ]
     }
 
@@ -55,6 +65,10 @@ pub trait StateSource {
 #[enum_dispatch(StateSource)]
 pub enum StateSourcingParser {
     TeamRaccoonsReferrals,
+    Marginfi,
+    StakePool,
+    SolBalance,
+    KaminoLend,
     OpenbookV2,
 }
 pub struct AccountProviderAccount {

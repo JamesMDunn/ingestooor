@@ -76,9 +76,10 @@ pub struct DBTarget {
 
     #[clap(long, env)]
     pub rpc_url: String,
-
     #[clap(long, env, default_value = "5")]
     pub pg_deadlock_retries: u8,
+    #[clap(long, env, parse(try_from_str), default_value = "false")]
+    pub dry_run: bool,
 }
 
 async fn init_database(
@@ -138,17 +139,34 @@ async fn init_database(
     });
 
     let mut cnt = 0u64;
-    info!("starting writer loop");
-    for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
-        let schemas = schemas.collect::<Vec<_>>();
-        data_writer.write_many(&schemas).await.unwrap();
-        cnt += schemas.len() as u64;
-        if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-            debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+    if !db.dry_run {
+        info!("starting writer loop");
+        for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
+            let schemas = schemas.collect::<Vec<_>>();
+            data_writer.write_many(&schemas).await.unwrap();
+            cnt += schemas.len() as u64;
+            if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+            }
         }
+        info!("writing state completed - {} schemas written", cnt);
+    } else {
+        info!("[DRY RUN] - starting writer loop");
+        for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
+            let schemas = schemas.collect::<Vec<_>>();
+            cnt += schemas.len() as u64;
+            if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+            }
+            // Send into the void for dry run
+            drop(schemas);
+        }
+        info!(
+            "[DRY RUN] - writing state completed - {} schemas written",
+            cnt
+        );
     }
 
-    info!("writing state completed - {} schemas written", cnt);
     Ok(())
 }
 
