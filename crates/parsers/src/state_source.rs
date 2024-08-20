@@ -24,6 +24,7 @@ impl StateSourceParserManager {
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(OpenbookV2),
+            StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),

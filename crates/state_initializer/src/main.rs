@@ -79,9 +79,10 @@ pub struct DBTarget {
 
     #[clap(long, env)]
     pub rpc_url: String,
-
     #[clap(long, env, default_value = "5")]
     pub pg_deadlock_retries: u8,
+    #[clap(long, env, parse(try_from_str), default_value = "false")]
+    pub dry_run: bool,
 }
 
 async fn init_database(
@@ -89,7 +90,6 @@ async fn init_database(
     db: DBTarget,
     parser_name: String,
     precursor_data: Option<String>,
-    dry_run: bool,
 ) -> anyhow::Result<()> {
     info!("PG deadlock retries: {}", db.pg_deadlock_retries);
     info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
@@ -142,7 +142,7 @@ async fn init_database(
     });
 
     let mut cnt = 0u64;
-    if !dry_run {
+    if !db.dry_run {
         info!("starting writer loop");
         for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
             let schemas = schemas.collect::<Vec<_>>();
@@ -226,9 +226,7 @@ async fn main() -> anyhow::Result<()> {
     let dry_run = args.dry_run;
 
     match args.target {
-        StateTarget::DB(db) => {
-            init_database(config, db, parser_name, precursor_data, dry_run).await?
-        }
+        StateTarget::DB(db) => init_database(config, db, parser_name, precursor_data).await?,
         StateTarget::Redis(redis) => {
             init_redis(config, redis, parser_name, precursor_data, dry_run).await?
         }
