@@ -1,13 +1,10 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::anyhow;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use log::error;
 use primitive_types::U256;
 use solana_sdk::account::ReadableAccount;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
@@ -18,7 +15,7 @@ use step_ingestooor_sdk::schema::{
     CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, Schema,
 };
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
-use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
+use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
 use tokio::sync::Mutex;
@@ -197,7 +194,6 @@ impl RaydiumCLMM {
 }
 
 #[async_trait]
-
 impl TransactionParserTrait for RaydiumCLMM {
     fn get_name(&self) -> &'static str {
         "RaydiumCLMM"
@@ -217,44 +213,33 @@ impl TransactionParserTrait for RaydiumCLMM {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
-        let grouped_instructions = get_grouped_instructions(txn, |ix| match ix.instruction {
-            UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
-                if ix.program_id != RAYDIUM_CLMM_PROGRAM_ID {
-                    return false;
+        for ix in txn.get_flattened_ixs() {
+            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+                continue;
+            };
+            if part_dec.program_id != RAYDIUM_CLMM_PROGRAM_ID {
+                continue;
+            };
+            let bytes = bs58::decode(&part_dec.data).into_vec()?;
+            let decoded_ix = match InstructionUnion::try_from_slice(&bytes) {
+                Ok(union) => union,
+                Err(_) => {
+                    log::warn!(
+                        "Unknown ix variant for Kamino vaults. Bytes: {:?} Sig: {}",
+                        &bytes[..8],
+                        txn.get_signature(),
+                    );
+                    continue;
                 }
-                let bytes = bs58::decode(&ix.data).into_vec();
-                if let Ok(bytes) = bytes {
-                    if let Ok(possible_ix) = InstructionUnion::try_from_slice(&bytes) {
-                        return matches!(possible_ix, InstructionUnion::CreatePool(_));
-                    }
-                }
-                false
-            }
-            _ => false,
-        })?;
+            };
 
-        for grouped_ix in grouped_instructions {
-            let decoded_ix =
-                get_partially_decoded_variant(grouped_ix.parent_instruction.instruction)
-                    .ok_or_else(|| {
-                        error!(
-                            "Failed to decode instruction variant for transaction: {}",
-                            txn.get_signature()
-                        );
-                        anyhow!("Failed to decode instruction variant")
-                    })?;
-
-            let instruction_data = &decoded_ix.data;
-            let instruction_data = bs58::decode(instruction_data).into_vec()?;
-            let parsed_ix = InstructionUnion::try_from_slice(&instruction_data)?;
-
-            match parsed_ix {
+            match decoded_ix {
                 InstructionUnion::CreatePool(_) => {
-                    let pool = &decoded_ix.accounts[2];
-                    let token_mint_a = &decoded_ix.accounts[3];
-                    let token_mint_b = &decoded_ix.accounts[4];
-                    let token_vault_a = &decoded_ix.accounts[5];
-                    let token_vault_b = &decoded_ix.accounts[6];
+                    let pool = &part_dec.accounts[2];
+                    let token_mint_a = &part_dec.accounts[3];
+                    let token_mint_b = &part_dec.accounts[4];
+                    let token_vault_a = &part_dec.accounts[5];
+                    let token_vault_b = &part_dec.accounts[6];
 
                     let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
                         pool: pool.to_string(),
