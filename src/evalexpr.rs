@@ -67,6 +67,10 @@ impl ValueWrapper {
     pub fn unwrap(self) -> Value {
         self.0
     }
+
+    pub fn new(value: Value) -> Self {
+        ValueWrapper(value)
+    }
 }
 
 impl Deref for ValueWrapper {
