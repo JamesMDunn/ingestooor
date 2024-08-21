@@ -840,8 +840,8 @@ impl StateSource for OpenbookV2 {
         _dry_run: bool,
     ) -> Result<()> {
         let query = "SELECT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
-        INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.user_id
-        INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.account_id
+        INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.owner_id
+        INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.open_order_account_id
         INNER join indexer.lookup_program lp ON lp.program_id = cuoo.program_id
         WHERE lp.program_pubkey = $1;";
 
