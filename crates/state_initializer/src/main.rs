@@ -135,10 +135,7 @@ async fn main() -> anyhow::Result<()> {
             .expect("No parser found with this name!");
 
         info!("getting state data stream from parser");
-        parser
-            .get_state(precursor_data, acct_provider, tx)
-            .await
-            .unwrap();
+        parser.get_state(precursor_data, acct_provider, tx).unwrap();
     });
 
     let mut cnt = 0u64;

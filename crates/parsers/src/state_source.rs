@@ -35,9 +35,8 @@ impl StateSourceParserManager {
 }
 
 #[enum_dispatch]
-#[allow(async_fn_in_trait)]
 pub trait StateSource {
-    async fn get_state(
+    fn get_state(
         &self,
         config: Option<String>,
         acct_provider: impl AccountProvider,

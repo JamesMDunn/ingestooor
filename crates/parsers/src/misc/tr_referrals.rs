@@ -143,7 +143,7 @@ impl StateSource for TeamRaccoonsReferrals {
         "TeamRaccoonsReferrals"
     }
 
-    async fn get_state(
+    fn get_state(
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,

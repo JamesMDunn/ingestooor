@@ -62,7 +62,7 @@ impl TransactionParserTrait for SolBalance {
 }
 
 impl StateSource for SolBalance {
-    async fn get_state(
+    fn get_state(
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,

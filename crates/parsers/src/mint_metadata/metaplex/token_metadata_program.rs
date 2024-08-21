@@ -287,19 +287,9 @@ impl MetaplexTokenMetadata {
         match resp.json::<MetaplexJSONMetadata>().await {
             Ok(metadata) => Some(metadata),
             Err(e) => {
-                if e.is_body() {
-                    // uri may be a direct link to the image
-                    Some(MetaplexJSONMetadata {
-                        name: None,
-                        symbol: None,
-                        description: None,
-                        image: Some(uri.to_string()),
-                    })
-                } else {
-                    // Something else went wrong
-                    log::warn!("Error with JSON parsing URI {uri}: {e}");
-                    None
-                }
+                // Something else went wrong
+                log::warn!("Error with JSON parsing URI {uri}: {e}");
+                None
             }
         }
     }
@@ -385,15 +375,12 @@ impl StateSource for MetaplexTokenMetadata {
     fn get_name(&self) -> &'static str {
         "Metaplex Token Metadata"
     }
-    async fn get_state(
+    fn get_state(
         &self,
-        config: Option<String>,
+        _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) -> anyhow::Result<()> {
-        let http_client = Client::new();
-        let ipfs = config.expect("IPFS URL is required for Metaplex Token Metadata");
-        let step_utils = StepUtils::new(Some(ipfs));
         let block_time = acct_provider.get_block_time();
 
         for acc in acct_provider.all_accounts() {
@@ -447,40 +434,18 @@ impl StateSource for MetaplexTokenMetadata {
                 if data.len() == 679 && data[0] == 0x04 {
                     let mint = Pubkey::new_from_array(data[33..65].try_into().unwrap()).to_string();
                     let data = MetaplexTokenMetadata::meta_deser_unchecked(&mut data).unwrap();
-                    let mut name = Some(data.name.replace('\0', ""));
-                    let mut symbol = Some(data.symbol.replace('\0', ""));
+                    let name = Some(data.name.replace('\0', ""));
+                    let symbol = Some(data.symbol.replace('\0', ""));
                     let token_standard = data.token_standard.map(|s| s as i16);
                     let metadata_uri = data.uri.replace('\0', "");
-
-                    let data = MetaplexTokenMetadata::fetch_json_metadata(
-                        &metadata_uri,
-                        &http_client,
-                        &step_utils,
-                    )
-                    .await;
-
-                    let mut description = None;
-                    let mut logouri = None;
-                    if let Some(data) = data {
-                        logouri = data.image;
-                        description = data.description;
-                        // Use the name and symbol from the metadata if it exists
-                        if let Some(m_name) = data.name {
-                            name = Some(m_name);
-                        }
-
-                        if let Some(m_symbol) = data.symbol {
-                            symbol = Some(m_symbol);
-                        }
-                    }
 
                     let metadata = MintMetadataSchema {
                         mint,
                         name,
                         symbol,
                         decimals: None,
-                        description,
-                        logouri,
+                        description: None,
+                        logouri: None,
                         token_standard,
                         spl_version: Some(get_spl_version_from_program_id(&owner)),
                         metadata_uri: Some(metadata_uri),
