@@ -958,7 +958,6 @@ impl StateSource for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    println!("schema {:#?}", schema);
                     tx.send(schema).unwrap();
                 }
             }
