@@ -32,7 +32,8 @@ pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
-use crate::system::sol_balance::*;
+use crate::amm::clmm::raydium::RaydiumCLMM;
+use crate::system::sol_balance::SolBalance;
 use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -79,6 +80,7 @@ pub enum TransactionParser {
     OrcaWhirlies,
     SolBalance,
     StakePool,
+    RaydiumCLMM,
 }
 
 impl Clone for TransactionParser {
@@ -104,6 +106,7 @@ impl Clone for TransactionParser {
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
+            TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
         }
     }
 }
@@ -124,5 +127,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
+        TransactionParser::from(RaydiumCLMM),
     ]
 }

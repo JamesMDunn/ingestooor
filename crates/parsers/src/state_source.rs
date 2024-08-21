@@ -6,6 +6,7 @@ use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 
+use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::lending::marginfi::Marginfi;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
@@ -22,6 +23,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(RaydiumCLMM),
         ]
     }
 
@@ -50,6 +52,7 @@ pub enum StateSourcingParser {
     Marginfi,
     StakePool,
     SolBalance,
+    RaydiumCLMM,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
