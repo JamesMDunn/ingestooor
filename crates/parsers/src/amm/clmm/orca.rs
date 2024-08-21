@@ -966,7 +966,7 @@ impl StateSource for OrcaWhirlies {
     }
 
     fn get_name(&self) -> &'static str {
-        "Orca Whirlpool Program"
+        "OrcaWhirlpool"
     }
 }
 

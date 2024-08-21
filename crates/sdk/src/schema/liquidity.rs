@@ -1,5 +1,6 @@
+use bytes::BufMut;
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
+use postgres_types::{to_sql_checked, ToSql};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
@@ -51,7 +52,8 @@ impl From<LPInfoUnderlyingMintVault> for ValueWrapper {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
+#[repr(u16)]
 pub enum CurveType {
     ConstantProduct,
     ConstantPrice,
@@ -61,6 +63,38 @@ pub enum CurveType {
     StableWithOffset,
     #[default]
     Unknown,
+    DynamicLiquidity,
+}
+
+impl ToSql for CurveType {
+    fn to_sql(
+        &self,
+        ty: &postgres_types::Type,
+        out: &mut bytes::BytesMut,
+    ) -> Result<postgres_types::IsNull, Box<dyn std::error::Error + Sync + Send>>
+    where
+        Self: Sized,
+    {
+        match ty {
+            &postgres_types::Type::INT2 => {
+                out.put_u16(self.clone() as u16);
+
+                Ok(postgres_types::IsNull::No)
+            }
+            _ => Err(Box::from(
+                "Cannot parse CurveType into anything other than smallint",
+            )),
+        }
+    }
+
+    fn accepts(ty: &postgres_types::Type) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(ty, &postgres_types::Type::INT2)
+    }
+
+    to_sql_checked!();
 }
 
 //for expressing curve type in an expression
@@ -74,6 +108,7 @@ impl From<CurveType> for ValueWrapper {
             CurveType::ConcentratedLiquidity => "ConcentratedLiquidity".to_string().into(),
             CurveType::StableWithOffset => "StableWithOffset".to_string().into(),
             CurveType::Unknown => "Unknown".to_string().into(),
+            CurveType::DynamicLiquidity => "DynamicLiquidity".to_string().into(),
         }
     }
 }
