@@ -12,3 +12,4 @@ anchor-lang = { workspace = true }
 anyhow = { workspace = true }
 fixed = { workspace = true }
 bytemuck = { workspace = true }
+rust_decimal = { workspace = true }

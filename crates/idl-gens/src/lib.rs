@@ -2,6 +2,7 @@ use anchor_lang::solana_program::pubkey::Pubkey;
 
 pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
+pub mod kamino_lend_gen;
 pub mod marginfi_gen;
 
 pub mod jup_v6_gen {
@@ -19,6 +20,10 @@ pub mod tr_referrals_gen {
 pub mod kamino_vaults_gen {
     #![allow(non_camel_case_types)]
     anchor_gen::generate_cpi_crate!(idl_path = "./kamino_vaults.json");
+}
+
+pub mod openbook_v2_gen {
+    anchor_gen::generate_cpi_crate!(idl_path = "./openbook_v2.json",);
 }
 
 pub mod meteora_dlmm_gen {
