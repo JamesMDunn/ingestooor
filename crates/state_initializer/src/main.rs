@@ -138,7 +138,7 @@ async fn init_database(
             .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
 
         info!("getting state data stream from parser");
-        parser.get_state(precursor_data, acct_provider, tx).unwrap();
+        parser.get_state(precursor_data, acct_provider, tx);
     });
 
     let mut cnt = 0u64;

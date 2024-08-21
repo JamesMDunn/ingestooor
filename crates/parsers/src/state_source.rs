@@ -48,7 +48,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Schema>,
-    ) -> anyhow::Result<()>;
+    );
 
     fn get_name(&self) -> &'static str;
 

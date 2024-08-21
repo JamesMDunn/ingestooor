@@ -220,7 +220,7 @@ impl StateSource for Marginfi {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Schema>,
-    ) -> anyhow::Result<()> {
+    ) {
         let bt = acct_provider.get_block_time();
         let blocktime = NaiveDateTime::from_timestamp_opt(bt, 0).unwrap();
 
@@ -339,7 +339,6 @@ impl StateSource for Marginfi {
                 tx.send(user_lending_state).unwrap();
             }
         }
-        Ok(())
     }
 }
 

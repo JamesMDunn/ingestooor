@@ -380,7 +380,7 @@ impl StateSource for MetaplexTokenMetadata {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Schema>,
-    ) -> anyhow::Result<()> {
+    ) {
         let block_time = acct_provider.get_block_time();
 
         for acc in acct_provider.all_accounts() {
@@ -455,7 +455,6 @@ impl StateSource for MetaplexTokenMetadata {
                 }
             }
         }
-        Ok(())
     }
 }
 
