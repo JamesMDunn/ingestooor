@@ -453,8 +453,8 @@ impl TransactionParserTrait for RaydiumCLMM {
         Ok(())
     }
 }
-//
-// #[cfg(test)]
-// mod tests {
-//
-// }
+
+#[cfg(test)]
+mod tests {
+
+}

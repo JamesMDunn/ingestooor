@@ -1,3 +1,5 @@
+use super::utils::mul_rsh;
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use async_trait::async_trait;
@@ -5,19 +7,24 @@ use borsh::BorshDeserialize;
 use log::error;
 use primitive_types::U256;
 use rust_decimal::Decimal;
+use solana_sdk::account::ReadableAccount;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{LPInfoSchema, LiquidityChangeEventSchema, Schema, SwapSchema};
+use step_ingestooor_sdk::schema::{
+    CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LiquidityChangeEventSchema, Schema,
+    SwapSchema,
+};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
-use step_ingestooor_sdk::utils::spl_ixs::{HasAuthority, TokenParsedInstruction};
+use step_ingestooor_sdk::utils::spl_ixs::{
+    get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
+};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_parsed_variant, get_partially_decoded_variant};
 use tokio::sync::Mutex;
-
-use super::utils::mul_rsh;
 
 pub struct OrcaWhirlies;
 
@@ -286,11 +293,16 @@ impl TransactionParserTrait for OrcaWhirlies {
                             return matches!(
                                 possible_ix,
                                 InstructionUnion::Swap(_)
+                                    | InstructionUnion::SwapV2(_)
                                     | InstructionUnion::TwoHopSwap(_)
+                                    | InstructionUnion::TwoHopSwapV2(_)
                                     | InstructionUnion::IncreaseLiquidity(_)
+                                    | InstructionUnion::IncreaseLiquidityV2(_)
+                                    | InstructionUnion::InitializePoolV2(_)
                                     | InstructionUnion::OpenPosition(_)
                                     | InstructionUnion::OpenPositionWithMetadata(_)
-                                    | InstructionUnion::DecreaseLiquidity(_) // | InstructionUnion::ClosePosition(_)
+                                    | InstructionUnion::DecreaseLiquidity(_)
+                                    | InstructionUnion::DecreaseLiquidityV2(_)
                             );
                         }
                     }
@@ -322,6 +334,11 @@ impl TransactionParserTrait for OrcaWhirlies {
                 .parent_instruction
                 .get_ix_parent_program_id(decoded_transaction)
                 .cloned();
+
+            let token_mint_a: &String;
+            let token_mint_b: &String;
+            let token_vault_a: &String;
+            let token_vault_b: &String;
 
             match parsed_swap_ix {
                 InstructionUnion::Swap(_) => {
@@ -374,6 +391,72 @@ impl TransactionParserTrait for OrcaWhirlies {
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                     }));
+                }
+                InstructionUnion::SwapV2(_) => {
+                    //a standalone swap is simple, we output one schema for it and that's it
+                    let auth = &swap_decoded_ix.accounts[3];
+                    let swapper = auth.clone();
+
+                    //inner should have 2 transfers
+                    let inner_transfers = inner
+                        .iter()
+                        .filter_map(|a| {
+                            get_parsed_token_program_instruction(a.instruction)
+                                .ok()
+                                .flatten()
+                        })
+                        .collect::<Vec<_>>();
+
+                    let mut in_mint: String = "".to_string();
+                    let mut out_mint: String = "".to_string();
+                    let mut in_amount: u64 = 0;
+                    let mut out_amount: u64 = 0;
+                    let mut market_pubkey: String = "".to_string();
+
+                    //there are always 2 child ixs for a swap. they're the transfers in and out of the pool
+                    if let TokenParsedInstruction::TokenTransferChecked(t_in) = &inner_transfers[0]
+                    {
+                        let in_amount_f64 = t_in.token_amount.ui_amount.unwrap();
+                        let in_am =
+                            in_amount_f64 * f64::powf(10.0, t_in.token_amount.decimals.into());
+                        in_amount = in_am.ceil() as u64;
+
+                        // //the transfer ix doesnt have the mint, so we grab it for each
+                        in_mint = decoded_transaction
+                            .get_token_account_data_by_key(&t_in.source)?
+                            .mint;
+                    }
+
+                    if let TokenParsedInstruction::TokenTransferChecked(t_out) = &inner_transfers[1]
+                    {
+                        let out_amount_f64 = t_out.token_amount.ui_amount.unwrap();
+                        let out_am =
+                            out_amount_f64 * f64::powf(10.0, t_out.token_amount.decimals.into());
+                        out_amount = out_am.ceil() as u64;
+
+                        // //the transfer ix doesnt have the mint, so we grab it for each
+                        out_mint = decoded_transaction
+                            .get_token_account_data_by_key(&t_out.destination)?
+                            .mint;
+
+                        // //the orca market pubkey is the authority of the pool token accounts, so we grab from there
+                        market_pubkey = t_out.get_authority()?.clone();
+                    }
+
+                    let swap_sec = Schema::Swap(SwapSchema {
+                        in_mint_pubkey: in_mint,
+                        out_mint_pubkey: out_mint,
+                        in_amount: Decimal::from(in_amount),
+                        out_amount: Decimal::from(out_amount),
+                        swap_auth_pubkey: swapper,
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        market_pubkey: Some(market_pubkey),
+                        parent_amm_program_pubkey: parent_amm,
+                        program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        platform_referral_fee: None,
+                        referring_platform_account_pubkey: None,
+                    });
+                    schema.push(swap_sec.clone());
                 }
                 InstructionUnion::TwoHopSwap(_) => {
                     //a two hop swap has 4 inner instructions
@@ -462,6 +545,119 @@ impl TransactionParserTrait for OrcaWhirlies {
                         referring_platform_account_pubkey: None,
                     }));
                 }
+                InstructionUnion::TwoHopSwapV2(_) => {
+                    //a two hop swap has 4 inner instructions
+                    //these are the same as above but one swap flows into the next
+                    //so we output each individually, then a routed swap
+                    //representing the full swap
+                    let auth = &swap_decoded_ix.accounts[14];
+                    let swapper = auth.clone();
+
+                    //fill these out as we go
+                    let mut routed_in_mint: Option<String> = None;
+                    let mut routed_in_amount: Option<u64> = None;
+                    let mut routed_out_mint: Option<String> = None;
+                    let mut routed_out_amount: Option<u64> = None;
+
+                    //do the 2 inner swaps, represented by 2 pairs of 2 ixs (indexes 0-3 inclusive)
+                    for i in (0..4).step_by(2) {
+                        let tx_in = get_parsed_variant(inner[i].instruction)
+                            .ok_or(anyhow!("Error on getting inner instructions"))?;
+                        let TokenParsedInstruction::TokenTransfer(t_in) =
+                            serde_json::from_value(tx_in.parsed.clone())?
+                        else {
+                            return Err(anyhow!("Failed to parse in instruction"));
+                        };
+
+                        let tx_out = get_parsed_variant(inner[i + 1].instruction)
+                            .ok_or(anyhow!("Error on getting inner instructions"))?;
+                        let TokenParsedInstruction::TokenTransfer(t_out) =
+                            serde_json::from_value(tx_out.parsed.clone())?
+                        else {
+                            return Err(anyhow!("Failed to parse out instruction"));
+                        };
+
+                        //amounts
+                        let in_amount = t_in.amount;
+                        let out_amount = t_out.amount;
+
+                        //the transfer ix doesnt have the mint, so we grab it for each
+                        let in_mint = decoded_transaction
+                            .get_token_account_data_by_key(&t_in.source)?
+                            .mint;
+                        let out_mint = decoded_transaction
+                            .get_token_account_data_by_key(&t_out.destination)?
+                            .mint;
+                        //the orca market pubkey is the authority of the pool token accounts, so we grab from there
+                        let market_pubkey = t_out.get_authority()?;
+
+                        let schema_first = Schema::Swap(SwapSchema {
+                            in_mint_pubkey: in_mint.clone(),
+                            out_mint_pubkey: out_mint.clone(),
+                            in_amount: Decimal::from(in_amount),
+                            out_amount: Decimal::from(out_amount),
+                            swap_auth_pubkey: swapper.clone(),
+                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                            market_pubkey: Some(market_pubkey.clone()),
+                            //we're inside a routed swap, so oddly, the parent amm is the same as the program
+                            parent_amm_program_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
+                            program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                            platform_referral_fee: None,
+                            referring_platform_account_pubkey: None,
+                        });
+                        schema.push(schema_first);
+
+                        //hold onto things we need for our routed swap
+                        if i == 0 {
+                            routed_in_mint.replace(in_mint);
+                            routed_in_amount.replace(in_amount);
+                        } else {
+                            routed_out_mint.replace(out_mint);
+                            routed_out_amount.replace(out_amount);
+                        }
+                    }
+                    let schema_sec = Schema::Swap(SwapSchema {
+                        in_mint_pubkey: routed_in_mint.unwrap(),
+                        out_mint_pubkey: routed_out_mint.unwrap(),
+                        in_amount: Decimal::from(routed_in_amount.unwrap()),
+                        out_amount: Decimal::from(routed_out_amount.unwrap()),
+                        swap_auth_pubkey: swapper,
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        //a routed swap isnt over an individual market, by nature
+                        market_pubkey: None,
+                        parent_amm_program_pubkey: parent_amm,
+                        program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        platform_referral_fee: None,
+                        referring_platform_account_pubkey: None,
+                    });
+                    //now do the routed swap
+                    schema.push(schema_sec);
+                }
+                InstructionUnion::InitializePoolV2(_) => {
+                    token_mint_a = &swap_decoded_ix.accounts[1];
+                    token_vault_a = &swap_decoded_ix.accounts[7];
+                    token_mint_b = &swap_decoded_ix.accounts[2];
+                    token_vault_b = &swap_decoded_ix.accounts[8];
+                    let pool_addr = &swap_decoded_ix.accounts[6];
+
+                    let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                        pool: pool_addr.to_string(),
+                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_a.to_string(),
+                                vault: token_vault_a.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_b.to_string(),
+                                vault: token_vault_b.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    schema.push(lp_info_schema.clone());
+                }
                 InstructionUnion::IncreaseLiquidity(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[2];
                     let token_owner_acc_a = &swap_decoded_ix.accounts[5];
@@ -515,7 +711,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         })?;
                     let change_b = vault_b_balance_post - vault_b_balance_pre;
                     let whirlpool = &swap_decoded_ix.accounts[0];
-                    let liq_change = Schema::Liquidity(LiquidityChangeEventSchema {
+                    let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.parse().unwrap(),
@@ -523,35 +719,68 @@ impl TransactionParserTrait for OrcaWhirlies {
                         amount: vec![Decimal::from(change_a), Decimal::from(change_b)],
                     });
                     schema.push(liq_change);
-
-                    let pool_addr = &swap_decoded_ix.accounts[0];
-                    let pool_data = decoded_transaction
-                        .get_account_data_after(pool_addr)
-                        .map_err(|e| {
-                            anyhow!(
-                                "Failed to get account data for pool address: {}: {:?}",
-                                pool_addr,
-                                e
-                            )
-                        })?
+                }
+                InstructionUnion::IncreaseLiquidityV2(_) => {
+                    let pool_owner = &swap_decoded_ix.accounts[4];
+                    let token_owner_acc_a = &swap_decoded_ix.accounts[9];
+                    let token_mint_a = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_a)
+                        .unwrap()
+                        .mint;
+                    let token_owner_acc_b = &swap_decoded_ix.accounts[10];
+                    let token_mint_b = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_b)
+                        .unwrap()
+                        .mint;
+                    let token_vault_a = &swap_decoded_ix.accounts[11];
+                    let vault_a_balance_pre = &decoded_transaction
+                        .get_pre_token_account_balance(token_vault_a)
+                        .unwrap()
                         .ok_or_else(|| {
-                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
                         })?;
-                    let underlying_pool_info = Whirlpool::try_from_slice(&pool_data[8..])?;
-
-                    let lp_info_schema = Schema::LiquidityInfo(LPInfoSchema {
-                        pool: pool_addr.to_string(),
-                        lp_mint: None,
-                        underlying_mints: vec![
-                            underlying_pool_info.token_mint_a.to_string(),
-                            underlying_pool_info.token_mint_b.to_string(),
-                        ],
-                        underlying_vaults: vec![
-                            underlying_pool_info.token_vault_a.to_string(),
-                            underlying_pool_info.token_vault_b.to_string(),
-                        ],
+                    let vault_a_balance_post = &decoded_transaction
+                        .get_post_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = vault_a_balance_post - vault_a_balance_pre;
+                    let token_vault_b = &swap_decoded_ix.accounts[12];
+                    let vault_b_balance_pre = &decoded_transaction
+                        .get_pre_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &decoded_transaction
+                        .get_post_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = vault_b_balance_post - vault_b_balance_pre;
+                    let whirlpool = &swap_decoded_ix.accounts[0];
+                    let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        owner: pool_owner.to_string(),
+                        pool: whirlpool.parse().unwrap(),
+                        mint: vec![token_mint_a.parse().unwrap(), token_mint_b.parse().unwrap()],
+                        amount: vec![Decimal::from(change_a), Decimal::from(change_b)],
                     });
-                    schema.push(lp_info_schema);
+                    schema.push(liq_change);
                 }
                 InstructionUnion::DecreaseLiquidity(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[2];
@@ -609,7 +838,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let change_b = vault_b_balance_pre - vault_b_balance_post;
                     let whirlpool = &swap_decoded_ix.accounts[0];
 
-                    let liq_change = Schema::Liquidity(LiquidityChangeEventSchema {
+                    let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.parse().unwrap(),
@@ -620,36 +849,74 @@ impl TransactionParserTrait for OrcaWhirlies {
                         ],
                     });
                     schema.push(liq_change);
+                }
+                InstructionUnion::DecreaseLiquidityV2(_) => {
+                    let pool_owner = &swap_decoded_ix.accounts[4];
+                    let token_owner_acc_a = &swap_decoded_ix.accounts[9];
+                    let token_mint_a = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_a)
+                        .unwrap()
+                        .mint;
+                    let token_owner_acc_b = &swap_decoded_ix.accounts[10];
+                    let token_mint_b = &decoded_transaction
+                        .get_token_account_data_by_key(token_owner_acc_b)
+                        .unwrap()
+                        .mint;
 
-                    let pool_addr = &swap_decoded_ix.accounts[0];
-                    let pool_data = decoded_transaction
-                        .get_account_data_after(pool_addr)
-                        .map_err(|e| {
-                            anyhow!(
-                                "Failed to get account data for pool address: {}: {:?}",
-                                pool_addr,
-                                e
-                            )
-                        })?
+                    let token_vault_a = &swap_decoded_ix.accounts[11];
+                    let vault_a_balance_pre = &decoded_transaction
+                        .get_pre_token_account_balance(token_vault_a)
+                        .unwrap()
                         .ok_or_else(|| {
-                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
                         })?;
+                    let vault_a_balance_post = &decoded_transaction
+                        .get_post_token_account_balance(token_vault_a)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = vault_a_balance_pre - vault_a_balance_post;
 
-                    let underlying_pool_info = Whirlpool::try_from_slice(&pool_data[8..])?;
+                    let token_vault_b = &swap_decoded_ix.accounts[12];
+                    let vault_b_balance_pre = &decoded_transaction
+                        .get_pre_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &decoded_transaction
+                        .get_post_token_account_balance(token_vault_b)
+                        .unwrap()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = vault_b_balance_pre - vault_b_balance_post;
+                    let whirlpool = &swap_decoded_ix.accounts[0];
 
-                    let lp_info_schema = Schema::LiquidityInfo(LPInfoSchema {
-                        pool: pool_addr.to_string(),
-                        lp_mint: None,
-                        underlying_mints: vec![
-                            underlying_pool_info.token_mint_a.to_string(),
-                            underlying_pool_info.token_mint_b.to_string(),
-                        ],
-                        underlying_vaults: vec![
-                            underlying_pool_info.token_vault_a.to_string(),
-                            underlying_pool_info.token_vault_b.to_string(),
+                    let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        owner: pool_owner.to_string(),
+                        pool: whirlpool.parse().unwrap(),
+                        mint: vec![token_mint_a.parse().unwrap(), token_mint_b.parse().unwrap()],
+                        amount: vec![
+                            Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
+                            Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
                     });
-                    schema.push(lp_info_schema);
+                    schema.push(liq_change);
                 }
                 _ => {
                     continue;
@@ -657,6 +924,49 @@ impl TransactionParserTrait for OrcaWhirlies {
             };
         }
         Ok(())
+    }
+}
+
+impl StateSource for OrcaWhirlies {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
+        let all_accs =
+            acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into().unwrap(), None);
+        for acct in all_accs {
+            let data = acct.account.data();
+            if data.len() == 653 {
+                //whirlpool acc
+                let pool = Whirlpool::try_from_slice(&data[8..]);
+                if let Ok(pool_data) = pool {
+                    let schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                        pool: acct.pubkey.to_string(),
+                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_data.token_mint_a.to_string(),
+                                vault: pool_data.token_vault_a.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_data.token_mint_b.to_string(),
+                                vault: pool_data.token_vault_b.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    println!("schema {:#?}", schema);
+                    tx.send(schema).unwrap();
+                }
+            }
+        }
+    }
+
+    fn get_name(&self) -> &'static str {
+        "OrcaWhirlpool"
     }
 }
 
@@ -949,7 +1259,7 @@ mod tests {
             .await
             .unwrap();
 
-        let Schema::Liquidity(liquidity_event) = &schema[0] else {
+        let Schema::LiquidityChangeEvent(liquidity_event) = &schema[0] else {
             panic!("Expected a liquidity schema");
         };
         let expected_owner = "6jDxfurJaWDBoFyyLAuJBZi24vynka6EuEPbvS88RRuu";
@@ -973,31 +1283,6 @@ mod tests {
         assert_eq!(actual_mint_2, expected_mint_2);
         assert_eq!(*actual_amount_1, expected_amount_1);
         assert_eq!(*actual_amount_2, expected_amount_2);
-
-        let Schema::LiquidityInfo(liquidity_event) = &schema[1] else {
-            panic!("Expected a liquidity info schema");
-        };
-
-        let expected_pool = "ARs3pZiSyCutnm3X83MwP8zeg1BWCb5F7xeGszp4gHiz";
-        let expected_lp_mint = None;
-        let expected_underlying_mints_1 = "So11111111111111111111111111111111111111112";
-        let expected_underlying_mints_2 = "5LafQUrVco6o7KMz42eqVEJ9LW31StPyGjeeu5sKoMtA";
-        let expected_underlying_vaults_1 = "2FHRAVVyy2Y8EikzhQdGkAD8BaMM6Aap6W4UWTKPTgkJ";
-        let expected_underlying_vaults_2 = "EAaLireFfduJ9P6sygQ9kj7a827GM9EWR9kZCnutDSz4";
-
-        let actual_pool = &liquidity_event.pool;
-        let actual_lp_mint = &liquidity_event.lp_mint;
-        let actual_underlying_mints_1 = &liquidity_event.underlying_mints[0];
-        let actual_underlying_mints_2 = &liquidity_event.underlying_mints[1];
-        let actual_underlying_vaults_1 = &liquidity_event.underlying_vaults[0];
-        let actual_underlying_vaults_2 = &liquidity_event.underlying_vaults[1];
-
-        assert_eq!(actual_pool, expected_pool);
-        assert_eq!(*actual_lp_mint, expected_lp_mint);
-        assert_eq!(actual_underlying_mints_1, expected_underlying_mints_1);
-        assert_eq!(actual_underlying_mints_2, expected_underlying_mints_2);
-        assert_eq!(actual_underlying_vaults_1, expected_underlying_vaults_1);
-        assert_eq!(actual_underlying_vaults_2, expected_underlying_vaults_2);
     }
     #[tokio::test]
 
@@ -1018,7 +1303,7 @@ mod tests {
             .await
             .unwrap();
 
-        let Schema::Liquidity(liquidity_event) = &schema[0] else {
+        let Schema::LiquidityChangeEvent(liquidity_event) = &schema[0] else {
             panic!("Expected a liquidity schema");
         };
 
@@ -1043,30 +1328,100 @@ mod tests {
         assert_eq!(actual_mint_2, expected_mint_2);
         assert_eq!(*actual_amount_1, expected_amount_1);
         assert_eq!(*actual_amount_2, expected_amount_2);
+    }
+    #[tokio::test]
+    async fn initialize_pool_parser_invoke() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
 
-        let Schema::LiquidityInfo(liquidity_event) = &schema[1] else {
-            panic!("Expected a liquidity info schema");
+        // Load test txn json
+        let message_json = fs::read_to_string("./tests/orca/orca_initialize_pool_v2.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+        let Schema::LPInfoGState(lp_info) = &schema[0] else {
+            panic!("Expected a LPInfoGState schema");
         };
 
-        let expected_pool = "HGNEs8KUP9Ry2k2BAwxVByUYjQMUNXMSKDkAi3dX5B76";
-        let expected_lp_mint = None;
-        let expected_underlying_mints_1 = "So11111111111111111111111111111111111111112";
-        let expected_underlying_mints_2 = "oreoN2tQbHXVaZsr3pf66A48miqcBXCDJozganhEJgz";
-        let expected_underlying_vaults_1 = "8Wk832KdnkWUAYyU8oM5udZmoDMSGGuHA91gjxWxPrpb";
-        let expected_underlying_vaults_2 = "DHrceskuqx22ktR7SdnqtewCTB5DEEUSYrGpk5RairDD";
+        let expected_pool = "H4eUyVBFw7WcQcpEabuqmDc6w33VDZocgC93waBwqWMz";
+        let expected_lp_mint: Option<String> = None;
+        let expected_underlyings1_mint = "5z3EqYQo9HiCEs3R84RCDMu2n7anpDMxRhdK8PSWmrRC".to_string();
+        let expected_underlyings1_vault =
+            "HDc5bxemLDk7JXo8GHezD7owMnbRFyXM3cEwtxJyMJ2F".to_string();
+        let expected_underlyings2_mint = "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3".to_string();
+        let expected_underlyings2_vault =
+            "2A4YDAGEvjKwKc5DFhAHfoieiuMyreFtW6NpvZjoY2Aa".to_string();
 
-        let actual_pool = &liquidity_event.pool;
-        let actual_lp_mint = &liquidity_event.lp_mint;
-        let actual_underlying_mints_1 = &liquidity_event.underlying_mints[0];
-        let actual_underlying_mints_2 = &liquidity_event.underlying_mints[1];
-        let actual_underlying_vaults_1 = &liquidity_event.underlying_vaults[0];
-        let actual_underlying_vaults_2 = &liquidity_event.underlying_vaults[1];
+        let actual_pool = &lp_info.pool;
+        let actual_lp_mint = &lp_info.lp_mint;
+        let actual_underlyings1_mint = &lp_info.underlyings[0].mint;
+        let actual_underlyings1_vault = &lp_info.underlyings[0].vault;
+        let actual_underlyings2_mint = &lp_info.underlyings[1].mint;
+        let actual_underlyings2_vault = &lp_info.underlyings[1].vault;
 
         assert_eq!(actual_pool, expected_pool);
-        assert_eq!(*actual_lp_mint, expected_lp_mint);
-        assert_eq!(actual_underlying_mints_1, expected_underlying_mints_1);
-        assert_eq!(actual_underlying_mints_2, expected_underlying_mints_2);
-        assert_eq!(actual_underlying_vaults_1, expected_underlying_vaults_1);
-        assert_eq!(actual_underlying_vaults_2, expected_underlying_vaults_2);
+        assert_eq!(actual_lp_mint, &expected_lp_mint);
+        assert_eq!(actual_underlyings1_mint, &expected_underlyings1_mint);
+        assert_eq!(actual_underlyings1_vault, &expected_underlyings1_vault);
+        assert_eq!(actual_underlyings2_mint, &expected_underlyings2_mint);
+        assert_eq!(actual_underlyings2_vault, &expected_underlyings2_vault);
+    }
+
+    #[tokio::test]
+    async fn swap_v2_parser() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        // Load test txn json
+        let message_json = fs::read_to_string("./tests/orca/orca_swap_v2.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+
+        let Schema::Swap(swap) = &schema[0] else {
+            panic!("Expected a Swap schema");
+        };
+
+        let expected_swapper = "7iMGewmUKG7PXyQEi3NAhk424DJ6tNzNsRyDvW2k2jm5";
+        let expected_in_mint = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+        let expected_out_mint = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+        let expected_in_amount = Decimal::from(499000000);
+        let expected_out_amount = Decimal::from(498747529);
+        let expected_parent_amm: Option<String> =
+            "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4".parse().ok();
+        let expected_market_pubkey: Option<String> =
+            "39GrsozbzM9Sg1U7EDnEtQ69fsVF3pmVtmV2DGDAQQJ5".parse().ok();
+
+        let actual_swapper = &swap.swap_auth_pubkey;
+        let actual_in_mint = &swap.in_mint_pubkey;
+        let actual_out_mint = &swap.out_mint_pubkey;
+        let actual_in_amount = swap.in_amount;
+        let actual_out_amount = swap.out_amount;
+        let actual_parent_amm = &swap.parent_amm_program_pubkey;
+        let actual_market_pubkey = &swap.market_pubkey;
+
+        assert_eq!(actual_swapper, expected_swapper);
+        assert_eq!(actual_in_mint, expected_in_mint);
+        assert_eq!(actual_out_mint, expected_out_mint);
+        assert_eq!(actual_in_amount, expected_in_amount);
+        assert_eq!(actual_out_amount, expected_out_amount);
+        assert_eq!(*actual_parent_amm, expected_parent_amm);
+        assert_eq!(*actual_market_pubkey, expected_market_pubkey);
     }
 }
