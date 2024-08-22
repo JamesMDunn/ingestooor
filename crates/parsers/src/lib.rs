@@ -33,7 +33,6 @@ pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
-use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::system::sol_balance::SolBalance;
 use misc::tr_referrals::TeamRaccoonsReferrals;
@@ -82,7 +81,6 @@ pub enum TransactionParser {
     KaminoVaults,
     OpenbookV2,
     Marginfi,
-    OrcaWhirlies,
     SolBalance,
     StakePool,
     KaminoLend,
@@ -113,7 +111,6 @@ impl Clone for TransactionParser {
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
-            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
@@ -137,7 +134,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
-        TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
         TransactionParser::from(RaydiumCLMM),
