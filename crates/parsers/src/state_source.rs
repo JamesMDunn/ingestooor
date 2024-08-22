@@ -66,13 +66,13 @@ pub trait StateSource {
 
 #[enum_dispatch(StateSource)]
 pub enum StateSourcingParser {
+    MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     Marginfi,
     StakePool,
     SolBalance,
     KaminoLend,
     OpenbookV2,
-    MetaplexTokenMetadata,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
