@@ -3,8 +3,9 @@ use std::{collections::HashMap, str::FromStr, sync::Arc};
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
+use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
-use solana_sdk::pubkey::Pubkey;
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::{
     meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2},
     RefFromByteRef,
@@ -20,7 +21,7 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
-use crate::{TransactionParserFilter, TransactionParserTrait};
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const METEORA_DLMM_PROGRAM: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 pub const METEORA_DLMM_PROGRAM_PK: Pubkey = Pubkey::new_from_array([
@@ -99,7 +100,7 @@ impl TransactionParserTrait for MeteoraDLMM {
 
             schema.push(vault_balance_schema);
 
-            let _was_created = !entry.pre_bytes_exist();
+            let was_created = !entry.pre_bytes_exist();
 
             if was_created {
                 let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
@@ -203,6 +204,118 @@ impl TransactionParserTrait for MeteoraDLMM {
         }
 
         Ok(())
+    }
+}
+
+impl StateSource for MeteoraDLMM {
+    fn get_name(&self) -> &'static str {
+        "MeteoraDLMM"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl crate::state_source::AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Schema>,
+    ) {
+        let blocktime =
+            NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap();
+
+        let accts = acct_provider.program_accounts(METEORA_DLMM_PROGRAM_PK, None);
+
+        let mut pools = vec![];
+        let mut bin_arrays = vec![];
+        let mut positions = vec![];
+
+        for acct in accts {
+            let data = acct.account.data();
+            let Some(disc) = data.get(..8) else {
+                continue;
+            };
+
+            if disc == LbPair::DISCRIMINATOR {
+                let data_copy = data[8..].to_vec();
+                pools.push((acct.pubkey, data_copy));
+            } else if disc == BinArray::DISCRIMINATOR {
+                let data_copy = data[8..].to_vec();
+                bin_arrays.push((acct.pubkey, data_copy));
+            } else if disc == PositionV2::DISCRIMINATOR {
+                let data_copy = data[8..].to_vec();
+                positions.push(data_copy);
+            }
+        }
+
+        for (pk, pool) in pools {
+            let pool = LbPair::from_bytes(&pool).unwrap();
+            let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                curve_type: CurveType::DynamicLiquidity,
+                lp_mint: None,
+                pool: pk.to_string(),
+                program: METEORA_DLMM_PROGRAM.to_string(),
+                underlyings: vec![
+                    LPInfoUnderlyingMintVault {
+                        mint: pool.token_x_mint.to_string(),
+                        vault: pool.reserve_x.to_string(),
+                    },
+                    LPInfoUnderlyingMintVault {
+                        mint: pool.token_y_mint.to_string(),
+                        vault: pool.reserve_y.to_string(),
+                    },
+                ],
+            });
+
+            tx.send(info_schema).unwrap();
+        }
+
+        for (pk, bin_array) in bin_arrays.iter() {
+            let bin_array = BinArray::from_bytes(bin_array).unwrap();
+            let bin_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+                time: blocktime,
+                part_index: bin_array.index as i32,
+                parts: bin_array.bins.iter().map(Self::bin_to_pool_part).collect(),
+                parts_account_pubkey: pk.to_string(),
+                pool_pubkey: bin_array.lb_pair.to_string(),
+            });
+
+            tx.send(bin_schema).unwrap();
+        }
+
+        for position in positions {
+            let position = PositionV2::from_bytes(&position).unwrap();
+            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(position);
+
+            let lower_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
+                time: blocktime,
+                pool_part_pubkey: lower_pk.to_string(),
+                user_pubkey: position.owner.to_string(),
+                shares: position
+                    .liquidity_shares
+                    .iter()
+                    .map(|x| x.to_string())
+                    .collect(),
+                position_mint_pubkey: None,
+                fees_claimed: vec![
+                    position.total_claimed_fee_x_amount.into(),
+                    position.total_claimed_fee_y_amount.into(),
+                ],
+            });
+
+            let upper_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
+                time: blocktime,
+                pool_part_pubkey: upper_pk.to_string(),
+                user_pubkey: position.owner.to_string(),
+                shares: position
+                    .liquidity_shares
+                    .iter()
+                    .map(|x| x.to_string())
+                    .collect(),
+                position_mint_pubkey: None,
+                fees_claimed: vec![Decimal::ZERO, Decimal::ZERO],
+            });
+
+            tx.send(lower_schema).unwrap();
+            tx.send(upper_schema).unwrap();
+        }
     }
 }
 
