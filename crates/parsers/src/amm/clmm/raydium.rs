@@ -225,7 +225,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                 Ok(union) => union,
                 Err(_) => {
                     log::warn!(
-                        "Unknown ix variant for Kamino vaults. Bytes: {:?} Sig: {}",
+                        "Unknown ix variant for Raydium vaults. Bytes: {:?} Sig: {}",
                         &bytes[..8],
                         txn.get_signature(),
                     );
