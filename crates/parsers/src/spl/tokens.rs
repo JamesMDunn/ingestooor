@@ -332,6 +332,9 @@ impl StateSource for TokenTransfer {
             let acc_data = a.account.data();
             let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
             let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into().unwrap());
+            if balance == 0 {
+                continue;
+            }
 
             let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
                 balance: Decimal::from(balance),
