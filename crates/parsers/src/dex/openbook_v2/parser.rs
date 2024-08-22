@@ -130,7 +130,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 taker_fee,
                 base_mint_pubkey: market.base_mint.to_string(),
                 maker_pubkey: fill.maker.to_string(),
-                program_id: 3200240,
+                program_id: OPENBOOK_V2_PROGRAM.to_string(),
                 buy_side,
                 market_pubkey,
                 quote_mint_pubkey: market.quote_mint.to_string(),
@@ -840,8 +840,8 @@ impl StateSource for OpenbookV2 {
         _dry_run: bool,
     ) -> Result<()> {
         let query = "SELECT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
-        INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.user_id
-        INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.account_id
+        INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.owner_id
+        INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.open_order_account_id
         INNER join indexer.lookup_program lp ON lp.program_id = cuoo.program_id
         WHERE lp.program_pubkey = $1;";
 
@@ -921,7 +921,7 @@ mod tests {
                     clob.maker_pubkey,
                     "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
                 );
-                assert_eq!(clob.program_id, 3200240);
+                assert_eq!(clob.program_id, OPENBOOK_V2_PROGRAM.to_string());
                 assert_eq!(
                     clob.market_pubkey,
                     "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
@@ -1022,7 +1022,7 @@ mod tests {
         let oo_schema = match oo_schema {
             Schema::OpenOrder(oo) => {
                 assert_eq!(oo.price.to_string(), "0.0830");
-                assert_eq!(oo.is_buy, false);
+                assert!(!oo.is_buy);
                 true
             }
             _ => false,

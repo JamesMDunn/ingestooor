@@ -11,8 +11,8 @@ use ts_rs::TS;
 #[schema(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill")]
 pub struct ClobFillSchema {
     pub time: NaiveDateTime,
-    //TODO: THIS NEEDS TO BE A STRING AND EXPOSED AS A TOPIC
-    pub program_id: i32,
+    #[topic]
+    pub program_id: String,
     /// This field is exposed as a topic
     #[topic]
     pub market_pubkey: String,

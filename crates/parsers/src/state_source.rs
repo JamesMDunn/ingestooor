@@ -9,6 +9,7 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
+use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
@@ -25,9 +26,11 @@ impl StateSourceParserManager {
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(OpenbookV2),
+            StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
             StateSourcingParser::from(TokenTransfer),
         ]
@@ -72,6 +75,7 @@ pub enum StateSourcingParser {
     KaminoLend,
     OpenbookV2,
     TokenTransfer,
+    RaydiumCLMM,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
