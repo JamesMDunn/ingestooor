@@ -13,8 +13,10 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
+use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
+use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
 use mint_underlyings::stake_pool::StakePool;
@@ -38,6 +40,7 @@ use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
+pub use swaps::xstep_stake_unstake::*;
 use tokio::sync::Mutex;
 
 #[derive(Clone)]
@@ -71,15 +74,18 @@ pub enum TransactionParser {
     PhoenixV1,
     SolTransfer,
     XStepStaking,
+    StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     KaminoVaults,
+    OpenbookV2,
     Marginfi,
     OrcaWhirlies,
     SolBalance,
     StakePool,
+    KaminoLend,
     RaydiumCLMM,
 }
 
@@ -93,6 +99,9 @@ impl Clone for TransactionParser {
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
+            TransactionParser::StepStakingSwap(_) => {
+                TransactionParser::StepStakingSwap(StepStakingSwap {})
+            }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
@@ -102,10 +111,12 @@ impl Clone for TransactionParser {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
+            TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
+            TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
         }
     }
@@ -122,11 +133,14 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
+        TransactionParser::from(StepStakingSwap),
         TransactionParser::from(KaminoVaults),
+        TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
         TransactionParser::from(RaydiumCLMM),
+        TransactionParser::from(KaminoLend),
     ]
 }

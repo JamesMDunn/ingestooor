@@ -1,6 +1,8 @@
-use std::{iter::Peekable, vec};
+use std::{iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
+use borsh::BorshDeserialize;
+use bytemuck::{Pod, Zeroable};
 use chrono::NaiveDateTime;
 use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
@@ -12,8 +14,43 @@ use solana_transaction_status::{
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
     spl_ixs::{get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction},
-    util_fns::{decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix},
+    util_fns::{
+        decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix, zerocopy_data,
+    },
 };
+
+#[derive(Clone)]
+pub struct AccountDatumIterItem<'a> {
+    pub pubkey: &'a str,
+    /// Strictly is if `pre_datum != post_datum`.
+    ///
+    /// Does not consider pre_datum being `None` and post_datum being `Some` due to
+    /// geyser config.
+    /// This scenario would be `true`
+    pub datum_changed: bool,
+    pub owner_program: Option<&'a str>,
+    pub pre_datum: Option<&'a str>,
+    pub post_datum: Option<&'a str>,
+}
+
+impl<'a> AccountDatumIterItem<'a> {
+    fn unpack_datum(&self, pre_or_post: TxAccountInfoStage) -> Result<Option<Vec<u8>>> {
+        let datum = match pre_or_post {
+            TxAccountInfoStage::Pre => self.pre_datum,
+            TxAccountInfoStage::Post => self.post_datum,
+        };
+
+        datum.map(decode_base64_compressed_data).transpose()
+    }
+
+    pub fn unpack_post_datum(&self) -> Result<Option<Vec<u8>>> {
+        self.unpack_datum(TxAccountInfoStage::Post)
+    }
+
+    pub fn unpack_pre_datum(&self) -> Result<Option<Vec<u8>>> {
+        self.unpack_datum(TxAccountInfoStage::Pre)
+    }
+}
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FlattenedIxWithIndex<'a> {
@@ -57,8 +94,9 @@ pub enum TxAccountInfoStage {
 pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
-    /// In secconds
+    /// In seconds
     fn get_block_time(&self) -> i64;
+    fn get_slot(&self) -> u64;
     fn get_signature(&self) -> &str;
     fn get_outer_instructions(&self) -> &Vec<UiInstruction>;
     fn get_inner_instructions(&self) -> &OptionSerializer<Vec<UiInnerInstructions>>;
@@ -69,6 +107,8 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
     fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
+
+    // Util fns
 
     #[inline]
     fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
@@ -358,8 +398,90 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
     }
 
+    fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        disc_offset: Option<usize>,
+    ) -> Result<Box<T>> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+        zerocopy_data(data, disc_offset)
+    }
+
+    fn get_account_data_parsed_borsh<T: BorshDeserialize>(
+        &self,
+        account_pubkey: &str,
+        account_context: &str,
+        ix_context: &str,
+        pre_post: TxAccountInfoStage,
+        custom_disc: Option<usize>,
+    ) -> Result<T> {
+        let data = match pre_post {
+            TxAccountInfoStage::Pre => self.get_account_data_before(account_pubkey),
+            TxAccountInfoStage::Post => self.get_account_data_after(account_pubkey),
+        };
+        let data = data?.ok_or_else(|| {
+            anyhow!(
+                "{} data not found in {}: {}",
+                account_context,
+                ix_context,
+                account_pubkey
+            )
+        })?;
+
+        let parsed_data = T::try_from_slice(&data[custom_disc.unwrap_or(8)..]).map_err(|e| {
+            anyhow!(
+                "Failed to parse {} data in {}: {}",
+                account_context,
+                ix_context,
+                e
+            )
+        })?;
+        Ok(parsed_data)
+    }
+
     fn get_post_balances(&self) -> &Vec<u64>;
     fn get_pre_balances(&self) -> &Vec<u64>;
+
+    #[inline]
+    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ {
+        let keys = self.get_account_keys();
+        let pre_dat = self.get_pre_datums().as_ref();
+        let post_dat = self.get_post_datums().as_ref();
+        let owners = self.get_post_owners().as_ref();
+
+        // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
+        // Enumerate that and use `get`
+        let iter = keys.iter().enumerate().map(move |(idx, acc)| {
+            let pubkey = &acc.pubkey;
+            let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+
+            AccountDatumIterItem {
+                pubkey,
+                pre_datum,
+                post_datum,
+                owner_program: owner,
+                datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
+            }
+        });
+
+        iter
+    }
 }
 
 impl FlattenedIxWithIndex<'_> {
@@ -857,6 +979,10 @@ mod tests {
 
     impl TransactionLike for UtilFuncsTestTransaction {
         fn get_block_time(&self) -> i64 {
+            unimplemented!()
+        }
+
+        fn get_slot(&self) -> u64 {
             unimplemented!()
         }
 

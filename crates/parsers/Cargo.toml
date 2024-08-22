@@ -25,15 +25,17 @@ redis = { workspace = true }
 borsh = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
+deadpool-postgres = { workspace = true }
 base64 = { workspace = true }
 slab_tree = { workspace = true }
 mpl-token-metadata = { workspace = true }
 reqwest = { workspace = true, features = ["json"] }
-fixed = { workspace = true }
 tokio-stream = { workspace = true }
 bincode = { workspace = true }
+fixed = { workspace = true }
 primitive-types = { workspace = true }
 bytemuck = { workspace = true }
+num_enum = { workspace = true }
 zstd = { workspace = true }
 
 solana-client = { workspace = true }

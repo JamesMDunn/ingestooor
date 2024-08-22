@@ -1,12 +1,17 @@
 use std::hash::Hash;
 use std::sync::mpsc::SyncSender;
 
+use anyhow::Result;
+use deadpool_postgres::Object;
 use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
+use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use crate::amm::clmm::raydium::RaydiumCLMM;
+use crate::dex::openbook_v2::parser::OpenbookV2;
+use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
@@ -19,11 +24,13 @@ impl StateSourceParserManager {
         // Add all parsers that support StateSource here
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
+            StateSourcingParser::from(OpenbookV2),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
             StateSourcingParser::from(RaydiumCLMM),
+            StateSourcingParser::from(KaminoLend),
         ]
     }
 
@@ -44,6 +51,17 @@ pub trait StateSource {
     );
 
     fn get_name(&self) -> &'static str;
+
+    #[allow(async_fn_in_trait)]
+    async fn get_cache(
+        &self,
+        _config: Option<String>,
+        _client: Object,
+        _cache: impl CacheLike,
+        _dry_run: bool,
+    ) -> Result<()> {
+        Ok(())
+    }
 }
 
 #[enum_dispatch(StateSource)]
@@ -52,6 +70,8 @@ pub enum StateSourcingParser {
     Marginfi,
     StakePool,
     SolBalance,
+    KaminoLend,
+    OpenbookV2,
     RaydiumCLMM,
 }
 pub struct AccountProviderAccount {

@@ -1,6 +1,5 @@
 use bytes::BytesMut;
 use enum_dispatch::enum_dispatch;
-use lending::{LendingGStateSchema, LendingUStateSchema};
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
@@ -11,14 +10,19 @@ pub mod liquidity;
 pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod nft_activity;
+pub mod open_order;
+pub mod order_book;
 pub mod slot_stats;
 pub mod sol_balance;
 pub mod spl;
 pub mod swap;
 pub mod token_missing_owner;
+pub mod wallet_claimable_balance;
 pub use account_metadata::*;
 #[doc(inline)]
 pub use clob_fill::*;
+#[doc(inline)]
+pub use lending::*;
 #[doc(inline)]
 pub use liquidity::*;
 #[doc(inline)]
@@ -27,6 +31,10 @@ pub use mint_metadata::*;
 pub use mint_underlyings::*;
 #[doc(inline)]
 pub use nft_activity::*;
+#[doc(inline)]
+pub use open_order::*;
+#[doc(inline)]
+pub use order_book::*;
 #[doc(inline)]
 pub use slot_stats::*;
 #[doc(inline)]
@@ -37,6 +45,8 @@ pub use spl::*;
 pub use swap::*;
 #[doc(inline)]
 pub use token_missing_owner::*;
+#[doc(inline)]
+pub use wallet_claimable_balance::*;
 
 use strum_macros::EnumIter;
 use ts_rs::TS;
@@ -64,8 +74,11 @@ pub enum Schema {
     MintMetadata(MintMetadataSchema),
     AccountMetadata(AccountMetadata),
     NftActivity(NftActivitySchema),
+    OrderBook(OrderBookGStateSchema),
+    OpenOrder(OpenOrderUStateSchema),
     LendingGState(LendingGStateSchema),
     LendingUState(LendingUStateSchema),
+    WalletClaimableBalance(WalletClaimableBalance),
     SolBalance(SolBalanceSchema),
     LiquidityChangeEvent(LiquidityChangeEventSchema),
     LPInfoGState(LPInfoGStateSchema),
@@ -92,8 +105,11 @@ impl ToSql for Schema {
             Schema::MintMetadata(s) => s.to_sql(ty, out),
             Schema::AccountMetadata(s) => s.to_sql(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
+            Schema::OrderBook(s) => s.to_sql(ty, out),
+            Schema::OpenOrder(s) => s.to_sql(ty, out),
             Schema::LendingGState(s) => s.to_sql(ty, out),
             Schema::LendingUState(s) => s.to_sql(ty, out),
+            Schema::WalletClaimableBalance(s) => s.to_sql(ty, out),
             Schema::SolBalance(s) => s.to_sql(ty, out),
             Schema::LiquidityChangeEvent(s) => s.to_sql(ty, out),
             Schema::LPInfoGState(s) => s.to_sql(ty, out),
@@ -128,8 +144,11 @@ impl ToSql for Schema {
             Schema::MintMetadata(s) => s.to_sql_checked(ty, out),
             Schema::AccountMetadata(s) => s.to_sql_checked(ty, out),
             Schema::NftActivity(_s) => Err("NftActivitySchema cannot write to the database".into()),
+            Schema::OrderBook(s) => s.to_sql_checked(ty, out),
+            Schema::OpenOrder(s) => s.to_sql_checked(ty, out),
             Schema::LendingGState(s) => s.to_sql_checked(ty, out),
             Schema::LendingUState(s) => s.to_sql_checked(ty, out),
+            Schema::WalletClaimableBalance(s) => s.to_sql(ty, out),
             Schema::SolBalance(s) => s.to_sql_checked(ty, out),
             Schema::LiquidityChangeEvent(s) => s.to_sql_checked(ty, out),
             Schema::LPInfoGState(s) => s.to_sql_checked(ty, out),
