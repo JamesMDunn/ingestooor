@@ -15,7 +15,7 @@ use step_ingestooor_sdk::schema::{
     CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, Schema,
 };
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
-use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike};
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
 use tokio::sync::Mutex;
