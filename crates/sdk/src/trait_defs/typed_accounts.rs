@@ -117,6 +117,7 @@ where
     Ok(t.3)
 }
 
+#[allow(clippy::type_complexity)]
 pub(crate) fn make_accounts_typed_2<'a, T1, T2>(
     acct_iter: impl Iterator<Item = AccountDatumIterItem<'a>> + 'a,
 ) -> Result<(

@@ -494,6 +494,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
         make_accounts_typed(self.iter_accounts())
     }
 
+    #[allow(clippy::type_complexity)]
     fn get_accounts_typed_2<'a, T1, T2>(
         &'a self,
     ) -> Result<(
