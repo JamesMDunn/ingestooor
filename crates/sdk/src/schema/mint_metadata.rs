@@ -27,5 +27,7 @@ pub struct MintMetadataSchema {
     #[ts(optional)]
     pub spl_version: Option<i16>,
     #[ts(optional)]
+    pub mint_authority: Option<String>,
+    #[ts(optional)]
     pub metadata_uri: Option<String>,
 }

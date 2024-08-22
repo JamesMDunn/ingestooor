@@ -234,6 +234,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 token_standard,
                 decimals: None,
                 spl_version: None,
+                mint_authority: None,
                 metadata_uri: uri,
             });
 
@@ -404,6 +405,8 @@ impl StateSource for MetaplexTokenMetadata {
                 {
                     let mint = acc.pubkey.to_string();
                     let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                    let mint_authority =
+                        Pubkey::new_from_array(data[4..36].try_into().unwrap()).to_string();
                     let decimals = data[44] as i16;
                     let spl_version = get_spl_version_from_program_id(&owner);
 
@@ -421,6 +424,7 @@ impl StateSource for MetaplexTokenMetadata {
                         mint,
                         decimals: Some(decimals),
                         spl_version: Some(spl_version),
+                        mint_authority: Some(mint_authority),
                         ..Default::default()
                     };
 
@@ -433,7 +437,11 @@ impl StateSource for MetaplexTokenMetadata {
                 //04 is MetadataV1
                 if data.len() == 679 && data[0] == 0x04 {
                     let mint = Pubkey::new_from_array(data[33..65].try_into().unwrap()).to_string();
-                    let data = MetaplexTokenMetadata::meta_deser_unchecked(&mut data).unwrap();
+                    let Ok(data) = MetaplexTokenMetadata::meta_deser_unchecked(&mut data) else {
+                        // Corrupted metadata. Even fails meta_deser_unchecked. so skipping this
+                        log::warn!("Corrupted metadata for mint: {}", mint);
+                        continue;
+                    };
                     let name = Some(data.name.replace('\0', ""));
                     let symbol = Some(data.symbol.replace('\0', ""));
                     let token_standard = data.token_standard.map(|s| s as i16);
@@ -447,6 +455,7 @@ impl StateSource for MetaplexTokenMetadata {
                         description: None,
                         logouri: None,
                         token_standard,
+                        mint_authority: None,
                         spl_version: Some(get_spl_version_from_program_id(&owner)),
                         metadata_uri: Some(metadata_uri),
                     };

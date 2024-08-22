@@ -84,6 +84,7 @@ impl TransactionParserTrait for TokenTransfer {
                 if let TokenParsedInstruction::InitializeMint(init_ix) = &des_ix {
                     let new_mint = init_ix.mint.clone();
                     let decimals: i16 = init_ix.decimals.into();
+                    let mint_authority = init_ix.mint_authority.clone();
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
 
                     let metadata_row = Schema::MintMetadata(MintMetadataSchema {
@@ -95,6 +96,7 @@ impl TransactionParserTrait for TokenTransfer {
                         token_standard: None,
                         decimals: Some(decimals),
                         spl_version: Some(spl_version),
+                        mint_authority: Some(mint_authority),
                         metadata_uri: None,
                     });
 
