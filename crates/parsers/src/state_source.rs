@@ -15,6 +15,7 @@ use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::spl::tokens::TokenTransfer;
 use crate::system::sol_balance::SolBalance;
 
 pub struct StateSourceParserManager;
@@ -31,6 +32,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(SolBalance),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(TokenTransfer),
         ]
     }
 
@@ -72,6 +74,7 @@ pub enum StateSourcingParser {
     SolBalance,
     KaminoLend,
     OpenbookV2,
+    TokenTransfer,
     RaydiumCLMM,
 }
 pub struct AccountProviderAccount {
