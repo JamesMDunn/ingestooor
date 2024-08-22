@@ -1,10 +1,10 @@
-use std::{collections::HashMap, fs, process, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr, sync::Arc};
 
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
 use rust_decimal::Decimal;
-use solana_sdk::{fee, pubkey::Pubkey};
+use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::{
     meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2},
     RefFromByteRef,
@@ -13,15 +13,14 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
         CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LPPoolPartsSchema,
-        LPPositionUStateSchema, LPUserPoolPartPositionSchema, PoolPart, Schema,
-        VaultBalancesSchema,
+        LPUserPoolPartPositionSchema, PoolPart, Schema, VaultBalancesSchema,
     },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
 
-use crate::{amm::clmm::utils::mul_rsh, TransactionParserFilter, TransactionParserTrait};
+use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub const METEORA_DLMM_PROGRAM: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 pub const METEORA_DLMM_PROGRAM_PK: Pubkey = Pubkey::new_from_array([
@@ -100,9 +99,9 @@ impl TransactionParserTrait for MeteoraDLMM {
 
             schema.push(vault_balance_schema);
 
-            let was_created = !entry.pre_bytes_exist();
+            let _was_created = !entry.pre_bytes_exist();
 
-            // if was_created {
+            if was_created {
                 let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
                     curve_type: CurveType::DynamicLiquidity,
                     lp_mint: None,
@@ -121,7 +120,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 });
 
                 schema.push(info_schema);
-            // }
+            }
         }
 
         for pos in changed_positions {
@@ -147,27 +146,19 @@ impl TransactionParserTrait for MeteoraDLMM {
 
             // make pool parts schemas FIRST, or else sql will insert out of order and possibly break
             let lower_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
-                time: time.clone(),
+                time,
                 pool_pubkey: pool_pubkey.clone(),
                 parts_account_pubkey: lower_pk.to_string(),
                 part_index: lower_bin.index as i32,
-                parts: lower_bin
-                    .bins
-                    .iter()
-                    .map(|bin| Self::bin_to_pool_part(bin))
-                    .collect(),
+                parts: lower_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
             });
 
             let upper_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
-                time: time.clone(),
+                time,
                 pool_pubkey: pool_pubkey.clone(),
                 parts_account_pubkey: upper_pk.to_string(),
                 part_index: upper_bin.index as i32,
-                parts: upper_bin
-                    .bins
-                    .iter()
-                    .map(|bin| Self::bin_to_pool_part(bin))
-                    .collect(),
+                parts: upper_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
             });
 
             schema.push(lower_parts_schema);
@@ -175,7 +166,7 @@ impl TransactionParserTrait for MeteoraDLMM {
 
             // Now create user position schema to insert
             let user_lower_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
-                time: time.clone(),
+                time,
                 pool_part_pubkey: lower_pk.to_string(),
                 user_pubkey: user_pubkey.clone(),
                 shares: pos_data
@@ -192,7 +183,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             });
 
             let user_upper_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
-                time: time.clone(),
+                time,
                 pool_part_pubkey: upper_pk.to_string(),
                 user_pubkey: user_pubkey.clone(),
                 shares: pos_data

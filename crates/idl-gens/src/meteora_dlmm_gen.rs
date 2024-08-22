@@ -25,8 +25,5 @@ anchor_gen::generate_cpi_crate!(
         UserRewardInfo,
         FeeInfo,
     ),
-    c_packed_8_representation(
-        BinArray,
-        Bin
-    )
+    c_packed_8_representation(BinArray, Bin)
 );
