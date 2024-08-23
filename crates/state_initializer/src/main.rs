@@ -1,8 +1,14 @@
-use std::{path::Path, thread};
+use std::{
+    path::Path,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    thread,
+};
 
 use clap::{Parser, Subcommand};
 use itertools::Itertools;
-use log::{debug, info};
 use regex::Regex;
 use solana_client::rpc_config::RpcBlockConfig;
 use solana_snapshot_etl::{append_vec_iter, archived::ArchiveSnapshotExtractor, SnapshotExtractor};
@@ -79,10 +85,57 @@ pub struct DBTarget {
 
     #[clap(long, env)]
     pub rpc_url: String,
+
     #[clap(long, env, default_value = "5")]
     pub pg_deadlock_retries: u8,
+
     #[clap(long, env, parse(try_from_str), default_value = "false")]
     pub dry_run: bool,
+
+    #[clap(long, env, default_value = "1")]
+    pub read_threads: usize,
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    dotenv::dotenv().ok();
+    env_logger::init();
+    let args = Args::parse();
+
+    // Open db connection to start writing schemas
+    log::info!("Setting up postgres connection");
+    let mut config = deadpool_postgres::Config::new();
+
+    let pg_pool_size = args.pg_pool_size.unwrap_or(5);
+    // You can set url to use a connection string if desired
+    if args.pg_url.is_none() {
+        config.host = args.pg_host;
+    }
+    config.url = args.pg_url;
+
+    config.port = args.pg_port;
+    config.user = args.pg_user;
+    config.password = args.pg_password;
+    config.dbname = args.pg_database.clone();
+    config.pool = Some(deadpool_postgres::PoolConfig {
+        max_size: pg_pool_size,
+        ..Default::default()
+    });
+
+    let parser_name = args.parser;
+    let precursor_data = args.data;
+    let dry_run = args.dry_run;
+
+    match args.target {
+        StateTarget::DB(db) => {
+            init_database(config, db, parser_name, precursor_data, pg_pool_size).await?
+        }
+        StateTarget::Redis(redis) => {
+            init_redis(config, redis, parser_name, precursor_data, dry_run).await?
+        }
+    };
+
+    Ok(())
 }
 
 async fn init_database(
@@ -90,13 +143,21 @@ async fn init_database(
     db: DBTarget,
     parser_name: String,
     precursor_data: Option<String>,
+    pg_pool_size: usize,
 ) -> anyhow::Result<()> {
-    info!("PG deadlock retries: {}", db.pg_deadlock_retries);
-    info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
-    let data_writer =
+    log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
+    log::info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
+    let data_writer = Arc::new(
         step_ingestooor_engine::data_access::DataWriter::new(config, db.pg_deadlock_retries)
             .await
-            .unwrap();
+            .unwrap(),
+    );
+
+    // Find the parser matching this name
+    log::info!("setting up parser manager");
+    let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
+        .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
+    let is_single_schema = parser.is_single_schema();
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
@@ -113,7 +174,7 @@ async fn init_database(
             .parse::<u64>()
             .expect("Failed to parse slot from snapshot path");
 
-        info!("getting block time for slot {}", slot);
+        log::info!("getting block time for slot {}", slot);
         let solana_client = solana_client::rpc_client::RpcClient::new(db.rpc_url);
         let block = solana_client
             .get_block_with_config(
@@ -125,35 +186,68 @@ async fn init_database(
             )
             .unwrap();
         let block_time = block.block_time.unwrap();
-        info!("blocktime is: {}", block_time);
-        info!("setting up snapshot extrator from {}", &snapshot_path);
+        log::info!("blocktime is: {}", block_time);
+        log::info!("setting up snapshot extrator from {}", &snapshot_path);
         let acct_provider = ArchiveSnapshotAccountProvider {
             snapshot_path,
             block_time,
         };
 
-        // Find the parser matching this name
-        info!("setting up parser manager");
-        let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
-            .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
-
-        info!("getting state data stream from parser");
+        log::info!("getting state data stream from parser");
         parser.get_state(precursor_data, acct_provider, tx);
     });
 
-    let mut cnt = 0u64;
-    info!("starting writer loop");
-    for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
-        let schemas = schemas.collect::<Vec<_>>();
-        if !db.dry_run {
-            data_writer.write_many(&schemas).await.unwrap();
+    let (data_tx, data_rx) = crossbeam::channel::bounded(pg_pool_size * 2);
+
+    log::info!("starting chunker loop");
+    tokio::spawn(async move {
+        for schemas in &rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE) {
+            let schemas = schemas.collect::<Vec<_>>();
+            data_tx.send(schemas).unwrap();
         }
-        cnt += schemas.len() as u64;
-        if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-            debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
-        }
-    }
-    info!("writing state completed - {} schemas written", cnt);
+    });
+
+    log::info!(
+        "{} starting data writer tasks",
+        if db.dry_run { "[DRY RUN]" } else { "" }
+    );
+    let cnt = Arc::new(AtomicU64::new(0));
+    let tasks = (0..pg_pool_size).map(|_| {
+        let data_rx = data_rx.clone();
+        let data_writer = data_writer.clone();
+        let cnt = cnt.clone();
+        tokio::spawn(async move {
+            while let Ok(schemas) = data_rx.recv() {
+                if !db.dry_run {
+                    if is_single_schema {
+                        data_writer
+                            .write_single_type_no_tx_no_retry(&schemas)
+                            .await
+                            .unwrap();
+                    } else {
+                        data_writer
+                            .write_many_no_tx_no_retry(&schemas)
+                            .await
+                            .unwrap();
+                    }
+                }
+                cnt.fetch_add(schemas.len() as u64, Ordering::Relaxed);
+                let cnt = cnt.load(Ordering::Relaxed);
+                if cnt % (5 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+                    log::info!(
+                        "{} wrote {} schemas",
+                        if db.dry_run { "[DRY RUN]" } else { "" },
+                        cnt
+                    );
+                }
+            }
+        })
+    });
+
+    log::info!("waiting for data writer tasks to complete");
+    futures::future::join_all(tasks).await;
+
+    log::info!("writing state completed");
 
     Ok(())
 }
@@ -169,52 +263,13 @@ async fn init_redis(
         .await
         .unwrap();
     let cache = CacheManager::new(redis.redis_url).await;
-    info!("setting up parser manager");
+    log::info!("setting up parser manager");
     let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
         .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
     let client = data_reader.get().await?;
     parser
         .get_cache(precursor_data, client, cache, dry_run)
         .await?;
-
-    Ok(())
-}
-
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    dotenv::dotenv().ok();
-    env_logger::init();
-    let args = Args::parse();
-
-    // Open db connection to start writing schemas
-    info!("Setting up postgres connection");
-    let mut config = deadpool_postgres::Config::new();
-
-    // You can set url to use a connection string if desired
-    if args.pg_url.is_none() {
-        config.host = args.pg_host;
-    }
-    config.url = args.pg_url;
-
-    config.port = args.pg_port;
-    config.user = args.pg_user;
-    config.password = args.pg_password;
-    config.dbname = args.pg_database.clone();
-    config.pool = Some(deadpool_postgres::PoolConfig {
-        max_size: args.pg_pool_size.unwrap_or(5),
-        ..Default::default()
-    });
-
-    let parser_name = args.parser;
-    let precursor_data = args.data;
-    let dry_run = args.dry_run;
-
-    match args.target {
-        StateTarget::DB(db) => init_database(config, db, parser_name, precursor_data).await?,
-        StateTarget::Redis(redis) => {
-            init_redis(config, redis, parser_name, precursor_data, dry_run).await?
-        }
-    };
 
     Ok(())
 }
