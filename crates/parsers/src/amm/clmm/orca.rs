@@ -9,7 +9,6 @@ use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
-use std::fs;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
