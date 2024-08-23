@@ -1022,7 +1022,7 @@ mod tests {
         let oo_schema = match oo_schema {
             Schema::OpenOrder(oo) => {
                 assert_eq!(oo.price.to_string(), "0.0830");
-                assert_eq!(oo.is_buy, false);
+                assert!(!oo.is_buy);
                 true
             }
             _ => false,
