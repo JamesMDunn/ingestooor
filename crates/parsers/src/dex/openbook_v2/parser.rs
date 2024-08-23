@@ -605,7 +605,10 @@ impl OpenbookV2 {
         open_order: OpenOrderUStateSchema,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
-        let processed_key = format!("{}-{}", &open_order.account, &open_order.is_buy);
+        let processed_key = format!(
+            "{}-{}-{}-{}",
+            &open_order.account, open_order.owner, open_order.order_id, &open_order.is_buy,
+        );
         if cache.contains_key(&processed_key) {
             return Ok(());
         }
@@ -839,7 +842,7 @@ impl StateSource for OpenbookV2 {
         mut cache: impl CacheLike,
         _dry_run: bool,
     ) -> Result<()> {
-        let query = "SELECT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
+        let query = "SELECT DISTINCT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
         INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.owner_id
         INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.open_order_account_id
         INNER join indexer.lookup_program lp ON lp.program_id = cuoo.program_id
