@@ -1,5 +1,4 @@
 use std::{
-    path::Path,
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc,
@@ -7,20 +6,20 @@ use std::{
     thread,
 };
 
+use account_provider::ArchiveSnapshotAccountProvider;
 use clap::{Parser, Subcommand};
 use itertools::Itertools;
 use regex::Regex;
 use solana_client::rpc_config::RpcBlockConfig;
-use solana_snapshot_etl::{append_vec_iter, archived::ArchiveSnapshotExtractor, SnapshotExtractor};
 use std::sync::mpsc;
-use step_ingestooor_parsers::state_source::{
-    AccountProvider, AccountProviderAccount, StateSource, StateSourceParserManager,
-};
+use step_ingestooor_parsers::state_source::{StateSource, StateSourceParserManager};
 use step_ingestooor_sdk::{structs::cache_manager::CacheManager, trait_defs::cache::CacheLike};
 
-const SCHEMA_CHANNEL_BUFFER_SIZE: usize = 5000;
-const ACCT_READ_BUFFER_SIZE: usize = 10_000;
-const DATA_WRITE_CHUNK_SIZE: usize = 500;
+mod account_provider;
+
+pub(crate) const SCHEMA_CHANNEL_BUFFER_SIZE: usize = 20_000;
+pub(crate) const ACCT_READ_BUFFER_SIZE: usize = 25_000;
+pub(crate) const DATA_WRITE_CHUNK_SIZE: usize = 1_000;
 
 #[derive(Parser)]
 pub struct Args {
@@ -191,6 +190,7 @@ async fn init_database(
         let acct_provider = ArchiveSnapshotAccountProvider {
             snapshot_path,
             block_time,
+            threads: db.read_threads,
         };
 
         log::info!("getting state data stream from parser");
@@ -272,42 +272,4 @@ async fn init_redis(
         .await?;
 
     Ok(())
-}
-
-#[derive(Clone, Debug)]
-pub struct ArchiveSnapshotAccountProvider {
-    snapshot_path: String,
-    block_time: i64,
-}
-
-impl AccountProvider for ArchiveSnapshotAccountProvider {
-    fn get_block_time(&self) -> i64 {
-        self.block_time
-    }
-    fn all_accounts(&self) -> impl Iterator<Item = AccountProviderAccount> {
-        let (tx, rx) = mpsc::sync_channel(ACCT_READ_BUFFER_SIZE);
-
-        let path = self.snapshot_path.clone();
-        //spawn a thread to read the accounts into a buffer
-        std::thread::spawn(move || {
-            let mut extractor = ArchiveSnapshotExtractor::open(Path::new(&path)).unwrap();
-            let av_iter = extractor.iter().filter_map(|a| a.ok());
-            for av in av_iter {
-                let accts = append_vec_iter(&av);
-                for acct in accts.filter_map(|a| {
-                    a.access().map(|b| AccountProviderAccount {
-                        pubkey: b.meta.pubkey,
-                        account: b.clone_account(),
-                    })
-                }) {
-                    //if all consumers have been dropped, this will err
-                    if tx.send(acct).is_err() {
-                        break;
-                    }
-                }
-            }
-        });
-
-        rx.into_iter()
-    }
 }
