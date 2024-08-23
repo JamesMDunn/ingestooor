@@ -196,9 +196,6 @@ impl TransactionParserTrait for MeteoraDLMM {
                 fees_claimed: vec![Decimal::ZERO, Decimal::ZERO],
             });
 
-            log::warn!("User position schema: {:?}", user_lower_schema);
-            // panic!("User position schema: {:?}", user_upper_schema);
-
             schema.push(user_lower_schema);
             schema.push(user_upper_schema);
         }
