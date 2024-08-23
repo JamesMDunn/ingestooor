@@ -8,6 +8,7 @@ pub mod clob_fill;
 pub mod lending;
 pub mod mint_metadata;
 pub mod mint_underlyings;
+pub mod native_stake;
 pub mod nft_activity;
 pub mod open_order;
 pub mod order_book;
@@ -17,6 +18,7 @@ pub mod spl;
 pub mod swap;
 pub mod token_missing_owner;
 pub mod wallet_claimable_balance;
+
 pub use account_metadata::*;
 #[doc(inline)]
 pub use clob_fill::*;
@@ -26,6 +28,8 @@ pub use lending::*;
 pub use mint_metadata::*;
 #[doc(inline)]
 pub use mint_underlyings::*;
+#[doc(inline)]
+pub use native_stake::*;
 #[doc(inline)]
 pub use nft_activity::*;
 #[doc(inline)]
@@ -59,6 +63,7 @@ pub trait SchemaTrait {
 #[enum_dispatch(SchemaTrait)]
 #[derive(Serialize, Deserialize, Debug, Clone, EnumIter, TS)]
 pub enum Schema {
+    NativeStakeEvent(NativeStakeEventSchema),
     SolTransfer(SolTransferSchema),
     SplTransfer(SplTransferSchema),
     SplTokenBalance(SplTokenBalanceSchema),
@@ -88,6 +93,7 @@ impl ToSql for Schema {
         out: &mut BytesMut,
     ) -> Result<tokio_postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
         match self {
+            Schema::NativeStakeEvent(s) => s.to_sql(ty, out),
             Schema::SolTransfer(s) => s.to_sql(ty, out),
             Schema::SplTransfer(s) => s.to_sql(ty, out),
             Schema::SplTokenBalance(s) => s.to_sql(ty, out),
@@ -125,6 +131,7 @@ impl ToSql for Schema {
         out: &mut BytesMut,
     ) -> Result<postgres_types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
         match self {
+            Schema::NativeStakeEvent(s) => s.to_sql_checked(ty, out),
             Schema::SolTransfer(s) => s.to_sql_checked(ty, out),
             Schema::SplTransfer(s) => s.to_sql_checked(ty, out),
             Schema::SplTokenBalance(s) => s.to_sql_checked(ty, out),

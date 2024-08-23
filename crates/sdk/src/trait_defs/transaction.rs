@@ -517,6 +517,21 @@ impl FlattenedIxWithIndex<'_> {
             None
         }
     }
+    pub fn get_parsed_system_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::sys_ixs::SystemProgramParsedInstruction>> {
+        crate::utils::sys_ixs::get_parsed_system_program_instruction(self.instruction)
+    }
+    pub fn get_parsed_token_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::spl_ixs::TokenParsedInstruction>> {
+        crate::utils::spl_ixs::get_parsed_token_program_instruction(self.instruction)
+    }
+    pub fn get_parsed_stake_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::stake_ixs::StakeProgramParsedInstruction>> {
+        crate::utils::stake_ixs::get_parsed_stake_program_instruction(self.instruction)
+    }
 }
 
 pub fn get_grouped_instructions<F>(
