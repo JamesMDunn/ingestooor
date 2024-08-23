@@ -85,20 +85,18 @@ impl TransactionParserTrait for MeteoraDLMM {
             let vault_x = pool.reserve_x.to_string();
             let vault_y = pool.reserve_y.to_string();
 
-            let x_balance = txn
-                .get_post_token_account_balance(&vault_x)?
-                .ok_or_else(|| anyhow!("Cannot get post balance of Meteora DLMM!"))?;
-            let y_balance = txn
-                .get_post_token_account_balance(&vault_y)?
-                .ok_or_else(|| anyhow!("Cannot get post balance of Meteora DLMM!"))?;
+            let x_balance = txn.get_post_token_account_balance(&vault_x);
+            let y_balance = txn.get_post_token_account_balance(&vault_y);
 
-            let vault_balance_schema = Schema::VaultBalances(VaultBalancesSchema {
-                pool_pubkey: pool_key.to_string(),
-                time,
-                vault_balances: vec![Decimal::from(x_balance), Decimal::from(y_balance)],
-            });
+            if let (Ok(Some(x_balance)), Ok(Some(y_balance))) = (x_balance, y_balance) {
+                let vault_balance_schema = Schema::VaultBalances(VaultBalancesSchema {
+                    pool_pubkey: pool_key.to_string(),
+                    time,
+                    vault_balances: vec![Decimal::from(x_balance), Decimal::from(y_balance)],
+                });
 
-            schema.push(vault_balance_schema);
+                schema.push(vault_balance_schema);
+            }
 
             let was_created = !entry.pre_bytes_exist();
 
@@ -134,44 +132,40 @@ impl TransactionParserTrait for MeteoraDLMM {
 
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data);
 
-            let Ok(lower_post_data) = txn.get_account_data_after(&lower_pk.to_string()) else {
+            let lower_post_data = txn.get_account_data_after(&lower_pk.to_string());
+            let upper_post_data = txn.get_account_data_after(&upper_pk.to_string());
+
+            if let (Ok(lower_post), Ok(upper_post)) = (lower_post_data, upper_post_data) {
+                let (Some(lower_bin), Some(upper_bin)) = (lower_post, upper_post) else {
+                    bail!("Post data not found for MeteoraDLMM!");
+                };
+
+                let lower_bin = BinArray::from_bytes(&lower_bin[8..]).map_err(|e| anyhow!(e))?;
+                let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
+
+                // make pool parts schemas FIRST, or else sql will insert out of order and possibly break
+                let lower_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+                    time,
+                    pool_pubkey: pool_pubkey.clone(),
+                    parts_account_pubkey: lower_pk.to_string(),
+                    part_index: lower_bin.index as i32,
+                    parts: lower_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
+                });
+
+                let upper_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+                    time,
+                    pool_pubkey: pool_pubkey.clone(),
+                    parts_account_pubkey: upper_pk.to_string(),
+                    part_index: upper_bin.index as i32,
+                    parts: upper_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
+                });
+
+                schema.push(lower_parts_schema);
+                schema.push(upper_parts_schema);
+            } else {
                 // skip because position can change but bin arrays might not, and won't be in the txn
                 continue;
             };
-            let Ok(upper_post_data) = txn.get_account_data_after(&upper_pk.to_string()) else {
-                // skip because position can change but bin arrays might not, and won't be in the txn
-                continue;
-            };
-
-            let Some(lower_bin) = lower_post_data else {
-                bail!("No post datum for MeteoraDLMM!");
-            };
-            let Some(upper_bin) = upper_post_data else {
-                bail!("No post datum for MeteoraDLMM!");
-            };
-
-            let lower_bin = BinArray::from_bytes(&lower_bin[8..]).map_err(|e| anyhow!(e))?;
-            let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
-
-            // make pool parts schemas FIRST, or else sql will insert out of order and possibly break
-            let lower_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
-                time,
-                pool_pubkey: pool_pubkey.clone(),
-                parts_account_pubkey: lower_pk.to_string(),
-                part_index: lower_bin.index as i32,
-                parts: lower_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
-            });
-
-            let upper_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
-                time,
-                pool_pubkey: pool_pubkey.clone(),
-                parts_account_pubkey: upper_pk.to_string(),
-                part_index: upper_bin.index as i32,
-                parts: upper_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
-            });
-
-            schema.push(lower_parts_schema);
-            schema.push(upper_parts_schema);
 
             // Now create user position schema to insert
             let user_lower_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
