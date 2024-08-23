@@ -294,13 +294,16 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
     ) -> Result<Self> {
         // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
         let meteora_position =
-            bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_bytes);
+            bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_bytes)
+                .inspect_err(|e| log::error!("{e}"));
         if let Ok(meteora_position) = meteora_position {
             return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
         }
 
-        let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes);
-        let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes);
+        let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes)
+            .inspect_err(|e| log::error!("{e}"));
+        let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes)
+            .inspect_err(|e| log::error!("{e}"));
         if let (Ok(orca_pool), Ok(orca_position)) = (orca_pool, orca_position) {
             return Ok(KaminoUnderlyingPlatformInfo::OrcaInfo(Box::new((
                 orca_pool,
@@ -308,9 +311,11 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
             ))));
         }
 
-        let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_bytes);
+        let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_bytes)
+            .inspect_err(|e| log::error!("{e}"));
         let raydium_position =
-            raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes);
+            raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes)
+                .inspect_err(|e| log::error!("{e}"));
         if let (Ok(raydium_pool), Ok(raydium_position)) = (raydium_pool, raydium_position) {
             return Ok(KaminoUnderlyingPlatformInfo::RaydiumInfo(Box::new((
                 raydium_pool,
