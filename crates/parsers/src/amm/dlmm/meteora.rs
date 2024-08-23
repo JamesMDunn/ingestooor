@@ -134,11 +134,19 @@ impl TransactionParserTrait for MeteoraDLMM {
 
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data);
 
-            let Some(lower_bin) = txn.get_account_data_after(&lower_pk.to_string())? else {
-                bail!("No post datum for MeteoraDLMM!");
+            let Ok(lower_post_data) = txn.get_account_data_after(&lower_pk.to_string()) else {
+                // skip because position can change but bin arrays might not, and won't be in the txn
+                continue;
+            };
+            let Ok(upper_post_data) = txn.get_account_data_after(&upper_pk.to_string()) else {
+                // skip because position can change but bin arrays might not, and won't be in the txn
+                continue;
             };
 
-            let Some(upper_bin) = txn.get_account_data_after(&upper_pk.to_string())? else {
+            let Some(lower_bin) = lower_post_data else {
+                bail!("No post datum for MeteoraDLMM!");
+            };
+            let Some(upper_bin) = upper_post_data else {
                 bail!("No post datum for MeteoraDLMM!");
             };
 

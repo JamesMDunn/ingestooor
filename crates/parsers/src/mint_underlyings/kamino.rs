@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use rust_decimal::Decimal;
+use rust_decimal::{prelude::ToPrimitive, Decimal};
 use step_ingestooor_idl_gens::{
     kamino_vaults_gen::InstructionUnion,
     meteora_dlmm_gen,
@@ -21,13 +21,7 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
-use crate::{
-    amm::{
-        clmm::{orca::OrcaWhirlies, raydium::RaydiumCLMM},
-        dlmm::meteora::MeteoraDLMM,
-    },
-    TransactionParserFilter, TransactionParserTrait,
-};
+use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
 
 pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
 
@@ -147,20 +141,37 @@ impl TransactionParserTrait for KaminoVaults {
                 .ok_or_else(|| anyhow!("Missing position post datum"))?;
 
             let kamino_underlying_info =
-                KaminoUnderlyingPlatform::try_from_slice(&pool_data[8..], &position_data[8..])?;
+                KaminoUnderlyingPlatformInfo::try_pool_and_position_from_slice(
+                    &pool_data[8..],
+                    &position_data[8..],
+                )?;
 
-            let token_holdings = match kamino_underlying_info {
-                KaminoUnderlyingPlatform::OrcaInfo(boxed_state) => {
-                    let pool = boxed_state.0;
-                    let position = boxed_state.1;
-                    OrcaWhirlies::get_token_amounts_from_position(&pool, &position)
-                }
-                KaminoUnderlyingPlatform::RaydiumInfo(boxed_state) => {
-                    let pool = boxed_state.0;
-                    let position = boxed_state.1;
-                    RaydiumCLMM::get_token_amounts_from_position(&pool, &position)
-                }
-                KaminoUnderlyingPlatform::MeteoraInfo(position) => {
+            let mut mint_underlying_rows = MintUnderlyingSchema {
+                mint_pubkey: shares_mint.to_string(),
+                platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
+                mints: vec![],
+                mints_qty_per_one_parent: vec![],
+                time: txn.get_blocktime_as_naive_datetime()?,
+                total_underlying_amounts: vec![],
+            };
+
+            let vault_a_post_balance = txn
+                .get_post_token_account_balance(vault_a_addr)?
+                .ok_or_else(|| anyhow!("Missing vault A balance"))?;
+            let vault_b_post_balance = txn
+                .get_post_token_account_balance(vault_b_addr)?
+                .ok_or_else(|| anyhow!("Missing vault B balance"))?;
+
+            let mut total_a: u64 = vault_a_post_balance;
+            let mut total_b: u64 = vault_b_post_balance;
+
+            let shares_mint_data = txn
+                .get_account_data_after(shares_mint)?
+                .ok_or_else(|| anyhow!("Missing mint data"))?;
+            let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
+
+            match kamino_underlying_info {
+                KaminoUnderlyingPlatformInfo::MeteoraInfo(position) => {
                     let lower_bin_array_data = txn
                         .get_account_data_after(tick_array_lower)?
                         .ok_or_else(|| anyhow!("Missing lower bin array"))?;
@@ -179,46 +190,85 @@ impl TransactionParserTrait for KaminoVaults {
 
                     let bin_arrays = vec![lower_bin_array, upper_bin_array];
 
-                    MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, position)
+                    let (token_a, token_b) =
+                        MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, &position);
+
+                    total_a += token_a;
+                    total_b += token_b;
                 }
-            };
+                KaminoUnderlyingPlatformInfo::OrcaInfo(boxed_state) => {
+                    let position = &boxed_state.1;
+                    let position_mint = position.position_mint.to_string();
+                    let position_qty = Decimal::ONE;
 
-            let vault_a_post_balance = txn
-                .get_post_token_account_balance(vault_a_addr)?
-                .ok_or_else(|| anyhow!("Missing vault A balance"))?;
-            let vault_b_post_balance = txn
-                .get_post_token_account_balance(vault_b_addr)?
-                .ok_or_else(|| anyhow!("Missing vault B balance"))?;
+                    mint_underlying_rows.mints.push(position_mint);
 
-            let shares_mint_data = txn
-                .get_account_data_after(shares_mint)?
-                .ok_or_else(|| anyhow!("Missing mint data"))?;
-            let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
+                    let pos_qty_per_parent = if ktoken_supply == 0 {
+                        0.0
+                    } else {
+                        (position_qty / Decimal::from(ktoken_supply))
+                            .to_f64()
+                            .ok_or_else(|| anyhow!("Failed to convert position qty to f64"))?
+                    };
+
+                    mint_underlying_rows
+                        .mints_qty_per_one_parent
+                        .push(pos_qty_per_parent);
+                    mint_underlying_rows
+                        .total_underlying_amounts
+                        .push(position_qty);
+                }
+                KaminoUnderlyingPlatformInfo::RaydiumInfo(boxed_state) => {
+                    let position = &boxed_state.1;
+                    let position_mint = position.nft_mint.to_string();
+                    let position_qty = Decimal::ONE;
+
+                    mint_underlying_rows.mints.push(position_mint);
+
+                    let pos_qty_per_parent = if ktoken_supply == 0 {
+                        0.0
+                    } else {
+                        (position_qty / Decimal::from(ktoken_supply))
+                            .to_f64()
+                            .ok_or_else(|| anyhow!("Failed to convert position qty to f64"))?
+                    };
+
+                    mint_underlying_rows
+                        .mints_qty_per_one_parent
+                        .push(pos_qty_per_parent);
+                    mint_underlying_rows
+                        .total_underlying_amounts
+                        .push(position_qty);
+                }
+            }
+
+            mint_underlying_rows.mints.push(token_a_mint.to_string());
+            mint_underlying_rows.mints.push(token_b_mint.to_string());
 
             let (amt_token_a_per_parent, amt_token_b_per_parent) = if ktoken_supply == 0 {
                 (0.0, 0.0)
             } else {
                 (
-                    (vault_a_post_balance as f64 + token_holdings.0 as f64)
-                        / (ktoken_supply as f64),
-                    (vault_b_post_balance as f64 + token_holdings.1 as f64)
-                        / (ktoken_supply as f64),
+                    (total_a as f64) / (ktoken_supply as f64),
+                    (total_b as f64) / (ktoken_supply as f64),
                 )
             };
 
-            let mint_underlying_rows = Schema::MintUnderlyings(MintUnderlyingSchema {
-                mint_pubkey: shares_mint.to_string(),
-                platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
-                mints: vec![token_a_mint.to_string(), token_b_mint.to_string()],
-                mints_qty_per_one_parent: vec![amt_token_a_per_parent, amt_token_b_per_parent],
-                time: txn.get_blocktime_as_naive_datetime()?,
-                total_underlying_amounts: vec![
-                    Decimal::from(vault_a_post_balance),
-                    Decimal::from(vault_b_post_balance),
-                ],
-            });
+            mint_underlying_rows
+                .mints_qty_per_one_parent
+                .push(amt_token_a_per_parent);
+            mint_underlying_rows
+                .mints_qty_per_one_parent
+                .push(amt_token_b_per_parent);
 
-            schema.push(mint_underlying_rows);
+            mint_underlying_rows
+                .total_underlying_amounts
+                .push(Decimal::from(total_a));
+            mint_underlying_rows
+                .total_underlying_amounts
+                .push(Decimal::from(total_b));
+
+            schema.push(Schema::MintUnderlyings(mint_underlying_rows));
         }
 
         Ok(())
@@ -226,7 +276,7 @@ impl TransactionParserTrait for KaminoVaults {
 }
 
 #[derive(Debug)]
-pub enum KaminoUnderlyingPlatform<'a> {
+pub enum KaminoUnderlyingPlatformInfo<'a> {
     MeteoraInfo(&'a meteora_dlmm_gen::PositionV2),
     OrcaInfo(Box<(orca_whirlies_gen::Whirlpool, orca_whirlies_gen::Position)>),
     RaydiumInfo(
@@ -237,18 +287,22 @@ pub enum KaminoUnderlyingPlatform<'a> {
     ),
 }
 
-impl<'a> KaminoUnderlyingPlatform<'a> {
-    pub fn try_from_slice(pool_bytes: &[u8], position_bytes: &'a [u8]) -> Result<Self> {
+impl<'a> KaminoUnderlyingPlatformInfo<'a> {
+    pub fn try_pool_and_position_from_slice(
+        pool_bytes: &[u8],
+        position_bytes: &'a [u8],
+    ) -> Result<Self> {
         // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
-        let meteora_position = meteora_dlmm_gen::PositionV2::from_bytes(position_bytes);
+        let meteora_position =
+            bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_bytes);
         if let Ok(meteora_position) = meteora_position {
-            return Ok(KaminoUnderlyingPlatform::MeteoraInfo(meteora_position));
+            return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
         }
 
         let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes);
         let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes);
         if let (Ok(orca_pool), Ok(orca_position)) = (orca_pool, orca_position) {
-            return Ok(KaminoUnderlyingPlatform::OrcaInfo(Box::new((
+            return Ok(KaminoUnderlyingPlatformInfo::OrcaInfo(Box::new((
                 orca_pool,
                 orca_position,
             ))));
@@ -258,7 +312,7 @@ impl<'a> KaminoUnderlyingPlatform<'a> {
         let raydium_position =
             raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes);
         if let (Ok(raydium_pool), Ok(raydium_position)) = (raydium_pool, raydium_position) {
-            return Ok(KaminoUnderlyingPlatform::RaydiumInfo(Box::new((
+            return Ok(KaminoUnderlyingPlatformInfo::RaydiumInfo(Box::new((
                 raydium_pool,
                 raydium_position,
             ))));
