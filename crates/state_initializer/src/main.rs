@@ -149,7 +149,7 @@ async fn init_database(
             data_writer.write_many(&schemas).await.unwrap();
             cnt += schemas.len() as u64;
             if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+                debug!("wrote {} schemas", cnt / DATA_WRITE_CHUNK_SIZE as u64);
             }
         }
 
@@ -160,7 +160,7 @@ async fn init_database(
             let schemas = schemas.collect::<Vec<_>>();
             cnt += schemas.len() as u64;
             if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
+                debug!("wrote {} schemas", cnt / DATA_WRITE_CHUNK_SIZE as u64);
             }
             // Send into the void for dry run
             drop(schemas);

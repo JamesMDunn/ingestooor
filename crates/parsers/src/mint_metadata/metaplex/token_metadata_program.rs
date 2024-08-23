@@ -33,6 +33,7 @@ use crate::{state_source::StateSource, TransactionParserFilter, TransactionParse
 pub struct MetaplexTokenMetadata;
 
 const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
+const TOKEN_2022_METADATA_PROGRAM: &str = "META4s4fSmpkTbZoUsgC1oBnWB31vQcmnN8giPw51Zu";
 const METADATA_FETCH_TIMEOUT_MS: u64 = 5000;
 
 /// All fields are optional here since anyone can upload anything as metadata,
@@ -390,9 +391,11 @@ impl StateSource for MetaplexTokenMetadata {
             if owner != TOKEN_PROGRAM_ID
                 && owner != TOKEN_2022_PROGRAM_ID
                 && owner != MPL_TOKEN_METADATA_PROGRAM
+                && owner != TOKEN_2022_METADATA_PROGRAM
             {
                 continue;
             }
+
             if owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID {
                 let data = acc.account.data();
                 let token_account = check_token_account_type(&owner, data);
@@ -431,8 +434,7 @@ impl StateSource for MetaplexTokenMetadata {
                     tx.send(Schema::SupplyChange(supply)).unwrap();
                     tx.send(Schema::MintMetadata(mint_metadata)).unwrap();
                 }
-            }
-            if owner == MPL_TOKEN_METADATA_PROGRAM {
+            } else if owner == MPL_TOKEN_METADATA_PROGRAM || owner == TOKEN_2022_METADATA_PROGRAM {
                 let mut data = acc.account.data();
                 //04 is MetadataV1
                 if data.len() == 679 && data[0] == 0x04 {
