@@ -10,6 +10,7 @@ use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
 };
+use step_ingestooor_idl_gens::RefFromByteRef;
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -18,6 +19,8 @@ use crate::utils::{
         decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix, zerocopy_data,
     },
 };
+
+use super::typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost};
 
 #[derive(Clone)]
 pub struct AccountDatumIterItem<'a> {
@@ -481,6 +484,30 @@ pub trait TransactionLike: Send + Sync + Serialize {
         });
 
         iter
+    }
+
+    fn get_accounts_typed<'a, T>(&'a self) -> Result<Vec<AccountTypedPrePost<'a, T>>>
+    where
+        T: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T: RefFromByteRef,
+    {
+        make_accounts_typed(self.iter_accounts())
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn get_accounts_typed_2<'a, T1, T2>(
+        &'a self,
+    ) -> Result<(
+        Vec<AccountTypedPrePost<'a, T1>>,
+        Vec<AccountTypedPrePost<'a, T2>>,
+    )>
+    where
+        T1: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T1: RefFromByteRef,
+        T2: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T2: RefFromByteRef,
+    {
+        make_accounts_typed_2(self.iter_accounts())
     }
 }
 
