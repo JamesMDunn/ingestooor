@@ -66,9 +66,10 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(
-            MPL_TOKEN_METADATA_PROGRAM.to_string(),
-        )]
+        vec![
+            TransactionParserFilter::ProgramId(MPL_TOKEN_METADATA_PROGRAM.to_string()),
+            TransactionParserFilter::ProgramId(TOKEN_2022_METADATA_PROGRAM.to_string()),
+        ]
     }
 
     async fn invoke(
@@ -84,7 +85,9 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             .filter_map(|ix| {
                 let part_deco = get_partially_decoded_variant(ix.instruction)?;
 
-                if part_deco.program_id != MPL_TOKEN_METADATA_PROGRAM {
+                if part_deco.program_id != MPL_TOKEN_METADATA_PROGRAM
+                    && part_deco.program_id != TOKEN_2022_METADATA_PROGRAM
+                {
                     return None;
                 }
 
