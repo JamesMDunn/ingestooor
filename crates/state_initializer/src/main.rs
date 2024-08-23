@@ -12,9 +12,9 @@ use step_ingestooor_parsers::state_source::{
 };
 use step_ingestooor_sdk::{structs::cache_manager::CacheManager, trait_defs::cache::CacheLike};
 
-const SCHEMA_CHANNEL_BUFFER_SIZE: usize = 500;
-const ACCT_READ_BUFFER_SIZE: usize = 1_000;
-const DATA_WRITE_CHUNK_SIZE: usize = 50;
+const SCHEMA_CHANNEL_BUFFER_SIZE: usize = 5000;
+const ACCT_READ_BUFFER_SIZE: usize = 10_000;
+const DATA_WRITE_CHUNK_SIZE: usize = 500;
 
 #[derive(Parser)]
 pub struct Args {
@@ -142,34 +142,18 @@ async fn init_database(
     });
 
     let mut cnt = 0u64;
-    if !db.dry_run {
-        info!("starting writer loop");
-        for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
-            let schemas = schemas.collect::<Vec<_>>();
+    info!("starting writer loop");
+    for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
+        let schemas = schemas.collect::<Vec<_>>();
+        if !db.dry_run {
             data_writer.write_many(&schemas).await.unwrap();
-            cnt += schemas.len() as u64;
-            if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
-            }
         }
-
-        info!("writing state completed - {} schemas written", cnt);
-    } else {
-        info!("[DRY RUN] - starting writer loop");
-        for schemas in rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE).into_iter() {
-            let schemas = schemas.collect::<Vec<_>>();
-            cnt += schemas.len() as u64;
-            if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-                debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
-            }
-            // Send into the void for dry run
-            drop(schemas);
+        cnt += schemas.len() as u64;
+        if cnt % (200 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+            debug!("wrote {} schemas", cnt * DATA_WRITE_CHUNK_SIZE as u64);
         }
-        info!(
-            "[DRY RUN] - writing state completed - {} schemas written",
-            cnt
-        );
     }
+    info!("writing state completed - {} schemas written", cnt);
 
     Ok(())
 }
