@@ -191,7 +191,7 @@ impl TransactionParserTrait for KaminoVaults {
                     let bin_arrays = vec![lower_bin_array, upper_bin_array];
 
                     let (token_a, token_b) =
-                        MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, &position);
+                        MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, position);
 
                     total_a += token_a;
                     total_b += token_b;
