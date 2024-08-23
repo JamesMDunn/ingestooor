@@ -274,7 +274,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=30f3779f44615aa931e7701bba554133cbbb1b4f#30f3779f44615aa931e7701bba554133cbbb1b4f"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=544d79354e018561aaa7df91711dddceb83915a8#544d79354e018561aaa7df91711dddceb83915a8"
 dependencies = [
  "anchor-generate-cpi-crate",
 ]
@@ -282,7 +282,7 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=30f3779f44615aa931e7701bba554133cbbb1b4f#30f3779f44615aa931e7701bba554133cbbb1b4f"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=544d79354e018561aaa7df91711dddceb83915a8#544d79354e018561aaa7df91711dddceb83915a8"
 dependencies = [
  "anchor-idl",
  "anchor-lang",
@@ -293,7 +293,7 @@ dependencies = [
 [[package]]
 name = "anchor-idl"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=30f3779f44615aa931e7701bba554133cbbb1b4f#30f3779f44615aa931e7701bba554133cbbb1b4f"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=544d79354e018561aaa7df91711dddceb83915a8#544d79354e018561aaa7df91711dddceb83915a8"
 dependencies = [
  "anchor-lang",
  "anchor-syn",
@@ -1659,9 +1659,9 @@ dependencies = [
 
 [[package]]
 name = "bytemuck"
-version = "1.16.1"
+version = "1.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b236fc92302c97ed75b38da1f4917b5cdda4984745740f153a5d3059e48d725e"
+checksum = "6fd4c6dcc3b0aea2f5c0b4b82c2b15fe39ddbc76041a310848f4706edf76bb31"
 dependencies = [
  "bytemuck_derive",
 ]
@@ -7723,6 +7723,7 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "fixed",
+ "rust_decimal",
 ]
 
 [[package]]
@@ -7737,10 +7738,12 @@ dependencies = [
  "bs58 0.5.0",
  "bytemuck",
  "chrono",
+ "deadpool-postgres",
  "enum_dispatch",
  "fixed",
  "log",
  "mpl-token-metadata",
+ "num_enum 0.7.2",
  "primitive-types",
  "redis",
  "reqwest 0.12.3",
@@ -7769,12 +7772,14 @@ dependencies = [
  "async-trait",
  "base64 0.21.7",
  "borsh 0.10.3",
+ "bytemuck",
  "bytes",
  "chrono",
  "enum_dispatch",
  "evalexpr",
  "holaplex-indexer-rabbitmq",
  "log",
+ "num_enum 0.7.2",
  "postgres-types",
  "primitive-types",
  "redis",

@@ -82,7 +82,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
 
                 schema.push(Schema::ClobFill(ClobFillSchema {
                     time: txn.get_blocktime_as_naive_datetime()?,
-                    program_id: 1,
+                    program_id: PHOENIX_V1_PROGRAM.to_string(),
                     market_pubkey: group.market.clone(),
                     base_mint_pubkey: market.header.base_params.mint_key.to_string(),
                     quote_mint_pubkey: market.header.quote_params.mint_key.to_string(),

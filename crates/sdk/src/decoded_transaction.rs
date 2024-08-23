@@ -19,6 +19,7 @@ pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 #[derive(Serialize, Deserialize, Debug)]
 pub struct DecodedTransaction {
     block_time: i64,
+    slot: u64,
     meta: InnerMeta,
     instructions: Vec<UiInstruction>,
     accounts: Vec<ParsedAccount>,
@@ -54,6 +55,11 @@ impl TransactionLike for DecodedTransaction {
     #[inline]
     fn get_block_time(&self) -> i64 {
         self.block_time
+    }
+
+    #[inline]
+    fn get_slot(&self) -> u64 {
+        self.slot
     }
 
     #[inline]
@@ -137,7 +143,7 @@ impl DecodedTransaction {
         let TransactionNotify {
             transaction:
                 EncodedConfirmedTransactionWithStatusMeta {
-                    slot: _,
+                    slot,
                     block_time,
                     transaction:
                         EncodedTransactionWithStatusMeta {
@@ -150,7 +156,8 @@ impl DecodedTransaction {
 
         let block_time = block_time.ok_or(anyhow!("tx has no block time"))?;
         let meta = meta.ok_or(anyhow!("tx has no meta"))?;
-        let decoded_transaction = standardized_decoded_transaction(block_time, transaction, meta)?;
+        let decoded_transaction =
+            standardized_decoded_transaction(block_time, transaction, meta, slot)?;
         Ok(decoded_transaction)
     }
 }
@@ -159,6 +166,7 @@ pub fn standardized_decoded_transaction(
     block_time: i64,
     transaction: EncodedTransaction,
     meta: InnerMeta,
+    slot: u64,
 ) -> Result<DecodedTransaction> {
     let decoded_transaction: DecodedTransaction = match transaction {
         EncodedTransaction::Json(ui_tx) => match ui_tx.message {
@@ -174,6 +182,7 @@ pub fn standardized_decoded_transaction(
 
                 DecodedTransaction {
                     meta,
+                    slot,
                     instructions: parsed.instructions,
                     accounts,
                     signature,
