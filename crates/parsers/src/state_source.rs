@@ -54,6 +54,10 @@ pub trait StateSource {
 
     fn get_name(&self) -> &'static str;
 
+    fn is_single_schema(&self) -> bool {
+        false
+    }
+
     #[allow(async_fn_in_trait)]
     async fn get_cache(
         &self,
