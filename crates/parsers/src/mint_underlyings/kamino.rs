@@ -293,7 +293,8 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
         position_bytes: &'a [u8],
     ) -> Result<Self> {
         // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
-        let meteora_position = meteora_dlmm_gen::PositionV2::from_bytes(position_bytes);
+        let meteora_position =
+            bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_bytes);
         if let Ok(meteora_position) = meteora_position {
             return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
         }
