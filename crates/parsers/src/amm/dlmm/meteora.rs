@@ -174,7 +174,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 user_pubkey: user_pubkey.clone(),
                 shares: pos_data
                     .liquidity_shares
-                    .iter()
+                    .into_iter()
                     .map(|x| x.to_string())
                     .collect(),
                 position_mint_pubkey: None,
@@ -191,7 +191,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 user_pubkey: user_pubkey.clone(),
                 shares: pos_data
                     .liquidity_shares
-                    .iter()
+                    .into_iter()
                     .map(|x| x.to_string())
                     .collect(),
                 position_mint_pubkey: None,
@@ -289,7 +289,7 @@ impl StateSource for MeteoraDLMM {
                 user_pubkey: position.owner.to_string(),
                 shares: position
                     .liquidity_shares
-                    .iter()
+                    .into_iter()
                     .map(|x| x.to_string())
                     .collect(),
                 position_mint_pubkey: None,
@@ -305,7 +305,7 @@ impl StateSource for MeteoraDLMM {
                 user_pubkey: position.owner.to_string(),
                 shares: position
                     .liquidity_shares
-                    .iter()
+                    .into_iter()
                     .map(|x| x.to_string())
                     .collect(),
                 position_mint_pubkey: None,
