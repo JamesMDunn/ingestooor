@@ -21,6 +21,7 @@ impl AccountProvider for ArchiveSnapshotAccountProvider {
         let (tx, rx) = mpsc::sync_channel(ACCT_READ_BUFFER_SIZE);
 
         let threads = self.threads;
+        log::info!("Using {} threads to read accounts", threads);
         let path = self.snapshot_path.clone();
         for i in 0..threads {
             let tx = tx.clone();
