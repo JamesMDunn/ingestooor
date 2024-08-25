@@ -1,9 +1,28 @@
-use primitive_types::U256;
-use step_ingestooor_idl_gens::raydium_clmm_gen::{PersonalPositionState, PoolState};
-
 use super::utils::mul_rsh;
+use crate::state_source::{AccountProvider, StateSource};
+use crate::{TransactionParserFilter, TransactionParserTrait};
+use async_trait::async_trait;
+use borsh::BorshDeserialize;
+use primitive_types::U256;
+use solana_sdk::account::ReadableAccount;
+use std::sync::mpsc::SyncSender;
+use std::sync::Arc;
+use step_ingestooor_idl_gens::raydium_clmm_gen::{
+    InstructionUnion, PersonalPositionState, PoolState,
+};
+use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::schema::{
+    CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, Schema,
+};
+use step_ingestooor_sdk::trait_defs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
+use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
+use tokio::sync::Mutex;
 
 pub struct RaydiumCLMM;
+
+pub const RAYDIUM_CLMM_PROGRAM_ID: &str = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK";
 
 impl RaydiumCLMM {
     /// See https://github.com/raydium-io/raydium-clmm/blob/master/programs/amm/src/libraries/liquidity_math.rs
@@ -171,5 +190,118 @@ impl RaydiumCLMM {
         }
 
         ratio.as_u128()
+    }
+}
+
+#[async_trait]
+impl TransactionParserTrait for RaydiumCLMM {
+    fn get_name(&self) -> &'static str {
+        "RaydiumCLMM"
+    }
+
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        vec![TransactionParserFilter::ProgramId(
+            RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+        )]
+    }
+
+    async fn invoke(
+        &self,
+        txn: &impl TransactionLike,
+        schema: &mut Vec<Schema>,
+        _cache: Arc<Mutex<impl CacheLike>>,
+        _connection: RpcInstance,
+        _step_utils: &StepUtils,
+    ) -> anyhow::Result<()> {
+        for ix in txn.get_flattened_ixs() {
+            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+                continue;
+            };
+            if part_dec.program_id != RAYDIUM_CLMM_PROGRAM_ID {
+                continue;
+            };
+            let bytes = bs58::decode(&part_dec.data).into_vec()?;
+            let decoded_ix = match InstructionUnion::try_from_slice(&bytes) {
+                Ok(union) => union,
+                Err(_) => {
+                    log::warn!(
+                        "Unknown ix variant for Raydium vaults. Bytes: {:?} Sig: {}",
+                        &bytes[..8],
+                        txn.get_signature(),
+                    );
+                    continue;
+                }
+            };
+
+            match decoded_ix {
+                InstructionUnion::CreatePool(_) => {
+                    let pool = &part_dec.accounts[2];
+                    let token_mint_a = &part_dec.accounts[3];
+                    let token_mint_b = &part_dec.accounts[4];
+                    let token_vault_a = &part_dec.accounts[5];
+                    let token_vault_b = &part_dec.accounts[6];
+
+                    let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                        pool: pool.to_string(),
+                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_a.to_string(),
+                                vault: token_vault_a.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_b.to_string(),
+                                vault: token_vault_b.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    schema.push(lp_info_schema);
+                }
+                _ => {
+                    continue;
+                }
+            };
+        }
+        Ok(())
+    }
+}
+
+impl StateSource for RaydiumCLMM {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Schema>,
+    ) {
+        let all_acs =
+            acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into().unwrap(), None);
+        for acct in all_acs {
+            let data = acct.account.data();
+            if data.len() == 1544 {
+                let pool = PoolState::try_from_slice(&data[8..]).unwrap();
+                let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                    pool: acct.pubkey.to_string(),
+                    program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                    lp_mint: None,
+                    underlyings: vec![
+                        LPInfoUnderlyingMintVault {
+                            mint: pool.token_mint0.to_string(),
+                            vault: pool.token_vault0.to_string(),
+                        },
+                        LPInfoUnderlyingMintVault {
+                            mint: pool.token_mint1.to_string(),
+                            vault: pool.token_vault1.to_string(),
+                        },
+                    ],
+                    curve_type: CurveType::ConcentratedLiquidity,
+                });
+                tx.send(lp_info_schema).unwrap();
+            }
+        }
+    }
+    fn get_name(&self) -> &'static str {
+        "RaydiumCLMM"
     }
 }

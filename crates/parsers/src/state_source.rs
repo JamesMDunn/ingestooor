@@ -9,6 +9,7 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
+use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
@@ -29,6 +30,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
             StateSourcingParser::from(MetaplexTokenMetadata),
         ]
@@ -52,6 +54,10 @@ pub trait StateSource {
 
     fn get_name(&self) -> &'static str;
 
+    fn is_single_schema(&self) -> bool {
+        false
+    }
+
     #[allow(async_fn_in_trait)]
     async fn get_cache(
         &self,
@@ -73,6 +79,7 @@ pub enum StateSourcingParser {
     SolBalance,
     KaminoLend,
     OpenbookV2,
+    RaydiumCLMM,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
