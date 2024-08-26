@@ -155,8 +155,8 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             let token_standard;
 
             let uri;
-            let logouri;
-            let description;
+            let mut logouri = None;
+            let mut description = None;
 
             match (pre_metadata, post_metadata) {
                 (Some(Ok(pre)), Some(Ok(post))) => {
@@ -175,7 +175,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                     }
 
                     if pre.uri != post.uri {
-                        uri = Some(post.uri);
+                        uri = Some(Self::trim_padding_bytes(post.uri));
                     } else {
                         uri = None;
                     }
@@ -192,7 +192,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                     name = Some(Self::trim_padding_bytes(post.name));
                     symbol = Some(Self::trim_padding_bytes(post.symbol));
 
-                    uri = Some(post.uri);
+                    uri = Some(Self::trim_padding_bytes(post.uri));
                     token_standard = post.token_standard.map(|s| s as i16);
                 }
                 (_, None) => {
@@ -213,16 +213,22 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                     .unwrap_or_default()
                     .as_trimmed();
 
-                logouri = metadata.image;
-                description = metadata.description;
+                // logouri = metadata.image;
+                if let Some(image) = metadata.image {
+                    logouri = Some(Self::trim_padding_bytes(image));
+                };
+
+                if let Some(desc) = metadata.description {
+                    description = Some(Self::trim_padding_bytes(desc));
+                }
 
                 // Use the name and symbol from the metadata if it exists
                 if let Some(m_name) = metadata.name {
-                    name = Some(m_name);
+                    name = Some(Self::trim_padding_bytes(m_name));
                 }
 
                 if let Some(m_symbol) = metadata.symbol {
-                    symbol = Some(m_symbol);
+                    symbol = Some(Self::trim_padding_bytes(m_symbol));
                 }
             } else {
                 logouri = None;
@@ -252,7 +258,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
 impl MetaplexTokenMetadata {
     #[inline]
     pub fn trim_padding_bytes(string: String) -> String {
-        string.trim_end_matches(char::from(0)).to_string()
+        string.replace('\0', "")
     }
 
     /// See [the MPL Token Metadata Program](https://github.com/metaplex-foundation/mpl-token-metadata/blob/main/programs/token-metadata/program/src/utils/mod.rs#L243-L251)
