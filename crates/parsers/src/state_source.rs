@@ -25,6 +25,7 @@ impl StateSourceParserManager {
         // Add all parsers that support StateSource here
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
+            StateSourcingParser::from(MetaplexTokenMetadata),
             StateSourcingParser::from(OpenbookV2),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
@@ -32,7 +33,6 @@ impl StateSourceParserManager {
             StateSourcingParser::from(SolBalance),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
-            StateSourcingParser::from(MetaplexTokenMetadata),
         ]
     }
 
