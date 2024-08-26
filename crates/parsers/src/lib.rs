@@ -31,6 +31,7 @@ pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
+pub use mint_underlyings::marinade::MarinadeFinance;
 pub use system::sol_transfer::SolTransfer;
 
 use crate::amm::clmm::raydium::RaydiumCLMM;
@@ -85,6 +86,7 @@ pub enum TransactionParser {
     StakePool,
     KaminoLend,
     RaydiumCLMM,
+    MarinadeFinance
 }
 
 impl Clone for TransactionParser {
@@ -115,28 +117,30 @@ impl Clone for TransactionParser {
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
+            TransactionParser::MarinadeFinance(_) => TransactionParser::MarinadeFinance(MarinadeFinance {}),
         }
     }
 }
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
-        TransactionParser::from(TeamRaccoonsReferrals),
-        TransactionParser::from(TokenTransfer),
-        TransactionParser::from(PhoenixV1),
-        TransactionParser::from(SolTransfer),
-        TransactionParser::from(XStepStaking),
-        TransactionParser::from(Openbook),
-        TransactionParser::from(RaydiumAmmV4),
-        TransactionParser::from(MetaplexTokenMetadata),
-        TransactionParser::from(JupV6),
-        TransactionParser::from(StepStakingSwap),
-        TransactionParser::from(KaminoVaults),
-        TransactionParser::from(OpenbookV2),
-        TransactionParser::from(Marginfi),
-        TransactionParser::from(SolBalance),
-        TransactionParser::from(StakePool),
-        TransactionParser::from(RaydiumCLMM),
-        TransactionParser::from(KaminoLend),
+        // TransactionParser::from(TeamRaccoonsReferrals),
+        // TransactionParser::from(TokenTransfer),
+        // TransactionParser::from(PhoenixV1),
+        // TransactionParser::from(SolTransfer),
+        // TransactionParser::from(XStepStaking),
+        // TransactionParser::from(Openbook),
+        // TransactionParser::from(RaydiumAmmV4),
+        // TransactionParser::from(MetaplexTokenMetadata),
+        // TransactionParser::from(JupV6),
+        // TransactionParser::from(StepStakingSwap),
+        // TransactionParser::from(KaminoVaults),
+        // TransactionParser::from(OpenbookV2),
+        // TransactionParser::from(Marginfi),
+        // TransactionParser::from(SolBalance),
+        // TransactionParser::from(StakePool),
+        // TransactionParser::from(RaydiumCLMM),
+        // TransactionParser::from(KaminoLend),
+        TransactionParser::from(MarinadeFinance),
     ]
 }
