@@ -1,5 +1,3 @@
-extern crate core;
-
 pub mod amm;
 pub mod dex;
 pub mod lending;
