@@ -87,7 +87,6 @@ pub enum TransactionParser {
     OrcaWhirlies,
     KaminoLend,
     RaydiumCLMM,
-    OrcaWhirlies,
 }
 
 impl Clone for TransactionParser {
@@ -118,7 +117,7 @@ impl Clone for TransactionParser {
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
-            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
+            TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
         }
     }
 }
@@ -143,6 +142,5 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
-        TransactionParser::from(OrcaWhirlies),
     ]
 }
