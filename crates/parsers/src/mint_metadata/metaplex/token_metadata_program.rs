@@ -447,7 +447,6 @@ impl StateSource for MetaplexTokenMetadata {
                 let mut data = acc.account.data();
                 //04 is MetadataV1
                 if data[0] == 0x04 {
-                    println!("test metadata");
                     let mint = Pubkey::new_from_array(data[33..65].try_into().unwrap()).to_string();
                     let Ok(data) = MetaplexTokenMetadata::meta_deser_unchecked(&mut data) else {
                         // Corrupted metadata. Even fails meta_deser_unchecked. so skipping this
