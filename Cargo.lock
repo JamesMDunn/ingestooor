@@ -7762,7 +7762,6 @@ dependencies = [
  "borsh 0.10.3",
  "bs58 0.5.0",
  "bytemuck",
- "bytes",
  "chrono",
  "deadpool-postgres",
  "enum_dispatch",
