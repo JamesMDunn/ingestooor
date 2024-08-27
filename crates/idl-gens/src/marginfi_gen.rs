@@ -1,5 +1,6 @@
 use fixed::types::I80F48;
 
+declare_id!("MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA");
 anchor_gen::generate_cpi_crate!(
     idl_path = "./marginfi.json",
     borsh(

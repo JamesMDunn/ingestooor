@@ -11,6 +11,7 @@ pub mod system;
 
 use std::sync::Arc;
 
+pub use amm::dlmm::meteora::MeteoraDLMM;
 use anyhow::Result;
 use async_trait::async_trait;
 use dex::openbook_v2::parser::OpenbookV2;
@@ -84,6 +85,7 @@ pub enum TransactionParser {
     SolBalance,
     StakePool,
     KaminoLend,
+    MeteoraDLMM,
     RaydiumCLMM,
 }
 
@@ -114,6 +116,7 @@ impl Clone for TransactionParser {
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
+            TransactionParser::MeteoraDLMM(_) => TransactionParser::MeteoraDLMM(MeteoraDLMM {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
         }
     }
@@ -138,5 +141,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StakePool),
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
+        TransactionParser::from(MeteoraDLMM),
     ]
 }
