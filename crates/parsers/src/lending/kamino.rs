@@ -124,7 +124,7 @@ impl TransactionParserTrait for KaminoLend {
                 };
                 let amt = Self::sf_to_fixed(borrow.borrowed_amount_sf);
                 let mint = reserve.liquidity.mint_pubkey.to_string();
-                let token_amount = reserve.collateral_to_liquidity(amt);
+                let token_amount = amt.to_num::<u64>().into();
 
                 let borrow_schema = Schema::LendingUState(LendingUStateSchema {
                     borrows: token_amount,
@@ -290,7 +290,7 @@ impl StateSource for KaminoLend {
                 };
 
                 let mint = reserve.liquidity.mint_pubkey.to_string();
-                let token_amount = reserve.collateral_to_liquidity(amt);
+                let token_amount = amt.to_num::<u64>().into();
 
                 let borrow_schema = Schema::LendingUState(LendingUStateSchema {
                     borrows: token_amount,
