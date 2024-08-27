@@ -10,6 +10,7 @@ use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use crate::amm::clmm::raydium::RaydiumCLMM;
+use crate::amm::dlmm::meteora::MeteoraDLMM;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
@@ -33,6 +34,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(SolBalance),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(MeteoraDLMM),
         ]
     }
 
@@ -80,6 +82,7 @@ pub enum StateSourcingParser {
     KaminoLend,
     OpenbookV2,
     RaydiumCLMM,
+    MeteoraDLMM,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
