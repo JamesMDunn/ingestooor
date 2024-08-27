@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
+use solana_sdk::pubkey::Pubkey;
+use step_ingestooor_idl_gens::RefFromByteRef;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::Schema,
@@ -13,9 +15,7 @@ use tokio::sync::Mutex;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub const SABER_PROGRAM_ID: &str = "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ";
-pub const SWAP_TOKEN_INFO_SIZE: usize = 97;
-pub const TOKEN_A_INFO_OFFSET: usize = 107;
-pub const TOKEN_B_INFO_OFFSET: usize = 107 + SWAP_TOKEN_INFO_SIZE;
+pub const TOKEN_INFO_OFFSET: usize = 107;
 
 pub struct SaberPools;
 
@@ -56,19 +56,18 @@ impl TransactionParserTrait for SaberPools {
                 continue;
             }
 
-            let token_a_info =
-                &post[TOKEN_A_INFO_OFFSET..TOKEN_A_INFO_OFFSET + SWAP_TOKEN_INFO_SIZE];
-            let token_b_info =
-                &post[TOKEN_B_INFO_OFFSET..TOKEN_B_INFO_OFFSET + SWAP_TOKEN_INFO_SIZE];
-
-            let token_reserve_a = &token_a_info[0..32];
-            let token_mint_a = &token_a_info[32..64];
-
-            let token_reserve_b = &token_b_info[0..32];
-            let token_mint_b = &token_b_info[32..64];
-
-            let lp_mint = &post[TOKEN_B_INFO_OFFSET + SWAP_TOKEN_INFO_SIZE
-                ..TOKEN_B_INFO_OFFSET + SWAP_TOKEN_INFO_SIZE + 32];
+            let info_slice = &post[TOKEN_INFO_OFFSET..];
+            // Read first 32 bytes as token A reserve
+            let token_a_reserve = Pubkey::from_bytes(&info_slice[0..32]).map_err(|e| anyhow!(e))?;
+            // Read next 32 bytes as token B reserve
+            let token_b_reserve =
+                Pubkey::from_bytes(&info_slice[32..64]).map_err(|e| anyhow!(e))?;
+            // Read next 32 bytes as pool token mint
+            let pool_mint = Pubkey::from_bytes(&info_slice[64..96]).map_err(|e| anyhow!(e))?;
+            // Read next 32 bytes as token A mint
+            let token_a_mint = Pubkey::from_bytes(&info_slice[96..128]).map_err(|e| anyhow!(e))?;
+            // Read next 32 bytes as token B mint
+            let token_b_mint = Pubkey::from_bytes(&info_slice[128..160]).map_err(|e| anyhow!(e))?;
         }
         Ok(())
     }
