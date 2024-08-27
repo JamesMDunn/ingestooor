@@ -295,8 +295,9 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
         let position_disc = &position_full_bytes[..8].try_into()?;
         match *position_disc {
             meteora_dlmm_gen::PositionV2::DISCRIMINATOR => {
-                let meteora_position =
-                    bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_full_bytes);
+                let meteora_position = bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(
+                    &position_full_bytes[8..],
+                );
                 match meteora_position {
                     Ok(meteora_position) => {
                         return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
@@ -305,9 +306,9 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
                 }
             }
             orca_whirlies_gen::Position::DISCRIMINATOR => {
-                let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_full_bytes);
+                let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(&pool_full_bytes[8..]);
                 let orca_position =
-                    orca_whirlies_gen::Position::try_from_slice(position_full_bytes);
+                    orca_whirlies_gen::Position::try_from_slice(&position_full_bytes[8..]);
 
                 match (orca_pool, orca_position) {
                     (Ok(orca_pool), Ok(orca_position)) => {
@@ -321,9 +322,11 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
                 }
             }
             raydium_clmm_gen::PersonalPositionState::DISCRIMINATOR => {
-                let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_full_bytes);
-                let raydium_position =
-                    raydium_clmm_gen::PersonalPositionState::try_from_slice(position_full_bytes);
+                let raydium_pool =
+                    raydium_clmm_gen::PoolState::try_from_slice(&pool_full_bytes[8..]);
+                let raydium_position = raydium_clmm_gen::PersonalPositionState::try_from_slice(
+                    &position_full_bytes[8..],
+                );
 
                 match (raydium_pool, raydium_position) {
                     (Ok(raydium_pool), Ok(raydium_position)) => {
