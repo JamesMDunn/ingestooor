@@ -274,7 +274,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=544d79354e018561aaa7df91711dddceb83915a8#544d79354e018561aaa7df91711dddceb83915a8"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=44cbb461e3c22fab4094816c0f68761f1db8d557#44cbb461e3c22fab4094816c0f68761f1db8d557"
 dependencies = [
  "anchor-generate-cpi-crate",
 ]
@@ -282,7 +282,7 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=544d79354e018561aaa7df91711dddceb83915a8#544d79354e018561aaa7df91711dddceb83915a8"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=44cbb461e3c22fab4094816c0f68761f1db8d557#44cbb461e3c22fab4094816c0f68761f1db8d557"
 dependencies = [
  "anchor-idl",
  "anchor-lang",
@@ -293,7 +293,7 @@ dependencies = [
 [[package]]
 name = "anchor-idl"
 version = "0.4.0"
-source = "git+https://github.com/step-finance/anchor-gen.git?rev=544d79354e018561aaa7df91711dddceb83915a8#544d79354e018561aaa7df91711dddceb83915a8"
+source = "git+https://github.com/step-finance/anchor-gen.git?rev=44cbb461e3c22fab4094816c0f68761f1db8d557#44cbb461e3c22fab4094816c0f68761f1db8d557"
 dependencies = [
  "anchor-lang",
  "anchor-syn",
@@ -7665,8 +7665,8 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.1.2"
-source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.2#1f151a2b7072fb19f2a162341992796adfdc7b8f"
+version = "0.1.3"
+source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.3#3f521805190b45fb600f735f9c85c01d90061259"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7821,6 +7821,7 @@ dependencies = [
  "spl-token",
  "step-common-rust",
  "step-ingestooor-derive",
+ "step-ingestooor-idl-gens",
  "strum 0.26.1",
  "strum_macros 0.26.1",
  "tokio",

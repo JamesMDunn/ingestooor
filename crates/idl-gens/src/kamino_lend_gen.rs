@@ -1,6 +1,8 @@
+use anchor_lang::declare_id;
 use fixed::types::U68F60;
 use rust_decimal::Decimal;
 
+declare_id!("KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD");
 anchor_gen::generate_cpi_crate!(
     idl_path = "./kamino_lend.json",
     borsh(ElevationGroup, LastUpdate, BigFractionBytes),
