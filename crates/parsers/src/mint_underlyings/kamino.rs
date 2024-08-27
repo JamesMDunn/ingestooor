@@ -142,8 +142,8 @@ impl TransactionParserTrait for KaminoVaults {
 
             let kamino_underlying_info =
                 KaminoUnderlyingPlatformInfo::try_pool_and_position_from_slice(
-                    &pool_data,
-                    &position_data,
+                    &pool_data[8..],
+                    &position_data[8..],
                 )?;
 
             let mut mint_underlying_rows = MintUnderlyingSchema {
@@ -289,57 +289,42 @@ pub enum KaminoUnderlyingPlatformInfo<'a> {
 
 impl<'a> KaminoUnderlyingPlatformInfo<'a> {
     pub fn try_pool_and_position_from_slice(
-        pool_full_bytes: &[u8],
-        position_full_bytes: &'a [u8],
+        pool_bytes: &[u8],
+        position_bytes: &'a [u8],
     ) -> Result<Self> {
-        let position_disc = &position_full_bytes[..8].try_into()?;
-        match *position_disc {
-            meteora_dlmm_gen::PositionV2::DISCRIMINATOR => {
-                let meteora_position =
-                    bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_full_bytes);
-                match meteora_position {
-                    Ok(meteora_position) => {
-                        return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
-                    }
-                    Err(e) => Err(anyhow!("Failed to parse Meteora position {e}")),
-                }
-            }
-            orca_whirlies_gen::Position::DISCRIMINATOR => {
-                let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_full_bytes);
-                let orca_position =
-                    orca_whirlies_gen::Position::try_from_slice(position_full_bytes);
-
-                match (orca_pool, orca_position) {
-                    (Ok(orca_pool), Ok(orca_position)) => {
-                        return Ok(KaminoUnderlyingPlatformInfo::OrcaInfo(Box::new((
-                            orca_pool,
-                            orca_position,
-                        ))));
-                    }
-                    (Err(e), _) => Err(anyhow!("Failed to parse Orca pool {e}")),
-                    (_, Err(e)) => Err(anyhow!("Failed to parse Orca position {e}")),
-                }
-            }
-            raydium_clmm_gen::PersonalPositionState::DISCRIMINATOR => {
-                let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_full_bytes);
-                let raydium_position =
-                    raydium_clmm_gen::PersonalPositionState::try_from_slice(position_full_bytes);
-
-                match (raydium_pool, raydium_position) {
-                    (Ok(raydium_pool), Ok(raydium_position)) => {
-                        return Ok(KaminoUnderlyingPlatformInfo::RaydiumInfo(Box::new((
-                            raydium_pool,
-                            raydium_position,
-                        ))));
-                    }
-                    (Err(e), _) => Err(anyhow!("Failed to parse Raydium pool {e}")),
-                    (_, Err(e)) => Err(anyhow!("Failed to parse Raydium position {e}")),
-                }
-            }
-
-            _ => Err(anyhow!(
-                "Unknown Kamino platform variant. Perhaps Kamino now supports a new type of CLMM?"
-            )),
+        // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
+        let meteora_position =
+            bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_bytes)
+                .inspect_err(|e| log::error!("meteora {e}"));
+        if let Ok(meteora_position) = meteora_position {
+            return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
         }
+
+        let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes)
+            .inspect_err(|e| log::error!("orca {e}"));
+        let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes)
+            .inspect_err(|e| log::error!("orca {e}"));
+        if let (Ok(orca_pool), Ok(orca_position)) = (orca_pool, orca_position) {
+            return Ok(KaminoUnderlyingPlatformInfo::OrcaInfo(Box::new((
+                orca_pool,
+                orca_position,
+            ))));
+        }
+
+        let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_bytes)
+            .inspect_err(|e| log::error!("raydium {e}"));
+        let raydium_position =
+            raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes)
+                .inspect_err(|e| log::error!("raydium {e}"));
+        if let (Ok(raydium_pool), Ok(raydium_position)) = (raydium_pool, raydium_position) {
+            return Ok(KaminoUnderlyingPlatformInfo::RaydiumInfo(Box::new((
+                raydium_pool,
+                raydium_position,
+            ))));
+        }
+
+        Err(anyhow!(
+            "Unknown Kamino platform variant. Perhaps Kamino now supports a new type of CLMM?"
+        ))
     }
 }
