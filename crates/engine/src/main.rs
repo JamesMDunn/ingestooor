@@ -1,4 +1,7 @@
-use std::{rc::Rc, sync::Arc};
+use std::{
+    rc::Rc,
+    sync::{atomic::AtomicBool, Arc},
+};
 
 use anyhow::Result;
 use clap::Parser;
@@ -147,6 +150,8 @@ async fn main() -> Result<()> {
         None
     };
 
+    let term_signal = Arc::new(AtomicBool::new(false));
+
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
         rabbit_connection,
@@ -157,6 +162,7 @@ async fn main() -> Result<()> {
         args.debug_user.clone(),
         args.rabbitmq_prefetch.unwrap_or(1),
         step_utils,
+        term_signal,
     )?;
     log::info!("Enable parsing: {}", args.enable_parsing);
     log::info!("Enable db writes: {}", args.enable_db_writes);
