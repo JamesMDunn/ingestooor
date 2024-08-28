@@ -298,7 +298,6 @@ impl Ingestooor {
     ) -> Result<()> {
         let send_channel = self.rabbit.create_channel().await?;
         //enable transactions
-        send_channel.tx_select().await?;
         let schema_exchange_name = self.queue_info.schema_queue_name.clone();
 
         let mut recv_buffer = Vec::with_capacity(1000);
@@ -345,7 +344,6 @@ impl Ingestooor {
                         .await;
                     if let Err(e) = send_result {
                         log::error!("failed to send schema message, nacking: {e:#?}");
-                        send_channel.tx_rollback().await?;
                         delivery
                             .nack(lapin::options::BasicNackOptions::default())
                             .await
@@ -354,7 +352,6 @@ impl Ingestooor {
                     }
                 }
                 log::trace!("acked message after sending schema message");
-                send_channel.tx_commit().await?;
                 delivery
                     .ack(lapin::options::BasicAckOptions::default())
                     .await
