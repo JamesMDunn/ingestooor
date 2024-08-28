@@ -71,6 +71,9 @@ impl StateSource for SolBalance {
         let time = acct_provider.get_block_time();
         let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
         acct_provider.all_accounts().for_each(|a| {
+            if a.account.lamports() == 0 {
+                return;
+            }
             let account_pubkey = a.pubkey.to_string();
             let balance_schema = Schema::SolBalance(SolBalanceSchema {
                 time: time_stamp,

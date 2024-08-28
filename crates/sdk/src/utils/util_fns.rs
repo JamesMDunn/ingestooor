@@ -152,7 +152,7 @@ pub fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountTy
     if pid == TOKEN_PROGRAM_ID {
         if data.len() == 82 {
             return Some(TokenAccountType::TokenKegMint);
-        } else {
+        } else if data.len() == 165 {
             return Some(TokenAccountType::TokenKegTokenAccount);
         }
     } else if pid == TOKEN_2022_PROGRAM_ID {

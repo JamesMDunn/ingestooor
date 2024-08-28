@@ -9,6 +9,7 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
+use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
 use crate::dex::openbook_v2::parser::OpenbookV2;
@@ -17,6 +18,7 @@ use crate::lending::marginfi::Marginfi;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::spl::tokens::TokenTransfer;
 use crate::system::sol_balance::SolBalance;
 
 pub struct StateSourceParserManager;
@@ -32,8 +34,10 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
         ]
     }
@@ -79,8 +83,10 @@ pub enum StateSourcingParser {
     Marginfi,
     StakePool,
     SolBalance,
+    OrcaWhirlies,
     KaminoLend,
     OpenbookV2,
+    TokenTransfer,
     RaydiumCLMM,
     MeteoraDLMM,
 }
