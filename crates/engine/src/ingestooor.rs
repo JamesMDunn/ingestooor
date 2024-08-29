@@ -1,6 +1,8 @@
-use std::future::IntoFuture;
+use std::future::{self, IntoFuture};
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use super::parser_manager::ParserManager;
 use anyhow::Result;
@@ -27,6 +29,7 @@ use step_ingestooor_sdk::{
     schema::Schema,
     utils::step_utils::StepUtils,
 };
+use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc::Receiver;
 
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
@@ -44,6 +47,7 @@ pub struct Ingestooor {
     debug_user: Option<String>,
     prefetch: u16,
     step_utils: Rc<StepUtils>,
+    term_signal: Arc<AtomicBool>,
 }
 
 impl Ingestooor {
@@ -57,6 +61,7 @@ impl Ingestooor {
         debug_user: Option<String>,
         prefetch: u16,
         step_utils: Rc<StepUtils>,
+        term_signal: Arc<AtomicBool>,
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
@@ -67,6 +72,7 @@ impl Ingestooor {
             debug_user,
             prefetch,
             step_utils,
+            term_signal,
         };
 
         Ok(ingestooor)
@@ -76,6 +82,23 @@ impl Ingestooor {
         debug!("running ingestooor with prefetch {}", self.prefetch);
 
         let mut futures: Vec<Pin<Box<dyn Future<Output = Result<()>>>>> = vec![];
+        let term_signal_setter = self.term_signal.clone();
+        let signal_task = tokio::spawn(async move {
+            // Listen for SIGTERM and SIGINT
+            let mut term_signal = signal(SignalKind::terminate()).unwrap();
+            let mut int_signal = signal(SignalKind::interrupt()).unwrap();
+
+            tokio::select! {
+                _ = term_signal.recv() => {
+                    log::info!("received SIGTERM");
+                    term_signal_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                _ = int_signal.recv() => {
+                    log::info!("received SIGINT");
+                    term_signal_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+        });
 
         if consume_parse {
             let (consumer_task, schema_receiver) = self.create_message_consumer().await?;
@@ -96,6 +119,7 @@ impl Ingestooor {
         }
         let (r, _, _) = futures::future::select_all(futures).await;
         r?;
+        signal_task.await?;
         log::error!("ingestooor has ended");
         Ok(())
     }
@@ -144,55 +168,63 @@ impl Ingestooor {
         //spawn a thread to read from rabbit and write to the channel
         //create a shared parser manager
         let parser_manager: Rc<ParserManager> = Rc::new(ParserManager::default());
-        let read_task =
-            consumer
-                //pop a clone of the sender and the parser manager onto the stream
-                .map(move |a| {
-                    (
-                        a,
-                        schema_sender.clone(),
-                        parser_manager.clone(), //create another reference to the parser manager
-                        self.cache_manager.clone(),
-                        self.rpc_client.clone(),
-                        self.step_utils.clone(),
-                    )
-                })
-                //for each message, spawn a new task to process it
-                .for_each_concurrent(
-                    None,
-                    |(
+        let read_task = consumer
+            //pop a clone of the sender and the parser manager onto the stream
+            .map(move |a| {
+                (
+                    a,
+                    schema_sender.clone(),
+                    parser_manager.clone(), //create another reference to the parser manager
+                    self.cache_manager.clone(),
+                    self.rpc_client.clone(),
+                    self.step_utils.clone(),
+                    self.term_signal.clone(),
+                )
+            })
+            .take_while(|(.., term_signal)| {
+                let is_term = term_signal.load(std::sync::atomic::Ordering::Relaxed);
+                if is_term {
+                    log::info!("received term signal, stopping message consumer");
+                }
+                future::ready(!is_term)
+            })
+            //for each message, spawn a new task to process it
+            .for_each_concurrent(
+                None,
+                |(
+                    delivery,
+                    schema_sender,
+                    parser_manager,
+                    redis_conn,
+                    rpc_client,
+                    step_utils,
+                    ..,
+                )| async move {
+                    //a message was received
+
+                    // multithreading this doesn't really do much
+                    // would likely have to use threadlocal rabbit channels for receiving
+                    // to get real multithreaded performance
+
+                    // if uncommenting below to multithread, you have to change
+                    // ParserManager and Cache reference above to be in an Arc instead of an Rc.
+
+                    // tokio::spawn(async move {
+                    Self::process_delivery(
                         delivery,
                         schema_sender,
                         parser_manager,
                         redis_conn,
                         rpc_client,
                         step_utils,
-                    )| async move {
-                        //a message was received
-
-                        // multithreading this doesn't really do much
-                        // would likely have to use threadlocal rabbit channels for receiving
-                        // to get real multithreaded performance
-
-                        // if uncommenting below to multithread, you have to change
-                        // ParserManager and Cache reference above to be in an Arc instead of an Rc.
-
-                        // tokio::spawn(async move {
-                        Self::process_delivery(
-                            delivery,
-                            schema_sender,
-                            parser_manager,
-                            redis_conn,
-                            rpc_client,
-                            step_utils,
-                        )
-                        .await;
-                        // }).await
-                        //     .map_err(anyhow::Error::from)
-                        //     .expect("failed to join process_delivery task");
-                    },
-                )
-                .map(|_| Ok(()));
+                    )
+                    .await;
+                    // }).await
+                    //     .map_err(anyhow::Error::from)
+                    //     .expect("failed to join process_delivery task");
+                },
+            )
+            .map(|_| Ok(()));
 
         Ok((read_task, schema_receiver))
     }
@@ -324,6 +356,11 @@ impl Ingestooor {
                     .ack(lapin::options::BasicAckOptions::default())
                     .await
                     .unwrap();
+
+                if self.term_signal.load(std::sync::atomic::Ordering::Relaxed) {
+                    log::info!("received term signal, stopping schema writer");
+                    return Ok(());
+                }
             }
         }
     }
@@ -337,6 +374,13 @@ impl Ingestooor {
             .await?;
         let data_writer = self.data_writer.as_ref().unwrap();
         let read_task = consumer
+            .take_while(|_| {
+                let is_term = self.term_signal.load(std::sync::atomic::Ordering::Relaxed);
+                if is_term {
+                    log::info!("received term signal, stopping schema consumer");
+                }
+                future::ready(!is_term)
+            })
             // .chunks(500) //todo make this configurable
             .for_each_concurrent(None, move |delivery| async move {
                 log::debug!("received schema message");
@@ -379,6 +423,7 @@ impl Ingestooor {
             })
             .into_future();
         read_task.await;
+        log::info!("schema consumer has ended");
         Ok(())
     }
 
