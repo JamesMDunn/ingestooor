@@ -18,7 +18,7 @@ pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 
 #[derive(Serialize, Deserialize)]
 pub struct DecodedTransaction {
-    block_time: i64,
+    block_time: NaiveDateTime,
     slot: u64,
     meta: InnerMeta,
     instructions: Vec<UiInstruction>,
@@ -53,19 +53,13 @@ impl ProgramAndAccountIdsProvider for DecodedTransaction {
 
 impl TransactionLike for DecodedTransaction {
     #[inline]
-    fn get_block_time(&self) -> i64 {
+    fn get_block_time(&self) -> NaiveDateTime {
         self.block_time
     }
 
     #[inline]
     fn get_slot(&self) -> u64 {
         self.slot
-    }
-
-    #[inline]
-    fn get_blocktime_as_naive_datetime(&self) -> Result<chrono::NaiveDateTime> {
-        NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
-            .ok_or_else(|| anyhow::anyhow!("Invalid block time"))
     }
 
     #[inline]
@@ -151,19 +145,24 @@ impl DecodedTransaction {
                             transaction,
                             meta,
                         },
+                    index_in_block,
                 },
         } = *msg;
 
         let block_time = block_time.ok_or(anyhow!("tx has no block time"))?;
+        let blocktime_with_index =
+            NaiveDateTime::from_timestamp_opt(block_time, index_in_block as u32).ok_or(anyhow!(
+                "Failed to convert block time with index to NaiveDateTime"
+            ))?;
         let meta = meta.ok_or(anyhow!("tx has no meta"))?;
         let decoded_transaction =
-            standardized_decoded_transaction(block_time, transaction, meta, slot)?;
+            standardized_decoded_transaction(blocktime_with_index, transaction, meta, slot)?;
         Ok(decoded_transaction)
     }
 }
 
 pub fn standardized_decoded_transaction(
-    block_time: i64,
+    block_time: NaiveDateTime,
     transaction: EncodedTransaction,
     meta: InnerMeta,
     slot: u64,

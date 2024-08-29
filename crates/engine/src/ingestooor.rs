@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use super::parser_manager::ParserManager;
 use anyhow::Result;
+use chrono::NaiveDateTime;
 use futures_util::{Future, FutureExt, StreamExt};
 use lapin::message::Delivery;
 use lapin::{
@@ -393,16 +394,23 @@ impl Ingestooor {
                                     meta,
                                     version: _,
                                 },
+                            index_in_block,
                         },
                 } = *tx;
 
+                // Use this blocktime instead
+                let blocktime_with_index = NaiveDateTime::from_timestamp_opt(
+                    block_time.expect("tx has no block time"),
+                    index_in_block as u32,
+                )
+                .expect("failed to create blocktime with index");
                 // Decode transaction.
                 // This was done in this way so that any base58/base64 decoding
                 // that needs to get done on binary only gets done once per transaction.
                 //
                 // This essentially standardizes all the different transaction types
                 let decoded_transaction: DecodedTransaction = match standardized_decoded_transaction(
-                    block_time.expect("tx has no block time"),
+                    blocktime_with_index,
                     transaction,
                     meta.unwrap(),
                     slot,

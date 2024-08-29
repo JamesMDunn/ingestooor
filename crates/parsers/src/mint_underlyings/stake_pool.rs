@@ -78,7 +78,7 @@ impl crate::TransactionParserTrait for StakePool {
             let price_per_sol = vault as f64 / supply as f64;
 
             schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 mint_pubkey: mint.to_string(),
                 platform_program_pubkey: SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
                 mints: vec!["So11111111111111111111111111111111111111112".to_string()],

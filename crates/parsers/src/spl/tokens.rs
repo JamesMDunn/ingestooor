@@ -203,7 +203,7 @@ impl TransactionParserTrait for TokenTransfer {
                 if let Some(dest_auth) = destination.clone() {
                     if !all_accts_in_tx.contains(&dest_auth) {
                         schema.push(Schema::TokenMissingOwner(TokenMissingOwnerSchema {
-                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                            time: decoded_transaction.get_block_time(),
                             owner_pubkey: dest_auth,
                             signature: decoded_transaction.get_signature().to_owned(),
                         }))
@@ -219,7 +219,7 @@ impl TransactionParserTrait for TokenTransfer {
                     parent_program,
                     spl_version,
                     tx_id: decoded_transaction.get_signature().to_owned(),
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                 });
 
                 schema.push(transfer_schema_rows);
@@ -233,7 +233,7 @@ impl TransactionParserTrait for TokenTransfer {
 
                     let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
                         balance,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
@@ -251,7 +251,7 @@ impl TransactionParserTrait for TokenTransfer {
 
                     let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
                         balance,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
@@ -287,7 +287,7 @@ impl TransactionParserTrait for TokenTransfer {
                     total_supply,
                     circulating_supply,
                     spl_version,
-                    block_time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    block_time: decoded_transaction.get_block_time(),
                 });
 
                 schema.push(supply_schema_rows);

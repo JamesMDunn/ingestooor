@@ -69,7 +69,7 @@ impl TransactionParserTrait for MeteoraDLMM {
         let changed_positions = pos
             .into_iter()
             .filter(|p| p.is_changed && p.post_bytes_exist());
-        let time = txn.get_blocktime_as_naive_datetime()?;
+        let time = txn.get_block_time();
 
         for pool_key in changed_pools {
             let entry = pool_lookup

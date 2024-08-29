@@ -106,7 +106,7 @@ impl TransactionParserTrait for Marginfi {
 
             let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct);
 
-            let blocktime = txn.get_blocktime_as_naive_datetime()?;
+            let blocktime = txn.get_block_time();
             let mint = bank_acct.mint.to_string();
 
             let (lending_apr, borrow_apr, ..) = bank_acct.get_rates().unwrap_or_default();

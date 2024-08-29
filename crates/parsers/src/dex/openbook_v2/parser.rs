@@ -135,7 +135,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 market_pubkey,
                 quote_mint_pubkey: market.quote_mint.to_string(),
                 taker_pubkey: fill.taker.to_string(),
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 referrer_pubkey: None,
             };
             schema.push(Schema::ClobFill(clob));
@@ -257,9 +257,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let quote_decimal = market.quote_decimals;
             let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
             let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
-            let now_ts = decoded_transaction
-                .get_blocktime_as_naive_datetime()?
-                .timestamp() as u64;
+            let now_ts = decoded_transaction.get_block_time().timestamp() as u64;
             // setting these keys in redis early so we are certain they exist later
             // only setting post as pre accounts should already be in redis
             for oo in post_user_accounts.iter() {
@@ -270,7 +268,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 cache.basic_set(key, &owner, None).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
                 let wc_base = WalletClaimableBalance {
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                     mint: base_mint.clone(),
@@ -281,7 +279,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 self.submit_wallet_claimable(schema, oo.0.clone(), wc_base, &mut processed_cache)?;
                 let quote_amount: Decimal = oo.1.position.quote_free_native.into();
                 let wc_quote = WalletClaimableBalance {
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                     mint: quote_mint.clone(),
@@ -358,7 +356,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             }
 
             let global_schema = OrderBookGStateSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 program: OPENBOOK_V2_PROGRAM.to_string(),
                 market: market_pubkey.to_string(),
                 bids,
@@ -458,7 +456,7 @@ impl OpenbookV2 {
             before.iter().map(|o| (o.node.key, o.node)).collect();
         let after_map: HashMap<u128, &LeafNode> =
             after.iter().map(|o| (o.node.key, o.node)).collect();
-        let time = decoded_transaction.get_blocktime_as_naive_datetime()?;
+        let time = decoded_transaction.get_block_time();
 
         let mut all_ids: HashMap<u128, bool> = HashMap::new();
 

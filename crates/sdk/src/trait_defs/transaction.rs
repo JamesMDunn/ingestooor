@@ -98,7 +98,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
     /// In seconds
-    fn get_block_time(&self) -> i64;
+    fn get_block_time(&self) -> NaiveDateTime;
     fn get_slot(&self) -> u64;
     fn get_signature(&self) -> &str;
     fn get_outer_instructions(&self) -> &Vec<UiInstruction>;
@@ -113,10 +113,12 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     // Util fns
 
-    #[inline]
-    fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
-        NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
-            .ok_or_else(|| anyhow!("Invalid block time"))
+    fn get_block_time_nanos(&self) -> Result<i64> {
+        let time = self.get_block_time().timestamp_nanos_opt().ok_or(anyhow!(
+            "Failed to convert block time to nanos: {}",
+            self.get_block_time()
+        ))?;
+        Ok(time)
     }
 
     /// Returns an iterator over every instruction in the transaction.

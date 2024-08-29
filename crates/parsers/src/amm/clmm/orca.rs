@@ -385,7 +385,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         in_amount: Decimal::from(in_amount),
                         out_amount: Decimal::from(out_amount),
                         swap_auth_pubkey: swapper,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         market_pubkey: Some(market_pubkey),
                         parent_amm_program_pubkey: parent_amm,
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
@@ -443,7 +443,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         in_amount,
                         out_amount,
                         swap_auth_pubkey: swapper,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         market_pubkey: Some(market_pubkey),
                         parent_amm_program_pubkey: parent_amm,
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
@@ -504,7 +504,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                             in_amount: Decimal::from(in_amount),
                             out_amount: Decimal::from(out_amount),
                             swap_auth_pubkey: swapper.clone(),
-                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                            time: decoded_transaction.get_block_time(),
                             market_pubkey: Some(market_pubkey.clone()),
                             //we're inside a routed swap, so oddly, the parent amm is the same as the program
                             parent_amm_program_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
@@ -530,7 +530,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         in_amount: Decimal::from(routed_in_amount.unwrap()),
                         out_amount: Decimal::from(routed_out_amount.unwrap()),
                         swap_auth_pubkey: swapper,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         //a routed swap isnt over an individual market, by nature
                         market_pubkey: None,
                         parent_amm_program_pubkey: parent_amm,
@@ -583,7 +583,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         in_amount: amount_input,
                         out_amount: amount_intermediate,
                         swap_auth_pubkey: swapper.clone(),
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         market_pubkey: Some(market_pubkey_hop_swap.clone()),
                         parent_amm_program_pubkey: Some(ORCA_WHIRLPOOL_PROGRAM.to_string()),
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
@@ -604,7 +604,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         in_amount: amount_intermediate,
                         out_amount: amount_output,
                         swap_auth_pubkey: swapper.clone(),
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         market_pubkey: Some(market_pubkey_hop_swap),
                         parent_amm_program_pubkey: parent_amm.clone(),
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
@@ -620,7 +620,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         in_amount: amount_input,
                         out_amount: amount_output,
                         swap_auth_pubkey: swapper.clone(),
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         //a routed swap isnt over an individual market, by nature
                         market_pubkey: None,
                         parent_amm_program_pubkey: parent_amm.clone(),
@@ -703,7 +703,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let change_b = vault_b_balance_post - vault_b_balance_pre;
                     let whirlpool = &swap_decoded_ix.accounts[0];
                     let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
                         mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
@@ -759,7 +759,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let change_b = vault_b_balance_post - vault_b_balance_pre;
                     let whirlpool = &swap_decoded_ix.accounts[0];
                     let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
                         mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
@@ -818,7 +818,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let whirlpool = &swap_decoded_ix.accounts[0];
 
                     let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
                         mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
@@ -880,7 +880,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let whirlpool = &swap_decoded_ix.accounts[0];
 
                     let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
                         mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],

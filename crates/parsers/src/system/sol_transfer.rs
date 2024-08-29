@@ -63,7 +63,7 @@ impl TransactionParserTrait for SolTransfer {
                         destination_pubkey: sol_transfer_ix.destination,
                         source_pubkey: sol_transfer_ix.source,
                         parent_program,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                     });
 
                     schema.push(sol_schema);

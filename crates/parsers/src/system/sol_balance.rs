@@ -48,9 +48,7 @@ impl TransactionParserTrait for SolBalance {
             if pre_balance != post_balance {
                 let owner_pubkey = a.pubkey.to_string();
                 let balance_schema = Schema::SolBalance(SolBalanceSchema {
-                    time: decoded_transaction
-                        .get_blocktime_as_naive_datetime()
-                        .unwrap(),
+                    time: decoded_transaction.get_block_time(),
                     account_pubkey: owner_pubkey,
                     balance: Decimal::from(*post_balance),
                 });

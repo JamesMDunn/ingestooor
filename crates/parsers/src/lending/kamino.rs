@@ -109,7 +109,7 @@ impl TransactionParserTrait for KaminoLend {
                     mint,
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
-                    time: txn.get_blocktime_as_naive_datetime()?,
+                    time: txn.get_block_time(),
                     pool_pubkey: Some(market.clone()),
                 });
 
@@ -132,7 +132,7 @@ impl TransactionParserTrait for KaminoLend {
                     mint,
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
-                    time: txn.get_blocktime_as_naive_datetime()?,
+                    time: txn.get_block_time(),
                     pool_pubkey: Some(market.clone()),
                 });
 
@@ -162,7 +162,7 @@ impl TransactionParserTrait for KaminoLend {
                 platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                 total_deposits,
                 total_borrows,
-                time: txn.get_blocktime_as_naive_datetime()?,
+                time: txn.get_block_time(),
                 pool_pubkey: Some(market),
             });
 
