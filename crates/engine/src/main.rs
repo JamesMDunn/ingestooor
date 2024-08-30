@@ -150,7 +150,8 @@ async fn main() -> Result<()> {
         None
     };
 
-    let term_signal = Arc::new(AtomicBool::new(false));
+    let term_signal_incoming = Arc::new(AtomicBool::new(false));
+    let term_signal_schema = Arc::new(AtomicBool::new(false));
 
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
@@ -162,7 +163,8 @@ async fn main() -> Result<()> {
         args.debug_user.clone(),
         args.rabbitmq_prefetch.unwrap_or(1),
         step_utils,
-        term_signal,
+        term_signal_incoming,
+        term_signal_schema,
     )?;
     log::info!("Enable parsing: {}", args.enable_parsing);
     log::info!("Enable db writes: {}", args.enable_db_writes);

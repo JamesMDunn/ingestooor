@@ -78,7 +78,7 @@ pub fn get_queue_info(
 
     // Auto-delete by default, but only if debug is enabled
     let defaulted_auto_delete_setting = auto_delete_queues_setting.unwrap_or(true);
-    let auto_delete = defaulted_auto_delete_setting && is_debug;
+    let auto_delete = false;
 
     let queue_options = QueueDeclareOptions {
         durable: !is_debug,
