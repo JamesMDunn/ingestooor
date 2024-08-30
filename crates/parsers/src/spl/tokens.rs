@@ -302,16 +302,16 @@ impl TransactionParserTrait for TokenTransfer {
                             spl_version,
                             block_time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         });
-        
+
                         local_schema.push(supply_schema_rows);
                     }
-                    _ => { }
+                    _ => {}
                 };
             }
         }
 
         //order the schemas by type to optimize the message count
-        local_schema.sort_unstable_by_key(|a|a.get_schema_name());
+        local_schema.sort_unstable_by_key(|a| a.get_schema_name());
         schema.append(&mut local_schema);
 
         Ok(())
