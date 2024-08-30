@@ -85,6 +85,20 @@ impl Ingestooor {
     pub async fn run(&self, consume_parse: bool, write_db: bool) -> Result<()> {
         debug!("running ingestooor with prefetch {}", self.prefetch);
 
+        //these are futures that are actively waited on
+        let mut futures: Vec<Pin<Box<dyn Future<Output = Result<()>>>>> = vec![];
+
+        //used to shutdown rabbit, which ends consumer stream processing
+        let (rabbit_close_tx, rabbit_close_rx) = tokio::sync::oneshot::channel::<()>();
+        let rabbit_closer = async move {
+            log::warn!("signal to close rabbit received");
+            rabbit_close_rx.await.ok();
+            let _ = self.rabbit.close(200, "Goodbye!").await;
+            log::warn!("rabbit closed");
+            Ok(())
+        };
+        futures.push(Box::pin(rabbit_closer));
+
         //this is our shutdown logic
         //we want aa clean shutdown to gracefully stop consuing from the incoming queue,
         //and to allow the schema writer to finish writing any schemas it has in memory
@@ -119,39 +133,18 @@ impl Ingestooor {
             .await;
             log::info!("stopping schema writing...");
             //for whatever reason, this wont stop our schema consumer task
-            //so we're using the rabbit closer to close rabbit, which ends the stream of messages
             //leaving here to display intent
             term_signal_schema_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+            //the schema writer task will wait for the rabbit to close before stopping
+            //so its a bit wonky here but the point is that we need something to interrupt the
+            //schema consumer task which is hanging on for_each_concurrent
+            rabbit_close_tx.send(()).unwrap();
         });
-
-        let mut futures: Vec<Pin<Box<dyn Future<Output = Result<()>>>>> = vec![];
-
-        let (rabbit_close_tx, rabbit_close_rx) = tokio::sync::oneshot::channel::<()>();
-        let rabbit_closer = async move {
-            log::warn!("signal to close rabbit received");
-            rabbit_close_rx.await.ok();
-            let _ = self.rabbit.close(200, "Goodbye!").await;
-            log::warn!("rabbit closed");
-            Ok(())
-        };
-        futures.push(Box::pin(rabbit_closer));
 
         if consume_parse {
             let (consumer_task, schema_receiver) = self.create_message_consumer().await?;
             info!("created consumer task");
-            let schema_writer_task = self
-                .create_schema_writer(schema_receiver)
-                //the schema writer task will wait for the rabbit to close before stopping
-                //so its a bit wonky here but the point is that we need something to interrupt the
-                //schema consumer task which is hanging on for_each_concurrent
-                .then(|_| async {
-                    tokio::time::sleep(std::time::Duration::from_secs(
-                        SCHEMAS_EXTRA_SECS_AFTER_STOP,
-                    ))
-                    .await;
-                    rabbit_close_tx.send(()).unwrap();
-                    Ok(())
-                });
+            let schema_writer_task = self.create_schema_writer(schema_receiver);
             info!("created schema writer task");
             futures.push(Box::pin(consumer_task));
             futures.push(Box::pin(schema_writer_task));
@@ -422,7 +415,6 @@ impl Ingestooor {
         let read_task = consumer
             .take_while(|_| {
                 let is_term = self.term_signal_schema.load(std::sync::atomic::Ordering::Relaxed);
-                log::debug!("schema term signal: {is_term}");
                 if is_term {
                     log::info!("received term signal, stopping schema consumer");
                 }
