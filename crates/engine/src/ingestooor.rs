@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::parser_manager::ParserManager;
 use anyhow::Result;
 use futures_util::{Future, FutureExt, StreamExt};
+use itertools::Itertools;
 use lapin::message::Delivery;
 use lapin::{
     acker::Acker,
@@ -344,6 +345,7 @@ impl Ingestooor {
         mut schema_receiver: Receiver<(Acker, Vec<Schema>)>,
     ) -> Result<()> {
         let send_channel = self.rabbit.create_channel().await?;
+        //enable transactions
         let schema_exchange_name = self.queue_info.schema_queue_name.clone();
 
         let mut recv_buffer = Vec::with_capacity(1000);
@@ -363,37 +365,45 @@ impl Ingestooor {
                 break;
             }
 
-            for (delivery, schema) in recv_buffer.drain(..) {
-                let bytes = serde_json::to_vec(&schema).unwrap();
-                log::debug!(
-                    "sending schema message with {} schemas to {schema_exchange_name}",
-                    schema.len()
-                );
-                let send_result = send_channel
-                    .basic_publish(
-                        &schema_exchange_name,
-                        "",
-                        lapin::options::BasicPublishOptions::default(),
-                        bytes.as_slice(),
-                        lapin::BasicProperties::default(),
-                    )
-                    .await;
-                match send_result {
-                    Ok(_) => {
-                        log::trace!("acked message after sending schema message");
-                        delivery
-                            .ack(lapin::options::BasicAckOptions::default())
-                            .await
-                            .unwrap();
-                    }
-                    Err(e) => {
-                        log::error!("failed to send schema message: {e:#?}");
+            'outer: for (delivery, schema) in recv_buffer.drain(..) {
+                //group by name
+                let schema = schema.into_iter().group_by(|a| a.get_schema_name());
+
+                for (schema_name, schema) in schema.into_iter() {
+                    let schema = schema.collect::<Vec<_>>();
+                    log::debug!(
+                        "sending schema {schema_name} message with {} schemas to {schema_exchange_name}",
+                        schema.len(),
+                    );
+                    //we do a newline seperated json for clickhouse's JsonEachRow format
+                    let bytes = schema
+                        .iter()
+                        .map(|a| serde_json::to_string(a).unwrap())
+                        .join("\n")
+                        .into_bytes();
+                    let send_result = send_channel
+                        .basic_publish(
+                            &schema_exchange_name,
+                            schema_name,
+                            lapin::options::BasicPublishOptions::default(),
+                            bytes.as_slice(),
+                            lapin::BasicProperties::default(),
+                        )
+                        .await;
+                    if let Err(e) = send_result {
+                        log::error!("failed to send schema message, nacking: {e:#?}");
                         delivery
                             .nack(lapin::options::BasicNackOptions::default())
                             .await
                             .unwrap();
+                        break 'outer;
                     }
                 }
+                log::trace!("acked message after sending schema message");
+                delivery
+                    .ack(lapin::options::BasicAckOptions::default())
+                    .await
+                    .unwrap();
             }
         }
         log::info!("schema rabbit writer has ended");
@@ -425,8 +435,10 @@ impl Ingestooor {
                 log::debug!("received schema message");
                 // let delivery: Result<Vec<Delivery>, lapin::Error> = delivery.into_iter().collect();
                 let delivery = delivery.expect("failed to receive schema message");
-                let message: Result<Vec<Schema>> =
-                    serde_json::from_slice(delivery.data.as_slice()).map_err(|e| e.into());
+                let schema_strings = delivery.data.split(|a| *a == b'\n');
+                let message = schema_strings
+                    .map(serde_json::from_slice)
+                    .collect::<Result<Vec<Schema>, _>>();
                 match message {
                     Ok(schemas) => {
                         log::debug!("received schemas of length: {:#?}", schemas.len());
