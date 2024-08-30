@@ -27,6 +27,8 @@ use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
+pub use amm::clmm::orca::OrcaWhirlies;
+pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
@@ -34,7 +36,6 @@ pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
-use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::system::sol_balance::SolBalance;
 use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
@@ -84,6 +85,7 @@ pub enum TransactionParser {
     Marginfi,
     SolBalance,
     StakePool,
+    OrcaWhirlies,
     KaminoLend,
     MeteoraDLMM,
     RaydiumCLMM,
@@ -115,9 +117,10 @@ impl Clone for TransactionParser {
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
-            TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
+            TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::MeteoraDLMM(_) => TransactionParser::MeteoraDLMM(MeteoraDLMM {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
+            TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
         }
     }
 }
@@ -139,6 +142,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
+        TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
         TransactionParser::from(MeteoraDLMM),
