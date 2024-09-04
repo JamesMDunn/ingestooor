@@ -6,7 +6,7 @@ use std::{
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
+use chrono::{DateTime, NaiveDateTime, Utc};
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
@@ -314,5 +314,48 @@ impl StateSource for SaberPools {
 
             tx.send(mint_underlying_schema).unwrap();
         }
+    }
+
+    async fn get_cache(
+        &self,
+        _config: Option<String>,
+        client: deadpool_postgres::Object,
+        mut cache: impl CacheLike,
+        _dry_run: bool,
+    ) -> Result<()> {
+        // Should be ran after the state source is ran
+
+        let query = "
+            select
+                time,
+                mint,
+                last(total_supply, time)::text as supply
+            from indexer.time_mint_supply tms
+            join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
+            join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
+            join indexer.lookup_program lp on lp.program_id = llp.program_id
+            where lp.program_pubkey = $1
+            group by time, mint;
+        ";
+
+        let result = client.query(query, &[&SABER_PROGRAM_ID]).await?;
+
+        let rows_iter = result.into_iter().map(|row| {
+            let time = row.get::<_, DateTime<Utc>>("time");
+            let mint: String = row.get("mint");
+            let supply: String = row.get("supply");
+            let supply_parsed = u64::from_str(&supply).unwrap();
+            let time_i64 = time.timestamp();
+
+            (time_i64, mint, supply_parsed)
+        });
+
+        for (time, mint, supply) in rows_iter {
+            let key = SaberPools::get_supply_cache_key(&mint);
+            // Using `time` so that newer cache entries are not overwritten
+            cache.set(&key, supply, time, None).await?
+        }
+
+        Ok(())
     }
 }
