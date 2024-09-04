@@ -40,14 +40,15 @@ impl TransactionParserTrait for SaberPools {
         &self,
         txn: &impl TransactionLike,
         schemas: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_blocktime_as_naive_datetime()?;
-        let accts = txn
+        let accts: Vec<_> = txn
             .iter_accounts()
-            .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID));
+            .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
+            .collect();
 
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
@@ -90,43 +91,39 @@ impl TransactionParserTrait for SaberPools {
                 ],
             });
 
+            log::info!("{lp_info:?}");
+
             schemas.push(lp_info);
 
-            let post_token_a_balance = txn
-                .get_post_token_account_balance(&token_a_reserve.to_string())?
-                .ok_or_else(|| anyhow!("Saber - Token A balance not found"))?;
-            let post_token_b_balance = txn
-                .get_post_token_account_balance(&token_b_reserve.to_string())?
-                .ok_or_else(|| anyhow!("Saber - Token B balance not found"))?;
+            let lp_mint_data = Self::get_lp_mint_supply(txn, cache.clone(), &pool_mint).await;
 
-            let lp_mint_data = txn
-                .get_account_data_after(&pool_mint)?
-                .ok_or_else(|| anyhow!("Saber - LP mint data not found"))?;
+            if let Some(supply) = lp_mint_data {
+                let post_token_a_balance = txn
+                    .get_post_token_account_balance(&token_a_reserve.to_string())?
+                    .ok_or_else(|| anyhow!("Saber - Token A balance not found"))?;
+                let post_token_b_balance = txn
+                    .get_post_token_account_balance(&token_b_reserve.to_string())?
+                    .ok_or_else(|| anyhow!("Saber - Token B balance not found"))?;
 
-            let supply_b = lp_mint_data
-                .get(36..44)
-                .map(|b| b.try_into())
-                .transpose()?
-                .ok_or_else(|| anyhow!("Saber - LP mint data too short"))?;
+                let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
+                let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
 
-            let supply = u64::from_le_bytes(supply_b);
+                let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+                    mint_pubkey: pool_mint,
+                    platform_program_pubkey: SABER_PROGRAM_ID.into(),
+                    mints: vec![token_a_mint, token_b_mint],
+                    time,
+                    total_underlying_amounts: vec![
+                        post_token_a_balance.into(),
+                        post_token_b_balance.into(),
+                    ],
+                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                });
 
-            let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
-            let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
+                log::info!("{mint_underlying_schema:?}");
 
-            let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
-                mint_pubkey: pool_mint,
-                platform_program_pubkey: SABER_PROGRAM_ID.into(),
-                mints: vec![token_a_mint, token_b_mint],
-                time,
-                total_underlying_amounts: vec![
-                    post_token_a_balance.into(),
-                    post_token_b_balance.into(),
-                ],
-                mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-            });
-
-            schemas.push(mint_underlying_schema);
+                schemas.push(mint_underlying_schema);
+            }
         }
         Ok(())
     }
@@ -166,6 +163,51 @@ impl SaberPools {
             token_a_mint,
             token_b_mint,
         })
+    }
+
+    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
+    pub async fn get_lp_mint_supply<'a>(
+        txn: &'a impl TransactionLike,
+        cache: Arc<Mutex<impl CacheLike + 'a>>,
+        mint: &'a str,
+    ) -> Option<u64> {
+        let supply_from_accts = txn
+            .get_account_data_after(mint)
+            .ok()
+            .and_then(|bytes| bytes)
+            .and_then(|bytes| {
+                bytes
+                    .get(36..44)
+                    .map(|b| b.try_into())
+                    .transpose()
+                    .ok()
+                    .and_then(|b| b)
+                    .map(u64::from_le_bytes)
+            });
+
+        let mut cache = cache.lock().await;
+        let supply_cache_key = Self::get_supply_cache_key(mint);
+
+        match supply_from_accts {
+            Some(supply) => {
+                // Cache the supply since we've found it in this txn
+                cache
+                    .set(&supply_cache_key, supply, txn.get_block_time(), None)
+                    .await
+                    .ok();
+                Some(supply)
+            }
+            None => cache
+                .get::<Option<u64>, String>(supply_cache_key)
+                .await
+                .inspect_err(|e| log::error!("{e}"))
+                .ok()
+                .and_then(|result| result),
+        }
+    }
+
+    pub fn get_supply_cache_key(mint: &str) -> String {
+        format!("saber_lp_supply_{}", mint)
     }
 }
 
