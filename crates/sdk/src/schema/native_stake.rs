@@ -10,7 +10,7 @@ use ts_rs::TS;
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_time_native_stake_event")]
 #[schema(
-    name = "StakeEvent",
+    name = "NativeStakeEvent",
     proc = "indexer.fn_insert_time_native_stake_event"
 )]
 pub struct NativeStakeEventSchema {
@@ -22,16 +22,19 @@ pub struct NativeStakeEventSchema {
     pub stake_account_pubkey: String,
     /// This field is exposed as a topic
     #[topic]
-    pub withdraw_auth_pubkey: String,
+    #[ts(optional)]
+    pub withdraw_auth_pubkey: Option<String>,
     /// This field is exposed as a topic
     #[topic]
-    pub stake_auth_pubkey: String,
+    #[ts(optional)]
+    pub stake_auth_pubkey: Option<String>,
     #[ts(type = "number")]
-    pub account_balance: Decimal,
+    pub amount: Decimal,
 }
 
 #[repr(u8)]
-#[derive(Serialize, Deserialize, Display, Debug, Clone, ToSql, Default, TS)]
+#[derive(Serialize, Deserialize, Display, Debug, Clone, ToSql, Default, TS, PartialEq, Eq)]
+#[postgres(name = "type_native_stake_event_type")]
 pub enum NativeStakeEventType {
     #[default]
     Delegate,

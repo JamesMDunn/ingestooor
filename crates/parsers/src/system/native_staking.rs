@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use async_trait::async_trait;
 use solana_account_decoder::parse_stake::{parse_stake, StakeAccountType};
 use step_ingestooor_sdk::{
@@ -52,23 +52,44 @@ impl TransactionParserTrait for NativeStaking {
                 _ => continue,
             };
 
+            // todo for deactivate just send the account balance
+
             let Some(stake_account_pubkey) = ix.get_stake_account() else {
                 continue;
             };
             let stake_account_pubkey = stake_account_pubkey.clone();
+            // read the pre datum here so we can get the amounts
+            if event_type == NativeStakeEventType::Withdraw {
+                schema.push(Schema::NativeStakeEvent(NativeStakeEventSchema {
+                    time: decoded_transaction
+                        .get_blocktime_as_naive_datetime()
+                        .unwrap(),
+                    event_type,
+                    stake_account_pubkey,
+                    withdraw_auth_pubkey: None,
+                    stake_auth_pubkey: None,
+                    amount: rust_decimal::Decimal::from(0),
+                }));
+                println!("Native Staking schema: {:#?}", schema);
+                continue;
+            };
 
             //get stake account and deser
             let Some(stake_account) = decoded_transaction
                 .get_account_data_after(&stake_account_pubkey)
                 .map_err(|e| anyhow::anyhow!("Stake account not found (is err): {}", e))?
             else {
-                return Err(anyhow::anyhow!("Stake account not found (is none)"));
+                // TODO its possible after a delegate there is a split off ix that creates a new stake account and closes the old one
+                // we should handle this case later but for now we only care about retail
+                println!("error stake account not found {:#?}", event_type);
+                break;
             };
             let stake_account = parse_stake(&stake_account)?;
             let (withdraw_auth_pubkey, stake_auth_pubkey, account_balance) = match stake_account {
                 StakeAccountType::Initialized(s) | StakeAccountType::Delegated(s) => (
                     s.meta.authorized.withdrawer.to_string(),
                     s.meta.authorized.staker.to_string(),
+                    // get voter from delegation. ITs the validator
                     s.stake
                         .map(|s| s.delegation.stake.parse())
                         .transpose()
@@ -84,11 +105,12 @@ impl TransactionParserTrait for NativeStaking {
                     .unwrap(),
                 event_type,
                 stake_account_pubkey,
-                withdraw_auth_pubkey,
-                stake_auth_pubkey,
-                account_balance: rust_decimal::Decimal::from(account_balance),
+                withdraw_auth_pubkey: Some(withdraw_auth_pubkey),
+                stake_auth_pubkey: Some(stake_auth_pubkey),
+                amount: rust_decimal::Decimal::from(account_balance), // todo changed amount from account_balance. TSDB scripts need updated
             }));
         }
+        println!("Native Staking schema: {:#?}", schema);
         Ok(())
     }
 }
