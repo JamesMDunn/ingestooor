@@ -30,8 +30,8 @@ pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
-pub use mint_underlyings::xstep::XStepStaking;
 pub use mint_underlyings::marinade::MarinadeFinance;
+pub use mint_underlyings::xstep::XStepStaking;
 pub use system::sol_transfer::SolTransfer;
 
 use crate::amm::clmm::raydium::RaydiumCLMM;
@@ -86,7 +86,7 @@ pub enum TransactionParser {
     StakePool,
     KaminoLend,
     RaydiumCLMM,
-    MarinadeFinance
+    MarinadeFinance,
 }
 
 impl Clone for TransactionParser {
@@ -117,7 +117,9 @@ impl Clone for TransactionParser {
             TransactionParser::StakePool(_) => TransactionParser::StakePool(StakePool {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
-            TransactionParser::MarinadeFinance(_) => TransactionParser::MarinadeFinance(MarinadeFinance {}),
+            TransactionParser::MarinadeFinance(_) => {
+                TransactionParser::MarinadeFinance(MarinadeFinance {})
+            }
         }
     }
 }
