@@ -88,8 +88,8 @@ pub fn get_queue_info(
     };
 
     let schema_exchange_options = ExchangeDeclareOptions {
-        durable: !is_debug,
-        auto_delete,
+        durable: true,
+        auto_delete: false,
         ..Default::default()
     };
 
@@ -254,7 +254,7 @@ pub async fn assert_rabbit_schema<'a>(
         .queue_bind(
             &schema_queue_name,
             schema_queue_name.as_ref(),
-            "",
+            "#",
             QueueBindOptions::default(),
             FieldTable::default(),
         )

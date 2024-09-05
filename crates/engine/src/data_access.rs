@@ -76,6 +76,10 @@ impl DataWriter {
     pub async fn write_many(&self, schemas: &[impl SchemaTrait + ToSql + Sync]) -> Result<()> {
         //group the schemas by proc name
         let schema_groups = schemas.iter().group_by(|s| s.get_proc_name());
+        let schema_groups: Vec<(Option<&str>, Vec<_>)> = schema_groups
+            .into_iter()
+            .map(|(k, v)| (k, v.collect::<Vec<_>>()))
+            .collect_vec();
 
         //grab a client from the pool and start a tx
         let mut client = self.connection_pool.get().await?;
@@ -86,11 +90,11 @@ impl DataWriter {
         'outer: loop {
             transaction = client.transaction().await?;
             //loop through each type
-            for schema_group in schema_groups.into_iter() {
+            for schema_group in schema_groups.iter() {
                 let Some(proc_name) = schema_group.0 else {
                     continue;
                 };
-                let schemas = schema_group.1.collect::<Vec<_>>();
+                let schemas = &schema_group.1;
                 let stmt_string = format!("call {}($1)", proc_name);
 
                 log::debug!("writing {} schemas for proc {}", schemas.len(), proc_name);

@@ -11,9 +11,11 @@ use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
+use crate::amm::dlmm::meteora::MeteoraDLMM;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
+use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::system::sol_balance::SolBalance;
@@ -25,6 +27,7 @@ impl StateSourceParserManager {
         // Add all parsers that support StateSource here
         vec![
             StateSourcingParser::from(TeamRaccoonsReferrals),
+            StateSourcingParser::from(MetaplexTokenMetadata),
             StateSourcingParser::from(OpenbookV2),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
@@ -33,6 +36,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(MeteoraDLMM),
         ]
     }
 
@@ -72,6 +76,7 @@ pub trait StateSource {
 
 #[enum_dispatch(StateSource)]
 pub enum StateSourcingParser {
+    MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     Marginfi,
     StakePool,
@@ -80,6 +85,7 @@ pub enum StateSourcingParser {
     KaminoLend,
     OpenbookV2,
     RaydiumCLMM,
+    MeteoraDLMM,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

@@ -225,10 +225,7 @@ async fn init_database(
                             .await
                             .unwrap();
                     } else {
-                        data_writer
-                            .write_many_no_tx_no_retry(&schemas)
-                            .await
-                            .unwrap();
+                        data_writer.write_many(&schemas).await.unwrap();
                     }
                 }
                 cnt.fetch_add(schemas.len() as u64, Ordering::Relaxed);
