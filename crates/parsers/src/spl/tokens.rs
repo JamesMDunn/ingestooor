@@ -353,7 +353,6 @@ impl StateSource for TokenTransfer {
                         token_account_pubkey: account_pubkey.clone(),
                         spl_version,
                     });
-                    log::debug!("{:#?}", balance_schema_rows);
                     tx.send(balance_schema_rows).unwrap();
                 }
                 TokenAccountType::TokenKegMint
@@ -369,7 +368,6 @@ impl StateSource for TokenTransfer {
                         total_supply: supply.into(),
                     });
 
-                    log::debug!("{:#?}", supply_row);
                     tx.send(supply_row).unwrap();
                 }
                 _ => continue,
