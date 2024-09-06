@@ -91,8 +91,6 @@ impl TransactionParserTrait for SaberPools {
                 ],
             });
 
-            log::info!("{lp_info:?}");
-
             schemas.push(lp_info);
 
             let lp_mint_data = Self::get_lp_mint_supply(txn, cache.clone(), &pool_mint).await;
@@ -120,9 +118,12 @@ impl TransactionParserTrait for SaberPools {
                     mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
                 });
 
-                log::info!("{mint_underlying_schema:?}");
-
                 schemas.push(mint_underlying_schema);
+            } else {
+                log::warn!(
+                    "Saber - LP mint supply not found in both this txn or cache {}",
+                    txn.get_signature()
+                );
             }
         }
         Ok(())
@@ -138,6 +139,7 @@ pub struct SaberPoolInfo {
 }
 
 impl SaberPools {
+    /// Parse account data from https://github.com/saber-hq/stable-swap/blob/master/stable-swap-client/src/state.rs#L95-L99
     pub fn get_info_from_account_data(data: &[u8]) -> Result<SaberPoolInfo> {
         let info_slice = &data[TOKEN_INFO_OFFSET..];
         let token_a_reserve = Pubkey::from_bytes(&info_slice[0..32])
