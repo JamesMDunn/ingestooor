@@ -97,28 +97,24 @@ impl TransactionParserTrait for MeteoraDLMM {
                 schema.push(vault_balance_schema);
             }
 
-            let was_created = !entry.pre_bytes_exist();
+            let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                curve_type: CurveType::DynamicLiquidity,
+                lp_mint: None,
+                pool: pool_key.to_string(),
+                program: METEORA_DLMM_PROGRAM.to_string(),
+                underlyings: vec![
+                    LPInfoUnderlyingMintVault {
+                        mint: token_x.clone(),
+                        vault: vault_x.clone(),
+                    },
+                    LPInfoUnderlyingMintVault {
+                        mint: token_y.clone(),
+                        vault: vault_y.clone(),
+                    },
+                ],
+            });
 
-            if was_created {
-                let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
-                    curve_type: CurveType::DynamicLiquidity,
-                    lp_mint: None,
-                    pool: pool_key.to_string(),
-                    program: METEORA_DLMM_PROGRAM.to_string(),
-                    underlyings: vec![
-                        LPInfoUnderlyingMintVault {
-                            mint: token_x.clone(),
-                            vault: vault_x.clone(),
-                        },
-                        LPInfoUnderlyingMintVault {
-                            mint: token_y.clone(),
-                            vault: vault_y.clone(),
-                        },
-                    ],
-                });
-
-                schema.push(info_schema);
-            }
+            schema.push(info_schema);
         }
 
         for pos in changed_positions {
