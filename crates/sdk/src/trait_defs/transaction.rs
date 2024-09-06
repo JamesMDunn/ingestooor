@@ -113,14 +113,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     // Util fns
 
-    fn get_block_time_nanos(&self) -> Result<i64> {
-        let time = self.get_block_time().timestamp_nanos_opt().ok_or(anyhow!(
-            "Failed to convert block time to nanos: {}",
-            self.get_block_time()
-        ))?;
-        Ok(time)
-    }
-
     /// Returns an iterator over every instruction in the transaction.
     /// First iterates through the outer instructions, then the inner instructions.
     /// You can check if the instruction you're iterating on is an inner by checking `is_inner`
@@ -1007,7 +999,7 @@ mod tests {
     }
 
     impl TransactionLike for UtilFuncsTestTransaction {
-        fn get_block_time(&self) -> i64 {
+        fn get_block_time(&self) -> NaiveDateTime {
             unimplemented!()
         }
 

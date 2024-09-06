@@ -156,7 +156,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     .set(
                         XSTEP_SUPPLY_CACHE_KEY,
                         supply,
-                        decoded_transaction.get_block_time_nanos()?,
+                        decoded_transaction.get_block_time().and_utc().timestamp(),
                         None,
                     )
                     .await?;
@@ -166,7 +166,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     .set(
                         VAULT_BALANCE_CACHE_KEY,
                         vault_balance,
-                        decoded_transaction.get_block_time_nanos()?,
+                        decoded_transaction.get_block_time().and_utc().timestamp(),
                         None,
                     )
                     .await?;

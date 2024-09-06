@@ -111,7 +111,7 @@ impl crate::TransactionParserTrait for Openbook {
             let market: OBMarket = cache
                 .get_or_set(
                     &market_cache_key,
-                    decoded_transaction.get_block_time_nanos()?,
+                    decoded_transaction.get_block_time().and_utc().timestamp(),
                     None,
                     || async {
                         let market_data = decoded_transaction

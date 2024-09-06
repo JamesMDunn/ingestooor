@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 
 use chrono::NaiveDateTime;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use serde_json::Value;
 use solana_transaction_status::{
@@ -12,12 +12,15 @@ use solana_transaction_status::{
     UiParsedInstruction,
 };
 
-use crate::trait_defs::transaction::TransactionLike;
+use crate::{
+    trait_defs::transaction::TransactionLike, utils::util_fns::convert_blocktime_to_micros,
+};
 
 pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 
 #[derive(Serialize, Deserialize)]
 pub struct DecodedTransaction {
+    #[serde(deserialize_with = "deserialize_naive_datetime_from_i64")]
     block_time: NaiveDateTime,
     slot: u64,
     meta: InnerMeta,
@@ -146,17 +149,16 @@ impl DecodedTransaction {
                             meta,
                         },
                     index_in_block,
+                    slot_second_idx,
                 },
         } = *msg;
 
         let block_time = block_time.ok_or(anyhow!("tx has no block time"))?;
-        let blocktime_with_index =
-            NaiveDateTime::from_timestamp_opt(block_time, index_in_block as u32).ok_or(anyhow!(
-                "Failed to convert block time with index to NaiveDateTime"
-            ))?;
+        let converted_bt_micros =
+            convert_blocktime_to_micros(block_time, slot_second_idx, Some(index_in_block))?;
         let meta = meta.ok_or(anyhow!("tx has no meta"))?;
         let decoded_transaction =
-            standardized_decoded_transaction(blocktime_with_index, transaction, meta, slot)?;
+            standardized_decoded_transaction(converted_bt_micros, transaction, meta, slot)?;
         Ok(decoded_transaction)
     }
 }
@@ -201,4 +203,14 @@ pub fn standardized_decoded_transaction(
         }
     };
     Ok(decoded_transaction)
+}
+
+// Custom deserializer for NaiveDateTime from i64. Used during tests
+fn deserialize_naive_datetime_from_i64<'de, D>(deserializer: D) -> Result<NaiveDateTime, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let block_time = i64::deserialize(deserializer)?;
+    let convert_bt_micros = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
+    Ok(convert_bt_micros)
 }

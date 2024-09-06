@@ -1,9 +1,9 @@
 {
   "slot": 278490353,
+  "indexInBlock": 0,
+  "slotSecondIdx": 0,
   "transaction": {
-    "signatures": [
-      "2QTQAqxTudy6tjyTT6CDgLbzha1aXD9kpevTxcbu9GucfFNtvaVqLkSCCVXNJuDfTH7ukWNVuFwPVfERE76LqmA"
-    ],
+    "signatures": ["2QTQAqxTudy6tjyTT6CDgLbzha1aXD9kpevTxcbu9GucfFNtvaVqLkSCCVXNJuDfTH7ukWNVuFwPVfERE76LqmA"],
     "message": {
       "accountKeys": [
         {
@@ -138,50 +138,12 @@
     },
     "fee": 14099,
     "preBalances": [
-      686303785,
-      4858180,
-      6326640,
-      4541034480,
-      13864320,
-      57709660,
-      1,
-      1141440,
-      3521760,
-      1141440,
-      8296320,
-      1823520,
-      1
+      686303785, 4858180, 6326640, 4541034480, 13864320, 57709660, 1, 1141440, 3521760, 1141440, 8296320, 1823520, 1
     ],
     "postBalances": [
-      686189686,
-      4858180,
-      6326640,
-      4541034480,
-      13864320,
-      57809660,
-      1,
-      1141440,
-      3521760,
-      1141440,
-      8296320,
-      1823520,
-      1
+      686189686, 4858180, 6326640, 4541034480, 13864320, 57809660, 1, 1141440, 3521760, 1141440, 8296320, 1823520, 1
     ],
-    "preDatum": [
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null
-    ],
+    "preDatum": [null, null, null, null, null, null, null, null, null, null, null, null, null],
     "postDatum": [
       null,
       null,

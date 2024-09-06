@@ -8,7 +8,6 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::BorshDeserialize;
-use chrono::NaiveDateTime;
 use deadpool_postgres::{tokio_postgres::types::ToSql, GenericClient, Object};
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
@@ -29,7 +28,10 @@ use step_ingestooor_sdk::{
     utils::{
         events::get_program_events_from_logs,
         step_utils::StepUtils,
-        util_fns::{decode_base64_compressed_data, get_partially_decoded_variant, zerocopy_data},
+        util_fns::{
+            convert_blocktime_to_micros, decode_base64_compressed_data,
+            get_partially_decoded_variant, zerocopy_data,
+        },
     },
 };
 use tokio::sync::{Mutex, MutexGuard};
@@ -257,7 +259,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let quote_decimal = market.quote_decimals;
             let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
             let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
-            let now_ts = decoded_transaction.get_block_time().timestamp() as u64;
+            let now_ts = decoded_transaction.get_block_time().and_utc().timestamp() as u64;
             // setting these keys in redis early so we are certain they exist later
             // only setting post as pre accounts should already be in redis
             for oo in post_user_accounts.iter() {
@@ -668,8 +670,8 @@ impl StateSource for OpenbookV2 {
 
         let all_accounts = acct_provider.program_accounts(program_id, None);
         let block_time = acct_provider.get_block_time();
-        let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
-        let now_ts = time.timestamp() as u64;
+        let time = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
+        let now_ts = time.and_utc().timestamp() as u64;
 
         let mut markets: HashMap<String, Market> = HashMap::new();
         let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();

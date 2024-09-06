@@ -1,6 +1,5 @@
 use anyhow::{anyhow, Result};
 use bytemuck::checked::try_from_bytes;
-use chrono::NaiveDateTime;
 use fixed::types::U68F60;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
@@ -16,7 +15,7 @@ use step_ingestooor_sdk::{
         Schema,
     },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::step_utils::StepUtils,
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
 
@@ -191,7 +190,7 @@ impl StateSource for KaminoLend {
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) {
         let blocktime =
-            NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap();
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
 
         // Hold on to datums for bytemuck refs
         let mut reserve_datums = HashMap::new();

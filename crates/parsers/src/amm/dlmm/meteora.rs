@@ -3,7 +3,6 @@ use std::{collections::HashMap, str::FromStr, sync::Arc};
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
-use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::{
@@ -17,7 +16,7 @@ use step_ingestooor_sdk::{
         LPUserPoolPartPositionSchema, PoolPart, Schema, VaultBalancesSchema,
     },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::step_utils::StepUtils,
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
 
@@ -218,7 +217,7 @@ impl StateSource for MeteoraDLMM {
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) {
         let blocktime =
-            NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap();
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
 
         let accts = acct_provider.program_accounts(METEORA_DLMM_PROGRAM_PK, None);
 
