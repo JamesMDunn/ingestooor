@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use deadpool_postgres::{Config, Pool, Runtime, Transaction};
+use deadpool_postgres::{Config, GenericClient, Object, Pool, Runtime, Transaction};
 use itertools::Itertools;
 use metrics_cloudwatch::metrics;
 use step_ingestooor_sdk::schema::SchemaTrait;
@@ -26,9 +26,60 @@ impl DataWriter {
         })
     }
 
+    /// Writes an array of a single schema to the database without transactions or retires
+    /// The schema insert proc will be picked up by the first item in the vector
+    #[allow(dead_code)]
+    pub async fn write_single_type_no_tx_no_retry(
+        &self,
+        schemas: &Vec<impl SchemaTrait + ToSql + Sync>,
+    ) -> Result<()> {
+        let proc_name = schemas[0].get_proc_name().unwrap();
+        let client = self.connection_pool.get().await?;
+        let stmt_string = format!("call {}($1)", proc_name);
+        let statement = client.prepare_cached(&stmt_string).await?;
+        client.execute(&statement, &[schemas]).await?;
+        Ok(())
+    }
+
+    #[allow(dead_code)]
+    pub async fn write_many_no_tx_no_retry(
+        &self,
+        schemas: &[impl SchemaTrait + ToSql + Sync],
+    ) -> Result<()> {
+        //group the schemas by proc name and put in vec so they're Sync
+        let schema_groups = schemas.iter().group_by(|s| s.get_proc_name());
+        let schema_groups: Vec<(Option<&str>, Vec<_>)> = schema_groups
+            .into_iter()
+            .map(|(k, v)| (k, v.collect::<Vec<_>>()))
+            .collect_vec();
+
+        //grab a client from the pool and start a tx
+        let client = self.connection_pool.get().await?;
+
+        //loop through each type
+        for schema_group in schema_groups.into_iter() {
+            let Some(proc_name) = schema_group.0 else {
+                continue;
+            };
+            let schemas = schema_group.1;
+            let stmt_string = format!("call {}($1)", proc_name);
+
+            log::debug!("writing {} schemas for proc {}", schemas.len(), proc_name);
+
+            //prepare the statement or get from cache
+            let statement = client.prepare_cached(&stmt_string).await?;
+            client.execute(&statement, &[&schemas]).await?;
+        }
+        Ok(())
+    }
+
     pub async fn write_many(&self, schemas: &[impl SchemaTrait + ToSql + Sync]) -> Result<()> {
         //group the schemas by proc name
         let schema_groups = schemas.iter().group_by(|s| s.get_proc_name());
+        let schema_groups: Vec<(Option<&str>, Vec<_>)> = schema_groups
+            .into_iter()
+            .map(|(k, v)| (k, v.collect::<Vec<_>>()))
+            .collect_vec();
 
         //grab a client from the pool and start a tx
         let mut client = self.connection_pool.get().await?;
@@ -39,11 +90,11 @@ impl DataWriter {
         'outer: loop {
             transaction = client.transaction().await?;
             //loop through each type
-            for schema_group in schema_groups.into_iter() {
+            for schema_group in schema_groups.iter() {
                 let Some(proc_name) = schema_group.0 else {
                     continue;
                 };
-                let schemas = schema_group.1.collect::<Vec<_>>();
+                let schemas = &schema_group.1;
                 let stmt_string = format!("call {}($1)", proc_name);
 
                 log::debug!("writing {} schemas for proc {}", schemas.len(), proc_name);
@@ -91,5 +142,26 @@ impl DataWriter {
 
         transaction.commit().await?;
         Ok(())
+    }
+}
+
+// this is used in state init crate so marking as dead_code here
+#[allow(dead_code)]
+#[derive(Clone)]
+pub struct DataReader {
+    connection_pool: Pool,
+}
+
+#[allow(dead_code)]
+impl DataReader {
+    pub async fn new(config: Config) -> Result<Self> {
+        let connection_pool = config.create_pool(Some(Runtime::Tokio1), NoTls)?;
+
+        Ok(Self { connection_pool })
+    }
+
+    pub async fn get(&self) -> Result<Object> {
+        let client = self.connection_pool.get().await?;
+        Ok(client)
     }
 }
