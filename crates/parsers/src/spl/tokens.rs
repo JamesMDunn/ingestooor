@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Result};
+
 use std::collections::HashSet;
 use std::sync::{mpsc::SyncSender, Arc};
 
@@ -319,33 +320,58 @@ impl StateSource for TokenTransfer {
                     TokenAccountType::TokenKegTokenAccount
                         | TokenAccountType::TokenT22TokenAccount
                         | TokenAccountType::TokenT22TokenAccountWithExtensions
+                        | TokenAccountType::TokenKegMint
+                        | TokenAccountType::TokenT22Mint
+                        | TokenAccountType::TokenT22MintWithExtensions
                 ) {
-                    return Some(acc);
+                    return Some((acc, token_account_type));
                 }
             }
             None
         });
 
         // process accounts in parallel
-        for a in accs_iter {
+        for (a, acct_type) in accs_iter {
             let account_pubkey = a.pubkey.to_string();
             let acc_data = a.account.data();
             let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
-            let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into().unwrap());
-            if balance == 0 {
-                continue;
-            }
 
-            let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
-                balance: Decimal::from(balance),
-                time: time_stamp,
-                mint_pubkey: Pubkey::try_from(&acc_data[0..32]).unwrap().to_string(),
-                owner_pubkey: Pubkey::try_from(&acc_data[32..64]).unwrap().to_string(),
-                token_account_pubkey: account_pubkey.clone(),
-                spl_version,
-            });
-            log::debug!("{:#?}", balance_schema_rows);
-            tx.send(balance_schema_rows).unwrap();
+            match acct_type {
+                TokenAccountType::TokenKegTokenAccount
+                | TokenAccountType::TokenT22TokenAccount
+                | TokenAccountType::TokenT22TokenAccountWithExtensions => {
+                    let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into().unwrap());
+                    if balance == 0 {
+                        continue;
+                    }
+
+                    let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
+                        balance: Decimal::from(balance),
+                        time: time_stamp,
+                        mint_pubkey: Pubkey::try_from(&acc_data[0..32]).unwrap().to_string(),
+                        owner_pubkey: Pubkey::try_from(&acc_data[32..64]).unwrap().to_string(),
+                        token_account_pubkey: account_pubkey.clone(),
+                        spl_version,
+                    });
+                    tx.send(balance_schema_rows).unwrap();
+                }
+                TokenAccountType::TokenKegMint
+                | TokenAccountType::TokenT22Mint
+                | TokenAccountType::TokenT22MintWithExtensions => {
+                    let supply = u64::from_le_bytes(acc_data[36..44].try_into().unwrap());
+
+                    let supply_row = Schema::SupplyChange(SupplySchema {
+                        block_time: time_stamp,
+                        circulating_supply: None,
+                        mint: account_pubkey.clone(),
+                        spl_version,
+                        total_supply: supply.into(),
+                    });
+
+                    tx.send(supply_row).unwrap();
+                }
+                _ => continue,
+            }
         }
     }
 

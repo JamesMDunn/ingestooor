@@ -150,7 +150,7 @@ mod test {
 
         let mut schema = vec![];
         let parser = StepStakingSwap;
-        let _result = parser
+        parser
             .invoke(
                 &decoded_txn,
                 &mut schema,
