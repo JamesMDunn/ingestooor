@@ -24,6 +24,9 @@ async-stream = { workspace = true }
 tokio-postgres = { workspace = true }
 anyhow = { workspace = true }
 itertools = { workspace = true }
+crossbeam = { workspace = true }
+futures = { workspace = true }
+rayon = { workspace = true }
 
 solana-client = { workspace = true }
 solana-ledger = { workspace = true }
