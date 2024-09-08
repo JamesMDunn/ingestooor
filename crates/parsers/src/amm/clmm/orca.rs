@@ -706,8 +706,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
-                        mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
-                        amount: vec![Decimal::from(change_a), Decimal::from(change_b)],
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![Decimal::from(change_a), Decimal::from(change_b)],
                     });
                     schema.push(liq_change);
                 }
@@ -762,8 +762,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
-                        mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
-                        amount: vec![Decimal::from(change_a), Decimal::from(change_b)],
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![Decimal::from(change_a), Decimal::from(change_b)],
                     });
                     schema.push(liq_change);
                 }
@@ -821,8 +821,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
-                        mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
-                        amount: vec![
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![
                             Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
@@ -883,8 +883,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         owner: pool_owner.to_string(),
                         pool: whirlpool.to_string(),
-                        mint: vec![token_mint_a.to_string(), token_mint_b.to_string()],
-                        amount: vec![
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![
                             Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
@@ -1244,10 +1244,10 @@ mod tests {
 
         let actual_owner = &liquidity_event.owner;
         let actual_pool = &liquidity_event.pool;
-        let actual_mint_1 = &liquidity_event.mint[0];
-        let actual_mint_2 = &liquidity_event.mint[1];
-        let actual_amount_1 = &liquidity_event.amount[0];
-        let actual_amount_2 = &liquidity_event.amount[1];
+        let actual_mint_1 = &liquidity_event.mints[0];
+        let actual_mint_2 = &liquidity_event.mints[1];
+        let actual_amount_1 = &liquidity_event.amounts[0];
+        let actual_amount_2 = &liquidity_event.amounts[1];
 
         assert_eq!(actual_owner, expected_owner);
         assert_eq!(actual_pool, expected_pool);
@@ -1289,10 +1289,10 @@ mod tests {
 
         let actual_owner = &liquidity_event.owner;
         let actual_pool = &liquidity_event.pool;
-        let actual_mint_1 = &liquidity_event.mint[0];
-        let actual_mint_2 = &liquidity_event.mint[1];
-        let actual_amount_1 = &liquidity_event.amount[0];
-        let actual_amount_2 = &liquidity_event.amount[1];
+        let actual_mint_1 = &liquidity_event.mints[0];
+        let actual_mint_2 = &liquidity_event.mints[1];
+        let actual_amount_1 = &liquidity_event.amounts[0];
+        let actual_amount_2 = &liquidity_event.amounts[1];
 
         assert_eq!(actual_owner, expected_owner);
         assert_eq!(actual_pool, expected_pool);
