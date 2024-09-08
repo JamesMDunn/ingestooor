@@ -2,13 +2,10 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use log::trace;
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
-use std::fs;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
-use step_ingestooor_sdk::decoded_transaction;
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::{MintUnderlyingSchema, Schema};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
@@ -57,54 +54,73 @@ impl TransactionParserTrait for MarinadeFinance {
                 if before.len() != 2616 || after.len() != 2616 {
                     return Err(anyhow!("Account data size mismatch: expected 2616 bytes"));
                 }
-                // Deserialize the account data using Decimal for precision
+
+                // Deserialize the account data
                 let mut reader_before = &before[8..]; // Skip the discriminator
                 let state_before = State::deserialize(&mut reader_before)
                     .map_err(|e| anyhow!("Error deserializing state_before: {:?}", e))?;
-                let total_cooling_down_before =
-                    Decimal::from(state_before.stake_system.delayed_unstake_cooling_down)
-                        + Decimal::from(state_before.emergency_cooling_down);
-                let total_active_balance_before =
-                    Decimal::from(state_before.validator_system.total_active_balance);
-                let reserve_before = Decimal::from(state_before.available_reserve_balance);
-                let circulating_ticket_balance_before =
-                    Decimal::from(state_before.circulating_ticket_balance);
-                let msol_supply_before = Decimal::from(state_before.msol_supply);
                 let mut reader_after = &after[8..]; // Skip the discriminator
                 let state_after = State::deserialize(&mut reader_after)
                     .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))?;
-                let total_active_balance_after =
-                    Decimal::from(state_after.validator_system.total_active_balance);
-                let total_cooling_down_after =
-                    Decimal::from(state_after.stake_system.delayed_unstake_cooling_down)
-                        + Decimal::from(state_after.emergency_cooling_down);
-                let reserve_after = Decimal::from(state_after.available_reserve_balance);
-                let circulating_ticket_balance_after =
-                    Decimal::from(state_after.circulating_ticket_balance);
-                let msol_supply_after = Decimal::from(state_after.msol_supply);
-                // Calculate msol_price using Decimals for precision
-                let price_per_sol_before =
-                    (total_active_balance_before + total_cooling_down_before + reserve_before
-                        - circulating_ticket_balance_before)
-                        / msol_supply_before;
-                let price_per_sol_after =
-                    (total_active_balance_after + total_cooling_down_after + reserve_after
-                        - circulating_ticket_balance_after)
-                        / msol_supply_after;
-                let msol_price_diff = price_per_sol_after - price_per_sol_before;
-                // If there's a difference, update the schema
-                if !msol_price_diff.is_zero() {
-                    schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                        mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
-                        platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
-                        mints: vec![SOL_MINT.to_string()],
-                        mints_qty_per_one_parent: vec![price_per_sol_after.to_f64().unwrap_or(0.0)],
-                        total_underlying_amounts: vec![total_active_balance_after],
-                    }));
-                    log::info!("Marinade Finance MSOL Staking schema updated");
-                } else {
-                    log::info!("Marinade Finance MSOL Staking schema not updated");
+
+                // Extract msol_price_before and msol_price_after
+                let msol_price_before = Decimal::from(state_before.msol_price);
+                let msol_price_after = Decimal::from(state_after.msol_price);
+
+                // If the prices are different, proceed with the balance calculations
+                if msol_price_before != msol_price_after {
+                    let total_cooling_down_before =
+                        Decimal::from(state_before.stake_system.delayed_unstake_cooling_down)
+                            + Decimal::from(state_before.emergency_cooling_down);
+                    let total_active_balance_before =
+                        Decimal::from(state_before.validator_system.total_active_balance);
+                    let reserve_before = Decimal::from(state_before.available_reserve_balance);
+                    let circulating_ticket_balance_before =
+                        Decimal::from(state_before.circulating_ticket_balance);
+                    let msol_supply_before = Decimal::from(state_before.msol_supply);
+
+                    let total_active_balance_after =
+                        Decimal::from(state_after.validator_system.total_active_balance);
+                    let total_cooling_down_after =
+                        Decimal::from(state_after.stake_system.delayed_unstake_cooling_down)
+                            + Decimal::from(state_after.emergency_cooling_down);
+                    let reserve_after = Decimal::from(state_after.available_reserve_balance);
+                    let circulating_ticket_balance_after =
+                        Decimal::from(state_after.circulating_ticket_balance);
+                    let msol_supply_after = Decimal::from(state_after.msol_supply);
+
+                    let price_per_sol_after = if msol_supply_after.is_zero() {
+                        Decimal::zero() // Handle the case where msol_supply == 0
+                    } else {
+                        (total_active_balance_after + total_cooling_down_after + reserve_after
+                            - circulating_ticket_balance_after)
+                            / msol_supply_after
+                    };
+
+                    let price_per_sol_before = if msol_supply_before.is_zero() {
+                        Decimal::zero() // Handle the case where msol_supply == 0
+                    } else {
+                        (total_active_balance_before + total_cooling_down_before + reserve_before
+                            - circulating_ticket_balance_before)
+                            / msol_supply_before
+                    };
+
+                    let msol_price_diff = price_per_sol_after - price_per_sol_before;
+
+                    // If there's a significant difference, update the schema
+                    if !msol_price_diff.is_zero() {
+                        schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                            mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
+                            platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
+                            mints: vec![SOL_MINT.to_string()],
+                            mints_qty_per_one_parent: vec![price_per_sol_after
+                                .to_f64()
+                                .unwrap_or(0.0)],
+                            total_underlying_amounts: vec![total_active_balance_after],
+                        }));
+                        log::info!("Marinade Finance MSOL Staking schema updated");
+                    }
                 }
             }
         }
@@ -118,8 +134,6 @@ mod tests {
     use std::{fs, rc::Rc};
 
     use super::*;
-    use rust_decimal::Decimal;
-    use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
@@ -144,9 +158,6 @@ mod tests {
                     .await
                     .unwrap();
                 log::info!("test txn parsed successfully");
-                // let Schema::MintUnderlyings(_ix) = &schema[0] else {
-                //     panic!("Expected a Mint Underlyings Schema");
-                // };
             }
             Err(e) => {
                 log::error!("Failed to decode transaction: {:#?}", e);
