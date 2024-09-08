@@ -43,6 +43,7 @@ pub mod raydium_clmm_gen {
 }
 
 pub mod marinade_finance_gen {
+    declare_id!("MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD"); //added for only -dev branch
     anchor_gen::generate_cpi_crate!(idl_path = "./marinade_finance.json");
 }
 
