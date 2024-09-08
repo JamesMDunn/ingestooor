@@ -7765,6 +7765,7 @@ dependencies = [
  "chrono",
  "deadpool-postgres",
  "enum_dispatch",
+ "env_logger 0.10.2",
  "fixed",
  "log",
  "mpl-token-metadata",
