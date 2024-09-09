@@ -1,6 +1,6 @@
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use chrono::NaiveDateTime;
@@ -81,17 +81,21 @@ impl TransactionParserTrait for Marginfi {
                 _ => continue,
             }
 
-            let lending_acct = txn
+            let Some(lending_acct) = txn
                 .get_account_data_after(user_account_addr)?
                 .map(|bytes| MarginfiAccount::try_from_slice(&bytes[8..]))
                 .transpose()?
-                .ok_or_else(|| anyhow!("Missing lending account post datum"))?;
+            else {
+                continue;
+            };
 
-            let bank_acct = txn
+            let Some(bank_acct) = txn
                 .get_account_data_after(bank_addr)?
                 .map(|bytes| Bank::try_from_slice(&bytes[8..]))
                 .transpose()?
-                .ok_or_else(|| anyhow!("Missing bank account post datum"))?;
+            else {
+                continue;
+            };
 
             // One day these will work :( ....
             // let lending_acct = bytemuck::try_from_bytes::<MarginfiAccount>(&lending_acct_data[8..])
