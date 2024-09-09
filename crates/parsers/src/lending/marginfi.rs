@@ -3,7 +3,6 @@ use std::{collections::HashMap, str::FromStr, sync::Arc};
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use chrono::NaiveDateTime;
 use fixed::types::I80F48;
 use rust_decimal::{prelude::Zero, Decimal};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
@@ -12,7 +11,10 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{lending::LendingGStateSchema, LendingUStateSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
+    utils::{
+        step_utils::StepUtils,
+        util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
+    },
 };
 use tokio::sync::Mutex;
 
@@ -110,7 +112,7 @@ impl TransactionParserTrait for Marginfi {
 
             let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct);
 
-            let blocktime = txn.get_blocktime_as_naive_datetime()?;
+            let blocktime = txn.get_block_time();
             let mint = bank_acct.mint.to_string();
 
             let (lending_apr, borrow_apr, ..) = bank_acct.get_rates().unwrap_or_default();
@@ -226,7 +228,7 @@ impl StateSource for Marginfi {
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) {
         let bt = acct_provider.get_block_time();
-        let blocktime = NaiveDateTime::from_timestamp_opt(bt, 0).unwrap();
+        let blocktime = convert_blocktime_to_micros(bt, Some(0), None).unwrap();
 
         let bank_disc = [0x8e, 0x31, 0xa6, 0xf2, 0x32, 0x42, 0x61, 0xbc];
         let user_acct_disc = [0x43, 0xb2, 0x82, 0x6d, 0x7e, 0x72, 0x1c, 0x2a];

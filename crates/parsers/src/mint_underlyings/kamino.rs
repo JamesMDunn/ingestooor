@@ -151,7 +151,7 @@ impl TransactionParserTrait for KaminoVaults {
                 platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
                 mints: vec![],
                 mints_qty_per_one_parent: vec![],
-                time: txn.get_blocktime_as_naive_datetime()?,
+                time: txn.get_block_time(),
                 total_underlying_amounts: vec![],
             };
 

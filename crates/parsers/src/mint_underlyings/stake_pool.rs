@@ -3,13 +3,12 @@ use std::sync::{mpsc::SyncSender, Arc};
 use anyhow::{anyhow, Context, Result};
 
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::step_utils::StepUtils,
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
 
@@ -78,7 +77,7 @@ impl crate::TransactionParserTrait for StakePool {
             let price_per_sol = vault as f64 / supply as f64;
 
             schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 mint_pubkey: mint.to_string(),
                 platform_program_pubkey: SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
                 mints: vec!["So11111111111111111111111111111111111111112".to_string()],
@@ -122,7 +121,8 @@ impl StateSource for StakePool {
             let price_per_sol = vault as f64 / supply as f64;
 
             tx.send(Schema::MintUnderlyings(MintUnderlyingSchema {
-                time: NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap(),
+                time: convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
+                    .unwrap(),
                 mint_pubkey: mint.to_string(),
                 platform_program_pubkey: SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
                 mints: vec!["So11111111111111111111111111111111111111112".to_string()],

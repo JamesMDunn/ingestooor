@@ -4,7 +4,6 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
-use chrono::NaiveDateTime;
 use mpl_token_metadata::{
     accounts::Metadata,
     types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
@@ -21,7 +20,7 @@ use step_ingestooor_sdk::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
         util_fns::{
-            check_token_account_type, get_partially_decoded_variant,
+            check_token_account_type, convert_blocktime_to_micros, get_partially_decoded_variant,
             get_spl_version_from_program_id, TokenAccountType,
         },
     },
@@ -393,6 +392,7 @@ impl StateSource for MetaplexTokenMetadata {
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) {
         let block_time = acct_provider.get_block_time();
+        let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
 
         for acc in acct_provider.all_accounts() {
             let owner = acc.account.owner().to_string();
@@ -424,7 +424,7 @@ impl StateSource for MetaplexTokenMetadata {
 
                     let dec_supply: Decimal = supply.into();
                     let supply = SupplySchema {
-                        block_time: NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap(),
+                        block_time: converted_bt_time,
                         mint: mint.clone(),
                         total_supply: dec_supply,
                         circulating_supply: None,

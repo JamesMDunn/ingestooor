@@ -1,5 +1,7 @@
 {
   "blockTime": 1710957397,
+  "indexInBlock": 0,
+  "slotSecondIdx": 0,
   "meta": {
     "computeUnitsConsumed": 468022,
     "err": null,
@@ -11,9 +13,7 @@
           {
             "parsed": {
               "info": {
-                "extensionTypes": [
-                  "immutableOwner"
-                ],
+                "extensionTypes": ["immutableOwner"],
                 "mint": "So11111111111111111111111111111111111111112"
               },
               "type": "getAccountDataSize"
@@ -126,9 +126,7 @@
             "stackHeight": 3
           },
           {
-            "accounts": [
-              "D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"
-            ],
+            "accounts": ["D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"],
             "data": "QMqFu4fYGGeUEysFnenhAvabmD4fHVNRzBBBJZkmbgZAFkCKM4DCkfR1YUbnEqQDeRCdhoNJkoTsrqGMngzD2kzTUBuSL1Xe3PK169uGf5Hkcg7se6kxgEHDRVYpX3JxHXoRXtSwAuAoLHDP36VQay2j7mvhkDkTPFoQLnhhgNgFCc7",
             "programId": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             "stackHeight": 2
@@ -193,9 +191,7 @@
             "stackHeight": 3
           },
           {
-            "accounts": [
-              "D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"
-            ],
+            "accounts": ["D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"],
             "data": "QMqFu4fYGGeUEysFnenhAvabmD4fHVNRzBBBJZkmbgZAFkCKM4DCkfR1YUbnEqQDeRgxBDxFNw9bSzjZ79tjqups2D6VaCE18Mh8HZRJfcH7Rpe7JRHQHAfKkY9cAGDRMVGL88NLZuxZYbT6nQEUUQbbV69de4SYAXGEHK2W9nE9BNf",
             "programId": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             "stackHeight": 2
@@ -247,9 +243,7 @@
             "stackHeight": 3
           },
           {
-            "accounts": [
-              "D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"
-            ],
+            "accounts": ["D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"],
             "data": "QMqFu4fYGGeUEysFnenhAvDWgqp1W7DbrMv3z8JcyrP4Bu3Yyyj7irLW76wEzMiFqkMXcsUXJG1WLwjdCWzNTL6957kdfWSD7SPFG2av5YHKd5zbxQADRQPwuiNvk6TWReyuC81QNgev7scSJ6PCMHnBjqzHa2FTZ8S7CKh83Q2A2qd",
             "programId": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             "stackHeight": 2
@@ -322,9 +316,7 @@
             "stackHeight": 3
           },
           {
-            "accounts": [
-              "D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"
-            ],
+            "accounts": ["D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"],
             "data": "QMqFu4fYGGeUEysFnenhAvGHnSPFLovkZXi46MfLjsSzqJhm6XkVGqWpaXx8STNjEitXkjvjezStx6bjmNfexfuQrg2Q1wTRvxAoiN59DP3TQbSTqUUj7LwgBEGzigGbzt3NBtR8P9vdro2k8Y9qj2ubT38D4F3wCtn98uyTzakhK3u",
             "programId": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             "stackHeight": 2
@@ -395,17 +387,13 @@
             "stackHeight": 3
           },
           {
-            "accounts": [
-              "D1ZN9Wj1fRSUQfCjhvnu1hqDMT7hzjzBBpi12nVniYD6"
-            ],
+            "accounts": ["D1ZN9Wj1fRSUQfCjhvnu1hqDMT7hzjzBBpi12nVniYD6"],
             "data": "yCGxBopjnVNQkNP5usq1PnzgWphVu8uUneSWnzEVJ9iykp3AkBGncn5nwV4vJRdtKho7DMzXo5v1pvhbMWxMj6fpBFbeFr6PaJe8M9qpX1ryt7UDFVAjR9xVjhN1n44jtVxmG71VN6hQeA6fXhUCBYeC6Qw3WBHaLqqGAjCFatpQZ9HFkx4vFABppJff4CrLsabaBy",
             "programId": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
             "stackHeight": 3
           },
           {
-            "accounts": [
-              "D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"
-            ],
+            "accounts": ["D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf"],
             "data": "QMqFu4fYGGeUEysFnenhAvBobXTzswhLdvQq6s8axxcbKUPRksm2543pJNNNHVd1VLAi4qh5j7rwZtCSWuuB1aXiEonpsPqhURndSP2a5qqFkVfWzrn1ergP2sDydUjwZ1oXzVUhYKraBPGSTkoT2LqAMsmncnuXuZatKdwYoTkWKTV",
             "programId": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             "stackHeight": 2
@@ -564,61 +552,10 @@
       "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
     ],
     "postBalances": [
-      774422077,
-      0,
-      70407360,
-      70407360,
-      71437440,
-      1224960,
-      70407360,
-      2039280,
-      71437440,
-      2039280,
-      2039280,
-      71437440,
-      1,
-      1,
-      1141440,
-      934087680,
-      731913600,
-      0,
-      388566844786,
-      2039280,
-      2039280,
-      1461600,
-      2039280,
-      15869994938,
-      2039280,
-      2039280,
-      1461600,
-      5535889,
-      2039280,
-      2039280,
-      2039280,
-      7182834,
-      910788464638,
-      23385600,
-      2039280,
-      1461600,
-      7231440,
-      2039280,
-      2039280,
-      1141440,
-      0,
-      1141440,
-      3145920,
-      3145920,
-      0,
-      0,
-      1141440,
-      492294825126,
-      0,
-      242684120916,
-      1141440,
-      23942400,
-      23942400,
-      0,
-      23942400
+      774422077, 0, 70407360, 70407360, 71437440, 1224960, 70407360, 2039280, 71437440, 2039280, 2039280, 71437440, 1, 1, 1141440,
+      934087680, 731913600, 0, 388566844786, 2039280, 2039280, 1461600, 2039280, 15869994938, 2039280, 2039280, 1461600, 5535889,
+      2039280, 2039280, 2039280, 7182834, 910788464638, 23385600, 2039280, 1461600, 7231440, 2039280, 2039280, 1141440, 0,
+      1141440, 3145920, 3145920, 0, 0, 1141440, 492294825126, 0, 242684120916, 1141440, 23942400, 23942400, 0, 23942400
     ],
     "postTokenBalances": [
       {
@@ -815,61 +752,10 @@
       }
     ],
     "preBalances": [
-      774525763,
-      0,
-      70407360,
-      70407360,
-      71437440,
-      1224960,
-      70407360,
-      2039280,
-      71437440,
-      2039280,
-      2039280,
-      71437440,
-      1,
-      1,
-      1141440,
-      934087680,
-      731913600,
-      0,
-      388566844786,
-      2039280,
-      2039280,
-      1461600,
-      2039280,
-      15868994938,
-      2039280,
-      2039280,
-      1461600,
-      5535889,
-      2039280,
-      2039280,
-      2039280,
-      7182834,
-      910789465952,
-      23385600,
-      2039280,
-      1461600,
-      7231440,
-      2039280,
-      2039280,
-      1141440,
-      0,
-      1141440,
-      3145920,
-      3145920,
-      0,
-      0,
-      1141440,
-      492294825126,
-      0,
-      242684120916,
-      1141440,
-      23942400,
-      23942400,
-      0,
-      23942400
+      774525763, 0, 70407360, 70407360, 71437440, 1224960, 70407360, 2039280, 71437440, 2039280, 2039280, 71437440, 1, 1, 1141440,
+      934087680, 731913600, 0, 388566844786, 2039280, 2039280, 1461600, 2039280, 15868994938, 2039280, 2039280, 1461600, 5535889,
+      2039280, 2039280, 2039280, 7182834, 910789465952, 23385600, 2039280, 1461600, 7231440, 2039280, 2039280, 1141440, 0,
+      1141440, 3145920, 3145920, 0, 0, 1141440, 492294825126, 0, 242684120916, 1141440, 23942400, 23942400, 0, 23942400
     ],
     "preTokenBalances": [
       {
@@ -1408,74 +1294,28 @@
       "addressTableLookups": [
         {
           "accountKey": "2XRbdUs1jZySawdL6NNT3tYd7rVJgyNMVpfvx14MpyzM",
-          "readonlyIndexes": [
-            3,
-            21,
-            22,
-            27
-          ],
-          "writableIndexes": [
-            23,
-            20,
-            24,
-            26
-          ]
+          "readonlyIndexes": [3, 21, 22, 27],
+          "writableIndexes": [23, 20, 24, 26]
         },
         {
           "accountKey": "FeXRmSWmwChZbB2EC7Qjw9XKk28yBrPj3k3nzT1DKfak",
-          "readonlyIndexes": [
-            79,
-            4
-          ],
-          "writableIndexes": [
-            5,
-            2,
-            1,
-            78
-          ]
+          "readonlyIndexes": [79, 4],
+          "writableIndexes": [5, 2, 1, 78]
         },
         {
           "accountKey": "BQVA2pNnEqSU6HoAWdQecNmJRiQ6mfHCbAJyWs2GcreP",
-          "readonlyIndexes": [
-            87
-          ],
-          "writableIndexes": [
-            134,
-            84,
-            83
-          ]
+          "readonlyIndexes": [87],
+          "writableIndexes": [134, 84, 83]
         },
         {
           "accountKey": "8aNADc9fbfQetcLBy8UKseR4M53PCDPrQUmnAZhtwv8J",
-          "readonlyIndexes": [
-            243,
-            160,
-            161,
-            241
-          ],
-          "writableIndexes": [
-            157,
-            159,
-            158,
-            239
-          ]
+          "readonlyIndexes": [243, 160, 161, 241],
+          "writableIndexes": [157, 159, 158, 239]
         },
         {
           "accountKey": "FgsBrNm3uTN5cDmsYikcC3R6bAekYBJ7n3CQhxzF9AjH",
-          "readonlyIndexes": [
-            98,
-            103,
-            101,
-            99,
-            105
-          ],
-          "writableIndexes": [
-            104,
-            97,
-            106,
-            100,
-            96
-          ]
+          "readonlyIndexes": [98, 103, 101, 99, 105],
+          "writableIndexes": [104, 97, 106, 100, 96]
         }
       ],
       "instructions": [
@@ -1532,10 +1372,7 @@
           "stackHeight": null
         },
         {
-          "accounts": [
-            "CnUPHtfUVw3D2s4FB8H6QBuLwoes8YxauVgDtFybm7rz",
-            "GfFbSdw7ZXmrQiZu2DPWArqTuVSDf3gui85TEmQKSLrP"
-          ],
+          "accounts": ["CnUPHtfUVw3D2s4FB8H6QBuLwoes8YxauVgDtFybm7rz", "GfFbSdw7ZXmrQiZu2DPWArqTuVSDf3gui85TEmQKSLrP"],
           "data": "fC8nMvWeAaD",
           "programId": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
           "stackHeight": null
@@ -1673,9 +1510,7 @@
       ],
       "recentBlockhash": "6JLSSke9woDki8Yq6DBVb76ecPLgz5aMT9gXfWL6HifV"
     },
-    "signatures": [
-      "2VZLLktj2C7RD2pz7ycqQJocq9pysLEf42MFRHbyMo4wgKmm429yzW5dpvPhdA4JBt7KWw7kx4mr4znitbvCdKEP"
-    ]
+    "signatures": ["2VZLLktj2C7RD2pz7ycqQJocq9pysLEf42MFRHbyMo4wgKmm429yzW5dpvPhdA4JBt7KWw7kx4mr4znitbvCdKEP"]
   },
   "version": 0
 }

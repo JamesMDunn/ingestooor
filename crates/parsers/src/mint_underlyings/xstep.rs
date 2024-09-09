@@ -156,7 +156,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     .set(
                         XSTEP_SUPPLY_CACHE_KEY,
                         supply,
-                        decoded_transaction.get_block_time(),
+                        decoded_transaction.get_block_time().and_utc().timestamp(),
                         None,
                     )
                     .await?;
@@ -166,7 +166,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     .set(
                         VAULT_BALANCE_CACHE_KEY,
                         vault_balance,
-                        decoded_transaction.get_block_time(),
+                        decoded_transaction.get_block_time().and_utc().timestamp(),
                         None,
                     )
                     .await?;
@@ -187,7 +187,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     platform_program_pubkey: XSTEP_PROGRAM_ID.to_owned(),
                     mints: vec![STEP_MINT.to_owned()],
                     mints_qty_per_one_parent: vec![amt_per_parent],
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                     total_underlying_amounts: vec![Decimal::from(vault_balance)],
                 }));
             }
