@@ -42,6 +42,11 @@ pub mod raydium_clmm_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./raydium_clmm.json");
 }
 
+pub mod marinade_finance_gen {
+    declare_id!("MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD"); //added for only -dev branch
+    anchor_gen::generate_cpi_crate!(idl_path = "./marinade_finance.json");
+}
+
 //our fork of anchor gen requires this at crate root
 //because all accounts implement it
 pub trait Discriminatable {
