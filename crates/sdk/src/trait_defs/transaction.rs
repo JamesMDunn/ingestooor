@@ -97,7 +97,7 @@ pub enum TxAccountInfoStage {
 pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
-    /// In seconds
+    /// NaiveDateTime of block time + slots in same second * 0.1s + tx index_in_block as micros
     fn get_block_time(&self) -> NaiveDateTime;
     fn get_slot(&self) -> u64;
     fn get_signature(&self) -> &str;
