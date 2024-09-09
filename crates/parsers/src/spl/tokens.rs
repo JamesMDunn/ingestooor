@@ -217,7 +217,7 @@ impl TransactionParserTrait for TokenTransfer {
                 //this transaction, add a schema row for it in a place that tx history looks
                 if let Some(dest_auth) = destination.clone() {
                     if !all_accts_in_tx.contains(&dest_auth) {
-                        schema.push(Schema::TokenMissingOwner(TokenMissingOwnerSchema {
+                        local_schema.push(Schema::TokenMissingOwner(TokenMissingOwnerSchema {
                             time: decoded_transaction.get_block_time(),
                             owner_pubkey: dest_auth,
                             signature: decoded_transaction.get_signature().to_owned(),
