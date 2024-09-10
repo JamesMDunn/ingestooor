@@ -41,86 +41,85 @@ impl TransactionParserTrait for MarinadeFinance {
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         log::info!("Marinade Finance MSOL Staking invoked");
-        let accounts_iter = decoded_transaction.get_account_keys();
-        for acc in accounts_iter {
-            if acc.pubkey == MARINADE_STATE {
-                // Get the account data for both before and after states
-                let before = decoded_transaction
-                    .get_account_data_before(MARINADE_STATE)?
-                    .ok_or(anyhow!("No account data before"))?;
-                let after = decoded_transaction
-                    .get_account_data_after(MARINADE_STATE)?
-                    .ok_or(anyhow!("No account data after"))?;
-                if before.len() != 2616 || after.len() != 2616 {
-                    return Err(anyhow!("Account data size mismatch: expected 2616 bytes"));
-                }
+        let accounts = decoded_transaction
+            .iter_accounts_filtered(|a| a.writable && a.pubkey == MARINADE_STATE);
+        
+            for acc in accounts {
+            // Get the account data for both before and after states
+            let before = decoded_transaction
+                .get_account_data_before(MARINADE_STATE)?
+                .ok_or(anyhow!("No account data before"))?;
+            let after = decoded_transaction
+                .get_account_data_after(MARINADE_STATE)?
+                .ok_or(anyhow!("No account data after"))?;
 
-                // Deserialize the account data
-                let mut reader_before = &before[8..]; // Skip the discriminator
-                let state_before = State::deserialize(&mut reader_before)
-                    .map_err(|e| anyhow!("Error deserializing state_before: {:?}", e))?;
-                let mut reader_after = &after[8..]; // Skip the discriminator
-                let state_after = State::deserialize(&mut reader_after)
-                    .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))?;
+            if before.len() != 2616 || after.len() != 2616 {
+                return Err(anyhow!("Account data size mismatch: expected 2616 bytes"));
+            }
 
-                // Extract msol_price_before and msol_price_after
-                let msol_price_before = Decimal::from(state_before.msol_price);
-                let msol_price_after = Decimal::from(state_after.msol_price);
+            // Deserialize the account data
+            let mut reader_before = &before[8..]; // Skip the discriminator
+            let state_before = State::deserialize(&mut reader_before)
+                .map_err(|e| anyhow!("Error deserializing state_before: {:?}", e))?;
+            let mut reader_after = &after[8..]; // Skip the discriminator
+            let state_after = State::deserialize(&mut reader_after)
+                .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))?;
 
-                // If the prices are different, proceed with the balance calculations
-                if msol_price_before != msol_price_after {
-                    let total_cooling_down_before =
-                        Decimal::from(state_before.stake_system.delayed_unstake_cooling_down)
-                            + Decimal::from(state_before.emergency_cooling_down);
-                    let total_active_balance_before =
-                        Decimal::from(state_before.validator_system.total_active_balance);
-                    let reserve_before = Decimal::from(state_before.available_reserve_balance);
-                    let circulating_ticket_balance_before =
-                        Decimal::from(state_before.circulating_ticket_balance);
-                    let msol_supply_before = Decimal::from(state_before.msol_supply);
+            // Extract msol_price_before and msol_price_after
+            let msol_price_before = Decimal::from(state_before.msol_price);
+            let msol_price_after = Decimal::from(state_after.msol_price);
 
-                    let total_active_balance_after =
-                        Decimal::from(state_after.validator_system.total_active_balance);
-                    let total_cooling_down_after =
-                        Decimal::from(state_after.stake_system.delayed_unstake_cooling_down)
-                            + Decimal::from(state_after.emergency_cooling_down);
-                    let reserve_after = Decimal::from(state_after.available_reserve_balance);
-                    let circulating_ticket_balance_after =
-                        Decimal::from(state_after.circulating_ticket_balance);
-                    let msol_supply_after = Decimal::from(state_after.msol_supply);
+            // If the prices are different, proceed with the balance calculations
+            if msol_price_before != msol_price_after {
+                let total_cooling_down_before =
+                    Decimal::from(state_before.stake_system.delayed_unstake_cooling_down)
+                        + Decimal::from(state_before.emergency_cooling_down);
+                let total_active_balance_before =
+                    Decimal::from(state_before.validator_system.total_active_balance);
+                let reserve_before = Decimal::from(state_before.available_reserve_balance);
+                let circulating_ticket_balance_before =
+                    Decimal::from(state_before.circulating_ticket_balance);
+                let msol_supply_before = Decimal::from(state_before.msol_supply);
 
-                    let price_per_sol_after = if msol_supply_after.is_zero() {
-                        Decimal::zero() // Handle the case where msol_supply == 0
-                    } else {
-                        (total_active_balance_after + total_cooling_down_after + reserve_after
-                            - circulating_ticket_balance_after)
-                            / msol_supply_after
-                    };
+                let total_active_balance_after =
+                    Decimal::from(state_after.validator_system.total_active_balance);
+                let total_cooling_down_after =
+                    Decimal::from(state_after.stake_system.delayed_unstake_cooling_down)
+                        + Decimal::from(state_after.emergency_cooling_down);
+                let reserve_after = Decimal::from(state_after.available_reserve_balance);
+                let circulating_ticket_balance_after =
+                    Decimal::from(state_after.circulating_ticket_balance);
+                let msol_supply_after = Decimal::from(state_after.msol_supply);
 
-                    let price_per_sol_before = if msol_supply_before.is_zero() {
-                        Decimal::zero() // Handle the case where msol_supply == 0
-                    } else {
-                        (total_active_balance_before + total_cooling_down_before + reserve_before
-                            - circulating_ticket_balance_before)
-                            / msol_supply_before
-                    };
+                let price_per_sol_after = if msol_supply_after.is_zero() {
+                    Decimal::zero() // Handle the case where msol_supply == 0
+                } else {
+                    (total_active_balance_after + total_cooling_down_after + reserve_after
+                        - circulating_ticket_balance_after)
+                        / msol_supply_after
+                };
 
-                    let msol_price_diff = price_per_sol_after - price_per_sol_before;
+                let price_per_sol_before = if msol_supply_before.is_zero() {
+                    Decimal::zero() // Handle the case where msol_supply == 0
+                } else {
+                    (total_active_balance_before + total_cooling_down_before + reserve_before
+                        - circulating_ticket_balance_before)
+                        / msol_supply_before
+                };
 
-                    // If there's a significant difference, update the schema
-                    if !msol_price_diff.is_zero() {
-                        schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
-                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                            mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
-                            platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
-                            mints: vec![SOL_MINT.to_string()],
-                            mints_qty_per_one_parent: vec![price_per_sol_after
-                                .to_f64()
-                                .unwrap_or(0.0)],
-                            total_underlying_amounts: vec![total_active_balance_after],
-                        }));
-                        log::info!("Marinade Finance MSOL Staking schema updated");
-                    }
+                let msol_price_diff = price_per_sol_after - price_per_sol_before;
+
+                // If there's a significant difference, update the schema
+                if !msol_price_diff.is_zero() {
+                    schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
+                        platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
+                        mints: vec![SOL_MINT.to_string()],
+                        mints_qty_per_one_parent: vec![price_per_sol_after.to_f64().unwrap_or(0.0)],
+                        total_underlying_amounts: vec![total_active_balance_after],
+                    }));
+                    log::info!("Marinade Finance MSOL Staking schema updated");
                 }
             }
         }

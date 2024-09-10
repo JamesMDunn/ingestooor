@@ -460,15 +460,17 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_pre_balances(&self) -> &Vec<u64>;
 
     #[inline]
-    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ 
-    {
+    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ {
         self.iter_accounts_filtered(|_| true)
     }
 
     #[inline]
-    fn iter_accounts_filtered<'a, F>(&'a self, filter: F) -> impl Iterator<Item = AccountDatumIterItem> + '_ 
-    where 
-        F: Fn(&ParsedAccount) -> bool + 'a
+    fn iter_accounts_filtered<'a, F>(
+        &'a self,
+        filter: F,
+    ) -> impl Iterator<Item = AccountDatumIterItem> + '_
+    where
+        F: Fn(&ParsedAccount) -> bool + 'a,
     {
         let keys = self.get_account_keys();
         let pre_dat = self.get_pre_datums().as_ref();
@@ -477,20 +479,24 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
         // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
         // Enumerate that and use `get`
-        let iter = keys.iter().filter(move |a| filter(*a)).enumerate().map(move |(idx, acc)| {
-            let pubkey = &acc.pubkey;
-            let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-            let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-            let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+        let iter = keys
+            .iter()
+            .filter(move |a| filter(*a))
+            .enumerate()
+            .map(move |(idx, acc)| {
+                let pubkey = &acc.pubkey;
+                let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+                let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+                let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
 
-            AccountDatumIterItem {
-                pubkey,
-                pre_datum,
-                post_datum,
-                owner_program: owner,
-                datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
-            }
-        });
+                AccountDatumIterItem {
+                    pubkey,
+                    pre_datum,
+                    post_datum,
+                    owner_program: owner,
+                    datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
+                }
+            });
 
         iter
     }
