@@ -112,15 +112,19 @@ impl TransactionParserTrait for MarinadeFinance {
 
                 // If there's a significant difference, update the schema
                 if !msol_price_diff.is_zero() {
-                    schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+                    let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
                         time: decoded_transaction.get_blocktime_as_naive_datetime()?,
                         mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
                         platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
                         mints: vec![SOL_MINT.to_string()],
                         mints_qty_per_one_parent: vec![price_per_sol_after.to_f64().unwrap_or(0.0)],
                         total_underlying_amounts: vec![total_active_balance_after],
-                    }));
-                    log::info!("Marinade Finance MSOL Staking schema updated");
+                    });
+                    println!("schema_underlying: {:#?}", schema_underlying);
+                    schema.push(schema_underlying);
+                    println!("Marinade Finance MSOL Staking schema updated");
+                } else {
+                    println!("Marinade Finance MSOL Staking schema not updated");
                 }
             }
         }
