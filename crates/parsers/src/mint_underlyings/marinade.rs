@@ -41,10 +41,12 @@ impl TransactionParserTrait for MarinadeFinance {
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         log::info!("Marinade Finance MSOL Staking invoked");
-        let accounts = decoded_transaction
-            .iter_accounts_filtered(|a| a.writable && a.pubkey == MARINADE_STATE);
+        let accounts: Vec<_> = decoded_transaction
+            .iter_accounts_filtered(|a| a.writable && a.pubkey == MARINADE_STATE)
+            .collect();
         
-            for acc in accounts {
+            if !accounts.is_empty() {
+               
             // Get the account data for both before and after states
             let before = decoded_transaction
                 .get_account_data_before(MARINADE_STATE)?

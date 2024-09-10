@@ -481,7 +481,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
         // Enumerate that and use `get`
         let iter = keys
             .iter()
-            .filter(move |a| filter(*a))
+            .filter(move |a| filter(a))
             .enumerate()
             .map(move |(idx, acc)| {
                 let pubkey = &acc.pubkey;
