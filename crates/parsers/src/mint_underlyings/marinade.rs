@@ -44,9 +44,8 @@ impl TransactionParserTrait for MarinadeFinance {
         let accounts: Vec<_> = decoded_transaction
             .iter_accounts_filtered(|a| a.writable && a.pubkey == MARINADE_STATE)
             .collect();
-        
-            if !accounts.is_empty() {
-               
+
+        if !accounts.is_empty() {
             // Get the account data for both before and after states
             let before = decoded_transaction
                 .get_account_data_before(MARINADE_STATE)?
