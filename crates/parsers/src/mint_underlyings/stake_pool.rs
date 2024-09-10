@@ -1,6 +1,6 @@
 use std::sync::{mpsc::SyncSender, Arc};
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
 
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
@@ -19,16 +19,20 @@ pub struct StakePool;
 
 const SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM: &str =
     "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY";
+const STAKE_POOL_PROGRAM_ID: &str = "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy";
 
 #[async_trait]
 impl crate::TransactionParserTrait for StakePool {
     fn get_name(&self) -> &'static str {
-        "Stake Pool (Sanctum only rn)"
+        "Stake Pool"
     }
     fn get_filters(&self) -> Vec<crate::TransactionParserFilter> {
-        vec![crate::TransactionParserFilter::ProgramId(
-            SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
-        )]
+        vec![
+            crate::TransactionParserFilter::ProgramId(
+                SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
+            ),
+            crate::TransactionParserFilter::ProgramId(STAKE_POOL_PROGRAM_ID.to_string()),
+        ]
     }
     async fn invoke(
         &self,
@@ -44,9 +48,10 @@ impl crate::TransactionParserTrait for StakePool {
         log::debug!("processing ix");
 
         //get all the stake pool ixs
-        for ix in decoded_transaction
-            .get_non_parsed_program_ixs(SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM)
-        {
+        for ix in decoded_transaction.get_non_parsed_program_ixs(&[
+            SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
+            STAKE_POOL_PROGRAM_ID.to_string(),
+        ]) {
             //check if is writable
             let stake_account = &ix.accounts[0];
             let pa = accounts
@@ -56,35 +61,56 @@ impl crate::TransactionParserTrait for StakePool {
             if !pa.writable {
                 continue;
             }
-
-            //todo need PRE data to do a delta
-
-            let pool_acct_data = decoded_transaction
+            let pool_acct_data_before = decoded_transaction
+                .get_account_data_before(stake_account)?
+                .context("didn't find account data for stake account")?;
+            let pool_acct_data_after = decoded_transaction
                 .get_account_data_after(stake_account)?
                 .context("didn't find account data for stake account")?;
-            if pool_acct_data.len() != 611 {
-                return Err(anyhow!("account wrong size"));
-            };
 
-            let mint = Pubkey::new_from_array(pool_acct_data[162..194].try_into()?);
-            let vault = u64::from_le_bytes(pool_acct_data[258..266].try_into()?);
-            let supply = u64::from_le_bytes(pool_acct_data[266..274].try_into()?);
+            let mint = Pubkey::new_from_array(pool_acct_data_after[162..194].try_into()?);
 
-            if supply == 0 {
-                log::debug!("supply is 0");
-                continue;
-            };
+            let vault_after = u64::from_le_bytes(pool_acct_data_after[258..266].try_into()?);
+            let supply_after = u64::from_le_bytes(pool_acct_data_after[266..274].try_into()?);
 
-            let price_per_sol = vault as f64 / supply as f64;
+            if pool_acct_data_before.is_empty() {
+                if supply_after == 0 {
+                    log::debug!("supply is 0");
+                    continue;
+                }
+                println!("no previous data");
+                let price_per_sol_after = vault_after as f64 / supply_after as f64;
+                let underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    mint_pubkey: mint.to_string(),
+                    platform_program_pubkey: ix.program_id.to_string(),
+                    mints: vec!["So11111111111111111111111111111111111111112".to_string()],
+                    mints_qty_per_one_parent: vec![price_per_sol_after],
+                    total_underlying_amounts: vec![vault_after.into()],
+                });
+                println!("Schema: {:#?}", underlying_schema);
+                schema.push(underlying_schema);
+            } else {
+                println!("prev data");
+                let vault_before = u64::from_le_bytes(pool_acct_data_before[258..266].try_into()?);
+                let supply_before = u64::from_le_bytes(pool_acct_data_before[266..274].try_into()?);
 
-            schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                mint_pubkey: mint.to_string(),
-                platform_program_pubkey: SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
-                mints: vec!["So11111111111111111111111111111111111111112".to_string()],
-                mints_qty_per_one_parent: vec![price_per_sol],
-                total_underlying_amounts: vec![vault.into()],
-            }));
+                let price_per_sol_before = vault_before as f64 / supply_before as f64;
+                let price_per_sol_after = vault_after as f64 / supply_after as f64;
+
+                if price_per_sol_before != price_per_sol_after {
+                    schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        mint_pubkey: mint.to_string(),
+                        platform_program_pubkey: ix.program_id.to_string(),
+                        mints: vec!["So11111111111111111111111111111111111111112".to_string()],
+                        mints_qty_per_one_parent: vec![price_per_sol_after],
+                        total_underlying_amounts: vec![vault_after.into()],
+                    }));
+                } else {
+                    println!("no change in price");
+                }
+            }
         }
         Ok(())
     }
