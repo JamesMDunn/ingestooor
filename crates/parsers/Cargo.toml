@@ -41,3 +41,5 @@ zstd = { workspace = true }
 solana-client = { workspace = true }
 solana-account-decoder = { workspace = true }
 solana-snapshot-etl = { workspace = true }
+
+env_logger = "0.11.5"
