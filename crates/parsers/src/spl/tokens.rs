@@ -10,7 +10,9 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::schema::{MintMetadataSchema, SchemaTrait};
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::{check_token_account_type, convert_blocktime_to_micros, TokenAccountType};
+use step_ingestooor_sdk::utils::util_fns::{
+    check_token_account_type, convert_blocktime_to_micros, TokenAccountType,
+};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
