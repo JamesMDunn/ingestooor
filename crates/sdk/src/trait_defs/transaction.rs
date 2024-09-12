@@ -97,8 +97,8 @@ pub enum TxAccountInfoStage {
 pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
-    /// In seconds
-    fn get_block_time(&self) -> i64;
+    /// NaiveDateTime of block time + slots in same second * 0.1s + tx index_in_block as micros
+    fn get_block_time(&self) -> NaiveDateTime;
     fn get_slot(&self) -> u64;
     fn get_signature(&self) -> &str;
     fn get_outer_instructions(&self) -> &Vec<UiInstruction>;
@@ -112,12 +112,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
 
     // Util fns
-
-    #[inline]
-    fn get_blocktime_as_naive_datetime(&self) -> Result<NaiveDateTime> {
-        NaiveDateTime::from_timestamp_opt(self.get_block_time(), 0)
-            .ok_or_else(|| anyhow!("Invalid block time"))
-    }
 
     /// Returns an iterator over every instruction in the transaction.
     /// First iterates through the outer instructions, then the inner instructions.
@@ -1005,7 +999,7 @@ mod tests {
     }
 
     impl TransactionLike for UtilFuncsTestTransaction {
-        fn get_block_time(&self) -> i64 {
+        fn get_block_time(&self) -> NaiveDateTime {
             unimplemented!()
         }
 
