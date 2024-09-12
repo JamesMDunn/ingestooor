@@ -53,12 +53,9 @@ impl AccountProvider for ArchiveSnapshotAccountProvider {
                         })
                         .filter(|acct| {
                             let mut processed = processed_accounts.lock().unwrap(); // Lock the Mutex to access the HashSet
-                            if !processed.contains(&acct.pubkey) {
-                                processed.insert(acct.pubkey); // Insert if not already processed
-                                true
-                            } else {
-                                false
-                            }
+
+                            // Insert if not already processed
+                            processed.insert(acct.pubkey)
                         })
                         .for_each_with(tx.clone(), |tx, acct| {
                             tx.send(acct).unwrap();
