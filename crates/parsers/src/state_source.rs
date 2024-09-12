@@ -85,8 +85,8 @@ pub enum StateSourcingParser {
     SolBalance,
     OrcaWhirlies,
     KaminoLend,
-    OpenbookV2,
     TokenTransfer,
+    OpenbookV2,
     RaydiumCLMM,
     MeteoraDLMM,
 }
