@@ -12,7 +12,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
+    utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
 
