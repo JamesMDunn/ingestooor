@@ -4,7 +4,6 @@ use std::collections::HashSet;
 use std::sync::{mpsc::SyncSender, Arc};
 
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -15,7 +14,9 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::schema::{MintMetadataSchema, SchemaTrait};
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::{check_token_account_type, TokenAccountType};
+use step_ingestooor_sdk::utils::util_fns::{
+    check_token_account_type, convert_blocktime_to_micros, TokenAccountType,
+};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
@@ -330,7 +331,7 @@ impl StateSource for TokenTransfer {
         tx: SyncSender<Schema>,
     ) {
         let time = acct_provider.get_block_time();
-        let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
+        let time_stamp = convert_blocktime_to_micros(time, Some(0), None).unwrap();
 
         let accs_iter = acct_provider.all_accounts().filter_map(|acc| {
             let acc_data = acc.account.data();
