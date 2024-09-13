@@ -69,6 +69,9 @@ impl StateSource for SolBalance {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None).unwrap();
         acct_provider.all_accounts().for_each(|a| {
+            if a.account.lamports() == 0 {
+                return;
+            }
             let account_pubkey = a.pubkey.to_string();
             let balance_schema = Schema::SolBalance(SolBalanceSchema {
                 time: time_stamp,
