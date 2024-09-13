@@ -81,6 +81,7 @@ pub enum TransactionParser {
     RaydiumAmmV4,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
+    MarinadeFinance,
     KaminoVaults,
     OpenbookV2,
     Marginfi,
@@ -90,7 +91,6 @@ pub enum TransactionParser {
     KaminoLend,
     MeteoraDLMM,
     RaydiumCLMM,
-    MarinadeFinance,
 }
 
 impl Clone for TransactionParser {
@@ -114,6 +114,9 @@ impl Clone for TransactionParser {
             TransactionParser::TeamRaccoonsReferrals(_) => {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
             }
+            TransactionParser::MarinadeFinance(_) => {
+                TransactionParser::MarinadeFinance(MarinadeFinance {})
+            }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
@@ -123,9 +126,6 @@ impl Clone for TransactionParser {
             TransactionParser::MeteoraDLMM(_) => TransactionParser::MeteoraDLMM(MeteoraDLMM {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
-            TransactionParser::MarinadeFinance(_) => {
-                TransactionParser::MarinadeFinance(MarinadeFinance {})
-            }
         }
     }
 }
@@ -142,6 +142,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
+        TransactionParser::from(MarinadeFinance),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
@@ -151,6 +152,5 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
         TransactionParser::from(MeteoraDLMM),
-        TransactionParser::from(MarinadeFinance),
     ]
 }
