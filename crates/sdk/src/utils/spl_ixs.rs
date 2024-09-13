@@ -179,7 +179,6 @@ pub fn get_parsed_token_program_instruction(
         parsed.parsed.clone(),
     )?))
 }
-
 /// Encompasses both `initializeMint` and `initializeMint2`
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]

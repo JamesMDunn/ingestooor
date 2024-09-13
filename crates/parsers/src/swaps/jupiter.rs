@@ -290,7 +290,7 @@ impl TransactionParserTrait for JupV6 {
                 platform_referral_fee: referral_fee,
                 referring_platform_account_pubkey: Some(referring_platform),
                 swap_auth_pubkey: swapper,
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 market_pubkey: None,
             });
 

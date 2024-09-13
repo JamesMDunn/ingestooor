@@ -96,18 +96,18 @@ pub struct LPUserPoolPartPositionSchema {
 
 /// This schema represents an Orca Liquidity changes.
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_pool_liquidity_changes")]
+#[postgres(name = "type_liquidity_pool_changes")]
 #[schema(
     name = "LiquidityChangeEvent",
-    proc = "indexer.fn_insert_time_pool_liquidity_change"
+    proc = "indexer.fn_insert_time_liquidity_pool_change"
 )]
 pub struct LiquidityChangeEventSchema {
     pub time: NaiveDateTime,
     pub owner: String,
     pub pool: String,
-    pub mint: Vec<String>,
+    pub mints: Vec<String>,
     #[ts(type = "number[]")]
-    pub amount: Vec<Decimal>,
+    pub amounts: Vec<Decimal>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]

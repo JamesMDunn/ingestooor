@@ -1772,9 +1772,9 @@ checksum = "fd16c4719339c4530435d38e511904438d07cce7950afa3718a84ac36c10e89e"
 
 [[package]]
 name = "chrono"
-version = "0.4.34"
+version = "0.4.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5bc015644b92d5890fab7489e49d21f879d5c990186827d42ec511919404f38b"
+checksum = "a21f936df1771bf62b77f047b726c4625ff2e8aa607c01ec06e5a05bd8463401"
 dependencies = [
  "android-tzdata",
  "iana-time-zone",
@@ -3215,8 +3215,8 @@ dependencies = [
 
 [[package]]
 name = "holaplex-indexer-rabbitmq"
-version = "0.13.0"
-source = "git+https://github.com/step-finance/indexer-geyser-plugin?rev=28ea54d9b00f28230fe1e04c5a5c782d42355613#28ea54d9b00f28230fe1e04c5a5c782d42355613"
+version = "0.13.3"
+source = "git+https://github.com/step-finance/indexer-geyser-plugin?rev=4e1f4da4c266a3e92c2854a7be45c22aff8ffe41#4e1f4da4c266a3e92c2854a7be45c22aff8ffe41"
 dependencies = [
  "base64 0.13.1",
  "clap 3.2.25",
@@ -3893,9 +3893,9 @@ dependencies = [
 
 [[package]]
 name = "log"
-version = "0.4.20"
+version = "0.4.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5e6163cb8c49088c2c36f57875e58ccd8c87c7427f7fbd50ea6710b2f3f2e8f"
+checksum = "a7a70ba024b9dc04c27ea2f0c0548feb474ec5c54bba33a7f72f873a39d07b24"
 
 [[package]]
 name = "lru"
@@ -6166,8 +6166,8 @@ dependencies = [
 
 [[package]]
 name = "solana-account-decoder"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "Inflector",
  "base64 0.21.7",
@@ -6190,8 +6190,8 @@ dependencies = [
 
 [[package]]
 name = "solana-accounts-db"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "arrayref",
  "bincode",
@@ -6230,7 +6230,7 @@ dependencies = [
  "solana-bucket-map",
  "solana-config-program",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-measure",
  "solana-metrics",
  "solana-nohash-hasher",
@@ -6250,8 +6250,8 @@ dependencies = [
 
 [[package]]
 name = "solana-address-lookup-table-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "bytemuck",
@@ -6261,7 +6261,7 @@ dependencies = [
  "rustc_version",
  "serde",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-program",
  "solana-program-runtime",
  "solana-sdk",
@@ -6270,8 +6270,8 @@ dependencies = [
 
 [[package]]
 name = "solana-bpf-loader-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "byteorder",
@@ -6281,15 +6281,15 @@ dependencies = [
  "solana-measure",
  "solana-program-runtime",
  "solana-sdk",
- "solana-zk-token-sdk 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-zk-token-sdk 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana_rbpf",
  "thiserror",
 ]
 
 [[package]]
 name = "solana-bucket-map"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bv",
  "bytemuck",
@@ -6305,8 +6305,8 @@ dependencies = [
 
 [[package]]
 name = "solana-clap-utils"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "chrono",
  "clap 2.34.0",
@@ -6321,8 +6321,8 @@ dependencies = [
 
 [[package]]
 name = "solana-client"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "async-trait",
  "bincode",
@@ -6353,8 +6353,8 @@ dependencies = [
 
 [[package]]
 name = "solana-compute-budget-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "solana-program-runtime",
  "solana-sdk",
@@ -6362,8 +6362,8 @@ dependencies = [
 
 [[package]]
 name = "solana-config-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "chrono",
@@ -6375,8 +6375,8 @@ dependencies = [
 
 [[package]]
 name = "solana-connection-cache"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "async-trait",
  "bincode",
@@ -6396,8 +6396,8 @@ dependencies = [
 
 [[package]]
 name = "solana-cost-model"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "lazy_static",
  "log",
@@ -6407,7 +6407,7 @@ dependencies = [
  "solana-compute-budget-program",
  "solana-config-program",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-loader-v4-program",
  "solana-metrics",
  "solana-program-runtime",
@@ -6419,8 +6419,8 @@ dependencies = [
 
 [[package]]
 name = "solana-entry"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "crossbeam-channel",
@@ -6440,8 +6440,8 @@ dependencies = [
 
 [[package]]
 name = "solana-frozen-abi"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "block-buffer 0.10.4",
  "bs58 0.4.0",
@@ -6457,16 +6457,16 @@ dependencies = [
  "serde_bytes",
  "serde_derive",
  "sha2 0.10.8",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "subtle",
  "thiserror",
 ]
 
 [[package]]
 name = "solana-frozen-abi-macro"
-version = "1.18.20"
+version = "1.18.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc7d0abca44a21c83305e8650341f67ccc919a1a9dd698ddafc86e78b74b9296"
+checksum = "70088de7d4067d19a7455609e2b393e6086bd847bb39c4d2bf234fc14827ef9e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6476,8 +6476,8 @@ dependencies = [
 
 [[package]]
 name = "solana-frozen-abi-macro"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6487,9 +6487,9 @@ dependencies = [
 
 [[package]]
 name = "solana-geyser-plugin-interface"
-version = "1.18.20"
+version = "1.18.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7036332d3ada8f354fb5e245125623634c9d69fe187ef9fac53362bc2e7549eb"
+checksum = "63f1835fe954e305097c83b4ce8548e675647eef6a3ea9ec13dbfe2d6b869398"
 dependencies = [
  "log",
  "solana-sdk",
@@ -6499,8 +6499,8 @@ dependencies = [
 
 [[package]]
 name = "solana-ledger"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "assert_matches",
  "bincode",
@@ -6537,7 +6537,7 @@ dependencies = [
  "solana-cost-model",
  "solana-entry",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-measure",
  "solana-metrics",
  "solana-perf",
@@ -6565,8 +6565,8 @@ dependencies = [
 
 [[package]]
 name = "solana-loader-v4-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "log",
  "solana-measure",
@@ -6577,8 +6577,8 @@ dependencies = [
 
 [[package]]
 name = "solana-logger"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "env_logger 0.9.3",
  "lazy_static",
@@ -6587,8 +6587,8 @@ dependencies = [
 
 [[package]]
 name = "solana-measure"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "log",
  "solana-sdk",
@@ -6596,8 +6596,8 @@ dependencies = [
 
 [[package]]
 name = "solana-merkle-tree"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "fast-math",
  "solana-program",
@@ -6605,8 +6605,8 @@ dependencies = [
 
 [[package]]
 name = "solana-metrics"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "crossbeam-channel",
  "gethostname",
@@ -6619,8 +6619,8 @@ dependencies = [
 
 [[package]]
 name = "solana-net-utils"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "clap 3.2.25",
@@ -6646,8 +6646,8 @@ checksum = "8b8a731ed60e89177c8a7ab05fe0f1511cedd3e70e773f288f9de33a9cfdc21e"
 
 [[package]]
 name = "solana-perf"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "ahash 0.8.11",
  "bincode",
@@ -6665,7 +6665,7 @@ dependencies = [
  "rustc_version",
  "serde",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-metrics",
  "solana-rayon-threadlimit",
  "solana-sdk",
@@ -6674,8 +6674,8 @@ dependencies = [
 
 [[package]]
 name = "solana-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "ark-bn254",
  "ark-ec",
@@ -6718,7 +6718,7 @@ dependencies = [
  "sha2 0.10.8",
  "sha3 0.10.8",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-sdk-macro",
  "thiserror",
  "tiny-bip39",
@@ -6728,8 +6728,8 @@ dependencies = [
 
 [[package]]
 name = "solana-program-runtime"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "base64 0.21.7",
  "bincode",
@@ -6745,7 +6745,7 @@ dependencies = [
  "rustc_version",
  "serde",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-measure",
  "solana-metrics",
  "solana-sdk",
@@ -6755,8 +6755,8 @@ dependencies = [
 
 [[package]]
 name = "solana-pubsub-client"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "crossbeam-channel",
  "futures-util",
@@ -6779,8 +6779,8 @@ dependencies = [
 
 [[package]]
 name = "solana-quic-client"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "async-mutex",
  "async-trait",
@@ -6805,8 +6805,8 @@ dependencies = [
 
 [[package]]
 name = "solana-rayon-threadlimit"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "lazy_static",
  "num_cpus",
@@ -6814,8 +6814,8 @@ dependencies = [
 
 [[package]]
 name = "solana-remote-wallet"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "console",
  "dialoguer",
@@ -6832,8 +6832,8 @@ dependencies = [
 
 [[package]]
 name = "solana-rpc-client"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "async-trait",
  "base64 0.21.7",
@@ -6857,8 +6857,8 @@ dependencies = [
 
 [[package]]
 name = "solana-rpc-client-api"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "base64 0.21.7",
  "bs58 0.4.0",
@@ -6878,8 +6878,8 @@ dependencies = [
 
 [[package]]
 name = "solana-rpc-client-nonce-utils"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "clap 2.34.0",
  "solana-clap-utils",
@@ -6890,8 +6890,8 @@ dependencies = [
 
 [[package]]
 name = "solana-runtime"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "aquamarine",
  "arrayref",
@@ -6939,7 +6939,7 @@ dependencies = [
  "solana-config-program",
  "solana-cost-model",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-loader-v4-program",
  "solana-measure",
  "solana-metrics",
@@ -6953,7 +6953,7 @@ dependencies = [
  "solana-vote",
  "solana-vote-program",
  "solana-zk-token-proof-program",
- "solana-zk-token-sdk 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-zk-token-sdk 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "static_assertions",
  "strum 0.24.1",
  "strum_macros 0.24.3",
@@ -6966,8 +6966,8 @@ dependencies = [
 
 [[package]]
 name = "solana-sdk"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "assert_matches",
  "base64 0.21.7",
@@ -7009,7 +7009,7 @@ dependencies = [
  "sha3 0.10.8",
  "siphasher",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-logger",
  "solana-program",
  "solana-sdk-macro",
@@ -7020,8 +7020,8 @@ dependencies = [
 
 [[package]]
 name = "solana-sdk-macro"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bs58 0.4.0",
  "proc-macro2",
@@ -7039,7 +7039,7 @@ checksum = "468aa43b7edb1f9b7b7b686d5c3aeb6630dc1708e86e31343499dd5c4d775183"
 [[package]]
 name = "solana-snapshot-etl"
 version = "0.6.0"
-source = "git+https://github.com/step-finance/solana-snapshot-etl.git?rev=13f9c351f92ea2f7dff5ae1df63c3423f0014317#13f9c351f92ea2f7dff5ae1df63c3423f0014317"
+source = "git+https://github.com/step-finance/solana-snapshot-etl.git?rev=bcc1e040ba43172d8c30e6e2bd1780b0397e0db1#bcc1e040ba43172d8c30e6e2bd1780b0397e0db1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7058,7 +7058,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.8",
  "solana-accounts-db",
- "solana-frozen-abi-macro 1.18.20 (registry+https://github.com/rust-lang/crates.io-index)",
+ "solana-frozen-abi-macro 1.18.22 (registry+https://github.com/rust-lang/crates.io-index)",
  "solana-runtime",
  "solana-sdk",
  "tar",
@@ -7069,8 +7069,8 @@ dependencies = [
 
 [[package]]
 name = "solana-stake-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "log",
@@ -7083,8 +7083,8 @@ dependencies = [
 
 [[package]]
 name = "solana-storage-bigtable"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "backoff",
  "bincode",
@@ -7116,8 +7116,8 @@ dependencies = [
 
 [[package]]
 name = "solana-storage-proto"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "bs58 0.4.0",
@@ -7132,8 +7132,8 @@ dependencies = [
 
 [[package]]
 name = "solana-streamer"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "async-channel 1.9.0",
  "bytes",
@@ -7164,8 +7164,8 @@ dependencies = [
 
 [[package]]
 name = "solana-system-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "log",
@@ -7177,8 +7177,8 @@ dependencies = [
 
 [[package]]
 name = "solana-thin-client"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "log",
@@ -7191,8 +7191,8 @@ dependencies = [
 
 [[package]]
 name = "solana-tpu-client"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "async-trait",
  "bincode",
@@ -7214,8 +7214,8 @@ dependencies = [
 
 [[package]]
 name = "solana-transaction-status"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "Inflector",
  "base64 0.21.7",
@@ -7238,8 +7238,8 @@ dependencies = [
 
 [[package]]
 name = "solana-udp-client"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "async-trait",
  "solana-connection-cache",
@@ -7252,8 +7252,8 @@ dependencies = [
 
 [[package]]
 name = "solana-version"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "log",
  "rustc_version",
@@ -7261,14 +7261,14 @@ dependencies = [
  "serde",
  "serde_derive",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-sdk",
 ]
 
 [[package]]
 name = "solana-vote"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "crossbeam-channel",
  "itertools 0.10.5",
@@ -7277,7 +7277,7 @@ dependencies = [
  "serde",
  "serde_derive",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-sdk",
  "solana-vote-program",
  "thiserror",
@@ -7285,8 +7285,8 @@ dependencies = [
 
 [[package]]
 name = "solana-vote-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bincode",
  "log",
@@ -7296,7 +7296,7 @@ dependencies = [
  "serde",
  "serde_derive",
  "solana-frozen-abi",
- "solana-frozen-abi-macro 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-frozen-abi-macro 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
  "solana-metrics",
  "solana-program",
  "solana-program-runtime",
@@ -7306,22 +7306,22 @@ dependencies = [
 
 [[package]]
 name = "solana-zk-token-proof-program"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "bytemuck",
  "num-derive 0.4.2",
  "num-traits",
  "solana-program-runtime",
  "solana-sdk",
- "solana-zk-token-sdk 1.18.20 (git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8)",
+ "solana-zk-token-sdk 1.18.22 (git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27)",
 ]
 
 [[package]]
 name = "solana-zk-token-sdk"
-version = "1.18.20"
+version = "1.18.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cf73fd7e430bf3269539c2fb1d05af0df26fc3b7bc090172ceda5cd4340657c"
+checksum = "57ee07fa523b4cfcff68de774db7aa87d2da2c4357155a90bacd9a0a0af70a99"
 dependencies = [
  "aes-gcm-siv",
  "base64 0.21.7",
@@ -7348,8 +7348,8 @@ dependencies = [
 
 [[package]]
 name = "solana-zk-token-sdk"
-version = "1.18.20"
-source = "git+https://github.com/step-finance/solana.git?rev=04b3633afd99c5d02f0d2e844d29ad766d6f1ba8#04b3633afd99c5d02f0d2e844d29ad766d6f1ba8"
+version = "1.18.22"
+source = "git+https://github.com/step-finance/agave?rev=514cbb6e001d31cdd4933e5d672457c95fbc1b27#514cbb6e001d31cdd4933e5d672457c95fbc1b27"
 dependencies = [
  "aes-gcm-siv",
  "base64 0.21.7",
@@ -7376,9 +7376,9 @@ dependencies = [
 
 [[package]]
 name = "solana_rbpf"
-version = "0.8.0"
+version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d457cc2ba742c120492a64b7fa60e22c575e891f6b55039f4d736568fb112a3"
+checksum = "da5d083187e3b3f453e140f292c09186881da8a02a7b5e27f645ee26de3d9cc5"
 dependencies = [
  "byteorder",
  "combine 3.8.1",
@@ -7487,7 +7487,7 @@ dependencies = [
  "borsh 0.10.3",
  "bytemuck",
  "solana-program",
- "solana-zk-token-sdk 1.18.20 (registry+https://github.com/rust-lang/crates.io-index)",
+ "solana-zk-token-sdk 1.18.22 (registry+https://github.com/rust-lang/crates.io-index)",
  "spl-program-error",
 ]
 
@@ -7558,7 +7558,7 @@ dependencies = [
  "num_enum 0.7.2",
  "solana-program",
  "solana-security-txt",
- "solana-zk-token-sdk 1.18.20 (registry+https://github.com/rust-lang/crates.io-index)",
+ "solana-zk-token-sdk 1.18.22 (registry+https://github.com/rust-lang/crates.io-index)",
  "spl-memo",
  "spl-pod",
  "spl-token",
@@ -8070,18 +8070,18 @@ checksum = "222a222a5bfe1bba4a77b45ec488a741b3cb8872e5e499451fd7d0129c9c7c3d"
 
 [[package]]
 name = "thiserror"
-version = "1.0.57"
+version = "1.0.63"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e45bcbe8ed29775f228095caf2cd67af7a4ccf756ebff23a306bf3e8b47b24b"
+checksum = "c0342370b38b6a11b6cc11d6a805569958d54cfa061a29969c3b5ce2ea405724"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "1.0.57"
+version = "1.0.63"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a953cb265bef375dae3de6663da4d3804eee9682ea80d8e2542529b73c531c81"
+checksum = "a4558b58466b9ad7ca0f102865eccc95938dca1a74a856f2b57b6629050da261"
 dependencies = [
  "proc-macro2",
  "quote",
