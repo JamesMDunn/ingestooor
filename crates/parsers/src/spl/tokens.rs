@@ -11,7 +11,7 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use step_ingestooor_sdk::schema::MintMetadataSchema;
+use step_ingestooor_sdk::schema::{MintMetadataSchema, SchemaTrait};
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{check_token_account_type, TokenAccountType};
@@ -59,6 +59,8 @@ impl TransactionParserTrait for TokenTransfer {
             .map(|a| a.pubkey.clone())
             .collect();
 
+        let mut local_schema = Vec::new();
+
         for ix in decoded_transaction.get_flattened_ixs() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {
                 if parsed.program_id != TOKEN_PROGRAM_ID
@@ -78,10 +80,6 @@ impl TransactionParserTrait for TokenTransfer {
                 let destination: Option<String>;
                 let mint: String;
                 let parent_program: Option<String>;
-
-                // Supply values
-                let total_supply: Decimal;
-                let circulating_supply: Option<Decimal> = None; // None for now, will be calculated later
 
                 // One off check for new mints, to upsert decimals in db
                 if let TokenParsedInstruction::InitializeMint(init_ix) = &des_ix {
@@ -103,6 +101,7 @@ impl TransactionParserTrait for TokenTransfer {
                         metadata_uri: None,
                     });
 
+                    //push these to the real schema vec so they are always first
                     schema.push(metadata_row);
                 }
 
@@ -121,6 +120,19 @@ impl TransactionParserTrait for TokenTransfer {
                         mint = token_account_data.mint;
                     }
                     TokenParsedInstruction::TokenTransferChecked(transfer_ix) => {
+                        destination_ata = Some(&transfer_ix.destination);
+                        source_ata = Some(&transfer_ix.source);
+                        let token_account_data = decoded_transaction
+                            .get_token_account_data_by_key(destination_ata.unwrap())?;
+                        let destination_auth = token_account_data
+                            .owner
+                            .ok_or_else(|| anyhow!("Token account owner not found"))?;
+                        destination = Some(destination_auth);
+                        source = Some(transfer_ix.get_authority()?.to_string());
+                        amount = transfer_ix.token_amount.amount.parse()?;
+                        mint = token_account_data.mint;
+                    }
+                    TokenParsedInstruction::TokenTransferCheckedWithFee(transfer_ix) => {
                         destination_ata = Some(&transfer_ix.destination);
                         source_ata = Some(&transfer_ix.source);
                         let token_account_data = decoded_transaction
@@ -208,8 +220,8 @@ impl TransactionParserTrait for TokenTransfer {
                 //this transaction, add a schema row for it in a place that tx history looks
                 if let Some(dest_auth) = destination.clone() {
                     if !all_accts_in_tx.contains(&dest_auth) {
-                        schema.push(Schema::TokenMissingOwner(TokenMissingOwnerSchema {
-                            time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        local_schema.push(Schema::TokenMissingOwner(TokenMissingOwnerSchema {
+                            time: decoded_transaction.get_block_time(),
                             owner_pubkey: dest_auth,
                             signature: decoded_transaction.get_signature().to_owned(),
                         }))
@@ -225,10 +237,10 @@ impl TransactionParserTrait for TokenTransfer {
                     parent_program,
                     spl_version,
                     tx_id: decoded_transaction.get_signature().to_owned(),
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                 });
 
-                schema.push(transfer_schema_rows);
+                local_schema.push(transfer_schema_rows);
 
                 // Record balance values
                 if let (Some(ata), Some(owner)) = (source_ata, source) {
@@ -239,14 +251,14 @@ impl TransactionParserTrait for TokenTransfer {
 
                     let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
                         balance,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
                         spl_version,
                     });
 
-                    schema.push(balance_schema_rows);
+                    local_schema.push(balance_schema_rows);
                 }
 
                 if let (Some(ata), Some(owner)) = (destination_ata, destination) {
@@ -257,14 +269,14 @@ impl TransactionParserTrait for TokenTransfer {
 
                     let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
                         balance,
-                        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                        time: decoded_transaction.get_block_time(),
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner,
                         token_account_pubkey: ata.clone(),
                         spl_version,
                     });
 
-                    schema.push(balance_schema_rows);
+                    local_schema.push(balance_schema_rows);
                 }
 
                 // Do supply change checks
@@ -273,6 +285,9 @@ impl TransactionParserTrait for TokenTransfer {
                     | TokenParsedInstruction::TokenBurnChecked(_)
                     | TokenParsedInstruction::TokenMintTo(_)
                     | TokenParsedInstruction::TokenMintToChecked(_) => {
+                        let total_supply: Decimal;
+                        let circulating_supply: Option<Decimal> = None; // None for now, will be calculated later
+
                         let mint_account_data =
                             decoded_transaction.get_account_data_after(&mint)?;
                         if let Some(account_data) = mint_account_data {
@@ -282,23 +297,26 @@ impl TransactionParserTrait for TokenTransfer {
                             // account_data is null by end of txn. Mint was closed most likely. Set supply to 0
                             total_supply = Decimal::from(0);
                         }
+
+                        let supply_schema_rows = Schema::SupplyChange(SupplySchema {
+                            mint,
+                            total_supply,
+                            circulating_supply,
+                            spl_version,
+                            block_time: decoded_transaction.get_block_time(),
+                        });
+
+                        local_schema.push(supply_schema_rows);
                     }
-                    _ => {
-                        continue;
-                    }
+                    _ => {}
                 };
-
-                let supply_schema_rows = Schema::SupplyChange(SupplySchema {
-                    mint,
-                    total_supply,
-                    circulating_supply,
-                    spl_version,
-                    block_time: decoded_transaction.get_blocktime_as_naive_datetime()?,
-                });
-
-                schema.push(supply_schema_rows);
             }
         }
+
+        //order the schemas by type to optimize the message count
+        local_schema.sort_unstable_by_key(|a| a.get_schema_name());
+        schema.append(&mut local_schema);
+
         Ok(())
     }
 }

@@ -3,7 +3,6 @@ use std::{collections::HashMap, str::FromStr, sync::Arc};
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
-use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::{
@@ -17,7 +16,7 @@ use step_ingestooor_sdk::{
         LPUserPoolPartPositionSchema, PoolPart, Schema, VaultBalancesSchema,
     },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::step_utils::StepUtils,
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
 
@@ -69,7 +68,7 @@ impl TransactionParserTrait for MeteoraDLMM {
         let changed_positions = pos
             .into_iter()
             .filter(|p| p.is_changed && p.post_bytes_exist());
-        let time = txn.get_blocktime_as_naive_datetime()?;
+        let time = txn.get_block_time();
 
         for pool_key in changed_pools {
             let entry = pool_lookup
@@ -98,28 +97,24 @@ impl TransactionParserTrait for MeteoraDLMM {
                 schema.push(vault_balance_schema);
             }
 
-            let was_created = !entry.pre_bytes_exist();
+            let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                curve_type: CurveType::DynamicLiquidity,
+                lp_mint: None,
+                pool: pool_key.to_string(),
+                program: METEORA_DLMM_PROGRAM.to_string(),
+                underlyings: vec![
+                    LPInfoUnderlyingMintVault {
+                        mint: token_x.clone(),
+                        vault: vault_x.clone(),
+                    },
+                    LPInfoUnderlyingMintVault {
+                        mint: token_y.clone(),
+                        vault: vault_y.clone(),
+                    },
+                ],
+            });
 
-            if was_created {
-                let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
-                    curve_type: CurveType::DynamicLiquidity,
-                    lp_mint: None,
-                    pool: pool_key.to_string(),
-                    program: METEORA_DLMM_PROGRAM.to_string(),
-                    underlyings: vec![
-                        LPInfoUnderlyingMintVault {
-                            mint: token_x.clone(),
-                            vault: vault_x.clone(),
-                        },
-                        LPInfoUnderlyingMintVault {
-                            mint: token_y.clone(),
-                            vault: vault_y.clone(),
-                        },
-                    ],
-                });
-
-                schema.push(info_schema);
-            }
+            schema.push(info_schema);
         }
 
         for pos in changed_positions {
@@ -218,7 +213,7 @@ impl StateSource for MeteoraDLMM {
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) {
         let blocktime =
-            NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap();
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
 
         let accts = acct_provider.program_accounts(METEORA_DLMM_PROGRAM_PK, None);
 

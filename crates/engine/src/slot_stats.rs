@@ -1,7 +1,9 @@
 use anyhow::anyhow;
-use chrono::NaiveDateTime;
 use indexer_rabbitmq::geyser::SlotStatistics;
-use step_ingestooor_sdk::schema::{slot_stats::SlotStatsSchema, Schema};
+use step_ingestooor_sdk::{
+    schema::{slot_stats::SlotStatsSchema, Schema},
+    utils::util_fns::convert_blocktime_to_micros,
+};
 
 pub struct SlotStatsParser {}
 
@@ -18,9 +20,11 @@ impl SlotStatsParser {
         let block_time = slot_stats
             .block_time
             .ok_or_else(|| anyhow!("missing block time in slot stats"))?;
+        let converted_bt_micros =
+            convert_blocktime_to_micros(block_time, slot_stats.slot_second_idx, None)?;
+
         let slot_stats_schema = SlotStatsSchema {
-            time: NaiveDateTime::from_timestamp_opt(block_time, 0)
-                .ok_or_else(|| anyhow!("invalid block time in slot {} stats", slot_stats.slot))?,
+            time: converted_bt_micros,
             slot: slot_stats.slot as i64,
             tx_success_count: slot_stats.tx_success as i32,
             tx_success_fees: slot_stats.tx_success_fees as i64,

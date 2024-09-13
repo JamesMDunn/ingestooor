@@ -6,7 +6,7 @@ use std::{
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, Utc};
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
@@ -15,7 +15,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::step_utils::StepUtils,
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
 
@@ -44,7 +44,7 @@ impl TransactionParserTrait for SaberPools {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let time = txn.get_blocktime_as_naive_datetime()?;
+        let time = txn.get_block_time();
         let accts: Vec<_> = txn
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
@@ -194,7 +194,12 @@ impl SaberPools {
             Some(supply) => {
                 // Cache the supply since we've found it in this txn
                 cache
-                    .set(&supply_cache_key, supply, txn.get_block_time(), None)
+                    .set(
+                        &supply_cache_key,
+                        supply,
+                        txn.get_block_time().and_utc().timestamp(),
+                        None,
+                    )
                     .await
                     .ok();
                 Some(supply)
@@ -225,7 +230,7 @@ impl StateSource for SaberPools {
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) {
         let blocktime =
-            NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap();
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
         let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>().unwrap();
         let saber_accts_iter = acct_provider.program_accounts(saber_pk, None);
 
