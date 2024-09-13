@@ -111,7 +111,7 @@ impl crate::TransactionParserTrait for Openbook {
             let market: OBMarket = cache
                 .get_or_set(
                     &market_cache_key,
-                    decoded_transaction.get_block_time(),
+                    decoded_transaction.get_block_time().and_utc().timestamp(),
                     None,
                     || async {
                         let market_data = decoded_transaction
@@ -178,7 +178,7 @@ impl crate::TransactionParserTrait for Openbook {
                 maker_fee,
                 referrer_pubkey: None,
                 referral_fee: referrer_fee,
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
             }))
         }
 

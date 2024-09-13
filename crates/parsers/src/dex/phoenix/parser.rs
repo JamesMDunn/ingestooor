@@ -81,7 +81,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                 let buy_side = fill_event.order_sequence_number.to_le_bytes()[0] == 1;
 
                 schema.push(Schema::ClobFill(ClobFillSchema {
-                    time: txn.get_blocktime_as_naive_datetime()?,
+                    time: txn.get_block_time(),
                     program_id: PHOENIX_V1_PROGRAM.to_string(),
                     market_pubkey: group.market.clone(),
                     base_mint_pubkey: market.header.base_params.mint_key.to_string(),

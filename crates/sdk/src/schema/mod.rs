@@ -61,6 +61,7 @@ pub trait SchemaTrait {
 
 #[enum_dispatch(SchemaTrait)]
 #[derive(Serialize, Deserialize, Debug, Clone, EnumIter, TS)]
+#[serde(tag = "t")]
 pub enum Schema {
     SolTransfer(SolTransferSchema),
     SplTransfer(SplTransferSchema),
