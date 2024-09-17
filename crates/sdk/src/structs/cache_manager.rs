@@ -65,16 +65,16 @@ impl CacheLike for CacheManager {
         if let Some(time_val) = time_val {
             if time_val > associated_blocktime {
                 // Don't insert, the cache is newer
-                warn!("Cache is newer than the blocktime, not inserting");
+                warn!("Cache entry for {key} is newer than the blocktime, not inserting");
                 return Ok(());
             }
         }
         debug!("Inserting into cache");
 
-        let mut cmd_pipeline = redis::pipe();
+        let mut cmd_pipe = redis::pipe();
 
         // Do normal sets, then check ttl to set expiry
-        cmd_pipeline
+        cmd_pipe
             .atomic()
             .set(key, value)
             .ignore()
@@ -86,11 +86,11 @@ impl CacheLike for CacheManager {
             let ttl_converted = ttl
                 .try_into()
                 .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
-            cmd_pipeline.expire(key, ttl_converted).ignore();
-            cmd_pipeline.expire(&time_key, ttl_converted).ignore();
+            cmd_pipe.expire(key, ttl_converted).ignore();
+            cmd_pipe.expire(&time_key, ttl_converted).ignore();
         }
 
-        cmd_pipeline.query_async(&mut self.cache).await
+        cmd_pipe.query_async(&mut self.cache).await
     }
 
     #[inline]
