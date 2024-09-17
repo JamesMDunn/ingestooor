@@ -16,6 +16,8 @@ use ts_rs::TS;
 pub struct NativeStakeEventSchema {
     pub time: NaiveDateTime,
     #[topic]
+    pub tx_id: String,
+    #[topic]
     pub event_type: NativeStakeEventType,
     /// This field is exposed as a topic
     #[topic]

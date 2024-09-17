@@ -1,5 +1,7 @@
 {
     "slot": 285218103,
+    "indexInBlock": 0,
+    "slotSecondIdx": 0,
     "transaction": {
         "signatures": [
             "2fn3fKmou8vGd7Xd557N5EfCzhBgdpgvzZ9pMVURrDyntT4u2KXfiEB4449GTHbiqEHgLCSby6QSJaUb63b9VCLG"
