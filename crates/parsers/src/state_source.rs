@@ -18,6 +18,7 @@ use crate::lending::marginfi::Marginfi;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::spl::tokens::TokenTransfer;
 use crate::system::sol_balance::SolBalance;
 
 pub struct StateSourceParserManager;
@@ -36,6 +37,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
         ]
     }
@@ -83,6 +85,7 @@ pub enum StateSourcingParser {
     SolBalance,
     OrcaWhirlies,
     KaminoLend,
+    TokenTransfer,
     OpenbookV2,
     RaydiumCLMM,
     MeteoraDLMM,

@@ -302,7 +302,7 @@ fn get_token_swap(
             let pool_pubkey = get_pool_account(ix);
 
             let swap = SwapSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
                 swap_auth_pubkey: auth,
                 in_mint_pubkey: in_mint,
@@ -527,7 +527,7 @@ async fn get_underlying_info(
     ];
 
     let schema = MintUnderlyingSchema {
-        time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+        time: decoded_transaction.get_block_time(),
         mint_pubkey: pool.lp_mint_address.to_string(),
         platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
         mints,
