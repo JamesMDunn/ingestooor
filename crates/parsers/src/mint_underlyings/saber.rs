@@ -74,24 +74,28 @@ impl TransactionParserTrait for SaberPools {
                 token_b_mint,
             } = SaberPools::get_info_from_account_data(&post)?;
 
-            let lp_info = Schema::LPInfoGState(LPInfoGStateSchema {
-                curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
-                lp_mint: Some(pool_mint.clone()),
-                pool: pool_id.into(),
-                program: SABER_PROGRAM_ID.into(),
-                underlyings: vec![
-                    LPInfoUnderlyingMintVault {
-                        mint: token_a_mint.clone(),
-                        vault: token_a_reserve.clone(),
-                    },
-                    LPInfoUnderlyingMintVault {
-                        mint: token_b_mint.clone(),
-                        vault: token_b_reserve.clone(),
-                    },
-                ],
-            });
+            let was_created = acct.pre_datum.is_none();
 
-            schemas.push(lp_info);
+            if was_created {
+                let lp_info = Schema::LPInfoGState(LPInfoGStateSchema {
+                    curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
+                    lp_mint: Some(pool_mint.clone()),
+                    pool: pool_id.into(),
+                    program: SABER_PROGRAM_ID.into(),
+                    underlyings: vec![
+                        LPInfoUnderlyingMintVault {
+                            mint: token_a_mint.clone(),
+                            vault: token_a_reserve.clone(),
+                        },
+                        LPInfoUnderlyingMintVault {
+                            mint: token_b_mint.clone(),
+                            vault: token_b_reserve.clone(),
+                        },
+                    ],
+                });
+
+                schemas.push(lp_info);
+            }
 
             let lp_mint_data = Self::get_lp_mint_supply(txn, cache.clone(), &pool_mint).await;
 
