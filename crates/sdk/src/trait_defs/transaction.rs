@@ -158,12 +158,12 @@ pub trait TransactionLike: Send + Sync + Serialize {
     #[inline]
     fn get_non_parsed_program_ixs<'a>(
         &'a self,
-        program_pubkey: &'a str,
+        program_pubkeys: &'a [String],
     ) -> impl Iterator<Item = &UiPartiallyDecodedInstruction> {
         self.get_flattened_ixs()
             .filter_map(move |ix| match ix.instruction {
-                &UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ref ix)) => {
-                    if ix.program_id == program_pubkey {
+                UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ref ix)) => {
+                    if program_pubkeys.contains(&ix.program_id) {
                         Some(ix)
                     } else {
                         None
