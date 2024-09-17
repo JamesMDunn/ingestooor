@@ -4,9 +4,6 @@ use rayon::prelude::*;
 use solana_snapshot_etl::{append_vec_iter, archived::ArchiveSnapshotExtractor, SnapshotExtractor};
 use step_ingestooor_parsers::state_source::{AccountProvider, AccountProviderAccount};
 
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
-
 use crate::ACCT_READ_BUFFER_SIZE;
 
 #[derive(Clone, Debug)]
