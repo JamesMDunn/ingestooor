@@ -1,5 +1,7 @@
 {
   "blockTime": 1722284023,
+  "indexInBlock": 0,
+  "slotSecondIdx": 0,
   "meta": {
     "computeUnitsConsumed": 46443,
     "err": null,

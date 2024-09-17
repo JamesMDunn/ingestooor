@@ -2,13 +2,13 @@ use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use step_ingestooor_sdk::schema::SolBalanceSchema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
+use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::Schema,
@@ -48,9 +48,7 @@ impl TransactionParserTrait for SolBalance {
             if pre_balance != post_balance {
                 let owner_pubkey = a.pubkey.to_string();
                 let balance_schema = Schema::SolBalance(SolBalanceSchema {
-                    time: decoded_transaction
-                        .get_blocktime_as_naive_datetime()
-                        .unwrap(),
+                    time: decoded_transaction.get_block_time(),
                     account_pubkey: owner_pubkey,
                     balance: Decimal::from(*post_balance),
                 });
@@ -69,8 +67,11 @@ impl StateSource for SolBalance {
         tx: SyncSender<Schema>,
     ) {
         let time = acct_provider.get_block_time();
-        let time_stamp = NaiveDateTime::from_timestamp_opt(time, 0).unwrap();
+        let time_stamp = convert_blocktime_to_micros(time, Some(0), None).unwrap();
         acct_provider.all_accounts().for_each(|a| {
+            if a.account.lamports() == 0 {
+                return;
+            }
             let account_pubkey = a.pubkey.to_string();
             let balance_schema = Schema::SolBalance(SolBalanceSchema {
                 time: time_stamp,
@@ -82,6 +83,9 @@ impl StateSource for SolBalance {
     }
     fn get_name(&self) -> &'static str {
         "SOL Balance"
+    }
+    fn is_single_schema(&self) -> bool {
+        true
     }
 }
 

@@ -64,4 +64,3 @@ metrics_cloudwatch = { workspace = true }
 reqwest = { workspace = true }
 rand = { workspace = true }
 step-common-rust = { workspace = true }
-

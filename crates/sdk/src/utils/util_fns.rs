@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use anyhow::{anyhow, Result};
 use base64::prelude::*;
 use bytemuck::{Pod, Zeroable};
+use chrono::{DateTime, NaiveDateTime};
 use solana_sdk::{program_pack::Pack, pubkey::Pubkey};
 use solana_transaction_status::{
     parse_instruction::ParsedInstruction, UiInstruction, UiParsedInstruction,
@@ -137,7 +138,7 @@ pub async fn get_mint(
     Ok(mint_acct)
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum TokenAccountType {
     TokenKegTokenAccount,
     TokenKegMint,
@@ -152,7 +153,7 @@ pub fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountTy
     if pid == TOKEN_PROGRAM_ID {
         if data.len() == 82 {
             return Some(TokenAccountType::TokenKegMint);
-        } else {
+        } else if data.len() == 165 {
             return Some(TokenAccountType::TokenKegTokenAccount);
         }
     } else if pid == TOKEN_2022_PROGRAM_ID {
@@ -175,4 +176,25 @@ pub fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountTy
         }
     }
     None
+}
+
+pub fn convert_blocktime_to_micros(
+    block_time: i64,
+    slot_second_idx: Option<u8>,
+    index_in_block: Option<usize>,
+) -> Result<NaiveDateTime> {
+    // This should always exist during realtime. Make it Some(0) for state init
+    let slot_second_idx = slot_second_idx.ok_or(anyhow!("Failed to get slot second index"))?;
+    // can actually be None by slot stats parser
+    let index_in_block = index_in_block.unwrap_or(0);
+    // Expand the blocktime to microseconds
+    let blocktime_in_micros = block_time * 1_000_000;
+    // We add the slot .1 adjustment to the blocktime
+    let slot_adjustment = (slot_second_idx as i64) * 100_000;
+    let adjusted_blocktime = blocktime_in_micros + slot_adjustment;
+    // We add the index in block adjustment to the blocktime
+    let adjusted_bt_with_index = adjusted_blocktime + (index_in_block as i64);
+    let datetime_with_index = DateTime::from_timestamp_micros(adjusted_bt_with_index)
+        .ok_or(anyhow!("Failed to convert blocktime to datetime"))?;
+    Ok(datetime_with_index.naive_utc())
 }
