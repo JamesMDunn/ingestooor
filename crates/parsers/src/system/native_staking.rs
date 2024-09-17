@@ -81,15 +81,14 @@ impl TransactionParserTrait for NativeStaking {
                         stake_account_pubkey
                     ))?;
 
-                let mut amount = account_balance;
-                if event_type == NativeStakeEventType::Withdraw {
-                    if let StakeProgramParsedInstruction::Withdraw(withdraw_data) = ix {
-                        // for withdraws using the amount from the ix. Since there's partial withdraws
-                        amount = withdraw_data.lamports;
-                    } else {
-                        return Err(anyhow::anyhow!("Expected Withdraw instruction"));
-                    }
-                }
+                let amount = match (&event_type, ix) {
+                    (
+                        &NativeStakeEventType::Withdraw,
+                        StakeProgramParsedInstruction::Withdraw(withdraw_data),
+                    ) => withdraw_data.lamports, // for withdraws, using the amount from the ix. Since there's partial withdraws
+                    _ => account_balance,
+                };
+
                 schema.push(Schema::NativeStakeEvent(NativeStakeEventSchema {
                     time: decoded_transaction.get_block_time(),
                     tx_id: decoded_transaction.get_signature().to_string(),
