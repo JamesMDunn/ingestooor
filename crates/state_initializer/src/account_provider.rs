@@ -27,15 +27,14 @@ impl AccountProvider for ArchiveSnapshotAccountProvider {
         let threads = self.threads;
         log::info!("Using {} threads to read accounts", threads);
         let path = self.snapshot_path.clone();
-        let processed_accounts = Arc::new(Mutex::new(HashSet::new())); // Use Arc<Mutex<HashSet>>
 
         for i in 0..threads {
             let tx = tx.clone();
             let path = path.clone();
-            let processed_accounts = Arc::clone(&processed_accounts); // Clone the Arc for each thread
 
             std::thread::spawn(move || {
                 let mut extractor = ArchiveSnapshotExtractor::open(Path::new(&path)).unwrap();
+                // for multithreading, we need to skip the first i elements, then step by the number of threads
                 let av_iters = extractor
                     .iter()
                     .filter_map(|a| a.ok())
@@ -51,13 +50,8 @@ impl AccountProvider for ArchiveSnapshotAccountProvider {
                                 account: b.clone_account(),
                             })
                         })
-                        .filter(|acct| {
-                            let mut processed = processed_accounts.lock().unwrap(); // Lock the Mutex to access the HashSet
-
-                            // Insert if not already processed
-                            processed.insert(acct.pubkey)
-                        })
                         .for_each_with(tx.clone(), |tx, acct| {
+                            // if all consumers have been dropped, this will err
                             tx.send(acct).unwrap();
                         });
                 }
