@@ -9,7 +9,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{events::get_program_events_from_logs, step_utils::StepUtils},
+    utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
 
@@ -77,7 +77,7 @@ impl TransactionParserTrait for Manifest {
 
         //there was a batch update or swap
         //get all the logs
-        let logs = get_program_events_from_logs(txn.get_logs(), MANIFEST_PROGRAM);
+        let logs = txn.get_program_events_from_logs(MANIFEST_PROGRAM);
         //grab fills from the logs
         let fills = logs
             .iter()
