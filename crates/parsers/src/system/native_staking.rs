@@ -36,6 +36,8 @@ impl TransactionParserTrait for NativeStaking {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let tx_id = decoded_transaction.get_signature();
+        let block_time = decoded_transaction.get_block_time();
         for ix in decoded_transaction
             .get_flattened_ixs()
             .filter_map(|a| a.get_parsed_stake_program_instruction().transpose())
@@ -90,8 +92,8 @@ impl TransactionParserTrait for NativeStaking {
                 };
 
                 schema.push(Schema::NativeStakeEvent(NativeStakeEventSchema {
-                    time: decoded_transaction.get_block_time(),
-                    tx_id: decoded_transaction.get_signature().to_string(),
+                    time: block_time,
+                    tx_id: tx_id.to_string(),
                     event_type,
                     stake_account_pubkey,
                     withdraw_auth_pubkey: Some(withdraw_auth_pubkey),
@@ -121,8 +123,8 @@ impl TransactionParserTrait for NativeStaking {
                 ))?;
 
             schema.push(Schema::NativeStakeEvent(NativeStakeEventSchema {
-                time: decoded_transaction.get_block_time(),
-                tx_id: decoded_transaction.get_signature().to_string(),
+                time: block_time,
+                tx_id: tx_id.to_string(),
                 event_type,
                 stake_account_pubkey,
                 withdraw_auth_pubkey: Some(withdraw_auth_pubkey),
