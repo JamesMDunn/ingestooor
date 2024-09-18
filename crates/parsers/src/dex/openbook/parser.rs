@@ -9,10 +9,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{
-        events::get_program_events_from_logs, step_utils::StepUtils, types::RedisValueBorshWrapper,
-        util_fns::get_mint,
-    },
+    utils::{step_utils::StepUtils, types::RedisValueBorshWrapper, util_fns::get_mint},
 };
 use tokio::sync::Mutex;
 
@@ -85,7 +82,8 @@ impl crate::TransactionParserTrait for Openbook {
         connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let events = get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_PROGRAM)
+        let events = decoded_transaction
+            .get_program_events_from_logs(OPENBOOK_PROGRAM)
             .iter()
             .filter_map(|e| OBFillEvent::try_from_slice(e).ok())
             .collect::<Vec<OBFillEvent>>();
