@@ -36,6 +36,7 @@ pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::xstep::XStepStaking;
+use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
 
 use crate::system::sol_balance::SolBalance;
@@ -72,6 +73,7 @@ pub trait TransactionParserTrait {
 
 #[enum_dispatch(TransactionParserTrait)]
 pub enum TransactionParser {
+    NativeStaking,
     TokenTransfer,
     JupV6,
     PhoenixV1,
@@ -98,6 +100,9 @@ pub enum TransactionParser {
 impl Clone for TransactionParser {
     fn clone(&self) -> Self {
         match *self {
+            TransactionParser::NativeStaking(_) => {
+                TransactionParser::NativeStaking(NativeStaking {})
+            }
             TransactionParser::TokenTransfer(_) => {
                 TransactionParser::TokenTransfer(TokenTransfer {})
             }
@@ -133,6 +138,7 @@ impl Clone for TransactionParser {
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
+        TransactionParser::from(NativeStaking),
         TransactionParser::from(TeamRaccoonsReferrals),
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
