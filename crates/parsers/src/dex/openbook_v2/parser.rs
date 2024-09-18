@@ -26,7 +26,6 @@ use step_ingestooor_sdk::{
         transaction::{TransactionLike, TxAccountInfoStage},
     },
     utils::{
-        events::get_program_events_from_logs,
         step_utils::StepUtils,
         util_fns::{
             convert_blocktime_to_micros, decode_base64_compressed_data,
@@ -84,16 +83,16 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         // Using a tx wide cache to store specific accounts so we don't process more than once
         let mut processed_cache: HashMap<String, bool> = HashMap::new();
 
-        let fills =
-            get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_V2_PROGRAM)
-                .iter()
-                .filter_map(|e| {
-                    EventUnion::try_from_slice(e).ok().and_then(|eu| match eu {
-                        EventUnion::FillLog(fill_log) => Some(fill_log),
-                        _ => None,
-                    })
+        let fills = decoded_transaction
+            .get_program_events_from_logs(OPENBOOK_V2_PROGRAM)
+            .iter()
+            .filter_map(|e| {
+                EventUnion::try_from_slice(e).ok().and_then(|eu| match eu {
+                    EventUnion::FillLog(fill_log) => Some(fill_log),
+                    _ => None,
                 })
-                .collect::<Vec<FillLog>>();
+            })
+            .collect::<Vec<FillLog>>();
 
         let mut cache = cache.lock().await;
         for fill in &fills {

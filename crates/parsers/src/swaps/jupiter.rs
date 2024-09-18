@@ -14,10 +14,7 @@ use step_ingestooor_sdk::{
     schema::{Schema, SwapSchema},
     trait_defs::{
         cache::CacheLike,
-        transaction::{
-            get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
-            TransactionLike, TransferDirection,
-        },
+        transaction::{FlattenedIxWithIndex, TransactionLike, TransferDirection},
     },
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
@@ -48,7 +45,7 @@ impl TransactionParserTrait for JupV6 {
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
-            get_grouped_instructions(decoded_transaction, |ix| match ix.instruction {
+            decoded_transaction.get_grouped_instructions(|ix| match ix.instruction {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                     if ix.program_id != JUP_V6_PROGRAM {
                         return false;
@@ -263,22 +260,22 @@ impl TransactionParserTrait for JupV6 {
                 }
             };
 
-            let in_amount = get_total_transfer_amounts_for_pubkey(
-                decoded_transaction,
-                &grouped_ix.involved_instructions,
-                transfer_signer,
-                &in_mint,
-                &TransferDirection::Send,
-            )?
-            .into();
-            let out_amount = get_total_transfer_amounts_for_pubkey(
-                decoded_transaction,
-                &grouped_ix.involved_instructions,
-                &swapper,
-                &out_mint,
-                &TransferDirection::Receive,
-            )?
-            .into();
+            let in_amount = decoded_transaction
+                .get_total_transfer_amounts_for_pubkey(
+                    &grouped_ix.involved_instructions,
+                    transfer_signer,
+                    &in_mint,
+                    &TransferDirection::Send,
+                )?
+                .into();
+            let out_amount = decoded_transaction
+                .get_total_transfer_amounts_for_pubkey(
+                    &grouped_ix.involved_instructions,
+                    &swapper,
+                    &out_mint,
+                    &TransferDirection::Receive,
+                )?
+                .into();
 
             let swap_schema = Schema::Swap(SwapSchema {
                 in_amount,

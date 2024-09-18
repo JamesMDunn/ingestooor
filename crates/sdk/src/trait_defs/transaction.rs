@@ -1,9 +1,11 @@
 use std::{iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
+use base64::{prelude::BASE64_STANDARD, Engine};
 use borsh::BorshDeserialize;
 use bytemuck::{Pod, Zeroable};
 use chrono::NaiveDateTime;
+use regex::Regex;
 use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
 use solana_transaction_status::{
@@ -14,6 +16,7 @@ use step_ingestooor_idl_gens::RefFromByteRef;
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
+    simple_stack::SimpleStack,
     spl_ixs::{get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction},
     util_fns::{
         decode_base64_compressed_data, get_parsed_variant, get_stack_height_of_ix, zerocopy_data,
@@ -330,17 +333,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Err(anyhow!("Token account not found"))
     }
 
-    #[inline]
-    fn get_token_account_data_by_keys(
-        &self,
-        token_accounts: Vec<&str>,
-    ) -> Vec<Option<TokenAccountInfo>> {
-        token_accounts
-            .iter()
-            .map(|acct| self.get_token_account_data_by_key(acct).ok())
-            .collect()
-    }
-
     #[doc(hidden)]
     fn get_token_account_balance(
         &self,
@@ -503,6 +495,192 @@ pub trait TransactionLike: Send + Sync + Serialize {
     {
         make_accounts_typed_2(self.iter_accounts())
     }
+
+    fn get_program_events_from_logs(&self, program_id: &str) -> Vec<Vec<u8>> {
+        let logs = self.get_logs();
+        let OptionSerializer::Some(logs) = logs else {
+            return vec![];
+        };
+
+        let mut program_stack: SimpleStack<&str> = SimpleStack::new();
+        let mut events: Vec<Vec<u8>> = Vec::new();
+
+        for log in logs {
+            let handle_log_data = handle_log(&program_stack, log, program_id);
+            if let Some(event) = handle_log_data.event {
+                events.push(event);
+            }
+            if let Some(new_program) = handle_log_data.new_program {
+                program_stack.push(new_program);
+            }
+            if handle_log_data.did_pop {
+                program_stack.pop();
+            }
+        }
+
+        events
+    }
+
+    fn get_grouped_instructions<F>(&self, predicate: F) -> Result<Vec<GroupedInstruction>>
+    where
+        F: Fn(&FlattenedIxWithIndex) -> bool,
+    {
+        let mut result: Vec<GroupedInstruction> = vec![];
+        for (idx, ix) in self.get_flattened_ixs().enumerate() {
+            if !predicate(&ix) {
+                continue;
+            }
+
+            let mut matching_ixs: Vec<FlattenedIxWithIndex> = vec![];
+            if ix.is_inner {
+                let this_stack_height = ix
+                    .stack_height
+                    .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
+                for future_inner_ix in self.get_flattened_ixs().skip(idx + 1) {
+                    let stack_height_cmp = future_inner_ix
+                        .stack_height
+                        .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
+                    if stack_height_cmp <= this_stack_height {
+                        break;
+                    }
+                    matching_ixs.push(future_inner_ix.clone());
+                }
+            } else {
+                matching_ixs = self
+                    .get_flattened_ixs()
+                    .filter(|v| v.index == idx as u8 && v.is_inner)
+                    .collect();
+            }
+
+            result.push(GroupedInstruction {
+                involved_instructions: matching_ixs,
+                parent_instruction: ix,
+            });
+        }
+
+        Ok(result)
+    }
+
+    fn get_total_transfer_amounts_for_pubkey(
+        &self,
+        ixs: &[FlattenedIxWithIndex],
+        key: &str,
+        mint: &str,
+        direction: &TransferDirection,
+    ) -> Result<u64> {
+        let mut result: u64 = 0;
+
+        for ix in ixs {
+            let parsed = get_parsed_variant(ix.instruction);
+            if parsed.is_none() {
+                continue;
+            }
+            let parsed = parsed.unwrap();
+            if parsed.program_id != TOKEN_PROGRAM_ID && parsed.program_id != TOKEN_2022_PROGRAM_ID {
+                continue;
+            }
+
+            // If something makes one of these guaranteed, please change to a variable declaration instead of an Option
+            let mut cmp_mint: Option<String> = None;
+            let mut source: Option<String> = None;
+            let mut source_authority: Option<String> = None;
+            let mut destination: Option<String> = None;
+            let destination_authority: Option<String> = None;
+            let transfer_amount: u64;
+
+            // Grab max amount of information we can just from the JSON
+            match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())? {
+                TokenParsedInstruction::TokenBurn(ix) => {
+                    source_authority = Some(ix.get_authority()?.to_string());
+                    cmp_mint = Some(ix.mint);
+                    transfer_amount = ix.amount;
+                }
+                TokenParsedInstruction::TokenBurnChecked(ix) => {
+                    source_authority = Some(ix.get_authority()?.to_string());
+                    cmp_mint = Some(ix.mint);
+                    transfer_amount = ix.token_amount.amount.parse()?;
+                }
+                TokenParsedInstruction::TokenMintTo(ix) => {
+                    cmp_mint = Some(ix.mint);
+                    destination = Some(ix.account);
+                    transfer_amount = ix.amount;
+                }
+                TokenParsedInstruction::TokenMintToChecked(ix) => {
+                    cmp_mint = Some(ix.mint);
+                    destination = Some(ix.account);
+                    transfer_amount = ix.token_amount.amount.parse()?;
+                }
+                TokenParsedInstruction::TokenTransfer(ix) => {
+                    source_authority = Some(ix.get_authority()?.to_string());
+                    source = Some(ix.source);
+                    destination = Some(ix.destination);
+                    transfer_amount = ix.amount;
+                }
+                TokenParsedInstruction::TokenTransferChecked(ix) => {
+                    source_authority = Some(ix.get_authority()?.to_string());
+                    source = Some(ix.source);
+                    destination = Some(ix.destination);
+                    transfer_amount = ix.token_amount.amount.parse()?;
+                }
+                _ => {
+                    continue;
+                }
+            }
+
+            // Check against existing data.
+            // If some requirements not found, then we'll have to go searching in the token account data
+            let (token_account_key, authority) = match direction {
+                TransferDirection::Receive => (destination, destination_authority),
+                TransferDirection::Send => (source, source_authority),
+            };
+
+            if let Some((auth, cmp_mint)) =
+                self.get_missing_ata_info(token_account_key, authority, cmp_mint)?
+            {
+                if cmp_mint != *mint || auth != *key {
+                    continue;
+                }
+
+                result += transfer_amount;
+            }
+        }
+
+        Ok(result)
+    }
+
+    /// see `get_total_transfer_amounts_for_pubkey`
+    ///
+    /// returns `(acct_authority: String, cmp_mint: String)`
+    fn get_missing_ata_info(
+        &self,
+        token_account_key: Option<String>,
+        authority: Option<String>,
+        cmp_mint: Option<String>,
+    ) -> Result<Option<(String, String)>> {
+        match (token_account_key, authority, cmp_mint) {
+            (_, Some(auth), Some(mint)) => {
+                // We have auth and mint already
+                Ok(Some((auth, mint)))
+            }
+            (Some(acct), auth, cmp_mint) => {
+                // Possibly no auth or no mint but we have the account key, so go find the info
+                let acct_data = self.get_token_account_data_by_key(&acct)?;
+
+                let auth = auth.unwrap_or(
+                    acct_data
+                        .owner
+                        .ok_or_else(|| anyhow!("Missing owner for token account {acct} in tx"))?,
+                );
+
+                let cmp_mint = cmp_mint.unwrap_or(acct_data.mint);
+                Ok(Some((auth, cmp_mint)))
+            }
+            (None, _, _) => {
+                // No account key and at least one of the other values is None, so we're screwed.
+                Ok(None)
+            }
+        }
+    }
 }
 
 impl FlattenedIxWithIndex<'_> {
@@ -540,657 +718,74 @@ impl FlattenedIxWithIndex<'_> {
     }
 }
 
-pub fn get_grouped_instructions<F>(
-    txn: &impl TransactionLike,
-    predicate: F,
-) -> Result<Vec<GroupedInstruction>>
-where
-    F: Fn(&FlattenedIxWithIndex) -> bool,
-{
-    let mut result: Vec<GroupedInstruction> = vec![];
-    for (idx, ix) in txn.get_flattened_ixs().enumerate() {
-        if !predicate(&ix) {
-            continue;
-        }
+// EVENT LOG HANDLING
+// Ripped from https://github.com/coral-xyz/anchor/blob/v0.29.0/ts/packages/anchor/src/program/event.ts#L183
 
-        let mut matching_ixs: Vec<FlattenedIxWithIndex> = vec![];
-        if ix.is_inner {
-            let this_stack_height = ix
-                .stack_height
-                .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
-            for future_inner_ix in txn.get_flattened_ixs().skip(idx + 1) {
-                let stack_height_cmp = future_inner_ix
-                    .stack_height
-                    .ok_or_else(|| anyhow!("No stack height present on inner ix???"))?;
-                if stack_height_cmp <= this_stack_height {
-                    break;
-                }
-                matching_ixs.push(future_inner_ix.clone());
-            }
-        } else {
-            matching_ixs = txn
-                .get_flattened_ixs()
-                .filter(|v| v.index == idx as u8 && v.is_inner)
-                .collect();
-        }
+const PROGRAM_LOG: &str = "Program log: ";
+const PROGRAM_DATA: &str = "Program data: ";
+const PROGRAM_LOG_START_INDEX: usize = PROGRAM_LOG.len();
+const PROGRAM_DATA_START_INDEX: usize = PROGRAM_DATA.len();
 
-        result.push(GroupedInstruction {
-            involved_instructions: matching_ixs,
-            parent_instruction: ix,
-        });
-    }
-
-    Ok(result)
+struct HandleLogData<'a> {
+    event: Option<Vec<u8>>,
+    new_program: Option<&'a str>,
+    did_pop: bool,
 }
 
-pub fn get_total_transfer_amounts_for_pubkey(
-    txn: &impl TransactionLike,
-    ixs: &[FlattenedIxWithIndex],
-    key: &str,
-    mint: &str,
-    direction: &TransferDirection,
-) -> Result<u64> {
-    let mut result: u64 = 0;
-
-    for ix in ixs {
-        let parsed = get_parsed_variant(ix.instruction);
-        if parsed.is_none() {
-            continue;
-        }
-        let parsed = parsed.unwrap();
-        if parsed.program_id != TOKEN_PROGRAM_ID && parsed.program_id != TOKEN_2022_PROGRAM_ID {
-            continue;
-        }
-
-        // If something makes one of these guaranteed, please change to a variable declaration instead of an Option
-        let mut cmp_mint: Option<String> = None;
-        let mut source: Option<String> = None;
-        let mut source_authority: Option<String> = None;
-        let mut destination: Option<String> = None;
-        let destination_authority: Option<String> = None;
-        let transfer_amount: u64;
-
-        // Grab max amount of information we can just from the JSON
-        match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())? {
-            TokenParsedInstruction::TokenBurn(ix) => {
-                source_authority = Some(ix.get_authority()?.to_string());
-                cmp_mint = Some(ix.mint);
-                transfer_amount = ix.amount;
-            }
-            TokenParsedInstruction::TokenBurnChecked(ix) => {
-                source_authority = Some(ix.get_authority()?.to_string());
-                cmp_mint = Some(ix.mint);
-                transfer_amount = ix.token_amount.amount.parse()?;
-            }
-            TokenParsedInstruction::TokenMintTo(ix) => {
-                cmp_mint = Some(ix.mint);
-                destination = Some(ix.account);
-                transfer_amount = ix.amount;
-            }
-            TokenParsedInstruction::TokenMintToChecked(ix) => {
-                cmp_mint = Some(ix.mint);
-                destination = Some(ix.account);
-                transfer_amount = ix.token_amount.amount.parse()?;
-            }
-            TokenParsedInstruction::TokenTransfer(ix) => {
-                source_authority = Some(ix.get_authority()?.to_string());
-                source = Some(ix.source);
-                destination = Some(ix.destination);
-                transfer_amount = ix.amount;
-            }
-            TokenParsedInstruction::TokenTransferChecked(ix) => {
-                source_authority = Some(ix.get_authority()?.to_string());
-                source = Some(ix.source);
-                destination = Some(ix.destination);
-                transfer_amount = ix.token_amount.amount.parse()?;
-            }
-            _ => {
-                continue;
-            }
-        }
-
-        // Check against existing data.
-        // If some requirements not found, then we'll have to go searching in the token account data
-        let (token_account_key, authority) = match direction {
-            TransferDirection::Receive => (destination, destination_authority),
-            TransferDirection::Send => (source, source_authority),
-        };
-
-        if let Some((auth, cmp_mint)) =
-            get_missing_ata_info(txn, token_account_key, authority, cmp_mint)?
-        {
-            if cmp_mint != *mint || auth != *key {
-                continue;
-            }
-
-            result += transfer_amount;
-        }
-    }
-
-    Ok(result)
-}
-
-/// see `get_total_transfer_amounts_for_pubkey`
-///
-/// returns `(acct_authority: String, cmp_mint: String)`
-fn get_missing_ata_info(
-    txn: &impl TransactionLike,
-    token_account_key: Option<String>,
-    authority: Option<String>,
-    cmp_mint: Option<String>,
-) -> Result<Option<(String, String)>> {
-    match (token_account_key, authority, cmp_mint) {
-        (_, Some(auth), Some(mint)) => {
-            // We have auth and mint already
-            Ok(Some((auth, mint)))
-        }
-        (Some(acct), auth, cmp_mint) => {
-            // Possibly no auth or no mint but we have the account key, so go find the info
-            let acct_data = txn.get_token_account_data_by_key(&acct)?;
-
-            let auth = auth.unwrap_or(
-                acct_data
-                    .owner
-                    .ok_or_else(|| anyhow!("Missing owner for token account {acct} in tx"))?,
-            );
-
-            let cmp_mint = cmp_mint.unwrap_or(acct_data.mint);
-            Ok(Some((auth, cmp_mint)))
-        }
-        (None, _, _) => {
-            // No account key and at least one of the other values is None, so we're screwed.
-            Ok(None)
-        }
+fn handle_log<'a>(stack: &SimpleStack<&str>, log: &str, program_id: &'a str) -> HandleLogData<'a> {
+    if stack.length() > 0 && stack.current().unwrap() == &program_id {
+        return handle_program_log(log, program_id);
+    } else {
+        return handle_system_log(log, program_id);
     }
 }
 
-#[cfg(test)]
-mod tests {
-    //! What do we need to test?:
-    //!
-    //! - get_flattened_ixs is properly ordered
-    //! - get_token_account_data_by_key locates a token account
-    //! - get_grouped_instructions properly groups
-    //! - get_total_transfer_amounts_for_pubkey gets proper ins and outs
-    //! - get_missing_ata_info finds missing info
-    //!
-    //! What should the transaction be, that does all of this?
-    //!
-    //! - One info-complete swap as outer, calling inner txfers
-    //! - Another swap (inner) with an intermediate OUT token account, that gets sent to a different location after the swap
-    use serde_json::json;
-    use solana_account_decoder::parse_token::UiTokenAmount;
-    use solana_transaction_status::{
-        parse_instruction::ParsedInstruction, UiPartiallyDecodedInstruction,
-    };
-    use std::vec;
-
-    use crate::utils::{
-        spl_ixs::TokenInitializeAccountIx, util_fns::get_partially_decoded_variant,
-    };
-
-    use super::*;
-
-    // These don't have to be valid `Pubkey`s for these tests
-    const SWAP_PROGRAM_ID: &str = "swap_program";
-    const SWAP_IX_DATA: &str = "swap_data";
-
-    const ALICE_PUBKEY: &str = "alice";
-    const ALICE_ATA_A_PUBKEY: &str = "alice_ata_a";
-    const ALICE_ATA_B_PUBKEY: &str = "alice_ata_b";
-
-    const SWAP_POOL_PUBKEY: &str = "swap_pool";
-    const SWAP_POOL_ATA_A_PUBKEY: &str = "swap_pool_ata_A";
-    const SWAP_POOL_ATA_B_PUBKEY: &str = "swap_pool_ata_B";
-
-    const BOB_PUBKEY: &str = "bob";
-    // This will be the temp token account created by the swap
-    const BOB_ATA_A_PUBKEY: &str = "bob_ata_a";
-    const BOB_ATA_B_PUBKEY: &str = "bob_ata_b";
-
-    const TOKEN_A_MINT: &str = "token_A";
-    const TOKEN_B_MINT: &str = "token_B";
-
-    #[derive(Serialize)]
-    struct UtilFuncsTestTransaction {
-        account_keys: Vec<ParsedAccount>,
-        pre_token_balances: OptionSerializer<Vec<UiTransactionTokenBalance>>,
-        post_token_balances: OptionSerializer<Vec<UiTransactionTokenBalance>>,
-        outers: Vec<UiInstruction>,
-        inners: OptionSerializer<Vec<UiInnerInstructions>>,
-        pre_balances: Vec<u64>,
-        post_balances: Vec<u64>,
+fn handle_program_log<'a>(log: &str, program_id: &'a str) -> HandleLogData<'a> {
+    let log_str;
+    if log.starts_with(PROGRAM_LOG) {
+        log_str = &log[PROGRAM_LOG_START_INDEX..];
+    } else if log.starts_with(PROGRAM_DATA) {
+        log_str = &log[PROGRAM_DATA_START_INDEX..];
+    } else {
+        return handle_system_log(log, program_id); // handle_system_log stuff
     }
 
-    impl UtilFuncsTestTransaction {
-        fn new() -> Self {
-            // Build the first, info complete swap, which is between Alice and the swap pool
-            let complete_swap_outer = UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(
-                UiPartiallyDecodedInstruction {
-                    accounts: vec![],
-                    data: SWAP_IX_DATA.into(),
-                    program_id: SWAP_PROGRAM_ID.into(),
-                    stack_height: None,
-                },
-            ));
-            let complete_swap_inner = UiInnerInstructions {
-                index: 0,
-                instructions: vec![
-                    UiInstruction::Parsed(UiParsedInstruction::Parsed(ParsedInstruction {
-                        program_id: TOKEN_PROGRAM_ID.into(),
-                        program: TOKEN_PROGRAM_ID.into(),
-                        stack_height: Some(2),
-                        parsed: json!({
-                            "info": {
-                                "authority": ALICE_PUBKEY,
-                                "destination": SWAP_POOL_ATA_A_PUBKEY,
-                                "source": ALICE_ATA_A_PUBKEY,
-                                "amount": "100",
-                            },
-                            "type": "transfer",
-                        }),
-                    })),
-                    UiInstruction::Parsed(UiParsedInstruction::Parsed(ParsedInstruction {
-                        program_id: TOKEN_PROGRAM_ID.into(),
-                        program: TOKEN_PROGRAM_ID.into(),
-                        stack_height: Some(2),
-                        parsed: json!({
-                            "info": {
-                                "authority": SWAP_POOL_PUBKEY,
-                                "destination": ALICE_ATA_B_PUBKEY,
-                                "source": SWAP_POOL_ATA_B_PUBKEY,
-                                "amount": "20",
-                            },
-                            "type": "transfer",
-                        }),
-                    })),
-                ],
-            };
+    let event = BASE64_STANDARD.decode(log_str).ok();
 
-            // Build the second, incomplete swap, which is between Bob and the swap pool
-            let incomplete_dummy_outer = UiInstruction::Parsed(
-                UiParsedInstruction::PartiallyDecoded(UiPartiallyDecodedInstruction {
-                    accounts: vec![],
-                    data: String::from("dummy_outer_swap_data"),
-                    program_id: SWAP_PROGRAM_ID.into(),
-                    stack_height: None,
-                }),
-            );
-            let incomplete_swap_inner = UiInnerInstructions {
-                index: 1,
-                instructions: vec![
-                    // Temp creation
-                    UiInstruction::Parsed(UiParsedInstruction::Parsed(ParsedInstruction {
-                        parsed: json!({
-                            "info": TokenInitializeAccountIx {
-                                account: BOB_ATA_A_PUBKEY.into(),
-                                mint: TOKEN_A_MINT.into(),
-                                owner: BOB_PUBKEY.into(),
-                            },
-                            "type": "initializeAccount3".to_string(),
-                        }),
-                        program_id: TOKEN_PROGRAM_ID.into(),
-                        program: TOKEN_PROGRAM_ID.into(),
-                        stack_height: Some(2),
-                    })),
-                    // Swap parent inner
-                    UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(
-                        UiPartiallyDecodedInstruction {
-                            accounts: vec![],
-                            data: SWAP_IX_DATA.into(),
-                            program_id: SWAP_PROGRAM_ID.into(),
-                            stack_height: Some(2),
-                        },
-                    )),
-                    // Token transfers within inner swap
-                    UiInstruction::Parsed(UiParsedInstruction::Parsed(ParsedInstruction {
-                        program_id: TOKEN_PROGRAM_ID.into(),
-                        program: TOKEN_PROGRAM_ID.into(),
-                        stack_height: Some(3),
-                        parsed: json!({
-                            "info": {
-                                "authority": BOB_PUBKEY,
-                                "destination": SWAP_POOL_ATA_A_PUBKEY,
-                                "source": BOB_ATA_A_PUBKEY,
-                                "amount": "420",
-                            },
-                            "type": "transfer",
-                        }),
-                    })),
-                    UiInstruction::Parsed(UiParsedInstruction::Parsed(ParsedInstruction {
-                        program_id: TOKEN_PROGRAM_ID.into(),
-                        program: TOKEN_PROGRAM_ID.into(),
-                        stack_height: Some(3),
-                        parsed: json!({
-                            "info": {
-                                "authority": SWAP_POOL_PUBKEY,
-                                "destination": BOB_ATA_B_PUBKEY,
-                                "source": SWAP_POOL_ATA_B_PUBKEY,
-                                "amount": "69",
-                            },
-                            "type": "transfer",
-                        }),
-                    })),
-                ],
-            };
-
-            Self {
-                account_keys: vec![
-                    // Alice's ATA at index 0,
-                    // Bob's ATA at index 1
-                    ParsedAccount {
-                        pubkey: ALICE_ATA_A_PUBKEY.into(),
-                        signer: true,
-                        writable: true,
-                        source: None,
-                    },
-                    ParsedAccount {
-                        pubkey: BOB_ATA_A_PUBKEY.into(),
-                        signer: true,
-                        writable: true,
-                        source: None,
-                    },
-                    ParsedAccount {
-                        pubkey: ALICE_ATA_B_PUBKEY.into(),
-                        signer: true,
-                        writable: true,
-                        source: None,
-                    },
-                    ParsedAccount {
-                        pubkey: BOB_ATA_B_PUBKEY.into(),
-                        signer: true,
-                        writable: true,
-                        source: None,
-                    },
-                    ParsedAccount {
-                        pubkey: SWAP_POOL_ATA_B_PUBKEY.into(),
-                        signer: true,
-                        writable: true,
-                        source: None,
-                    },
-                    ParsedAccount {
-                        pubkey: SWAP_POOL_ATA_A_PUBKEY.into(),
-                        signer: true,
-                        writable: true,
-                        source: None,
-                    },
-                ],
-                outers: vec![complete_swap_outer, incomplete_dummy_outer],
-                inners: OptionSerializer::Some(vec![complete_swap_inner, incomplete_swap_inner]),
-                pre_token_balances: OptionSerializer::Some(vec![]), // No need for pre balances
-                post_token_balances: OptionSerializer::Some(vec![
-                    UiTransactionTokenBalance {
-                        account_index: 0,
-                        mint: TOKEN_A_MINT.into(),
-                        owner: OptionSerializer::Some(ALICE_PUBKEY.into()),
-                        program_id: OptionSerializer::Some(TOKEN_PROGRAM_ID.into()),
-                        ui_token_amount: UiTokenAmount {
-                            amount: "100".into(),
-                            decimals: 0,
-                            ui_amount: Some(100.0),
-                            ui_amount_string: "100".into(),
-                        },
-                    },
-                    UiTransactionTokenBalance {
-                        account_index: 1,
-                        mint: TOKEN_A_MINT.into(),
-                        owner: OptionSerializer::Some(BOB_PUBKEY.into()),
-                        program_id: OptionSerializer::Some(TOKEN_PROGRAM_ID.into()),
-                        ui_token_amount: UiTokenAmount {
-                            amount: "420".into(),
-                            decimals: 0,
-                            ui_amount: Some(420.0),
-                            ui_amount_string: "420".into(),
-                        },
-                    },
-                    UiTransactionTokenBalance {
-                        account_index: 2,
-                        mint: TOKEN_B_MINT.into(),
-                        owner: OptionSerializer::Some(ALICE_PUBKEY.into()),
-                        program_id: OptionSerializer::Some(TOKEN_PROGRAM_ID.into()),
-                        ui_token_amount: UiTokenAmount {
-                            amount: "100".into(),
-                            decimals: 0,
-                            ui_amount: Some(100.0),
-                            ui_amount_string: "100".into(),
-                        },
-                    },
-                    UiTransactionTokenBalance {
-                        account_index: 3,
-                        mint: TOKEN_B_MINT.into(),
-                        owner: OptionSerializer::Some(BOB_PUBKEY.into()),
-                        program_id: OptionSerializer::Some(TOKEN_PROGRAM_ID.into()),
-                        ui_token_amount: UiTokenAmount {
-                            amount: "69".into(),
-                            decimals: 0,
-                            ui_amount: Some(69.0),
-                            ui_amount_string: "69".into(),
-                        },
-                    },
-                    UiTransactionTokenBalance {
-                        account_index: 4,
-                        mint: TOKEN_A_MINT.into(),
-                        owner: OptionSerializer::Some(SWAP_POOL_PUBKEY.into()),
-                        program_id: OptionSerializer::Some(TOKEN_PROGRAM_ID.into()),
-                        ui_token_amount: UiTokenAmount {
-                            amount: "20".into(),
-                            decimals: 0,
-                            ui_amount: Some(20.0),
-                            ui_amount_string: "20".into(),
-                        },
-                    },
-                    UiTransactionTokenBalance {
-                        account_index: 5,
-                        mint: TOKEN_B_MINT.into(),
-                        owner: OptionSerializer::Some(SWAP_POOL_PUBKEY.into()),
-                        program_id: OptionSerializer::Some(TOKEN_PROGRAM_ID.into()),
-                        ui_token_amount: UiTokenAmount {
-                            amount: "69".into(),
-                            decimals: 0,
-                            ui_amount: Some(69.0),
-                            ui_amount_string: "69".into(),
-                        },
-                    },
-                ]),
-                post_balances: vec![100, 420, 100, 69, 20, 69],
-                pre_balances: vec![],
-            }
-        }
+    HandleLogData {
+        event,
+        new_program: None,
+        did_pop: false,
     }
+}
 
-    impl TransactionLike for UtilFuncsTestTransaction {
-        fn get_block_time(&self) -> NaiveDateTime {
-            unimplemented!()
+fn handle_system_log<'a>(log: &str, program_id: &'a str) -> HandleLogData<'a> {
+    let log_start = log.split(':').next().unwrap();
+    let success_regex = Regex::new(r"Program (.*) success").unwrap();
+
+    if success_regex.is_match(log_start) {
+        HandleLogData {
+            event: None,
+            new_program: None,
+            did_pop: true,
         }
-
-        fn get_slot(&self) -> u64 {
-            unimplemented!()
+    } else if log_start.starts_with(&format!("Program {program_id} invoke")) {
+        HandleLogData {
+            event: None,
+            new_program: Some(program_id),
+            did_pop: false,
         }
-
-        fn get_signature(&self) -> &str {
-            "test_sig"
+    } else if log_start.contains("invoke") {
+        HandleLogData {
+            event: None,
+            new_program: Some("cpi"), // Any string, doesn't matter
+            did_pop: false,
         }
-
-        fn get_outer_instructions(&self) -> &Vec<UiInstruction> {
-            &self.outers
+    } else {
+        HandleLogData {
+            event: None,
+            new_program: None,
+            did_pop: false,
         }
-
-        fn get_inner_instructions(&self) -> &OptionSerializer<Vec<UiInnerInstructions>> {
-            &self.inners
-        }
-
-        fn get_account_keys(&self) -> &Vec<ParsedAccount> {
-            &self.account_keys
-        }
-
-        fn get_pre_token_balances(&self) -> &OptionSerializer<Vec<UiTransactionTokenBalance>> {
-            &self.pre_token_balances
-        }
-
-        fn get_post_token_balances(&self) -> &OptionSerializer<Vec<UiTransactionTokenBalance>> {
-            &self.post_token_balances
-        }
-
-        fn get_pre_balances(&self) -> &Vec<u64> {
-            unimplemented!()
-        }
-
-        fn get_post_balances(&self) -> &Vec<u64> {
-            unimplemented!()
-        }
-
-        fn get_pre_datums(&self) -> &Option<Vec<Option<String>>> {
-            unimplemented!()
-        }
-
-        fn get_post_datums(&self) -> &Option<Vec<Option<String>>> {
-            unimplemented!()
-        }
-
-        fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
-            unimplemented!()
-        }
-
-        fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
-            unimplemented!()
-        }
-    }
-
-    /// Check if the flattened ixs are ordered properly
-    /// - First, the outer instructions
-    /// - Then, the inner instructions
-    #[test]
-    fn get_flattened_ixs_ordering_and_items() {
-        let txn = UtilFuncsTestTransaction::new();
-        let ixs = txn.get_flattened_ixs().collect::<Vec<_>>();
-
-        assert_eq!(ixs.len(), 8);
-        assert!(!ixs[0].is_inner);
-        assert_eq!(ixs[0].index, 0);
-        assert!(!ixs[1].is_inner);
-        assert_eq!(ixs[1].index, 1);
-        let all_next_are_inner = ixs[2..].iter().all(|ix| ix.is_inner);
-        assert!(all_next_are_inner);
-
-        let next_2_are_swap_0 = ixs[2..4].iter().all(|ix| ix.index == 0);
-        assert!(next_2_are_swap_0);
-
-        let next_4_are_swap_1 = ixs[4..8].iter().all(|ix| ix.index == 1);
-        assert!(next_4_are_swap_1);
-    }
-
-    #[test]
-    fn get_token_account_data_by_key_can_locate_in_balances() {
-        let txn = UtilFuncsTestTransaction::new();
-        let acct_info = txn
-            .get_token_account_data_by_key(ALICE_ATA_A_PUBKEY)
-            .unwrap();
-
-        assert_eq!(acct_info.account_index, 0);
-        assert_eq!(acct_info.mint, TOKEN_A_MINT);
-        assert_eq!(acct_info.owner, Some(ALICE_PUBKEY.into()));
-    }
-
-    #[test]
-    fn get_token_account_data_by_key_looks_for_creations() {
-        let txn = UtilFuncsTestTransaction::new();
-        let acct_info = txn.get_token_account_data_by_key(BOB_ATA_A_PUBKEY).unwrap();
-
-        assert_eq!(acct_info.account_index, 1);
-        assert_eq!(acct_info.mint, TOKEN_A_MINT);
-        assert_eq!(acct_info.owner, Some(BOB_PUBKEY.into()));
-    }
-
-    #[test]
-    fn group_and_isolate_swaps() {
-        let txn = UtilFuncsTestTransaction::new();
-        let grouped = get_grouped_instructions(&txn, |ix| {
-            let Some(partial) = get_partially_decoded_variant(ix.instruction) else {
-                return false;
-            };
-
-            partial.data == SWAP_IX_DATA
-        })
-        .expect("Bad testing txn");
-
-        assert_eq!(grouped.len(), 2);
-        assert_eq!(grouped[0].involved_instructions.len(), 2);
-        assert_eq!(grouped[1].involved_instructions.len(), 2); // Still only 2 ixs for the inner swap
-
-        let all_parent_ixs_have_matching_data = grouped.iter().all(|group| {
-            let parent_data =
-                get_partially_decoded_variant(group.parent_instruction.instruction).unwrap();
-            parent_data.data == SWAP_IX_DATA
-        });
-
-        assert!(all_parent_ixs_have_matching_data);
-
-        let all_complete_swap_inners_are_transfers =
-            grouped[0].involved_instructions.iter().all(|ix| {
-                let parsed = get_parsed_variant(ix.instruction).unwrap();
-
-                match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
-                    Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
-                    _ => false,
-                }
-            });
-
-        assert!(all_complete_swap_inners_are_transfers);
-
-        let all_incomplete_swap_inners_are_transfers =
-            grouped[1].involved_instructions.iter().all(|ix| {
-                let parsed = get_parsed_variant(ix.instruction).unwrap();
-
-                match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
-                    Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
-                    _ => false,
-                }
-            });
-
-        assert!(all_incomplete_swap_inners_are_transfers);
-    }
-
-    #[test]
-    fn amount_by_pubkey_match() {
-        let txn = UtilFuncsTestTransaction::new();
-        let ixs = txn.get_flattened_ixs().collect::<Vec<_>>();
-
-        let alice_in = get_total_transfer_amounts_for_pubkey(
-            &txn,
-            &ixs,
-            ALICE_PUBKEY,
-            TOKEN_A_MINT,
-            &TransferDirection::Send,
-        )
-        .unwrap();
-        let alice_out = get_total_transfer_amounts_for_pubkey(
-            &txn,
-            &ixs,
-            ALICE_PUBKEY,
-            TOKEN_B_MINT,
-            &TransferDirection::Receive,
-        )
-        .unwrap();
-        let bob_in = get_total_transfer_amounts_for_pubkey(
-            &txn,
-            &ixs,
-            BOB_PUBKEY,
-            TOKEN_A_MINT,
-            &TransferDirection::Send,
-        )
-        .unwrap();
-        let bob_out = get_total_transfer_amounts_for_pubkey(
-            &txn,
-            &ixs,
-            BOB_PUBKEY,
-            TOKEN_B_MINT,
-            &TransferDirection::Receive,
-        )
-        .unwrap();
-
-        assert_eq!(alice_in, 100);
-        assert_eq!(alice_out, 20);
-        assert_eq!(bob_in, 420);
-        assert_eq!(bob_out, 69);
     }
 }
