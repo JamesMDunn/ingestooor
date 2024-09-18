@@ -61,14 +61,16 @@ impl TransactionParserTrait for Manifest {
     ) -> anyhow::Result<()> {
         //can only fill if ix disc is 4 (swap) or 6 (batch update)
         //https://github.com/CKS-Systems/manifest/blob/1db2131f2d45f3177c067a171d110a0fb364a506/programs/manifest/src/program/instruction.rs#L8
-        let any_ixs_that_fill = txn.get_non_parsed_program_ixs(MANIFEST_PROGRAM).any(|a| {
-            if let Ok(data) = bs58::decode(&a.data).into_vec() {
-                data[0] == 4 || data[0] == 6
-            } else {
-                log::error!("Could not decode ix data for manifest");
-                false
-            }
-        });
+        let any_ixs_that_fill = txn
+            .get_non_parsed_program_ixs(&[MANIFEST_PROGRAM.into()])
+            .any(|a| {
+                if let Ok(data) = bs58::decode(&a.data).into_vec() {
+                    data[0] == 4 || data[0] == 6
+                } else {
+                    log::error!("Could not decode ix data for manifest");
+                    false
+                }
+            });
         if !any_ixs_that_fill {
             return Ok(());
         }
