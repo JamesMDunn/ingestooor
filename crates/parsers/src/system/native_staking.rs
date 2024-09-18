@@ -69,11 +69,12 @@ impl TransactionParserTrait for NativeStaking {
                         anyhow::anyhow!("Pre uncompressed stake account not found (is err): {}", e)
                     })?;
                 let Some(pre_stake_account) = pre_stake_account else {
-                    // if pre is none then the account was created in this & prob closed after
-                    return Err(anyhow::anyhow!(
-                        "Pre stake account not found acc {:?}",
-                        stake_account_pubkey
-                    ));
+                    // if pre is none then the account was created in this & prob closed after. Skipping for now as we only care about retail
+                    debug!(
+                        "error pre stake account not found {} on {}",
+                        stake_account_pubkey, tx_id
+                    );
+                    continue;
                 };
                 let stake_account = parse_stake(&pre_stake_account)?;
                 let (withdraw_auth_pubkey, stake_auth_pubkey, account_balance) = self
