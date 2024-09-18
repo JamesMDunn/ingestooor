@@ -333,17 +333,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Err(anyhow!("Token account not found"))
     }
 
-    #[inline]
-    fn get_token_account_data_by_keys(
-        &self,
-        token_accounts: Vec<&str>,
-    ) -> Vec<Option<TokenAccountInfo>> {
-        token_accounts
-            .iter()
-            .map(|acct| self.get_token_account_data_by_key(acct).ok())
-            .collect()
-    }
-
     #[doc(hidden)]
     fn get_token_account_balance(
         &self,
