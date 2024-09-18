@@ -19,7 +19,7 @@ use step_ingestooor_sdk::schema::{
     SwapSchema,
 };
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
-use step_ingestooor_sdk::trait_defs::transaction::{get_grouped_instructions, TransactionLike};
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
 };
@@ -283,7 +283,7 @@ impl TransactionParserTrait for OrcaWhirlies {
     ) -> anyhow::Result<()> {
         //get all orca swap ixs
         let grouped_instructions =
-            get_grouped_instructions(decoded_transaction, |ix| match ix.instruction {
+            decoded_transaction.get_grouped_instructions(|ix| match ix.instruction {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                     if ix.program_id != ORCA_WHIRLPOOL_PROGRAM {
                         return false;
