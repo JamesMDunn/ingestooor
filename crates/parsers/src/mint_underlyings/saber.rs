@@ -1,10 +1,11 @@
 use std::{
     collections::{HashMap, HashSet},
+    fs,
     str::FromStr,
     sync::Arc,
 };
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
@@ -12,9 +13,14 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema},
+    schema::{
+        LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema, SwapSchema,
+    },
     trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
+    utils::{
+        step_utils::StepUtils,
+        util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
+    },
 };
 use tokio::sync::Mutex;
 
@@ -129,6 +135,73 @@ impl TransactionParserTrait for SaberPools {
                 );
             }
         }
+
+        let ix_tree = txn.get_ix_tree()?;
+        let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
+
+        for node in ix_iter {
+            let ix = node.data().unwrap();
+            let Some(ix) = get_partially_decoded_variant(ix) else {
+                continue;
+            };
+
+            let ix_data = bs58::decode(&ix.data).into_vec()?;
+
+            let Some(tag) = ix_data.first() else {
+                continue;
+            };
+
+            if *tag == 0 || *tag > 4 {
+                continue;
+            }
+
+            match tag {
+                1 => {
+                    let parent_id = node
+                        .parent()
+                        .and_then(|p| *p.data())
+                        .and_then(|d| get_partially_decoded_variant(d))
+                        .map(|part_dec| part_dec.program_id.clone());
+
+                    // Swap ix
+                    let pool = &ix.accounts[0];
+                    let user = &ix.accounts[2];
+                    let ata_in = &ix.accounts[3];
+                    let ata_out = &ix.accounts[6];
+
+                    let ata_in_data = txn.get_token_account_data_by_key(ata_in)?;
+                    let ata_out_data = txn.get_token_account_data_by_key(ata_out)?;
+
+                    let mint_in = ata_in_data.mint;
+                    let mint_out = ata_out_data.mint;
+
+                    let ixs_scan = node.children().filter_map(|kid| *kid.data());
+                    let (amount_in, amount_out) =
+                        txn.get_total_swap_amounts_for_pubkey(ixs_scan, user, &mint_in, &mint_out)?;
+
+                    let swap_row = Schema::Swap(SwapSchema {
+                        time,
+                        in_amount: amount_in.into(),
+                        out_amount: amount_out.into(),
+                        in_mint_pubkey: mint_in.to_string(),
+                        out_mint_pubkey: mint_out.to_string(),
+                        program_pubkey: SABER_PROGRAM_ID.to_string(),
+                        swap_auth_pubkey: user.to_string(),
+                        market_pubkey: Some(pool.to_string()),
+                        parent_amm_program_pubkey: parent_id,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                    });
+
+                    schemas.push(swap_row);
+                }
+                2..=4 => {
+                    // Liq change
+                }
+                _ => bail!("UNREACHABLE - Unknown tag for Saber ix"),
+            }
+        }
+
         Ok(())
     }
 }

@@ -459,7 +459,7 @@ fn amount_by_pubkey_match() {
     let ixs = txn.get_flattened_ixs().collect::<Vec<_>>();
 
     let alice_in = txn
-        .get_total_transfer_amounts_for_pubkey(
+        .get_total_transfer_amounts_for_pubkey_flattened_ixs(
             &ixs,
             ALICE_PUBKEY,
             TOKEN_A_MINT,
@@ -467,7 +467,7 @@ fn amount_by_pubkey_match() {
         )
         .unwrap();
     let alice_out = txn
-        .get_total_transfer_amounts_for_pubkey(
+        .get_total_transfer_amounts_for_pubkey_flattened_ixs(
             &ixs,
             ALICE_PUBKEY,
             TOKEN_B_MINT,
@@ -475,7 +475,7 @@ fn amount_by_pubkey_match() {
         )
         .unwrap();
     let bob_in = txn
-        .get_total_transfer_amounts_for_pubkey(
+        .get_total_transfer_amounts_for_pubkey_flattened_ixs(
             &ixs,
             BOB_PUBKEY,
             TOKEN_A_MINT,
@@ -483,7 +483,7 @@ fn amount_by_pubkey_match() {
         )
         .unwrap();
     let bob_out = txn
-        .get_total_transfer_amounts_for_pubkey(
+        .get_total_transfer_amounts_for_pubkey_flattened_ixs(
             &ixs,
             BOB_PUBKEY,
             TOKEN_B_MINT,

@@ -261,7 +261,7 @@ impl TransactionParserTrait for JupV6 {
             };
 
             let in_amount = decoded_transaction
-                .get_total_transfer_amounts_for_pubkey(
+                .get_total_transfer_amounts_for_pubkey_flattened_ixs(
                     &grouped_ix.involved_instructions,
                     transfer_signer,
                     &in_mint,
@@ -269,7 +269,7 @@ impl TransactionParserTrait for JupV6 {
                 )?
                 .into();
             let out_amount = decoded_transaction
-                .get_total_transfer_amounts_for_pubkey(
+                .get_total_transfer_amounts_for_pubkey_flattened_ixs(
                     &grouped_ix.involved_instructions,
                     &swapper,
                     &out_mint,
