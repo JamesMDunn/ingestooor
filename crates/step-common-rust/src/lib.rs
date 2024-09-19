@@ -3,7 +3,6 @@ use anyhow::Result;
 pub mod evalexpr;
 
 pub async fn init_metrics(namespace: &str) -> Result<()> {
-    // test comment
     //check if we're running as a task in aws
     let u = std::env::var("ECS_CONTAINER_METADATA_URI")
         .map_err(|_| anyhow::anyhow!("Not logging metrics: Not running in AWS"))?;
