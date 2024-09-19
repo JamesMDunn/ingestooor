@@ -1,5 +1,4 @@
 [workspace]
-# Do not add /libs here
 members = [
   "./crates/*",
   "libs/step-common-rust/crates/ingestooor-sdk",
