@@ -12,7 +12,6 @@ use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
 };
-use step_ingestooor_idl_gens::RefFromByteRef;
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -23,7 +22,11 @@ use crate::utils::{
     },
 };
 
-use super::typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost};
+use super::{
+    discriminatable::Discriminatable,
+    pod_types::RefFromByteRef,
+    typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost},
+};
 
 #[derive(Clone)]
 pub struct AccountDatumIterItem<'a> {
@@ -474,7 +477,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     fn get_accounts_typed<'a, T>(&'a self) -> Result<Vec<AccountTypedPrePost<'a, T>>>
     where
-        T: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T: Discriminatable + 'a,
         T: RefFromByteRef,
     {
         make_accounts_typed(self.iter_accounts())
@@ -488,9 +491,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Vec<AccountTypedPrePost<'a, T2>>,
     )>
     where
-        T1: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T1: Discriminatable + 'a,
         T1: RefFromByteRef,
-        T2: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T2: Discriminatable + 'a,
         T2: RefFromByteRef,
     {
         make_accounts_typed_2(self.iter_accounts())
