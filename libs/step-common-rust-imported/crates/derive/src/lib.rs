@@ -89,7 +89,7 @@ pub fn derive_schema(input: TokenStream) -> TokenStream {
             } else {
                 let ret =
                     quote_spanned!(field.span()=>
-                        #topic_prefix.to_string() + &self.#field_name
+                        #topic_prefix.to_string() + &self.#field_name.to_string()
                     );
                 Some(
                     ret

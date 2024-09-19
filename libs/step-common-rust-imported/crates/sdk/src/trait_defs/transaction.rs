@@ -164,12 +164,12 @@ pub trait TransactionLike: Send + Sync + Serialize {
     #[inline]
     fn get_non_parsed_program_ixs<'a>(
         &'a self,
-        program_pubkey: &'a str,
+        program_pubkeys: &'a [String],
     ) -> impl Iterator<Item = &UiPartiallyDecodedInstruction> {
         self.get_flattened_ixs()
             .filter_map(move |ix| match ix.instruction {
-                &UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ref ix)) => {
-                    if ix.program_id == program_pubkey {
+                UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ref ix)) => {
+                    if program_pubkeys.contains(&ix.program_id) {
                         Some(ix)
                     } else {
                         None
@@ -718,6 +718,21 @@ impl FlattenedIxWithIndex<'_> {
         } else {
             None
         }
+    }
+    pub fn get_parsed_system_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::sys_ixs::SystemProgramParsedInstruction>> {
+        crate::utils::sys_ixs::get_parsed_system_program_instruction(self.instruction)
+    }
+    pub fn get_parsed_token_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::spl_ixs::TokenParsedInstruction>> {
+        crate::utils::spl_ixs::get_parsed_token_program_instruction(self.instruction)
+    }
+    pub fn get_parsed_stake_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::stake_ixs::StakeProgramParsedInstruction>> {
+        crate::utils::stake_ixs::get_parsed_stake_program_instruction(self.instruction)
     }
 }
 
