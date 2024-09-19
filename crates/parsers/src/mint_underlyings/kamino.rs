@@ -8,12 +8,12 @@ use step_ingestooor_idl_gens::{
     kamino_vaults_gen::InstructionUnion,
     meteora_dlmm_gen,
     orca_whirlies_gen::{self},
-    raydium_clmm_gen, RefFromByteRef,
+    raydium_clmm_gen,
 };
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{MintUnderlyingSchema, Schema},
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
         util_fns::{get_partially_decoded_variant, unpack_mint_any_size},

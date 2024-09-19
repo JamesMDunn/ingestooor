@@ -1,5 +1,11 @@
 [workspace]
-members = ["./crates/*"]
+# Do not add /libs here
+members = [
+  "./crates/*",
+  "libs/step-common-rust/crates/ingestooor-sdk",
+  "libs/step-common-rust/crates/ingestooor-derive",
+  "libs/step-common-rust/crates/step-common-rust",
+]
 resolver = "2"
 
 [workspace.package]

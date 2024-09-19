@@ -10,11 +10,10 @@ use chrono::{DateTime, Utc};
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
-use step_ingestooor_idl_gens::RefFromByteRef;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema},
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;

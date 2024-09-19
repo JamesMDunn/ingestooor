@@ -5,17 +5,14 @@ use async_trait::async_trait;
 
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::{
-    meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2},
-    RefFromByteRef,
-};
+use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
         CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LPPoolPartsSchema,
         LPUserPoolPartPositionSchema, PoolPart, Schema, VaultBalancesSchema,
     },
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
