@@ -8,6 +8,7 @@ COPY ./.cargo/config.toml ./.cargo/config.toml
 COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
 COPY ./crates ./crates
+COPY ./libs ./libs
 RUN --mount=type=ssh cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
@@ -18,6 +19,7 @@ COPY ./.cargo/config.toml ./.cargo/config.toml
 COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
 COPY ./crates ./crates
+COPY ./libs ./libs
 # Build for release
 RUN --mount=type=ssh cargo build --release --bin step-ingestooor-engine
 
