@@ -7749,6 +7749,7 @@ dependencies = [
  "bytemuck",
  "fixed",
  "rust_decimal",
+ "step-ingestooor-sdk",
 ]
 
 [[package]]
@@ -7821,7 +7822,6 @@ dependencies = [
  "spl-token",
  "step-common-rust",
  "step-ingestooor-derive",
- "step-ingestooor-idl-gens",
  "strum 0.26.1",
  "strum_macros 0.26.1",
  "tokio",
