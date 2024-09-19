@@ -1,4 +1,5 @@
 use anchor_lang::solana_program::pubkey::Pubkey;
+use step_ingestooor_sdk::trait_defs::discriminatable::Discriminatable;
 
 pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
@@ -40,23 +41,4 @@ pub mod orca_whirlies_gen {
 pub mod raydium_clmm_gen {
     declare_id!("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK");
     anchor_gen::generate_cpi_crate!(idl_path = "./raydium_clmm.json");
-}
-
-//our fork of anchor gen requires this at crate root
-//because all accounts implement it
-pub trait Discriminatable {
-    fn discriminator() -> (&'static Pubkey, &'static [u8]);
-}
-
-pub trait RefFromByteRef {
-    fn from_bytes(bytes: &[u8]) -> Result<&Self, bytemuck::PodCastError>;
-}
-
-impl<T> RefFromByteRef for T
-where
-    T: bytemuck::Pod,
-{
-    fn from_bytes(bytes: &[u8]) -> Result<&Self, bytemuck::PodCastError> {
-        bytemuck::try_from_bytes(bytes)
-    }
 }

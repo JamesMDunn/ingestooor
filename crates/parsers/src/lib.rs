@@ -20,6 +20,7 @@ use enum_dispatch::enum_dispatch;
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
+use mint_underlyings::saber::SaberPools;
 use mint_underlyings::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
@@ -91,6 +92,7 @@ pub enum TransactionParser {
     KaminoLend,
     MeteoraDLMM,
     RaydiumCLMM,
+    SaberPools,
 }
 
 impl Clone for TransactionParser {
@@ -125,6 +127,7 @@ impl Clone for TransactionParser {
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::MeteoraDLMM(_) => TransactionParser::MeteoraDLMM(MeteoraDLMM {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
+            TransactionParser::SaberPools(_) => TransactionParser::SaberPools(SaberPools {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
         }
     }
@@ -152,5 +155,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
         TransactionParser::from(MeteoraDLMM),
+        TransactionParser::from(SaberPools),
     ]
 }

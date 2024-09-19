@@ -1,0 +1,371 @@
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+    sync::Arc,
+};
+
+use anyhow::{anyhow, Result};
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
+
+use step_ingestooor_sdk::{
+    rpc::RpcInstance,
+    schema::{LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema},
+    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
+};
+use tokio::sync::Mutex;
+
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
+
+pub const SABER_PROGRAM_ID: &str = "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ";
+pub const TOKEN_INFO_OFFSET: usize = 107;
+
+pub struct SaberPools;
+
+#[async_trait]
+impl TransactionParserTrait for SaberPools {
+    fn get_name(&self) -> &'static str {
+        "SaberPools"
+    }
+
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        vec![TransactionParserFilter::ProgramId(SABER_PROGRAM_ID.into())]
+    }
+
+    async fn invoke(
+        &self,
+        txn: &impl TransactionLike,
+        schemas: &mut Vec<Schema>,
+        cache: Arc<Mutex<impl CacheLike>>,
+        _connection: RpcInstance,
+        _step_utils: &StepUtils,
+    ) -> Result<()> {
+        let time = txn.get_block_time();
+        let accts: Vec<_> = txn
+            .iter_accounts()
+            .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
+            .collect();
+
+        for acct in accts {
+            let Some(post) = acct.unpack_post_datum()? else {
+                log::warn!("Saber post datum is empty. Most likely closed acct");
+                continue;
+            };
+
+            if post.len() != 395 {
+                log::warn!(
+                    "Saber post datum has unexpected length: {} {}",
+                    post.len(),
+                    txn.get_signature()
+                );
+                continue;
+            }
+
+            let pool_id = acct.pubkey;
+            let SaberPoolInfo {
+                token_a_reserve,
+                token_b_reserve,
+                pool_mint,
+                token_a_mint,
+                token_b_mint,
+            } = SaberPools::get_info_from_account_data(&post)?;
+
+            let was_created = acct.pre_datum.is_none();
+
+            if was_created {
+                let lp_info = Schema::LPInfoGState(LPInfoGStateSchema {
+                    curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
+                    lp_mint: Some(pool_mint.clone()),
+                    pool: pool_id.into(),
+                    program: SABER_PROGRAM_ID.into(),
+                    underlyings: vec![
+                        LPInfoUnderlyingMintVault {
+                            mint: token_a_mint.clone(),
+                            vault: token_a_reserve.clone(),
+                        },
+                        LPInfoUnderlyingMintVault {
+                            mint: token_b_mint.clone(),
+                            vault: token_b_reserve.clone(),
+                        },
+                    ],
+                });
+
+                schemas.push(lp_info);
+            }
+
+            let lp_mint_data = Self::get_lp_mint_supply(txn, cache.clone(), &pool_mint).await;
+
+            if let Some(supply) = lp_mint_data {
+                let post_token_a_balance = txn
+                    .get_post_token_account_balance(&token_a_reserve.to_string())?
+                    .ok_or_else(|| anyhow!("Saber - Token A balance not found"))?;
+                let post_token_b_balance = txn
+                    .get_post_token_account_balance(&token_b_reserve.to_string())?
+                    .ok_or_else(|| anyhow!("Saber - Token B balance not found"))?;
+
+                let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
+                let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
+
+                let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+                    mint_pubkey: pool_mint,
+                    platform_program_pubkey: SABER_PROGRAM_ID.into(),
+                    mints: vec![token_a_mint, token_b_mint],
+                    time,
+                    total_underlying_amounts: vec![
+                        post_token_a_balance.into(),
+                        post_token_b_balance.into(),
+                    ],
+                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                });
+
+                schemas.push(mint_underlying_schema);
+            } else {
+                log::warn!(
+                    "Saber - LP mint supply not found in both this txn or cache {}",
+                    txn.get_signature()
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+pub struct SaberPoolInfo {
+    pub token_a_reserve: String,
+    pub token_b_reserve: String,
+    pub pool_mint: String,
+    pub token_a_mint: String,
+    pub token_b_mint: String,
+}
+
+impl SaberPools {
+    /// Parse account data from https://github.com/saber-hq/stable-swap/blob/master/stable-swap-client/src/state.rs#L95-L99
+    pub fn get_info_from_account_data(data: &[u8]) -> Result<SaberPoolInfo> {
+        let info_slice = &data[TOKEN_INFO_OFFSET..];
+        let token_a_reserve = Pubkey::from_bytes(&info_slice[0..32])
+            .map(|pk| pk.to_string())
+            .map_err(|e| anyhow!(e))?;
+        let token_b_reserve = Pubkey::from_bytes(&info_slice[32..64])
+            .map(|pk| pk.to_string())
+            .map_err(|e| anyhow!(e))?;
+        let pool_mint = Pubkey::from_bytes(&info_slice[64..96])
+            .map(|pk| pk.to_string())
+            .map_err(|e| anyhow!(e))?;
+        let token_a_mint = Pubkey::from_bytes(&info_slice[96..128])
+            .map(|pk| pk.to_string())
+            .map_err(|e| anyhow!(e))?;
+        let token_b_mint = Pubkey::from_bytes(&info_slice[128..160])
+            .map(|pk| pk.to_string())
+            .map_err(|e| anyhow!(e))?;
+
+        Ok(SaberPoolInfo {
+            token_a_reserve,
+            token_b_reserve,
+            pool_mint,
+            token_a_mint,
+            token_b_mint,
+        })
+    }
+
+    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
+    pub async fn get_lp_mint_supply<'a>(
+        txn: &'a impl TransactionLike,
+        cache: Arc<Mutex<impl CacheLike + 'a>>,
+        mint: &'a str,
+    ) -> Option<u64> {
+        let supply_from_accts = txn
+            .get_account_data_after(mint)
+            .ok()
+            .and_then(|bytes| bytes)
+            .and_then(|bytes| {
+                bytes
+                    .get(36..44)
+                    .map(|b| b.try_into())
+                    .transpose()
+                    .ok()
+                    .and_then(|b| b)
+                    .map(u64::from_le_bytes)
+            });
+
+        let mut cache = cache.lock().await;
+        let supply_cache_key = Self::get_supply_cache_key(mint);
+
+        match supply_from_accts {
+            Some(supply) => {
+                // Cache the supply since we've found it in this txn
+                cache
+                    .set(
+                        &supply_cache_key,
+                        supply,
+                        txn.get_block_time().and_utc().timestamp(),
+                        None,
+                    )
+                    .await
+                    .ok();
+                Some(supply)
+            }
+            None => cache
+                .get::<Option<u64>, String>(supply_cache_key)
+                .await
+                .inspect_err(|e| log::error!("{e}"))
+                .ok()
+                .and_then(|result| result),
+        }
+    }
+
+    pub fn get_supply_cache_key(mint: &str) -> String {
+        format!("saber_lp_supply_{}", mint)
+    }
+}
+
+impl StateSource for SaberPools {
+    fn get_name(&self) -> &'static str {
+        "SaberPools"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl crate::state_source::AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Schema>,
+    ) {
+        let blocktime =
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+        let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>().unwrap();
+        let saber_accts_iter = acct_provider.program_accounts(saber_pk, None);
+
+        let mut saber_accounts_lookup = HashMap::new();
+        let mut vault_accounts = HashSet::new();
+        let mut lp_mints = HashSet::new();
+        let mut balances = HashMap::new();
+        let mut supply_amts = HashMap::new();
+
+        for acct in saber_accts_iter {
+            let pk = acct.pubkey;
+            let data = acct.account.data();
+            if data.len() != 395 {
+                log::warn!("Saber account data has unexpected length: {}", data.len());
+                continue;
+            }
+
+            let pool_info = SaberPools::get_info_from_account_data(data).unwrap();
+            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve).unwrap();
+            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve).unwrap();
+            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint).unwrap();
+            vault_accounts.insert(a_reserve_pk);
+            vault_accounts.insert(b_reserve_pk);
+            lp_mints.insert(lp_mint_pk);
+
+            let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
+                lp_mint: Some(pool_info.pool_mint.clone()),
+                pool: pk.to_string(),
+                program: SABER_PROGRAM_ID.into(),
+                underlyings: vec![
+                    LPInfoUnderlyingMintVault {
+                        mint: pool_info.token_a_mint.clone(),
+                        vault: pool_info.token_a_reserve.clone(),
+                    },
+                    LPInfoUnderlyingMintVault {
+                        mint: pool_info.token_b_mint.clone(),
+                        vault: pool_info.token_b_reserve.clone(),
+                    },
+                ],
+            });
+
+            tx.send(lp_info_schema).unwrap();
+
+            saber_accounts_lookup.insert(pk, pool_info);
+        }
+
+        // Get all token accounts referenced by Saber pools
+        let all_accounts_iter = acct_provider.all_accounts();
+        for acct in all_accounts_iter {
+            let pk = acct.pubkey;
+            if vault_accounts.contains(&pk) {
+                let data = acct.account.data();
+                let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                balances.insert(pk, amount);
+            }
+
+            if lp_mints.contains(&pk) {
+                let data = acct.account.data();
+                let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                supply_amts.insert(pk, supply);
+            }
+        }
+
+        for pool_info in saber_accounts_lookup.into_values() {
+            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve).unwrap();
+            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve).unwrap();
+            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint).unwrap();
+
+            let a_reserve_amt = balances.get(&a_reserve_pk).unwrap();
+            let b_reserve_amt = balances.get(&b_reserve_pk).unwrap();
+            let supply = supply_amts.get(&lp_mint_pk).unwrap();
+
+            let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
+            let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
+
+            let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+                mint_pubkey: pool_info.pool_mint.clone(),
+                platform_program_pubkey: SABER_PROGRAM_ID.into(),
+                mints: vec![
+                    pool_info.token_a_mint.clone(),
+                    pool_info.token_b_mint.clone(),
+                ],
+                time: blocktime,
+                total_underlying_amounts: vec![(*a_reserve_amt).into(), (*b_reserve_amt).into()],
+                mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+            });
+
+            tx.send(mint_underlying_schema).unwrap();
+        }
+    }
+
+    async fn get_cache(
+        &self,
+        _config: Option<String>,
+        client: deadpool_postgres::Object,
+        mut cache: impl CacheLike,
+        _dry_run: bool,
+    ) -> Result<()> {
+        // Should be ran after the state source is ran
+
+        let query = "
+            select
+                time,
+                mint,
+                last(total_supply, time)::text as supply
+            from indexer.time_mint_supply tms
+            join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
+            join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
+            join indexer.lookup_program lp on lp.program_id = llp.program_id
+            where lp.program_pubkey = $1
+            group by time, mint;
+        ";
+
+        let result = client.query(query, &[&SABER_PROGRAM_ID]).await?;
+
+        let rows_iter = result.into_iter().map(|row| {
+            let time = row.get::<_, DateTime<Utc>>("time");
+            let mint: String = row.get("mint");
+            let supply: String = row.get("supply");
+            let supply_parsed = u64::from_str(&supply).unwrap();
+            let time_i64 = time.timestamp();
+
+            (time_i64, mint, supply_parsed)
+        });
+
+        for (time, mint, supply) in rows_iter {
+            let key = SaberPools::get_supply_cache_key(&mint);
+            // Using `time` so that newer cache entries are not overwritten
+            cache.set(&key, supply, time, None).await?
+        }
+
+        Ok(())
+    }
+}
