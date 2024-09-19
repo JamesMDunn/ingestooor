@@ -1,4 +1,5 @@
 [workspace]
+# Do not add /libs here
 members = ["./crates/*"]
 resolver = "2"
 
