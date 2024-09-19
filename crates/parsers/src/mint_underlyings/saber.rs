@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
@@ -197,7 +197,9 @@ impl TransactionParserTrait for SaberPools {
                 2..=4 => {
                     // Liq change
                 }
-                _ => bail!("UNREACHABLE - Unknown tag for Saber ix"),
+                _ => {
+                    continue;
+                }
             }
         }
 
