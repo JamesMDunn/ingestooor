@@ -1,0 +1,9 @@
+#!/bin/bash
+
+set -e
+
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+COMMON_DIR="$SCRIPT_DIR/../libs/step-common-rust"
+COMMON_GIT_URL=git@github.com:step-finance/step-common-rust.git
+
+git subtree push --prefix "$COMMON_DIR" "$COMMON_GIT_URL" sync-repos
