@@ -10,8 +10,8 @@ edition.workspace = true
 
 #local
 step-ingestooor-parsers = { path = "../parsers" }
-step-ingestooor-sdk = { path = "../../libs/step-common-rust-imported/crates/sdk" }
-step-common-rust = { path = "../../libs/step-common-rust-imported/crates/step-common-rust" }
+step-ingestooor-sdk = { path = "../../libs/step-common-rust/crates/ingestooor-sdk" }
+step-common-rust = { path = "../../libs/step-common-rust/crates/step-common-rust" }
 
 #step external
 indexer_rabbitmq = { workspace = true, features = [

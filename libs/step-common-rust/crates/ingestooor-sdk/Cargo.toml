@@ -42,4 +42,4 @@ num_enum = { workspace = true }
 
 step-common-rust = { path = "../step-common-rust" }
 
-step-ingestooor-derive = { path = "../derive" }
+step-ingestooor-derive = { path = "../ingestooor-derive" }
