@@ -20,6 +20,7 @@ use enum_dispatch::enum_dispatch;
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
 use mint_underlyings::kamino::KaminoVaults;
+use mint_underlyings::saber::SaberPools;
 use mint_underlyings::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
@@ -35,6 +36,7 @@ pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use mint_underlyings::marinade::MarinadeFinance;
 pub use mint_underlyings::xstep::XStepStaking;
+use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
 
 use crate::system::sol_balance::SolBalance;
@@ -71,6 +73,7 @@ pub trait TransactionParserTrait {
 
 #[enum_dispatch(TransactionParserTrait)]
 pub enum TransactionParser {
+    NativeStaking,
     TokenTransfer,
     JupV6,
     PhoenixV1,
@@ -91,11 +94,15 @@ pub enum TransactionParser {
     KaminoLend,
     MeteoraDLMM,
     RaydiumCLMM,
+    SaberPools,
 }
 
 impl Clone for TransactionParser {
     fn clone(&self) -> Self {
         match *self {
+            TransactionParser::NativeStaking(_) => {
+                TransactionParser::NativeStaking(NativeStaking {})
+            }
             TransactionParser::TokenTransfer(_) => {
                 TransactionParser::TokenTransfer(TokenTransfer {})
             }
@@ -125,6 +132,7 @@ impl Clone for TransactionParser {
             TransactionParser::OrcaWhirlies(_) => TransactionParser::OrcaWhirlies(OrcaWhirlies {}),
             TransactionParser::MeteoraDLMM(_) => TransactionParser::MeteoraDLMM(MeteoraDLMM {}),
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
+            TransactionParser::SaberPools(_) => TransactionParser::SaberPools(SaberPools {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
         }
     }
@@ -132,6 +140,7 @@ impl Clone for TransactionParser {
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
+        TransactionParser::from(NativeStaking),
         TransactionParser::from(TeamRaccoonsReferrals),
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
@@ -152,5 +161,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
         TransactionParser::from(MeteoraDLMM),
+        TransactionParser::from(SaberPools),
     ]
 }

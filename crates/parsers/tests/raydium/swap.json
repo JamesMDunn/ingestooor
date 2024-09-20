@@ -1,5 +1,7 @@
 {
   "block_time": 1711399923,
+  "indexInBlock": 0,
+  "slotSecondIdx": 0,
   "slot": 69,
   "meta": {
     "err": null,

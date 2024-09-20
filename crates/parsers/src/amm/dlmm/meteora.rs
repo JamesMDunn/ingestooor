@@ -3,21 +3,17 @@ use std::{collections::HashMap, str::FromStr, sync::Arc};
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
-use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::{
-    meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2},
-    RefFromByteRef,
-};
+use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
         CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LPPoolPartsSchema,
         LPUserPoolPartPositionSchema, PoolPart, Schema, VaultBalancesSchema,
     },
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::step_utils::StepUtils,
+    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
 
@@ -69,7 +65,7 @@ impl TransactionParserTrait for MeteoraDLMM {
         let changed_positions = pos
             .into_iter()
             .filter(|p| p.is_changed && p.post_bytes_exist());
-        let time = txn.get_blocktime_as_naive_datetime()?;
+        let time = txn.get_block_time();
 
         for pool_key in changed_pools {
             let entry = pool_lookup
@@ -214,7 +210,7 @@ impl StateSource for MeteoraDLMM {
         tx: std::sync::mpsc::SyncSender<Schema>,
     ) {
         let blocktime =
-            NaiveDateTime::from_timestamp_opt(acct_provider.get_block_time(), 0).unwrap();
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
 
         let accts = acct_provider.program_accounts(METEORA_DLMM_PROGRAM_PK, None);
 

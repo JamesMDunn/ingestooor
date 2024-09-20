@@ -8,7 +8,6 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::BorshDeserialize;
-use chrono::NaiveDateTime;
 use deadpool_postgres::{tokio_postgres::types::ToSql, GenericClient, Object};
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
@@ -27,9 +26,11 @@ use step_ingestooor_sdk::{
         transaction::{TransactionLike, TxAccountInfoStage},
     },
     utils::{
-        events::get_program_events_from_logs,
         step_utils::StepUtils,
-        util_fns::{decode_base64_compressed_data, get_partially_decoded_variant, zerocopy_data},
+        util_fns::{
+            convert_blocktime_to_micros, decode_base64_compressed_data,
+            get_partially_decoded_variant, zerocopy_data,
+        },
     },
 };
 use tokio::sync::{Mutex, MutexGuard};
@@ -82,16 +83,16 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         // Using a tx wide cache to store specific accounts so we don't process more than once
         let mut processed_cache: HashMap<String, bool> = HashMap::new();
 
-        let fills =
-            get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_V2_PROGRAM)
-                .iter()
-                .filter_map(|e| {
-                    EventUnion::try_from_slice(e).ok().and_then(|eu| match eu {
-                        EventUnion::FillLog(fill_log) => Some(fill_log),
-                        _ => None,
-                    })
+        let fills = decoded_transaction
+            .get_program_events_from_logs(OPENBOOK_V2_PROGRAM)
+            .iter()
+            .filter_map(|e| {
+                EventUnion::try_from_slice(e).ok().and_then(|eu| match eu {
+                    EventUnion::FillLog(fill_log) => Some(fill_log),
+                    _ => None,
                 })
-                .collect::<Vec<FillLog>>();
+            })
+            .collect::<Vec<FillLog>>();
 
         let mut cache = cache.lock().await;
         for fill in &fills {
@@ -135,7 +136,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 market_pubkey,
                 quote_mint_pubkey: market.quote_mint.to_string(),
                 taker_pubkey: fill.taker.to_string(),
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 referrer_pubkey: None,
             };
             schema.push(Schema::ClobFill(clob));
@@ -257,9 +258,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let quote_decimal = market.quote_decimals;
             let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
             let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
-            let now_ts = decoded_transaction
-                .get_blocktime_as_naive_datetime()?
-                .timestamp() as u64;
+            let now_ts = decoded_transaction.get_block_time().and_utc().timestamp() as u64;
             // setting these keys in redis early so we are certain they exist later
             // only setting post as pre accounts should already be in redis
             for oo in post_user_accounts.iter() {
@@ -270,7 +269,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 cache.basic_set(key, &owner, None).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
                 let wc_base = WalletClaimableBalance {
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                     mint: base_mint.clone(),
@@ -281,7 +280,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 self.submit_wallet_claimable(schema, oo.0.clone(), wc_base, &mut processed_cache)?;
                 let quote_amount: Decimal = oo.1.position.quote_free_native.into();
                 let wc_quote = WalletClaimableBalance {
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                     mint: quote_mint.clone(),
@@ -358,7 +357,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             }
 
             let global_schema = OrderBookGStateSchema {
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
                 program: OPENBOOK_V2_PROGRAM.to_string(),
                 market: market_pubkey.to_string(),
                 bids,
@@ -458,7 +457,7 @@ impl OpenbookV2 {
             before.iter().map(|o| (o.node.key, o.node)).collect();
         let after_map: HashMap<u128, &LeafNode> =
             after.iter().map(|o| (o.node.key, o.node)).collect();
-        let time = decoded_transaction.get_blocktime_as_naive_datetime()?;
+        let time = decoded_transaction.get_block_time();
 
         let mut all_ids: HashMap<u128, bool> = HashMap::new();
 
@@ -670,8 +669,8 @@ impl StateSource for OpenbookV2 {
 
         let all_accounts = acct_provider.program_accounts(program_id, None);
         let block_time = acct_provider.get_block_time();
-        let time = NaiveDateTime::from_timestamp_opt(block_time, 0).unwrap();
-        let now_ts = time.timestamp() as u64;
+        let time = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
+        let now_ts = time.and_utc().timestamp() as u64;
 
         let mut markets: HashMap<String, Market> = HashMap::new();
         let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();

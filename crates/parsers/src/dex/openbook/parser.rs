@@ -9,10 +9,7 @@ use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{ClobFillSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{
-        events::get_program_events_from_logs, step_utils::StepUtils, types::RedisValueBorshWrapper,
-        util_fns::get_mint,
-    },
+    utils::{step_utils::StepUtils, types::RedisValueBorshWrapper, util_fns::get_mint},
 };
 use tokio::sync::Mutex;
 
@@ -85,7 +82,8 @@ impl crate::TransactionParserTrait for Openbook {
         connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let events = get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_PROGRAM)
+        let events = decoded_transaction
+            .get_program_events_from_logs(OPENBOOK_PROGRAM)
             .iter()
             .filter_map(|e| OBFillEvent::try_from_slice(e).ok())
             .collect::<Vec<OBFillEvent>>();
@@ -111,7 +109,7 @@ impl crate::TransactionParserTrait for Openbook {
             let market: OBMarket = cache
                 .get_or_set(
                     &market_cache_key,
-                    decoded_transaction.get_block_time(),
+                    decoded_transaction.get_block_time().and_utc().timestamp(),
                     None,
                     || async {
                         let market_data = decoded_transaction
@@ -178,7 +176,7 @@ impl crate::TransactionParserTrait for Openbook {
                 maker_fee,
                 referrer_pubkey: None,
                 referral_fee: referrer_fee,
-                time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                time: decoded_transaction.get_block_time(),
             }))
         }
 

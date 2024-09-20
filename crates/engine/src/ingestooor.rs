@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use super::parser_manager::ParserManager;
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use futures_util::{Future, FutureExt, StreamExt};
 use itertools::Itertools;
 use lapin::message::Delivery;
@@ -24,6 +24,7 @@ use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::SchemaTrait;
 use step_ingestooor_sdk::structs::cache_manager::CacheInstance;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
+use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
     schema::Schema,
@@ -499,16 +500,21 @@ impl Ingestooor {
                                     meta,
                                     version: _,
                                 },
+                            index_in_block,
+                            slot_second_idx,
                         },
                 } = *tx;
 
+                let block_time = block_time.ok_or(anyhow!("tx has no block time"))?;
+                let converted_bt_micros =
+                    convert_blocktime_to_micros(block_time, slot_second_idx, Some(index_in_block))?;
                 // Decode transaction.
                 // This was done in this way so that any base58/base64 decoding
                 // that needs to get done on binary only gets done once per transaction.
                 //
                 // This essentially standardizes all the different transaction types
                 let decoded_transaction: DecodedTransaction = match standardized_decoded_transaction(
-                    block_time.expect("tx has no block time"),
+                    converted_bt_micros,
                     transaction,
                     meta.unwrap(),
                     slot,

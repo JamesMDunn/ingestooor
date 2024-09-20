@@ -1,0 +1,78 @@
+version: 2.1
+
+jobs:
+  lint:
+    docker:
+      - image: rust:1.77
+    resource_class: xlarge
+    steps:
+      - checkout
+      - run: echo $PWD
+      - restore_cache:
+          keys:
+            - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+      - run:
+          name: "Install rustfmt"
+          command: "rustup component add rustfmt && rustup component add clippy"
+      - run:
+          name: "Format rust code"
+          command: "cargo fmt --all -- --check"
+      - run:
+          name: "Check rust code"
+          command: "cargo clippy -- -D warnings --warn clippy::all"
+      - save_cache:
+          paths:
+            - /usr/local/cargo/registry
+            - target/debug/.fingerprint
+            - target/debug/build
+            - target/debug/deps
+          key: v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+  test:
+    docker:
+      - image: rust:1.77
+    resource_class: xlarge
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+      - run:
+          name: "Unit tests"
+          command: "cargo test"
+      - save_cache:
+          paths:
+            - /usr/local/cargo/registry
+            - target/debug/.fingerprint
+            - target/debug/build
+            - target/debug/deps
+          key: v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+  build:
+    docker:
+      - image: rust:1.77
+    resource_class: xlarge
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+      - run:
+          name: "Build check"
+          command: "cargo check --release"
+      - save_cache:
+          paths:
+            - /usr/local/cargo/registry
+            - target/debug/.fingerprint
+            - target/debug/build
+            - target/debug/deps
+          key: v1-cargo-cache-{{ arch }}-{{ checksum "Cargo.lock" }}
+
+workflows:
+  run-pipeline:
+    jobs:
+      - lint
+      - test:
+          requires:
+            - lint
+      - build:
+          requires:
+            - test
