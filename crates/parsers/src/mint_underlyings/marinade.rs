@@ -83,9 +83,9 @@ impl TransactionParserTrait for MarinadeFinance {
                     mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
                     total_underlying_amounts: vec![total_active_balance],
                 });
-                println!("schema_underlying: {:#?}", schema_underlying);
+                log::debug!("schema_underlying: {:#?}", schema_underlying);
                 schema.push(schema_underlying);
-                println!("Marinade Finance MSOL Staking schema updated");
+                log::info!("Marinade Finance MSOL Staking schema updated");
             }
         }
 
@@ -120,7 +120,7 @@ mod tests {
                     .invoke(&txn, &mut schema, cache, rpc, &step_utils)
                     .await
                     .unwrap();
-                println!("test txn parsed successfully no price changes expected");
+                log::info!("test txn parsed successfully no price changes expected");
             }
             Err(e) => {
                 log::error!("Failed to decode transaction: {:#?}", e);
