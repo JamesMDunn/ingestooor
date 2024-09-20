@@ -213,9 +213,7 @@ impl TransactionParserTrait for SaberPools {
                     // Liq change
                     let mint_a = &ix.accounts[5];
                     let mint_b = &ix.accounts[6];
-                    let liq_row: Schema;
-
-                    match tag {
+                    let liq_row = match tag {
                         2 => {
                             // Deposit
                             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
@@ -228,13 +226,13 @@ impl TransactionParserTrait for SaberPools {
                             let a_in = txfer_amounts.get_amount_in(mint_a);
                             let b_in = txfer_amounts.get_amount_in(mint_b);
 
-                            liq_row = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                            Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
                                 time,
                                 mints: vec![mint_a.to_string(), mint_b.to_string()],
                                 amounts: vec![a_in.into(), b_in.into()],
                                 owner: user.to_string(),
                                 pool: pool.to_string(),
-                            });
+                            })
                         }
                         3 | 4 => {
                             // Withdraw
@@ -248,7 +246,7 @@ impl TransactionParserTrait for SaberPools {
                             let a_out = txfer_amounts.get_amount_out(mint_a);
                             let b_out = txfer_amounts.get_amount_out(mint_b);
 
-                            liq_row = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                            Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
                                 time,
                                 mints: vec![mint_a.to_string(), mint_b.to_string()],
                                 amounts: vec![
@@ -257,10 +255,10 @@ impl TransactionParserTrait for SaberPools {
                                 ],
                                 owner: user.to_string(),
                                 pool: pool.to_string(),
-                            });
+                            })
                         }
                         _ => bail!("[Saber] UNREACHABLE - Tag is checked by above match statement"),
-                    }
+                    };
 
                     schemas.push(liq_row);
                 }
