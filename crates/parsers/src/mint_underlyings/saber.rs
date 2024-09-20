@@ -4,21 +4,25 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
-        LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema, SwapSchema,
+        LPInfoGStateSchema, LPInfoUnderlyingMintVault, LiquidityChangeEventSchema,
+        MintUnderlyingSchema, Schema, SwapSchema,
     },
     trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
-        util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
+        util_fns::{
+            convert_blocktime_to_micros, get_partially_decoded_variant, get_program_id_of_ix,
+        },
     },
 };
 use tokio::sync::Mutex;
@@ -144,6 +148,10 @@ impl TransactionParserTrait for SaberPools {
                 continue;
             };
 
+            if ix.program_id != SABER_PROGRAM_ID {
+                continue;
+            }
+
             let ix_data = bs58::decode(&ix.data).into_vec()?;
 
             let Some(tag) = ix_data.first() else {
@@ -154,17 +162,18 @@ impl TransactionParserTrait for SaberPools {
                 continue;
             }
 
+            let pool = &ix.accounts[0];
+            let user = &ix.accounts[2];
+            let ixs_scan = node.children().filter_map(|kid| *kid.data());
+
             match tag {
                 1 => {
+                    // Swap ix
                     let parent_id = node
                         .parent()
                         .and_then(|p| *p.data())
-                        .and_then(|d| get_partially_decoded_variant(d))
-                        .map(|part_dec| part_dec.program_id.clone());
+                        .and_then(get_program_id_of_ix);
 
-                    // Swap ix
-                    let pool = &ix.accounts[0];
-                    let user = &ix.accounts[2];
                     let ata_in = &ix.accounts[3];
                     let ata_out = &ix.accounts[6];
 
@@ -174,9 +183,15 @@ impl TransactionParserTrait for SaberPools {
                     let mint_in = ata_in_data.mint;
                     let mint_out = ata_out_data.mint;
 
-                    let ixs_scan = node.children().filter_map(|kid| *kid.data());
-                    let (amount_in, amount_out) =
-                        txn.get_total_swap_amounts_for_pubkey(ixs_scan, user, &mint_in, &mint_out)?;
+                    let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                        ixs_scan,
+                        user,
+                        &[&mint_in],
+                        &[&mint_out],
+                    )?;
+
+                    let amount_in = txfer_amounts.get_amount_in(&mint_in);
+                    let amount_out = txfer_amounts.get_amount_out(&mint_out);
 
                     let swap_row = Schema::Swap(SwapSchema {
                         time,
@@ -196,6 +211,58 @@ impl TransactionParserTrait for SaberPools {
                 }
                 2..=4 => {
                     // Liq change
+                    let mint_a = &ix.accounts[5];
+                    let mint_b = &ix.accounts[6];
+                    let liq_row: Schema;
+
+                    match tag {
+                        2 => {
+                            // Deposit
+                            let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                ixs_scan,
+                                user,
+                                &[mint_a, mint_b],
+                                &[],
+                            )?;
+
+                            let a_in = txfer_amounts.get_amount_in(mint_a);
+                            let b_in = txfer_amounts.get_amount_in(mint_b);
+
+                            liq_row = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                                time,
+                                mints: vec![mint_a.to_string(), mint_b.to_string()],
+                                amounts: vec![a_in.into(), b_in.into()],
+                                owner: user.to_string(),
+                                pool: pool.to_string(),
+                            });
+                        }
+                        3 | 4 => {
+                            // Withdraw
+                            let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                ixs_scan,
+                                user,
+                                &[],
+                                &[mint_a, mint_b],
+                            )?;
+
+                            let a_out = txfer_amounts.get_amount_out(mint_a);
+                            let b_out = txfer_amounts.get_amount_out(mint_b);
+
+                            liq_row = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                                time,
+                                mints: vec![mint_a.to_string(), mint_b.to_string()],
+                                amounts: vec![
+                                    Decimal::from(a_out) * Decimal::NEGATIVE_ONE,
+                                    Decimal::from(b_out) * Decimal::NEGATIVE_ONE,
+                                ],
+                                owner: user.to_string(),
+                                pool: pool.to_string(),
+                            });
+                        }
+                        _ => bail!("[Saber] UNREACHABLE - Tag is checked by above match statement"),
+                    }
+
+                    schemas.push(liq_row);
                 }
                 _ => {
                     continue;

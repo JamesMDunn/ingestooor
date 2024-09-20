@@ -1,4 +1,4 @@
-use std::{iter::Peekable, usize, vec};
+use std::{collections::HashMap, iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
 use base64::{prelude::BASE64_STANDARD, Engine};
@@ -92,6 +92,41 @@ impl TransferDirection {
             TransferDirection::Send => TransferDirection::Receive,
             TransferDirection::Receive => TransferDirection::Send,
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct DirectionalTransferAmounts {
+    in_amount: i128,
+    out_amount: i128,
+}
+
+impl DirectionalTransferAmounts {
+    pub fn in_amount(&self) -> u64 {
+        self.in_amount as u64
+    }
+
+    pub fn out_amount(&self) -> u64 {
+        self.out_amount as u64
+    }
+}
+
+#[derive(Debug)]
+pub struct AggregatedTransferAmounts {
+    inner_map: HashMap<String, DirectionalTransferAmounts>,
+}
+
+impl AggregatedTransferAmounts {
+    pub fn new(inner_map: HashMap<String, DirectionalTransferAmounts>) -> Self {
+        Self { inner_map }
+    }
+
+    pub fn get_amount_in(&self, mint: &str) -> u64 {
+        self.inner_map.get(mint).map_or(0, |v| v.in_amount())
+    }
+
+    pub fn get_amount_out(&self, mint: &str) -> u64 {
+        self.inner_map.get(mint).map_or(0, |v| v.out_amount())
     }
 }
 
@@ -652,102 +687,13 @@ pub trait TransactionLike: Send + Sync + Serialize {
     }
 
     fn get_total_transfer_amounts_for_pubkey_ui_ixs<'a>(
-        &self,
-        ixs: impl Iterator<Item = &'a UiInstruction>,
-        key: &str,
-        mint: &str,
-        direction: &TransferDirection,
-    ) -> Result<u64> {
-        let mut result: u64 = 0;
-
-        for ix in ixs {
-            let parsed = get_parsed_variant(ix);
-            if parsed.is_none() {
-                continue;
-            }
-            let parsed = parsed.unwrap();
-            if parsed.program_id != TOKEN_PROGRAM_ID && parsed.program_id != TOKEN_2022_PROGRAM_ID {
-                continue;
-            }
-
-            // If something makes one of these guaranteed, please change to a variable declaration instead of an Option
-            let mut cmp_mint: Option<String> = None;
-            let mut source: Option<String> = None;
-            let mut source_authority: Option<String> = None;
-            let mut destination: Option<String> = None;
-            let destination_authority: Option<String> = None;
-            let transfer_amount: u64;
-
-            // Grab max amount of information we can just from the JSON
-            match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())? {
-                TokenParsedInstruction::TokenBurn(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    cmp_mint = Some(ix.mint);
-                    transfer_amount = ix.amount;
-                }
-                TokenParsedInstruction::TokenBurnChecked(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    cmp_mint = Some(ix.mint);
-                    transfer_amount = ix.token_amount.amount.parse()?;
-                }
-                TokenParsedInstruction::TokenMintTo(ix) => {
-                    cmp_mint = Some(ix.mint);
-                    destination = Some(ix.account);
-                    transfer_amount = ix.amount;
-                }
-                TokenParsedInstruction::TokenMintToChecked(ix) => {
-                    cmp_mint = Some(ix.mint);
-                    destination = Some(ix.account);
-                    transfer_amount = ix.token_amount.amount.parse()?;
-                }
-                TokenParsedInstruction::TokenTransfer(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    source = Some(ix.source);
-                    destination = Some(ix.destination);
-                    transfer_amount = ix.amount;
-                }
-                TokenParsedInstruction::TokenTransferChecked(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    source = Some(ix.source);
-                    destination = Some(ix.destination);
-                    transfer_amount = ix.token_amount.amount.parse()?;
-                }
-                _ => {
-                    continue;
-                }
-            }
-
-            // Check against existing data.
-            // If some requirements not found, then we'll have to go searching in the token account data
-            let (token_account_key, authority) = match direction {
-                TransferDirection::Receive => (destination, destination_authority),
-                TransferDirection::Send => (source, source_authority),
-            };
-
-            if let Some((auth, cmp_mint)) =
-                self.get_missing_ata_info(token_account_key, authority, cmp_mint)?
-            {
-                if cmp_mint != *mint || auth != *key {
-                    continue;
-                }
-
-                result += transfer_amount;
-            }
-        }
-
-        Ok(result)
-    }
-
-    /// Returns (in_amount, out_amount) for the given authority_key, in_mint, and out_mint
-    fn get_total_swap_amounts_for_pubkey<'a>(
-        &self,
+        &'a self,
         ixs: impl Iterator<Item = &'a UiInstruction>,
         authority_key: &str,
-        in_mint: &str,
-        out_mint: &str,
-    ) -> Result<(u64, u64)> {
-        let mut in_amount: u64 = 0;
-        let mut out_amount: u64 = 0;
+        in_mints: &'a [&'a str],
+        out_mints: &'a [&'a str],
+    ) -> Result<AggregatedTransferAmounts> {
+        let mut result = HashMap::new();
 
         for ix in ixs {
             let parsed = get_parsed_variant(ix);
@@ -815,11 +761,19 @@ pub trait TransactionLike: Send + Sync + Serialize {
             }
 
             if source_authority == Some(authority_key.to_string()) {
-                if cmp_mint == Some(in_mint.to_string()) {
-                    in_amount += transfer_amount;
-                }
-                if cmp_mint == Some(out_mint.to_string()) {
-                    out_amount = out_amount.saturating_sub(transfer_amount);
+                if let Some(cmp_mint) = cmp_mint {
+                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
+                        DirectionalTransferAmounts {
+                            in_amount: 0,
+                            out_amount: 0,
+                        }
+                    });
+                    if in_mints.contains(&cmp_mint.as_str()) {
+                        entry.in_amount += transfer_amount as i128;
+                    }
+                    if out_mints.contains(&cmp_mint.as_str()) {
+                        entry.out_amount -= transfer_amount as i128;
+                    }
                 }
                 continue;
             }
@@ -834,17 +788,25 @@ pub trait TransactionLike: Send + Sync + Serialize {
             }
 
             if destination_authority == Some(authority_key.to_string()) {
-                if cmp_mint == Some(in_mint.to_string()) {
-                    in_amount = in_amount.saturating_sub(transfer_amount);
-                }
-                if cmp_mint == Some(out_mint.to_string()) {
-                    out_amount += transfer_amount;
+                if let Some(cmp_mint) = cmp_mint {
+                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
+                        DirectionalTransferAmounts {
+                            in_amount: 0,
+                            out_amount: 0,
+                        }
+                    });
+                    if in_mints.contains(&cmp_mint.as_str()) {
+                        entry.in_amount -= transfer_amount as i128;
+                    }
+                    if out_mints.contains(&cmp_mint.as_str()) {
+                        entry.out_amount += transfer_amount as i128;
+                    }
                 }
                 continue;
             }
         }
 
-        Ok((in_amount, out_amount))
+        Ok(AggregatedTransferAmounts::new(result))
     }
 
     /// see `get_total_transfer_amounts_for_pubkey`
