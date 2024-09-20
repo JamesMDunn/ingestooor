@@ -599,91 +599,20 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(result)
     }
 
-    fn get_total_transfer_amounts_for_pubkey_flattened_ixs(
-        &self,
-        ixs: &[FlattenedIxWithIndex],
-        key: &str,
-        mint: &str,
-        direction: &TransferDirection,
-    ) -> Result<u64> {
-        let mut result: u64 = 0;
-
-        for ix in ixs {
-            let parsed = get_parsed_variant(ix.instruction);
-            if parsed.is_none() {
-                continue;
-            }
-            let parsed = parsed.unwrap();
-            if parsed.program_id != TOKEN_PROGRAM_ID && parsed.program_id != TOKEN_2022_PROGRAM_ID {
-                continue;
-            }
-
-            // If something makes one of these guaranteed, please change to a variable declaration instead of an Option
-            let mut cmp_mint: Option<String> = None;
-            let mut source: Option<String> = None;
-            let mut source_authority: Option<String> = None;
-            let mut destination: Option<String> = None;
-            let destination_authority: Option<String> = None;
-            let transfer_amount: u64;
-
-            // Grab max amount of information we can just from the JSON
-            match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())? {
-                TokenParsedInstruction::TokenBurn(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    cmp_mint = Some(ix.mint);
-                    transfer_amount = ix.amount;
-                }
-                TokenParsedInstruction::TokenBurnChecked(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    cmp_mint = Some(ix.mint);
-                    transfer_amount = ix.token_amount.amount.parse()?;
-                }
-                TokenParsedInstruction::TokenMintTo(ix) => {
-                    cmp_mint = Some(ix.mint);
-                    destination = Some(ix.account);
-                    transfer_amount = ix.amount;
-                }
-                TokenParsedInstruction::TokenMintToChecked(ix) => {
-                    cmp_mint = Some(ix.mint);
-                    destination = Some(ix.account);
-                    transfer_amount = ix.token_amount.amount.parse()?;
-                }
-                TokenParsedInstruction::TokenTransfer(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    source = Some(ix.source);
-                    destination = Some(ix.destination);
-                    transfer_amount = ix.amount;
-                }
-                TokenParsedInstruction::TokenTransferChecked(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
-                    source = Some(ix.source);
-                    destination = Some(ix.destination);
-                    transfer_amount = ix.token_amount.amount.parse()?;
-                }
-                _ => {
-                    continue;
-                }
-            }
-
-            // Check against existing data.
-            // If some requirements not found, then we'll have to go searching in the token account data
-            let (token_account_key, authority) = match direction {
-                TransferDirection::Receive => (destination, destination_authority),
-                TransferDirection::Send => (source, source_authority),
-            };
-
-            if let Some((auth, cmp_mint)) =
-                self.get_missing_ata_info(token_account_key, authority, cmp_mint)?
-            {
-                if cmp_mint != *mint || auth != *key {
-                    continue;
-                }
-
-                result += transfer_amount;
-            }
-        }
-
-        Ok(result)
+    fn get_total_transfer_amounts_for_pubkey_flattened_ixs<'a>(
+        &'a self,
+        ixs: impl Iterator<Item = &'a FlattenedIxWithIndex<'a>>,
+        authority_key: &str,
+        in_mints: &[&str],
+        out_mints: &[&str],
+    ) -> Result<AggregatedTransferAmounts> {
+        let ixs_iter = ixs.map(|f| f.instruction);
+        self.get_total_transfer_amounts_for_pubkey_ui_ixs(
+            ixs_iter,
+            authority_key,
+            in_mints,
+            out_mints,
+        )
     }
 
     fn get_total_transfer_amounts_for_pubkey_ui_ixs<'a>(

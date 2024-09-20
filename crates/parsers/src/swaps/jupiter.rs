@@ -14,7 +14,7 @@ use step_ingestooor_sdk::{
     schema::{Schema, SwapSchema},
     trait_defs::{
         cache::CacheLike,
-        transaction::{FlattenedIxWithIndex, TransactionLike, TransferDirection},
+        transaction::{FlattenedIxWithIndex, TransactionLike},
     },
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
@@ -260,22 +260,16 @@ impl TransactionParserTrait for JupV6 {
                 }
             };
 
-            let in_amount = decoded_transaction
+            let txfer_amounts = decoded_transaction
                 .get_total_transfer_amounts_for_pubkey_flattened_ixs(
-                    &grouped_ix.involved_instructions,
+                    grouped_ix.involved_instructions.iter(),
                     transfer_signer,
-                    &in_mint,
-                    &TransferDirection::Send,
-                )?
-                .into();
-            let out_amount = decoded_transaction
-                .get_total_transfer_amounts_for_pubkey_flattened_ixs(
-                    &grouped_ix.involved_instructions,
-                    &swapper,
-                    &out_mint,
-                    &TransferDirection::Receive,
-                )?
-                .into();
+                    &[&in_mint],
+                    &[&out_mint],
+                )?;
+
+            let in_amount = txfer_amounts.get_amount_in(&in_mint).into();
+            let out_amount = txfer_amounts.get_amount_out(&out_mint).into();
 
             let swap_schema = Schema::Swap(SwapSchema {
                 in_amount,

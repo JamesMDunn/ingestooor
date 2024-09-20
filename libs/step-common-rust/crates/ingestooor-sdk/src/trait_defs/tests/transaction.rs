@@ -25,7 +25,7 @@ use solana_transaction_status::{
 use std::vec;
 
 use crate::{
-    trait_defs::transaction::{TransactionLike, TransferDirection},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::TOKEN_PROGRAM_ID,
         spl_ixs::{TokenInitializeAccountIx, TokenParsedInstruction},
@@ -205,13 +205,13 @@ impl UtilFuncsTestTransaction {
                     source: None,
                 },
                 ParsedAccount {
-                    pubkey: SWAP_POOL_ATA_B_PUBKEY.into(),
+                    pubkey: SWAP_POOL_ATA_A_PUBKEY.into(),
                     signer: true,
                     writable: true,
                     source: None,
                 },
                 ParsedAccount {
-                    pubkey: SWAP_POOL_ATA_A_PUBKEY.into(),
+                    pubkey: SWAP_POOL_ATA_B_PUBKEY.into(),
                     signer: true,
                     writable: true,
                     source: None,
@@ -458,38 +458,29 @@ fn amount_by_pubkey_match() {
     let txn = UtilFuncsTestTransaction::new();
     let ixs = txn.get_flattened_ixs().collect::<Vec<_>>();
 
-    let alice_in = txn
+    let alice_txfer_amounts = txn
         .get_total_transfer_amounts_for_pubkey_flattened_ixs(
-            &ixs,
+            ixs.iter(),
             ALICE_PUBKEY,
-            TOKEN_A_MINT,
-            &TransferDirection::Send,
+            &[TOKEN_A_MINT],
+            &[TOKEN_B_MINT],
         )
         .unwrap();
-    let alice_out = txn
+
+    let bob_txfer_amounts = txn
         .get_total_transfer_amounts_for_pubkey_flattened_ixs(
-            &ixs,
-            ALICE_PUBKEY,
-            TOKEN_B_MINT,
-            &TransferDirection::Receive,
-        )
-        .unwrap();
-    let bob_in = txn
-        .get_total_transfer_amounts_for_pubkey_flattened_ixs(
-            &ixs,
+            ixs.iter(),
             BOB_PUBKEY,
-            TOKEN_A_MINT,
-            &TransferDirection::Send,
+            &[TOKEN_A_MINT],
+            &[TOKEN_B_MINT],
         )
         .unwrap();
-    let bob_out = txn
-        .get_total_transfer_amounts_for_pubkey_flattened_ixs(
-            &ixs,
-            BOB_PUBKEY,
-            TOKEN_B_MINT,
-            &TransferDirection::Receive,
-        )
-        .unwrap();
+
+    let alice_in = alice_txfer_amounts.get_amount_in(TOKEN_A_MINT);
+    let alice_out = alice_txfer_amounts.get_amount_out(TOKEN_B_MINT);
+
+    let bob_in = bob_txfer_amounts.get_amount_in(TOKEN_A_MINT);
+    let bob_out = bob_txfer_amounts.get_amount_out(TOKEN_B_MINT);
 
     assert_eq!(alice_in, 100);
     assert_eq!(alice_out, 20);
