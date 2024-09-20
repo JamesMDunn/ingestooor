@@ -76,7 +76,7 @@ impl TransactionParserTrait for MarinadeFinance {
                         / msol_supply
                 };
                 let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
-                    time: decoded_transaction.get_blocktime_as_naive_datetime()?,
+                    time: decoded_transaction.get_block_time(),
                     mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
                     platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
                     mints: vec![SOL_MINT.to_string()],
