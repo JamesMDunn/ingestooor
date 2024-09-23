@@ -49,44 +49,39 @@ impl TransactionParserTrait for MarinadeFinance {
 
         // Use the first (and only) account if it exists
         if let Some(account) = accounts.next() {
-            if account.datum_changed {
-                let data = decode_base64_compressed_data(account.post_datum.unwrap())
-                    .expect("expected str data");
+            let data = decode_base64_compressed_data(account.post_datum.unwrap())
+                .expect("expected str data");
 
-                // Deserialize the account data
-                let mut reader = &data[8..]; // Skip the discriminator
-                let state = State::deserialize(&mut reader)
-                    .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))?;
+            // Deserialize the account data
+            let mut reader = &data[8..]; // Skip the discriminator
+            let state = State::deserialize(&mut reader)
+                .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))?;
 
-                // If the prices are different, proceed with the balance calculations
-                let total_active_balance =
-                    Decimal::from(state.validator_system.total_active_balance);
-                let total_cooling_down =
-                    Decimal::from(state.stake_system.delayed_unstake_cooling_down)
-                        + Decimal::from(state.emergency_cooling_down);
-                let reserve = Decimal::from(state.available_reserve_balance);
-                let circulating_ticket_balance = Decimal::from(state.circulating_ticket_balance);
-                let msol_supply = Decimal::from(state.msol_supply);
+            // If the prices are different, proceed with the balance calculations
+            let total_active_balance = Decimal::from(state.validator_system.total_active_balance);
+            let total_cooling_down = Decimal::from(state.stake_system.delayed_unstake_cooling_down)
+                + Decimal::from(state.emergency_cooling_down);
+            let reserve = Decimal::from(state.available_reserve_balance);
+            let circulating_ticket_balance = Decimal::from(state.circulating_ticket_balance);
+            let msol_supply = Decimal::from(state.msol_supply);
 
-                let price_per_sol = if msol_supply.is_zero() {
-                    Decimal::zero()
-                } else {
-                    (total_active_balance + total_cooling_down + reserve
-                        - circulating_ticket_balance)
-                        / msol_supply
-                };
-                let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
-                    time: decoded_transaction.get_block_time(),
-                    mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
-                    platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
-                    mints: vec![SOL_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
-                    total_underlying_amounts: vec![total_active_balance],
-                });
-                log::debug!("schema_underlying: {:#?}", schema_underlying);
-                schema.push(schema_underlying);
-                log::info!("Marinade Finance MSOL Staking schema updated");
-            }
+            let price_per_sol = if msol_supply.is_zero() {
+                Decimal::zero()
+            } else {
+                (total_active_balance + total_cooling_down + reserve - circulating_ticket_balance)
+                    / msol_supply
+            };
+            let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
+                time: decoded_transaction.get_block_time(),
+                mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
+                platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
+                mints: vec![SOL_MINT.to_string()],
+                mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
+                total_underlying_amounts: vec![total_active_balance],
+            });
+            log::debug!("schema_underlying: {:#?}", schema_underlying);
+            schema.push(schema_underlying);
+            log::info!("Marinade Finance MSOL Staking schema updated");
         }
 
         Ok(())
