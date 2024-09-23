@@ -28,6 +28,7 @@ use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
+pub use amm::atrix_v1::AtrixAmmV1;
 pub use amm::clmm::orca::OrcaWhirlies;
 pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
@@ -91,11 +92,13 @@ pub enum TransactionParser {
     MeteoraDLMM,
     RaydiumCLMM,
     SaberPools,
+    AtrixAmmV1,
 }
 
 impl Clone for TransactionParser {
     fn clone(&self) -> Self {
         match *self {
+            TransactionParser::AtrixAmmV1(_) => TransactionParser::AtrixAmmV1(AtrixAmmV1 {}),
             TransactionParser::TokenTransfer(_) => {
                 TransactionParser::TokenTransfer(TokenTransfer {})
             }
@@ -130,6 +133,7 @@ impl Clone for TransactionParser {
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
+        TransactionParser::from(AtrixAmmV1),
         TransactionParser::from(TeamRaccoonsReferrals),
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
