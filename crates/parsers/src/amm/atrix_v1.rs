@@ -8,13 +8,20 @@ use crate::{state_source::StateSource, TransactionParserFilter};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::atrix_v1_gen::PoolAccount;
+use step_ingestooor_idl_gens::atrix_v1_gen::{InstructionUnion, PoolAccount};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema},
+    schema::{
+        LPInfoGStateSchema, LPInfoUnderlyingMintVault, LiquidityChangeEventSchema,
+        MintUnderlyingSchema, Schema,
+    },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
+    utils::{
+        step_utils::StepUtils,
+        util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
+    },
 };
 use tokio::sync::Mutex;
 
@@ -48,19 +55,17 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == ATRIX_AMM_V1_PROGRAM))
             .collect();
+
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
                 log::warn!("Failed to unpack post datum for Atrix AMM V1. Closed account?");
                 continue;
             };
-
             if post[..8] != *POOL_DISCRIMATOR {
                 continue;
             }
             let pool_acct = PoolAccount::deserialize(&mut &post[8..])?;
-
             let was_created = acct.pre_datum.is_none();
-
             if was_created {
                 let curve_type = if pool_acct.pool_type == 0 {
                     step_ingestooor_sdk::schema::CurveType::ConstantProduct
@@ -91,6 +96,69 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let lp_mint_data =
                 Self::get_lp_mint_supply(decoded_transaction, cache.clone(), &pool_mint).await;
 
+            if !was_created && acct.pre_datum != acct.post_datum {
+                let Some(pre_datum) = acct.unpack_pre_datum()? else {
+                    log::warn!("Failed to unpack pre datum for Atrix AMM V1.");
+                    continue;
+                };
+                let pre_pool_acc = PoolAccount::deserialize(&mut &pre_datum[8..])?;
+                let a_diff = pool_acct.pca - pre_pool_acc.pca;
+                let b_diff = pool_acct.ppca - pre_pool_acc.ppca;
+
+                // need to check instructions to get owner
+                let mut owner = None;
+                for ix in decoded_transaction.get_flattened_ixs() {
+                    let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+                        continue;
+                    };
+                    if part_dec.program_id != ATRIX_AMM_V1_PROGRAM {
+                        continue;
+                    }
+                    let ix_bytes = bs58::decode(&part_dec.data).into_vec()?;
+                    let ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
+                        Ok(union) => union,
+                        Err(_) => {
+                            log::warn!(
+                                "Unknown ix variant for atrix. Bytes: {:?} Sig: {}",
+                                &ix_bytes[..8],
+                                decoded_transaction.get_signature(),
+                            );
+                            continue;
+                        }
+                    };
+                    owner = match ix_decoded {
+                        InstructionUnion::Ix1(_)
+                        | InstructionUnion::AdminSyncBalancesAndStart(_)
+                        | InstructionUnion::AdminCancel(_)
+                        | InstructionUnion::AdminSetMm(_) => Some(part_dec.accounts[4].to_string()),
+                        InstructionUnion::PlaceIx(_) => Some(part_dec.accounts[5].to_string()),
+                        InstructionUnion::Withdraw(_) => Some(part_dec.accounts[8].to_string()),
+                        InstructionUnion::Ix1UpdateMarket(_) => {
+                            Some(part_dec.accounts[7].to_string())
+                        }
+                        _ => {
+                            log::warn!("Unknown instruction variant without userAuthority acc");
+                            return Err(anyhow!(
+                                "Unknown instruction variant without userAuthority acc"
+                            ));
+                        }
+                    };
+                }
+                let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                    time,
+                    owner: owner
+                        .ok_or_else(|| anyhow!("Unreachable - Atrix owner not found"))?
+                        .to_string(),
+                    pool: acct.pubkey.to_string(),
+                    mints: vec![token_a.clone(), token_b.clone()],
+                    amounts: vec![
+                        Decimal::from(a_diff) * Decimal::NEGATIVE_ONE,
+                        Decimal::from(b_diff) * Decimal::NEGATIVE_ONE,
+                    ],
+                });
+                schema.push(liq_change);
+            }
+
             if let Some(supply) = lp_mint_data {
                 let post_token_a_balance = decoded_transaction
                     .get_post_token_account_balance(&token_a)?
@@ -116,11 +184,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
 
                 schema.push(mint_underlying_schema);
             }
-
-            println!("Pool account: {:?}", pool_acct);
         }
-        println!("Atrix AMM V1 invoked");
-
         Ok(())
     }
 }
@@ -192,8 +256,6 @@ impl StateSource for AtrixAmmV1 {
         let atrix_pk = ATRIX_AMM_V1_PROGRAM.parse::<Pubkey>().unwrap();
         let atrix_accts_iter = acct_provider.program_accounts(atrix_pk, None);
 
-        println!("account discrim {:?}", POOL_DISCRIMATOR);
-
         let mut atrix_accounts_lookup = HashMap::new();
         let mut lp_mints = HashSet::new();
         let mut supply_amts = HashMap::new();
@@ -232,7 +294,6 @@ impl StateSource for AtrixAmmV1 {
                     },
                 ],
             });
-            println!("schema {:?}", lp_info_schema);
             tx.send(lp_info_schema).unwrap();
 
             atrix_accounts_lookup.insert(pk, pool_acct);
@@ -270,7 +331,6 @@ impl StateSource for AtrixAmmV1 {
                 total_underlying_amounts: vec![(a_reserve_amt).into(), (b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
-            println!("mint_underlying_schema {:?}", mint_underlying_schema);
             tx.send(mint_underlying_schema).unwrap();
         }
     }

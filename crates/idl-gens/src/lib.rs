@@ -47,8 +47,6 @@ pub mod atrix_v1_gen {
     anchor_gen::generate_cpi_crate!(
         idl_path = "./atrix_v1.json",
         borsh(PoolAccount, PlacedOrder),
-        // zero_copy(PoolAccount, PlacedOrder),
-        // c_representation(PoolAccount, PlacedOrder),
     );
 }
 
