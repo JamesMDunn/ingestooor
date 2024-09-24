@@ -195,7 +195,7 @@ impl AtrixAmmV1 {
     }
 
     pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("atrix_v1_lp_supply_{}", mint)
+        format!("atrix:v1_lp_supply_{}", mint)
     }
 }
 
