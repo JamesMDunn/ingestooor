@@ -7,7 +7,7 @@ use borsh::{BorshDeserialize, BorshSerialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{ClobFillSchema, Schema},
+    dooot::{ClobFillDooot, Dooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, types::RedisValueBorshWrapper, util_fns::get_mint},
 };
@@ -77,7 +77,7 @@ impl crate::TransactionParserTrait for Openbook {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -162,7 +162,7 @@ impl crate::TransactionParserTrait for Openbook {
             };
             let referrer_fee = referrer_fee_native as f64 / quote_divisor;
 
-            schema.push(Schema::ClobFill(ClobFillSchema {
+            dooot.push(Dooot::ClobFill(ClobFillDooot {
                 program_id: OPENBOOK_PROGRAM.to_string(),
                 market_pubkey: market_key,
                 base_mint_pubkey: base_mint.to_string(),

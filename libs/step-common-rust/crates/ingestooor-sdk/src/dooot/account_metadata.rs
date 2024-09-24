@@ -1,11 +1,11 @@
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_account_metadata")]
-#[schema(
+#[dooot(
     name = "AccountMetadata",
     proc = "indexer.fn_insert_lookup_account_metadata"
 )]

@@ -11,7 +11,7 @@ use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{ClobFillSchema, Schema},
+    dooot::{ClobFillDooot, Dooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
@@ -41,7 +41,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -80,7 +80,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .div(10000.0);
                 let buy_side = fill_event.order_sequence_number.to_le_bytes()[0] == 1;
 
-                schema.push(Schema::ClobFill(ClobFillSchema {
+                dooot.push(Dooot::ClobFill(ClobFillDooot {
                     time: txn.get_block_time(),
                     program_id: PHOENIX_V1_PROGRAM.to_string(),
                     market_pubkey: group.market.clone(),

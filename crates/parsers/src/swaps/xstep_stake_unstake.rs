@@ -11,7 +11,7 @@ use step_ingestooor_sdk::utils::spl_ixs::{
 };
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{Schema, SwapSchema},
+    dooot::{Dooot, SwapDooot},
     trait_defs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
 };
@@ -34,7 +34,7 @@ impl TransactionParserTrait for StepStakingSwap {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _rpc_client: RpcInstance,
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
@@ -107,7 +107,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 }
             };
 
-            schema.push(Schema::Swap(SwapSchema {
+            dooot.push(Dooot::Swap(SwapDooot {
                 in_amount,
                 in_mint_pubkey: in_mint,
                 out_amount,
@@ -148,12 +148,12 @@ mod test {
 
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = StepStakingSwap;
         parser
             .invoke(
                 &decoded_txn,
-                &mut schema,
+                &mut dooot,
                 cache.clone(),
                 rpc,
                 &Default::default(),
@@ -161,10 +161,10 @@ mod test {
             .await
             .unwrap();
 
-        assert_eq!(schema.len(), 1);
+        assert_eq!(dooot.len(), 1);
 
-        let Schema::Swap(route_ix) = &schema[0] else {
-            panic!("Expected a swap schema");
+        let Dooot::Swap(route_ix) = &dooot[0] else {
+            panic!("Expected a swap dooot");
         };
 
         let actual_in_mint = &route_ix.in_mint_pubkey;

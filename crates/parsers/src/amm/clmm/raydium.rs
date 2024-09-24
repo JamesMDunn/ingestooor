@@ -11,8 +11,8 @@ use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
 };
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{
-    CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, Schema,
+use step_ingestooor_sdk::dooot::{
+    CurveType, LPInfoGStateDooot, LPInfoUnderlyingMintVault, Dooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -208,7 +208,7 @@ impl TransactionParserTrait for RaydiumCLMM {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -241,7 +241,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                     let token_vault_a = &part_dec.accounts[5];
                     let token_vault_b = &part_dec.accounts[6];
 
-                    let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                         pool: pool.to_string(),
                         program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                         lp_mint: None,
@@ -257,7 +257,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    schema.push(lp_info_schema);
+                    dooot.push(lp_info_dooot);
                 }
                 _ => {
                     continue;
@@ -273,7 +273,7 @@ impl StateSource for RaydiumCLMM {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
+        tx: SyncSender<Dooot>,
     ) {
         let all_acs =
             acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into().unwrap(), None);
@@ -281,7 +281,7 @@ impl StateSource for RaydiumCLMM {
             let data = acct.account.data();
             if data.len() == 1544 {
                 let pool = PoolState::try_from_slice(&data[8..]).unwrap();
-                let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                     pool: acct.pubkey.to_string(),
                     program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                     lp_mint: None,
@@ -297,7 +297,7 @@ impl StateSource for RaydiumCLMM {
                     ],
                     curve_type: CurveType::ConcentratedLiquidity,
                 });
-                tx.send(lp_info_schema).unwrap();
+                tx.send(lp_info_dooot).unwrap();
             }
         }
     }

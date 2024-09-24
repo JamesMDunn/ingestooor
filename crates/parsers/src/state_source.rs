@@ -6,7 +6,7 @@ use deadpool_postgres::Object;
 use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::schema::Schema;
+use step_ingestooor_sdk::dooot::Dooot;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
@@ -57,12 +57,12 @@ pub trait StateSource {
         &self,
         config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
+        tx: SyncSender<Dooot>,
     );
 
     fn get_name(&self) -> &'static str;
 
-    fn is_single_schema(&self) -> bool {
+    fn is_single_dooot(&self) -> bool {
         false
     }
 

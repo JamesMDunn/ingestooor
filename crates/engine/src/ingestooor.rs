@@ -21,13 +21,13 @@ use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::SchemaTrait;
+use step_ingestooor_sdk::dooot::DoootTrait;
 use step_ingestooor_sdk::structs::cache_manager::CacheInstance;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     decoded_transaction::{standardized_decoded_transaction, DecodedTransaction},
-    schema::Schema,
+    dooot::Dooot,
     utils::step_utils::StepUtils,
 };
 use tokio::signal::unix::{signal, SignalKind};
@@ -51,7 +51,7 @@ pub struct Ingestooor {
     prefetch: u16,
     step_utils: Rc<StepUtils>,
     term_signal_incoming: Arc<AtomicBool>,
-    term_signal_schema: Arc<AtomicBool>,
+    term_signal_dooot: Arc<AtomicBool>,
 }
 
 impl Ingestooor {
@@ -66,7 +66,7 @@ impl Ingestooor {
         prefetch: u16,
         step_utils: Rc<StepUtils>,
         term_signal_incoming: Arc<AtomicBool>,
-        term_signal_schema: Arc<AtomicBool>,
+        term_signal_dooot: Arc<AtomicBool>,
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
@@ -78,7 +78,7 @@ impl Ingestooor {
             prefetch,
             step_utils,
             term_signal_incoming,
-            term_signal_schema,
+            term_signal_dooot,
         };
 
         Ok(ingestooor)
@@ -103,12 +103,12 @@ impl Ingestooor {
 
         //this is our shutdown logic
         //we want aa clean shutdown to gracefully stop consuing from the incoming queue,
-        //and to allow the schema writer to finish writing any schemas it has in memory
-        //then allow the db writer to finish writing any schemas in the rabbit queue.
+        //and to allow the dooot writer to finish writing any dooots it has in memory
+        //then allow the db writer to finish writing any dooots in the rabbit queue.
         //we give it a fixed amount of time for that to happen, then we stop the db writer
         //and close the rabbit connection
         let term_signal_incoming_setter = self.term_signal_incoming.clone();
-        let term_signal_schema_setter = self.term_signal_schema.clone();
+        let term_signal_dooot_setter = self.term_signal_dooot.clone();
         let signal_task = tokio::spawn(async move {
             // Listen for SIGTERM and SIGINT
             let mut term_signal = signal(SignalKind::terminate()).unwrap();
@@ -127,33 +127,33 @@ impl Ingestooor {
             log::info!("stopping incoming parsing...");
             term_signal_incoming_setter.store(true, std::sync::atomic::Ordering::Relaxed);
             log::info!(
-                "waiting {SCHEMAS_EXTRA_SECS_AFTER_STOP} seconds to allow schemas to write..."
+                "waiting {SCHEMAS_EXTRA_SECS_AFTER_STOP} seconds to allow dooots to write..."
             );
             tokio::time::sleep(std::time::Duration::from_secs(
                 SCHEMAS_EXTRA_SECS_AFTER_STOP,
             ))
             .await;
-            log::info!("stopping schema writing...");
-            //for whatever reason, this wont stop our schema consumer task
+            log::info!("stopping dooot writing...");
+            //for whatever reason, this wont stop our dooot consumer task
             //leaving here to display intent
-            term_signal_schema_setter.store(true, std::sync::atomic::Ordering::Relaxed);
-            //the schema writer task will wait for the rabbit to close before stopping
+            term_signal_dooot_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+            //the dooot writer task will wait for the rabbit to close before stopping
             //so its a bit wonky here but the point is that we need something to interrupt the
-            //schema consumer task which is hanging on for_each_concurrent
+            //dooot consumer task which is hanging on for_each_concurrent
             rabbit_close_tx.send(()).unwrap();
         });
 
         if consume_parse {
-            let (consumer_task, schema_receiver) = self.create_message_consumer().await?;
+            let (consumer_task, dooot_receiver) = self.create_message_consumer().await?;
             info!("created consumer task");
-            let schema_writer_task = self.create_schema_writer(schema_receiver);
-            info!("created schema writer task");
+            let dooot_writer_task = self.create_dooot_writer(dooot_receiver);
+            info!("created dooot writer task");
             futures.push(Box::pin(consumer_task));
-            futures.push(Box::pin(schema_writer_task));
+            futures.push(Box::pin(dooot_writer_task));
         }
         if write_db {
             if self.data_writer.is_some() {
-                let db_writer_task = self.create_schema_consumer();
+                let db_writer_task = self.create_dooot_consumer();
                 info!("created db writer task");
                 futures.push(Box::pin(db_writer_task));
             } else {
@@ -194,12 +194,12 @@ impl Ingestooor {
         Ok(consumer)
     }
 
-    /// Create a consumer task that reads from the transaction queue and sends schema vectors to a local channel
+    /// Create a consumer task that reads from the transaction queue and sends dooot vectors to a local channel
     async fn create_message_consumer(
         &self,
     ) -> Result<(
         impl Future<Output = Result<()>> + '_,
-        Receiver<(Acker, Vec<Schema>)>,
+        Receiver<(Acker, Vec<Dooot>)>,
     )> {
         let consumer = self
             .create_consumer(
@@ -207,9 +207,9 @@ impl Ingestooor {
                 self.queue_info.incoming_queue_name.clone(),
             )
             .await?;
-        // schema sender
+        // dooot sender
         // todo: make this channel size configurable
-        let (schema_sender, schema_receiver) = tokio::sync::mpsc::channel(1_000);
+        let (dooot_sender, dooot_receiver) = tokio::sync::mpsc::channel(1_000);
 
         //spawn a thread to read from rabbit and write to the channel
         //create a shared parser manager
@@ -219,7 +219,7 @@ impl Ingestooor {
             .map(move |a| {
                 (
                     a,
-                    schema_sender.clone(),
+                    dooot_sender.clone(),
                     parser_manager.clone(), //create another reference to the parser manager
                     self.cache_manager.clone(),
                     self.rpc_client.clone(),
@@ -239,7 +239,7 @@ impl Ingestooor {
                 None,
                 |(
                     delivery,
-                    schema_sender,
+                    dooot_sender,
                     parser_manager,
                     redis_conn,
                     rpc_client,
@@ -258,7 +258,7 @@ impl Ingestooor {
                     // tokio::spawn(async move {
                     Self::process_delivery(
                         delivery,
-                        schema_sender,
+                        dooot_sender,
                         parser_manager,
                         redis_conn,
                         rpc_client,
@@ -275,12 +275,12 @@ impl Ingestooor {
                 Ok(())
             });
 
-        Ok((read_task, schema_receiver))
+        Ok((read_task, dooot_receiver))
     }
 
     async fn process_delivery(
         delivery: lapin::Result<Delivery>,
-        schema_sender: tokio::sync::mpsc::Sender<(Acker, Vec<Schema>)>,
+        dooot_sender: tokio::sync::mpsc::Sender<(Acker, Vec<Dooot>)>,
         parser_manager: Rc<ParserManager>,
         cache: CacheInstance,
         rpc_client: RpcInstance,
@@ -291,7 +291,7 @@ impl Ingestooor {
                 let message = serde_json::from_slice(delivery.data.as_slice());
                 match message {
                     Ok(message) => {
-                        let schema = Self::parser_entrypoint(
+                        let dooot = Self::parser_entrypoint(
                             &parser_manager,
                             message,
                             cache,
@@ -299,16 +299,16 @@ impl Ingestooor {
                             &step_utils,
                         )
                         .await;
-                        match schema {
-                            Ok(schema) => {
-                                if !schema.is_empty() {
-                                    //send the schema to the schema sender task
-                                    schema_sender
-                                        .send((delivery.acker, schema))
+                        match dooot {
+                            Ok(dooot) => {
+                                if !dooot.is_empty() {
+                                    //send the dooot to the dooot sender task
+                                    dooot_sender
+                                        .send((delivery.acker, dooot))
                                         .await
-                                        .expect("failed to send schema to schema sender");
+                                        .expect("failed to send dooot to dooot sender");
                                 } else {
-                                    //ack the no schema message
+                                    //ack the no dooot message
                                     delivery
                                         .ack(BasicAckOptions::default())
                                         .await
@@ -340,59 +340,59 @@ impl Ingestooor {
         }
     }
 
-    /// Create a writer task that sends schema vectors to the schema exchange
-    async fn create_schema_writer(
+    /// Create a writer task that sends dooot vectors to the dooot exchange
+    async fn create_dooot_writer(
         &self,
-        mut schema_receiver: Receiver<(Acker, Vec<Schema>)>,
+        mut dooot_receiver: Receiver<(Acker, Vec<Dooot>)>,
     ) -> Result<()> {
         let send_channel = self.rabbit.create_channel().await?;
         //enable transactions
-        let schema_exchange_name = self.queue_info.schema_queue_name.clone();
+        let dooot_exchange_name = self.queue_info.dooot_queue_name.clone();
 
         let mut recv_buffer = Vec::with_capacity(1000);
 
         // Will be emptied on every loop, so use up to capacity
         let recv_without_realloc = recv_buffer.capacity();
         loop {
-            schema_receiver
+            dooot_receiver
                 .recv_many(&mut recv_buffer, recv_without_realloc)
                 .await;
 
-            log::debug!("received {} schema vectors", recv_buffer.len());
+            log::debug!("received {} dooot vectors", recv_buffer.len());
 
             //per docs, if 0 is recieved, this means the sender has been dropped
             if recv_buffer.is_empty() {
-                log::warn!("no schema vectors received, channel is closed");
+                log::warn!("no dooot vectors received, channel is closed");
                 break;
             }
 
-            'outer: for (delivery, schema) in recv_buffer.drain(..) {
+            'outer: for (delivery, dooot) in recv_buffer.drain(..) {
                 //group by name
-                let schema = schema.into_iter().group_by(|a| a.get_schema_name());
+                let dooot = dooot.into_iter().group_by(|a| a.get_dooot_name());
 
-                for (schema_name, schema) in schema.into_iter() {
-                    let schema = schema.collect::<Vec<_>>();
+                for (dooot_name, dooot) in dooot.into_iter() {
+                    let dooot = dooot.collect::<Vec<_>>();
                     log::debug!(
-                        "sending schema {schema_name} message with {} schemas to {schema_exchange_name}",
-                        schema.len(),
+                        "sending dooot {dooot_name} message with {} dooots to {dooot_exchange_name}",
+                        dooot.len(),
                     );
                     //we do a newline seperated json for clickhouse's JsonEachRow format
-                    let bytes = schema
+                    let bytes = dooot
                         .iter()
                         .map(|a| serde_json::to_string(a).unwrap())
                         .join("\n")
                         .into_bytes();
                     let send_result = send_channel
                         .basic_publish(
-                            &schema_exchange_name,
-                            schema_name,
+                            &dooot_exchange_name,
+                            dooot_name,
                             lapin::options::BasicPublishOptions::default(),
                             bytes.as_slice(),
                             lapin::BasicProperties::default(),
                         )
                         .await;
                     if let Err(e) = send_result {
-                        log::error!("failed to send schema message, nacking: {e:#?}");
+                        log::error!("failed to send dooot message, nacking: {e:#?}");
                         delivery
                             .nack(lapin::options::BasicNackOptions::default())
                             .await
@@ -400,60 +400,60 @@ impl Ingestooor {
                         break 'outer;
                     }
                 }
-                log::trace!("acked message after sending schema message");
+                log::trace!("acked message after sending dooot message");
                 delivery
                     .ack(lapin::options::BasicAckOptions::default())
                     .await
                     .unwrap();
             }
         }
-        log::info!("schema rabbit writer has ended");
+        log::info!("dooot rabbit writer has ended");
         Ok(())
     }
 
-    async fn create_schema_consumer(&self) -> Result<()> {
+    async fn create_dooot_consumer(&self) -> Result<()> {
         let consumer = self
             .create_consumer(
-                "schema".to_string(),
-                self.queue_info.schema_queue_name.clone(),
+                "dooot".to_string(),
+                self.queue_info.dooot_queue_name.clone(),
             )
             .await?;
         let data_writer = self.data_writer.as_ref().unwrap();
 
         //note this is somehow blocked on an active rabbit connection, thus the closing of the
         //connection in the rabbit_closer in the main method is what breaks out of here
-        //I'm not clear on why the take_while works against the incoming queue but not the schema queue
+        //I'm not clear on why the take_while works against the incoming queue but not the dooot queue
         let read_task = consumer
             .take_while(|_| {
-                let is_term = self.term_signal_schema.load(std::sync::atomic::Ordering::Relaxed);
+                let is_term = self.term_signal_dooot.load(std::sync::atomic::Ordering::Relaxed);
                 if is_term {
-                    log::info!("received term signal, stopping schema consumer");
+                    log::info!("received term signal, stopping dooot consumer");
                 }
                 future::ready(!is_term)
             })
             // .chunks(500) //todo make this configurable
             .for_each_concurrent(None, move |delivery| async move {
-                log::debug!("received schema message");
+                log::debug!("received dooot message");
                 // let delivery: Result<Vec<Delivery>, lapin::Error> = delivery.into_iter().collect();
-                let delivery = delivery.expect("failed to receive schema message");
-                let schema_strings = delivery.data.split(|a| *a == b'\n');
-                let message = schema_strings
+                let delivery = delivery.expect("failed to receive dooot message");
+                let dooot_strings = delivery.data.split(|a| *a == b'\n');
+                let message = dooot_strings
                     .map(serde_json::from_slice)
-                    .collect::<Result<Vec<Schema>, _>>();
+                    .collect::<Result<Vec<Dooot>, _>>();
                 match message {
-                    Ok(schemas) => {
-                        log::debug!("received schemas of length: {:#?}", schemas.len());
-                        let result = data_writer.write_many(&schemas).await;
+                    Ok(dooots) => {
+                        log::debug!("received dooots of length: {:#?}", dooots.len());
+                        let result = data_writer.write_many(&dooots).await;
                         match result {
                             Ok(_) => {
-                                log::trace!("acked message after writing schemas");
+                                log::trace!("acked message after writing dooots");
                                 delivery
                                     .ack(BasicAckOptions::default())
                                     .await
                                     .expect("failed to ack message");
                             }
                             Err(e) => {
-                                log::error!("failed to write schemas; nacking messages: {e}");
+                                log::error!("failed to write dooots; nacking messages: {e}");
                                 delivery
                                     .nack(BasicNackOptions::default())
                                     .await
@@ -463,7 +463,7 @@ impl Ingestooor {
                     }
                     Err(e) => {
                         let msg_string = String::from_utf8(delivery.data.clone()).unwrap_or_else(|_|"cant parse".to_string());
-                        log::error!("failed to deserialize schema message: {e:#?}. Msg value is {msg_string}");
+                        log::error!("failed to deserialize dooot message: {e:#?}. Msg value is {msg_string}");
                         delivery
                             .nack(BasicNackOptions::default())
                             .await
@@ -473,7 +473,7 @@ impl Ingestooor {
             })
             .into_future();
         read_task.await;
-        log::info!("schema consumer has ended");
+        log::info!("dooot consumer has ended");
         Ok(())
     }
 
@@ -483,9 +483,9 @@ impl Ingestooor {
         redis_conn: CacheInstance,
         rpc_client: RpcInstance,
         step_utils: &StepUtils,
-    ) -> Result<Vec<Schema>> {
+    ) -> Result<Vec<Dooot>> {
         // Initialize return value
-        let mut schema: Vec<Schema> = vec![];
+        let mut dooot: Vec<Dooot> = vec![];
 
         match message {
             Message::TransactionNotify(tx) => {
@@ -522,8 +522,8 @@ impl Ingestooor {
                     Ok(value) => value,
 
                     // May not be able to standardize or decode transaction.
-                    // Not parsable, so return empty schema.
-                    Err(_empty_schema) => {
+                    // Not parsable, so return empty dooot.
+                    Err(_empty_dooot) => {
                         return Err(anyhow::anyhow!("failed to decode transaction"))
                     }
                 };
@@ -540,7 +540,7 @@ impl Ingestooor {
                     let parser_result = parser
                         .invoke(
                             &decoded_transaction,
-                            &mut schema,
+                            &mut dooot,
                             redis_conn_copy,
                             rpc_copy,
                             step_utils,
@@ -548,9 +548,9 @@ impl Ingestooor {
                         .await;
                     match parser_result {
                         Ok(_) => {
-                            //metrics for each schema generated
-                            for s in schema.iter() {
-                                metrics::increment_counter!("Generated", "Schema" => s.get_schema_name());
+                            //metrics for each dooot generated
+                            for s in dooot.iter() {
+                                metrics::increment_counter!("Generated", "Dooot" => s.get_dooot_name());
                                 metrics::increment_counter!("InvokeSuccess", "Parser" => parser_name);
                             }
                         }
@@ -572,7 +572,7 @@ impl Ingestooor {
                 log::trace!("received SlotStatisticsNotify");
                 parser_manager
                     .get_slot_stats_parser()
-                    .invoke(ss, &mut schema)?
+                    .invoke(ss, &mut dooot)?
             }
 
             // Other message types
@@ -584,6 +584,6 @@ impl Ingestooor {
             }
         }
 
-        Ok(schema)
+        Ok(dooot)
     }
 }

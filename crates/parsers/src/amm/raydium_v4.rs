@@ -17,7 +17,7 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{MintUnderlyingSchema, Schema, SwapSchema},
+    dooot::{MintUnderlyingDooot, Dooot, SwapDooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -109,7 +109,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -185,7 +185,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                     //get the underlying info
                     let u = get_underlying_info(pool_pubkey, &pool, decoded_transaction).await;
                     if let Ok(Some(u)) = u {
-                        schema.push(Schema::MintUnderlyings(u));
+                        dooot.push(Dooot::MintUnderlyings(u));
                     } else if let Err(e) = u {
                         error!("Failed to get underlying info for Raydium AMM V4 pool {pool_pubkey} (tx {}): {e}", decoded_transaction.get_signature());
                     }
@@ -197,7 +197,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         for node in ray_ixs {
             let swap = get_token_swap(decoded_transaction, &node);
             if let Ok(Some(swap)) = swap {
-                schema.push(Schema::Swap(swap));
+                dooot.push(Dooot::Swap(swap));
             } else if let Err(e) = swap {
                 error!(
                     "Failed to get token swap for Raydium AMM V4 instruction (tx {}): {e}",
@@ -228,7 +228,7 @@ fn get_pool_account(partial_dec: &UiPartiallyDecodedInstruction) -> Option<&Stri
 fn get_token_swap(
     decoded_transaction: &impl TransactionLike,
     node: &NodeRef<Option<&UiInstruction>>,
-) -> Result<Option<SwapSchema>> {
+) -> Result<Option<SwapDooot>> {
     let ix = match node.data().unwrap() {
         UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(a)) => a,
         _ => {
@@ -301,7 +301,7 @@ fn get_token_swap(
 
             let pool_pubkey = get_pool_account(ix);
 
-            let swap = SwapSchema {
+            let swap = SwapDooot {
                 time: decoded_transaction.get_block_time(),
                 program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
                 swap_auth_pubkey: auth,
@@ -320,7 +320,7 @@ fn get_token_swap(
         _ => None,
     };
     trace!(
-        "Raydium AMM V4 tx {} has swap schema: {:#?}",
+        "Raydium AMM V4 tx {} has swap dooot: {:#?}",
         decoded_transaction.get_signature(),
         swap,
     );
@@ -366,7 +366,7 @@ async fn get_underlying_info(
     pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
     decoded_transaction: &impl TransactionLike,
-) -> Result<Option<MintUnderlyingSchema>> {
+) -> Result<Option<MintUnderlyingDooot>> {
     //some invalid state checks
     if pool.status == LiquidityPoolStatus::Disabled as u64 {
         return Ok(None);
@@ -526,7 +526,7 @@ async fn get_underlying_info(
         Decimal::from(quote_token_total),
     ];
 
-    let schema = MintUnderlyingSchema {
+    let dooot = MintUnderlyingDooot {
         time: decoded_transaction.get_block_time(),
         mint_pubkey: pool.lp_mint_address.to_string(),
         platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
@@ -535,11 +535,11 @@ async fn get_underlying_info(
         total_underlying_amounts,
     };
     trace!(
-        "Raydium AMM V4 pool {} has underlying schema: {:#?}",
+        "Raydium AMM V4 pool {} has underlying dooot: {:#?}",
         pool_pubkey,
-        schema
+        dooot
     );
-    Ok(Some(schema))
+    Ok(Some(dooot))
 }
 
 #[cfg(test)]
@@ -566,14 +566,14 @@ mod tests {
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = RaydiumAmmV4;
 
         parser
-            .invoke(&txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .invoke(&txn, &mut dooot, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 
-        assert_eq!(schema.len(), 2);
+        assert_eq!(dooot.len(), 2);
     }
 }

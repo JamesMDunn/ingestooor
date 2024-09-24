@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{MintUnderlyingSchema, Schema},
+    dooot::{MintUnderlyingDooot, Dooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -32,7 +32,7 @@ impl crate::TransactionParserTrait for StakePool {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -76,7 +76,7 @@ impl crate::TransactionParserTrait for StakePool {
 
             let price_per_sol = vault as f64 / supply as f64;
 
-            schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+            dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
                 time: decoded_transaction.get_block_time(),
                 mint_pubkey: mint.to_string(),
                 platform_program_pubkey: SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
@@ -98,7 +98,7 @@ impl StateSource for StakePool {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
+        tx: SyncSender<Dooot>,
     ) {
         let accts = acct_provider.program_accounts(
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM
@@ -120,7 +120,7 @@ impl StateSource for StakePool {
 
             let price_per_sol = vault as f64 / supply as f64;
 
-            tx.send(Schema::MintUnderlyings(MintUnderlyingSchema {
+            tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
                 time: convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
                     .unwrap(),
                 mint_pubkey: mint.to_string(),

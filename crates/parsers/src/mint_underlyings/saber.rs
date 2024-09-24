@@ -12,7 +12,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema},
+    dooot::{LPInfoGStateDooot, LPInfoUnderlyingMintVault, MintUnderlyingDooot, Dooot},
     trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -38,7 +38,7 @@ impl TransactionParserTrait for SaberPools {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schemas: &mut Vec<Schema>,
+        dooots: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -76,8 +76,8 @@ impl TransactionParserTrait for SaberPools {
             let was_created = acct.pre_datum.is_none();
 
             if was_created {
-                let lp_info = Schema::LPInfoGState(LPInfoGStateSchema {
-                    curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
+                let lp_info = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                     lp_mint: Some(pool_mint.clone()),
                     pool: pool_id.into(),
                     program: SABER_PROGRAM_ID.into(),
@@ -93,7 +93,7 @@ impl TransactionParserTrait for SaberPools {
                     ],
                 });
 
-                schemas.push(lp_info);
+                dooots.push(lp_info);
             }
 
             let lp_mint_data = Self::get_lp_mint_supply(txn, cache.clone(), &pool_mint).await;
@@ -109,7 +109,7 @@ impl TransactionParserTrait for SaberPools {
                 let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
                 let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
 
-                let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                     mint_pubkey: pool_mint,
                     platform_program_pubkey: SABER_PROGRAM_ID.into(),
                     mints: vec![token_a_mint, token_b_mint],
@@ -121,7 +121,7 @@ impl TransactionParserTrait for SaberPools {
                     mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
                 });
 
-                schemas.push(mint_underlying_schema);
+                dooots.push(mint_underlying_dooot);
             } else {
                 log::warn!(
                     "Saber - LP mint supply not found in both this txn or cache {}",
@@ -230,7 +230,7 @@ impl StateSource for SaberPools {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
     ) {
         let blocktime =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
@@ -259,8 +259,8 @@ impl StateSource for SaberPools {
             vault_accounts.insert(b_reserve_pk);
             lp_mints.insert(lp_mint_pk);
 
-            let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
-                curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
+            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                 lp_mint: Some(pool_info.pool_mint.clone()),
                 pool: pk.to_string(),
                 program: SABER_PROGRAM_ID.into(),
@@ -276,7 +276,7 @@ impl StateSource for SaberPools {
                 ],
             });
 
-            tx.send(lp_info_schema).unwrap();
+            tx.send(lp_info_dooot).unwrap();
 
             saber_accounts_lookup.insert(pk, pool_info);
         }
@@ -310,7 +310,7 @@ impl StateSource for SaberPools {
             let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
 
-            let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: pool_info.pool_mint.clone(),
                 platform_program_pubkey: SABER_PROGRAM_ID.into(),
                 mints: vec![
@@ -322,7 +322,7 @@ impl StateSource for SaberPools {
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
 
-            tx.send(mint_underlying_schema).unwrap();
+            tx.send(mint_underlying_dooot).unwrap();
         }
     }
 

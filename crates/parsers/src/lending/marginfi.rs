@@ -9,7 +9,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{lending::LendingGStateSchema, LendingUStateSchema, Schema},
+    dooot::{lending::LendingGStateDooot, LendingUStateDooot, Dooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
@@ -39,7 +39,7 @@ impl TransactionParserTrait for Marginfi {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
@@ -122,7 +122,7 @@ impl TransactionParserTrait for Marginfi {
 
             let market = bank_acct.group.to_string();
 
-            let global_lending_state = Schema::LendingGState(LendingGStateSchema {
+            let global_lending_state = Dooot::LendingGState(LendingGStateDooot {
                 mint: mint.clone(),
                 platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                 time: blocktime,
@@ -133,7 +133,7 @@ impl TransactionParserTrait for Marginfi {
                 pool_pubkey: Some(market.clone()),
             });
 
-            schema.push(global_lending_state);
+            dooot.push(global_lending_state);
 
             let (user_deposits, user_borrows) =
                 Self::get_user_balance_for_bank(&lending_acct, bank_addr)
@@ -141,7 +141,7 @@ impl TransactionParserTrait for Marginfi {
                     // No balance found, so user must have withdrew all/repaid all, etc. Record 0s
                     .unwrap_or((Decimal::zero(), Decimal::zero()));
 
-            let user_lending_state = Schema::LendingUState(LendingUStateSchema {
+            let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                 borrows: user_borrows,
                 deposits: user_deposits,
                 time: blocktime,
@@ -151,7 +151,7 @@ impl TransactionParserTrait for Marginfi {
                 pool_pubkey: Some(market.clone()),
             });
 
-            schema.push(user_lending_state);
+            dooot.push(user_lending_state);
         }
 
         Ok(())
@@ -225,7 +225,7 @@ impl StateSource for Marginfi {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
     ) {
         let bt = acct_provider.get_block_time();
         let blocktime = convert_blocktime_to_micros(bt, Some(0), None).unwrap();
@@ -265,7 +265,7 @@ impl StateSource for Marginfi {
 
                 let market = bank.group.to_string();
 
-                let global_lending_state = Schema::LendingGState(LendingGStateSchema {
+                let global_lending_state = Dooot::LendingGState(LendingGStateDooot {
                     mint: mint.clone(),
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                     time: blocktime,
@@ -302,7 +302,7 @@ impl StateSource for Marginfi {
                     let (user_deposits, user_borrows) =
                         Self::get_user_balance_token_amounts(balance, bank);
 
-                    let user_lending_state = Schema::LendingUState(LendingUStateSchema {
+                    let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                         borrows: user_borrows,
                         deposits: user_deposits,
                         time: blocktime,
@@ -332,7 +332,7 @@ impl StateSource for Marginfi {
                 let (user_deposits, user_borrows) =
                     Self::get_user_balance_token_amounts(&balance, bank);
 
-                let user_lending_state = Schema::LendingUState(LendingUStateSchema {
+                let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                     borrows: user_borrows,
                     deposits: user_deposits,
                     time: blocktime,
@@ -364,11 +364,11 @@ mod tests {
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, cache, rpc, &utils)
             .await
             .unwrap();
     }
@@ -380,11 +380,11 @@ mod tests {
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, cache, rpc, &utils)
             .await
             .unwrap();
     }

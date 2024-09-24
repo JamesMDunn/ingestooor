@@ -101,7 +101,7 @@ async fn main() -> anyhow::Result<()> {
     env_logger::init();
     let args = Args::parse();
 
-    // Open db connection to start writing schemas
+    // Open db connection to start writing dooots
     log::info!("Setting up postgres connection");
     let mut config = deadpool_postgres::Config::new();
 
@@ -156,7 +156,7 @@ async fn init_database(
     log::info!("setting up parser manager");
     let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
         .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
-    let is_single_schema = parser.is_single_schema();
+    let is_single_dooot = parser.is_single_dooot();
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
@@ -201,9 +201,9 @@ async fn init_database(
 
     log::info!("starting chunker loop");
     tokio::spawn(async move {
-        for schemas in &rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE) {
-            let schemas = schemas.collect::<Vec<_>>();
-            data_tx.send(schemas).unwrap();
+        for dooots in &rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE) {
+            let dooots = dooots.collect::<Vec<_>>();
+            data_tx.send(dooots).unwrap();
         }
     });
 
@@ -217,22 +217,22 @@ async fn init_database(
         let data_writer = data_writer.clone();
         let cnt = cnt.clone();
         tokio::spawn(async move {
-            while let Ok(schemas) = data_rx.recv() {
+            while let Ok(dooots) = data_rx.recv() {
                 if !db.dry_run {
-                    if is_single_schema {
+                    if is_single_dooot {
                         data_writer
-                            .write_single_type_no_tx_no_retry(&schemas)
+                            .write_single_type_no_tx_no_retry(&dooots)
                             .await
                             .unwrap();
                     } else {
-                        data_writer.write_many(&schemas).await.unwrap();
+                        data_writer.write_many(&dooots).await.unwrap();
                     }
                 }
-                cnt.fetch_add(schemas.len() as u64, Ordering::Relaxed);
+                cnt.fetch_add(dooots.len() as u64, Ordering::Relaxed);
                 let cnt = cnt.load(Ordering::Relaxed);
                 if cnt % (5 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
                     log::info!(
-                        "{} wrote {} schemas",
+                        "{} wrote {} dooots",
                         if db.dry_run { "[DRY RUN]" } else { "" },
                         cnt
                     );

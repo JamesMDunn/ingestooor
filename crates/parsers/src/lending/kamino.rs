@@ -10,9 +10,9 @@ use step_ingestooor_idl_gens::kamino_lend_gen::{Obligation, Reserve};
 use async_trait::async_trait;
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{
-        lending::{LendingGStateSchema, LendingUStateSchema},
-        Schema,
+    dooot::{
+        lending::{LendingGStateDooot, LendingUStateDooot},
+        Dooot,
     },
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
@@ -40,7 +40,7 @@ impl TransactionParserTrait for KaminoLend {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schemas: &mut Vec<Schema>,
+        dooots: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
@@ -58,9 +58,9 @@ impl TransactionParserTrait for KaminoLend {
             .collect::<Result<Vec<_>>>()?;
 
         let mut reserve_accts = HashMap::new();
-        // Make GState Schemas from this
+        // Make GState Dooots from this
         let mut changed_reserves = vec![];
-        // Make UState Schemas from this
+        // Make UState Dooots from this
         let mut changed_user_accts = vec![];
 
         for (acc, data) in accounts.iter() {
@@ -88,7 +88,7 @@ impl TransactionParserTrait for KaminoLend {
             }
         }
 
-        // Go through user accounts and create schemas
+        // Go through user accounts and create dooots
         for user_acc in changed_user_accts {
             let user_pubkey = user_acc.owner.to_string();
             let market = user_acc.lending_market.to_string();
@@ -102,7 +102,7 @@ impl TransactionParserTrait for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
-                let deposit_schema = Schema::LendingUState(LendingUStateSchema {
+                let deposit_dooot = Dooot::LendingUState(LendingUStateDooot {
                     borrows: Decimal::ZERO,
                     deposits: token_amount,
                     mint,
@@ -112,7 +112,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: Some(market.clone()),
                 });
 
-                schemas.push(deposit_schema);
+                dooots.push(deposit_dooot);
             }
 
             // User borrows
@@ -125,7 +125,7 @@ impl TransactionParserTrait for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = amt.to_num::<u64>().into();
 
-                let borrow_schema = Schema::LendingUState(LendingUStateSchema {
+                let borrow_dooot = Dooot::LendingUState(LendingUStateDooot {
                     borrows: token_amount,
                     deposits: Decimal::ZERO,
                     mint,
@@ -135,7 +135,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: Some(market.clone()),
                 });
 
-                schemas.push(borrow_schema);
+                dooots.push(borrow_dooot);
             }
         }
 
@@ -154,7 +154,7 @@ impl TransactionParserTrait for KaminoLend {
             let total_borrows =
                 Decimal::from(reserve.liquidity.total_borrows().floor().to_num::<u64>());
 
-            let g_schema = Schema::LendingGState(LendingGStateSchema {
+            let g_dooot = Dooot::LendingGState(LendingGStateDooot {
                 borrow_apr,
                 supply_apr,
                 mint,
@@ -165,7 +165,7 @@ impl TransactionParserTrait for KaminoLend {
                 pool_pubkey: Some(market),
             });
 
-            schemas.push(g_schema);
+            dooots.push(g_dooot);
         }
 
         Ok(())
@@ -187,7 +187,7 @@ impl StateSource for KaminoLend {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
     ) {
         let blocktime =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
@@ -219,7 +219,7 @@ impl StateSource for KaminoLend {
             }
         }
 
-        // Deser all reserves, make global schemas in the meantime
+        // Deser all reserves, make global dooots in the meantime
         for (pubkey, datum) in reserve_datums.iter() {
             let Ok(reserve) = try_from_bytes::<Reserve>(datum) else {
                 log::warn!("Failed to deserialize reserve: {pubkey}");
@@ -235,7 +235,7 @@ impl StateSource for KaminoLend {
             let total_borrows =
                 Decimal::from(reserve.liquidity.total_borrows().floor().to_num::<u64>());
 
-            let g_schema = Schema::LendingGState(LendingGStateSchema {
+            let g_dooot = Dooot::LendingGState(LendingGStateDooot {
                 borrow_apr,
                 supply_apr,
                 mint,
@@ -246,7 +246,7 @@ impl StateSource for KaminoLend {
                 pool_pubkey: Some(market),
             });
 
-            tx.send(g_schema).unwrap();
+            tx.send(g_dooot).unwrap();
         }
 
         for (pubkey, datum) in obligation_datums.iter() {
@@ -267,7 +267,7 @@ impl StateSource for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
-                let deposit_schema = Schema::LendingUState(LendingUStateSchema {
+                let deposit_dooot = Dooot::LendingUState(LendingUStateDooot {
                     borrows: Decimal::ZERO,
                     deposits: token_amount,
                     mint,
@@ -277,7 +277,7 @@ impl StateSource for KaminoLend {
                     pool_pubkey: Some(market.clone()),
                 });
 
-                tx.send(deposit_schema).unwrap();
+                tx.send(deposit_dooot).unwrap();
             }
 
             // User borrows
@@ -291,7 +291,7 @@ impl StateSource for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = amt.to_num::<u64>().into();
 
-                let borrow_schema = Schema::LendingUState(LendingUStateSchema {
+                let borrow_dooot = Dooot::LendingUState(LendingUStateDooot {
                     borrows: token_amount,
                     deposits: Decimal::ZERO,
                     mint,
@@ -301,7 +301,7 @@ impl StateSource for KaminoLend {
                     pool_pubkey: Some(market.clone()),
                 });
 
-                tx.send(borrow_schema).unwrap();
+                tx.send(borrow_dooot).unwrap();
             }
         }
     }

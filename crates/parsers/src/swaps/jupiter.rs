@@ -11,7 +11,7 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
-    schema::{Schema, SwapSchema},
+    dooot::{Dooot, SwapDooot},
     trait_defs::{
         cache::CacheLike,
         transaction::{FlattenedIxWithIndex, TransactionLike, TransferDirection},
@@ -39,7 +39,7 @@ impl TransactionParserTrait for JupV6 {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -277,7 +277,7 @@ impl TransactionParserTrait for JupV6 {
                 )?
                 .into();
 
-            let swap_schema = Schema::Swap(SwapSchema {
+            let swap_dooot = Dooot::Swap(SwapDooot {
                 in_amount,
                 in_mint_pubkey: in_mint,
                 out_amount,
@@ -291,7 +291,7 @@ impl TransactionParserTrait for JupV6 {
                 market_pubkey: None,
             });
 
-            schema.push(swap_schema);
+            dooot.push(swap_dooot);
         }
 
         Ok(())
@@ -351,19 +351,19 @@ mod tests {
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = JupV6;
         parser
-            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
             .await
             .unwrap();
 
-        assert_eq!(schema.len(), 2);
+        assert_eq!(dooot.len(), 2);
 
         let expected_swapper = "CsWqRAhVyvQKbi8mPbkskLwBEgtsgZ4GUtmRd8B9DFEo";
 
-        let Schema::Swap(route_ix) = &schema[0] else {
-            panic!("Expected a swap schema");
+        let Dooot::Swap(route_ix) = &dooot[0] else {
+            panic!("Expected a swap dooot");
         };
         // First ix was WSOL -> WIF
         let expected_in_amount = Decimal::from(1000000); // WSOL
@@ -382,8 +382,8 @@ mod tests {
         assert_eq!(expected_out_mint, actual_out_mint);
         assert_eq!(expected_swapper, &route_ix.swap_auth_pubkey);
 
-        let Schema::Swap(route_with_tl_ix) = &schema[1] else {
-            panic!("Expected a swap schema");
+        let Dooot::Swap(route_with_tl_ix) = &dooot[1] else {
+            panic!("Expected a swap dooot");
         };
         // Second ix was WIF -> WSOL
         let expected_in_amount = Decimal::from(77399); // WIF

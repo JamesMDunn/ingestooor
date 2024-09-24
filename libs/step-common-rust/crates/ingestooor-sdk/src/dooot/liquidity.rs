@@ -4,26 +4,26 @@ use postgres_types::{to_sql_checked, ToSql};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_vault_balances")]
-#[schema(name = "VaultBalances", proc = "indexer.fn_insert_vault_balances")]
-pub struct VaultBalancesSchema {
+#[dooot(name = "VaultBalances", proc = "indexer.fn_insert_vault_balances")]
+pub struct VaultBalancesDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     #[ts(type = "number[]")]
     pub vault_balances: Vec<Decimal>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_user_lp_positions")]
-#[schema(
+#[dooot(
     name = "LPPositionUState",
     proc = "indexer.fn_insert_user_lp_positions"
 )]
-pub struct LPPositionUStateSchema {
+pub struct LPPositionUStateDooot {
     pub time: NaiveDateTime,
     pub user_pubkey: String,
     pub pool_pubkey: String,
@@ -33,10 +33,10 @@ pub struct LPPositionUStateSchema {
     pub underlying_mints: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_insert_pool_parts")]
-#[schema(name = "LPPoolParts", proc = "indexer.fn_insert_pool_parts")]
-pub struct LPPoolPartsSchema {
+#[dooot(name = "LPPoolParts", proc = "indexer.fn_insert_pool_parts")]
+pub struct LPPoolPartsDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub parts_account_pubkey: String,
@@ -77,13 +77,13 @@ impl From<PoolPart> for ValueWrapper {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_user_pool_part_position")]
-#[schema(
+#[dooot(
     name = "LPUserPoolPartPosition",
     proc = "indexer.fn_insert_pool_part_positions"
 )]
-pub struct LPUserPoolPartPositionSchema {
+pub struct LPUserPoolPartPositionDooot {
     pub time: NaiveDateTime,
     pub pool_part_pubkey: String,
     pub user_pubkey: String,
@@ -94,14 +94,14 @@ pub struct LPUserPoolPartPositionSchema {
     pub fees_claimed: Vec<Decimal>,
 }
 
-/// This schema represents an Orca Liquidity changes.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+/// This dooot represents an Orca Liquidity changes.
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_liquidity_pool_changes")]
-#[schema(
+#[dooot(
     name = "LiquidityChangeEvent",
     proc = "indexer.fn_insert_time_liquidity_pool_change"
 )]
-pub struct LiquidityChangeEventSchema {
+pub struct LiquidityChangeEventDooot {
     pub time: NaiveDateTime,
     pub owner: String,
     pub pool: String,
@@ -110,13 +110,13 @@ pub struct LiquidityChangeEventSchema {
     pub amounts: Vec<Decimal>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_liquidity_pool_info")]
-#[schema(
+#[dooot(
     name = "LPInfoGState",
     proc = "indexer.fn_insert_lookup_liquidity_pool_info"
 )]
-pub struct LPInfoGStateSchema {
+pub struct LPInfoGStateDooot {
     pub pool: String,
     pub program: String,
     //can be None on pools that dont share a common mint (ex. clmm)
