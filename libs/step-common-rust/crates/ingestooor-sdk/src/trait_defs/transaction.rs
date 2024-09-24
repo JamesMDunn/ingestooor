@@ -289,6 +289,15 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(Some(decode_base64_compressed_data(datum_string)?))
     }
 
+    fn get_signer(&self) -> Option<String> {
+        let keys = self.get_account_keys();
+        let signer_acc = keys.iter().find(|k| k.signer == true);
+        if let Some(signer) = signer_acc {
+            return Some(signer.pubkey.to_string());
+        }
+        None
+    }
+
     fn get_token_account_data_by_key(&self, token_account: &str) -> Result<TokenAccountInfo> {
         let index = self
             .get_account_keys()

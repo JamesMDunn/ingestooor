@@ -9,9 +9,11 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
+use serde_json::de;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::atrix_v1_gen::{InstructionUnion, PoolAccount};
 use step_ingestooor_sdk::{
+    decoded_transaction,
     rpc::RpcInstance,
     schema::{
         LPInfoGStateSchema, LPInfoUnderlyingMintVault, LiquidityChangeEventSchema,
@@ -96,7 +98,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let lp_mint_data =
                 Self::get_lp_mint_supply(decoded_transaction, cache.clone(), &pool_mint).await;
 
-            if !was_created && acct.pre_datum != acct.post_datum {
+            if !was_created && acct.datum_changed {
                 let Some(pre_datum) = acct.unpack_pre_datum()? else {
                     log::warn!("Failed to unpack pre datum for Atrix AMM V1.");
                     continue;
@@ -105,50 +107,11 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                 let a_diff = post_pool_acc.pca - pre_pool_acc.pca;
                 let b_diff = post_pool_acc.ppca - pre_pool_acc.ppca;
 
-                // need to check instructions to get owner
-                let mut owner = None;
-                for ix in decoded_transaction.get_flattened_ixs() {
-                    let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
-                        continue;
-                    };
-                    if part_dec.program_id != ATRIX_AMM_V1_PROGRAM {
-                        continue;
-                    }
-                    let ix_bytes = bs58::decode(&part_dec.data).into_vec()?;
-                    let ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
-                        Ok(union) => union,
-                        Err(_) => {
-                            log::warn!(
-                                "Unknown ix variant for atrix. Bytes: {:?} Sig: {}",
-                                &ix_bytes[..8],
-                                decoded_transaction.get_signature(),
-                            );
-                            continue;
-                        }
-                    };
-                    owner = match ix_decoded {
-                        InstructionUnion::Ix1(_)
-                        | InstructionUnion::AdminSyncBalancesAndStart(_)
-                        | InstructionUnion::AdminCancel(_)
-                        | InstructionUnion::AdminSetMm(_) => Some(part_dec.accounts[4].to_string()),
-                        InstructionUnion::PlaceIx(_) => Some(part_dec.accounts[5].to_string()),
-                        InstructionUnion::Withdraw(_) => Some(part_dec.accounts[8].to_string()),
-                        InstructionUnion::Ix1UpdateMarket(_) => {
-                            Some(part_dec.accounts[7].to_string())
-                        }
-                        _ => {
-                            log::warn!("Unknown instruction variant without userAuthority acc");
-                            return Err(anyhow!(
-                                "Unknown instruction variant without userAuthority acc"
-                            ));
-                        }
-                    };
-                }
                 let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
                     time,
-                    owner: owner
-                        .ok_or_else(|| anyhow!("Unreachable - Atrix owner not found"))?
-                        .to_string(),
+                    owner: decoded_transaction
+                        .get_signer()
+                        .ok_or(anyhow!("Unreachable - No signer?"))?,
                     pool: acct.pubkey.to_string(),
                     mints: vec![token_a.clone(), token_b.clone()],
                     amounts: vec![
