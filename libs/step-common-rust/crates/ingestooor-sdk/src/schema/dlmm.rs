@@ -8,8 +8,8 @@ use ts_rs::TS;
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
 #[postgres(name = "type_insert_dlmm_parts")]
-#[schema(name = "LPPoolParts", proc = "indexer.fn_insert_dlmm_parts")]
-pub struct DLMMBinArraySchema {
+#[schema(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
+pub struct DlmmBinArraySchema {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub parts_account_pubkey: String,
@@ -51,18 +51,18 @@ impl From<DLMMPart> for ValueWrapper {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[postgres(name = "type_user_pool_part_position")]
-#[schema(
-    name = "LPUserPoolPartPosition",
-    proc = "indexer.fn_insert_pool_part_positions"
-)]
-pub struct LPUserPoolPartPositionSchema {
+#[postgres(name = "type_user_dlmm_position")]
+#[schema(name = "LpUserDlmmPosition", proc = "indexer.fn_insert_dlmm_positions")]
+pub struct LpUserDlmmPositionSchema {
     pub time: NaiveDateTime,
-    pub pool_part_pubkey: String,
+    pub lower_part_account_pubkey: String,
+    pub upper_part_account_pubkey: String,
     pub user_pubkey: String,
     #[ts(type = "number[]")]
     pub shares: Vec<String>,
     pub position_mint_pubkey: Option<String>,
     #[ts(type = "number[]")]
     pub fees_claimed: Vec<Decimal>,
+    pub lower_inner_id: i32,
+    pub upper_inner_id: i32,
 }
