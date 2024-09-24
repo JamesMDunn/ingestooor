@@ -2452,6 +2452,18 @@
             "type": {
               "option": "u64"
             }
+          },
+          {
+            "name": "oracleMaxAge",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "permissionlessBadDebtSettlement",
+            "type": {
+              "option": "bool"
+            }
           }
         ]
       }
@@ -2631,6 +2643,9 @@
           },
           {
             "name": "PythPushOracle"
+          },
+          {
+            "name": "SwitchboardPull"
           }
         ]
       }
