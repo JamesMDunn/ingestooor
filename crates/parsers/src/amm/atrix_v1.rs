@@ -64,35 +64,35 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             if post[..8] != *POOL_DISCRIMATOR {
                 continue;
             }
-            let pool_acct = PoolAccount::deserialize(&mut &post[8..])?;
+            let post_pool_acc = PoolAccount::deserialize(&mut &post[8..])?;
             let was_created = acct.pre_datum.is_none();
             if was_created {
-                let curve_type = if pool_acct.pool_type == 0 {
+                let curve_type = if post_pool_acc.pool_type == 0 {
                     step_ingestooor_sdk::schema::CurveType::ConstantProduct
                 } else {
                     step_ingestooor_sdk::schema::CurveType::Stable
                 };
                 let lp_info = Schema::LPInfoGState(LPInfoGStateSchema {
                     curve_type,
-                    lp_mint: Some(pool_acct.lp_mint.to_string()),
+                    lp_mint: Some(post_pool_acc.lp_mint.to_string()),
                     pool: acct.pubkey.into(),
                     program: ATRIX_AMM_V1_PROGRAM.into(),
                     underlyings: vec![
                         LPInfoUnderlyingMintVault {
-                            mint: pool_acct.coin_mint.to_string(),
-                            vault: pool_acct.pool_coin_account.to_string(),
+                            mint: post_pool_acc.coin_mint.to_string(),
+                            vault: post_pool_acc.pool_coin_account.to_string(),
                         },
                         LPInfoUnderlyingMintVault {
-                            mint: pool_acct.pc_mint.to_string(),
-                            vault: pool_acct.pool_pc_account.to_string(),
+                            mint: post_pool_acc.pc_mint.to_string(),
+                            vault: post_pool_acc.pool_pc_account.to_string(),
                         },
                     ],
                 });
                 schema.push(lp_info);
             }
-            let pool_mint = pool_acct.lp_mint.to_string();
-            let token_a = pool_acct.coin_mint.to_string();
-            let token_b = pool_acct.pc_mint.to_string();
+            let pool_mint = post_pool_acc.lp_mint.to_string();
+            let token_a = post_pool_acc.coin_mint.to_string();
+            let token_b = post_pool_acc.pc_mint.to_string();
             let lp_mint_data =
                 Self::get_lp_mint_supply(decoded_transaction, cache.clone(), &pool_mint).await;
 
@@ -102,8 +102,8 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                     continue;
                 };
                 let pre_pool_acc = PoolAccount::deserialize(&mut &pre_datum[8..])?;
-                let a_diff = pool_acct.pca - pre_pool_acc.pca;
-                let b_diff = pool_acct.ppca - pre_pool_acc.ppca;
+                let a_diff = post_pool_acc.pca - pre_pool_acc.pca;
+                let b_diff = post_pool_acc.ppca - pre_pool_acc.ppca;
 
                 // need to check instructions to get owner
                 let mut owner = None;
