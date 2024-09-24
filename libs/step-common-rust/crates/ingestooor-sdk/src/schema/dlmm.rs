@@ -1,0 +1,68 @@
+use chrono::NaiveDateTime;
+use postgres_types::ToSql;
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+use step_common_rust::evalexpr::ValueWrapper;
+use step_ingestooor_derive::Schema;
+use ts_rs::TS;
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[postgres(name = "type_insert_dlmm_parts")]
+#[schema(name = "LPPoolParts", proc = "indexer.fn_insert_dlmm_parts")]
+pub struct DLMMBinArraySchema {
+    pub time: NaiveDateTime,
+    pub pool_pubkey: String,
+    pub parts_account_pubkey: String,
+    pub part_index: i32,
+    pub parts: Vec<DLMMPart>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+pub struct DLMMPart {
+    #[ts(type = "number")]
+    pub shares: String,
+    #[ts(type = "number[]")]
+    pub token_amounts: Vec<Decimal>,
+    #[ts(type = "number[]")]
+    pub fee_amounts: Vec<Decimal>,
+}
+
+impl From<DLMMPart> for ValueWrapper {
+    fn from(value: DLMMPart) -> Self {
+        // This is only called when ref'd in an expression in broadcaster
+        let shares_parsed = value.shares.to_string().parse::<f64>().unwrap();
+        let token_amounts_parsed = value
+            .token_amounts
+            .iter()
+            .map(|x| evalexpr::Value::Float(x.to_string().parse::<f64>().unwrap()))
+            .collect::<Vec<_>>();
+        let fee_amounts_parsed = value
+            .fee_amounts
+            .iter()
+            .map(|x| evalexpr::Value::Float(x.to_string().parse::<f64>().unwrap()))
+            .collect::<Vec<_>>();
+
+        Self::new(evalexpr::Value::Tuple(vec![
+            evalexpr::Value::Float(shares_parsed),
+            evalexpr::Value::Tuple(token_amounts_parsed),
+            evalexpr::Value::Tuple(fee_amounts_parsed),
+        ]))
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[postgres(name = "type_user_pool_part_position")]
+#[schema(
+    name = "LPUserPoolPartPosition",
+    proc = "indexer.fn_insert_pool_part_positions"
+)]
+pub struct LPUserPoolPartPositionSchema {
+    pub time: NaiveDateTime,
+    pub pool_part_pubkey: String,
+    pub user_pubkey: String,
+    #[ts(type = "number[]")]
+    pub shares: Vec<String>,
+    pub position_mint_pubkey: Option<String>,
+    #[ts(type = "number[]")]
+    pub fees_claimed: Vec<Decimal>,
+}

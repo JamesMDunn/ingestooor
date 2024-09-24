@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod account_metadata;
 pub mod clob_fill;
+pub mod dlmm;
 pub mod lending;
 pub mod liquidity;
 pub mod mint_metadata;
@@ -20,9 +21,12 @@ pub mod swap;
 pub mod token_missing_owner;
 pub mod wallet_claimable_balance;
 
+#[doc(inline)]
 pub use account_metadata::*;
 #[doc(inline)]
 pub use clob_fill::*;
+#[doc(inline)]
+pub use dlmm::*;
 #[doc(inline)]
 pub use lending::*;
 #[doc(inline)]
@@ -90,7 +94,7 @@ pub enum Schema {
     LPInfoGState(LPInfoGStateSchema),
     LPPositionUState(LPPositionUStateSchema),
     VaultBalances(VaultBalancesSchema),
-    LPPoolParts(LPPoolPartsSchema),
+    LPPoolParts(DLMMBinArraySchema),
     LPUserPoolPartPosition(LPUserPoolPartPositionSchema),
 }
 

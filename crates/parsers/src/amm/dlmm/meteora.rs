@@ -9,8 +9,8 @@ use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, Position
 use step_ingestooor_sdk::{
     rpc::RpcInstance,
     schema::{
-        CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LPPoolPartsSchema,
-        LPUserPoolPartPositionSchema, PoolPart, Schema, VaultBalancesSchema,
+        CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, DLMMBinArraySchema,
+        LPUserPoolPartPositionSchema, DLMMPart, Schema, VaultBalancesSchema,
     },
     trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
@@ -136,7 +136,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
 
                 // make pool parts schemas FIRST, or else sql will insert out of order and possibly break
-                let lower_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+                let lower_parts_schema = Schema::LPPoolParts(DLMMBinArraySchema {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: lower_pk.to_string(),
@@ -144,7 +144,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                     parts: lower_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
                 });
 
-                let upper_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+                let upper_parts_schema = Schema::LPPoolParts(DLMMBinArraySchema {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: upper_pk.to_string(),
@@ -260,7 +260,7 @@ impl StateSource for MeteoraDLMM {
 
         for (pk, bin_array) in bin_arrays.iter() {
             let bin_array = BinArray::from_bytes(bin_array).unwrap();
-            let bin_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+            let bin_schema = Schema::LPPoolParts(DLMMBinArraySchema {
                 time: blocktime,
                 part_index: bin_array.index as i32,
                 parts: bin_array.bins.iter().map(Self::bin_to_pool_part).collect(),
@@ -315,7 +315,7 @@ impl MeteoraDLMM {
     pub const SCALE_OFFSET: u8 = 64;
 
     #[inline]
-    pub fn bin_to_pool_part(bin: &Bin) -> PoolPart {
+    pub fn bin_to_pool_part(bin: &Bin) -> DLMMPart {
         let fee_per_x = bin.fee_amount_x_per_token_stored;
         let fee_per_y = bin.fee_amount_y_per_token_stored;
         let liq = bin.liquidity_supply;
@@ -323,7 +323,7 @@ impl MeteoraDLMM {
         let fees_x = ((liq_sh * fee_per_x) >> Self::SCALE_OFFSET) as u64;
         let fees_y = ((liq_sh * fee_per_y) >> Self::SCALE_OFFSET) as u64;
 
-        PoolPart {
+        DLMMPart {
             shares: liq.to_string(),
             token_amounts: vec![bin.amount_x.into(), bin.amount_y.into()],
             fee_amounts: vec![fees_x.into(), fees_y.into()],
