@@ -1,4 +1,5 @@
 use anchor_lang::solana_program::pubkey::Pubkey;
+use step_ingestooor_sdk::trait_defs::discriminatable::Discriminatable;
 
 pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
@@ -48,23 +49,4 @@ pub mod atrix_v1_gen {
         idl_path = "./atrix_v1.json",
         borsh(PoolAccount, PlacedOrder),
     );
-}
-
-//our fork of anchor gen requires this at crate root
-//because all accounts implement it
-pub trait Discriminatable {
-    fn discriminator() -> (&'static Pubkey, &'static [u8]);
-}
-
-pub trait RefFromByteRef {
-    fn from_bytes(bytes: &[u8]) -> Result<&Self, bytemuck::PodCastError>;
-}
-
-impl<T> RefFromByteRef for T
-where
-    T: bytemuck::Pod,
-{
-    fn from_bytes(bytes: &[u8]) -> Result<&Self, bytemuck::PodCastError> {
-        bytemuck::try_from_bytes(bytes)
-    }
 }

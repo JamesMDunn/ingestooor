@@ -1,7 +1,8 @@
 use anyhow::{anyhow, Result};
 
-use super::transaction::AccountDatumIterItem;
-use step_ingestooor_idl_gens::RefFromByteRef;
+use super::{
+    discriminatable::Discriminatable, pod_types::RefFromByteRef, transaction::AccountDatumIterItem,
+};
 
 pub struct AccountTypedPrePost<'a, T>
 where
@@ -69,7 +70,7 @@ pub(crate) fn make_accounts_typed<'a, T>(
     acct_iter: impl Iterator<Item = AccountDatumIterItem<'a>> + 'a,
 ) -> Result<Vec<AccountTypedPrePost<'a, T>>>
 where
-    T: step_ingestooor_idl_gens::Discriminatable + 'a,
+    T: Discriminatable + 'a,
     T: RefFromByteRef,
 {
     let mut t = make_typed_helper::<T>();
@@ -125,9 +126,9 @@ pub(crate) fn make_accounts_typed_2<'a, T1, T2>(
     Vec<AccountTypedPrePost<'a, T2>>,
 )>
 where
-    T1: step_ingestooor_idl_gens::Discriminatable + 'a,
+    T1: Discriminatable + 'a,
     T1: RefFromByteRef,
-    T2: step_ingestooor_idl_gens::Discriminatable + 'a,
+    T2: Discriminatable + 'a,
     T2: RefFromByteRef,
 {
     let mut t1 = make_typed_helper::<T1>();
@@ -210,7 +211,7 @@ type TypedHelper<'a, T> = (
 );
 fn make_typed_helper<'a, T>() -> TypedHelper<'a, T>
 where
-    T: step_ingestooor_idl_gens::Discriminatable + 'a,
+    T: Discriminatable + 'a,
     T: RefFromByteRef,
 {
     let (pgm, disc) = T::discriminator();

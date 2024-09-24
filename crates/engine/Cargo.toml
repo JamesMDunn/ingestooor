@@ -9,8 +9,9 @@ edition.workspace = true
 [dependencies]
 
 #local
-step-ingestooor-sdk = { path = "../sdk" }
 step-ingestooor-parsers = { path = "../parsers" }
+step-ingestooor-sdk = { path = "../../libs/step-common-rust/crates/ingestooor-sdk" }
+step-common-rust = { path = "../../libs/step-common-rust/crates/step-common-rust" }
 
 #step external
 indexer_rabbitmq = { workspace = true, features = [
@@ -63,4 +64,3 @@ solana-client = { workspace = true }
 metrics_cloudwatch = { workspace = true }
 reqwest = { workspace = true }
 rand = { workspace = true }
-step-common-rust = { workspace = true }

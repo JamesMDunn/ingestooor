@@ -8,7 +8,7 @@ edition.workspace = true
 
 [dependencies]
 step-ingestooor-idl-gens = { path = "../idl-gens" }
-step-ingestooor-sdk = { path = "../sdk" }
+step-ingestooor-sdk = { path = "../../libs/step-common-rust/crates/ingestooor-sdk" }
 
 anyhow = { workspace = true }
 solana-transaction-status = { workspace = true }
