@@ -291,7 +291,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     fn get_signer(&self) -> Option<String> {
         let keys = self.get_account_keys();
-        let signer_acc = keys.iter().find(|k| k.signer == true);
+        let signer_acc = keys.iter().find(|k| k.signer);
         if let Some(signer) = signer_acc {
             return Some(signer.pubkey.to_string());
         }
