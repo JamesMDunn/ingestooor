@@ -55,7 +55,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             .collect::<Result<HashMap<_, _>>>()?;
 
         let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.post_bytes_exist() {
+            if pool.is_changed && pool.post_bytes_exist() {
                 Some(key)
             } else {
                 None
@@ -141,7 +141,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: lower_pk.to_string(),
                     part_index: lower_bin.index as i32,
-                    parts: lower_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
+                    parts: lower_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 });
 
                 let upper_parts_schema = Schema::LPPoolParts(DlmmBinArraySchema {
@@ -149,7 +149,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: upper_pk.to_string(),
                     part_index: upper_bin.index as i32,
-                    parts: upper_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
+                    parts: upper_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 });
 
                 schema.push(lower_parts_schema);
@@ -252,7 +252,7 @@ impl StateSource for MeteoraDLMM {
             let bin_schema = Schema::LPPoolParts(DlmmBinArraySchema {
                 time: blocktime,
                 part_index: bin_array.index as i32,
-                parts: bin_array.bins.iter().map(Self::bin_to_pool_part).collect(),
+                parts: bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 parts_account_pubkey: pk.to_string(),
                 pool_pubkey: bin_array.lb_pair.to_string(),
             });
@@ -293,7 +293,7 @@ impl MeteoraDLMM {
     pub const SCALE_OFFSET: u8 = 64;
 
     #[inline]
-    pub fn bin_to_pool_part(bin: &Bin) -> DLMMPart {
+    pub fn bin_to_dlmm_part(bin: &Bin) -> DLMMPart {
         let fee_per_x = bin.fee_amount_x_per_token_stored;
         let fee_per_y = bin.fee_amount_y_per_token_stored;
         let liq = bin.liquidity_supply;
