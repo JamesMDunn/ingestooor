@@ -34,6 +34,6 @@ solana-snapshot-etl = { workspace = true }
 solana-sdk = { workspace = true }
 regex = { workspace = true }
 
-step-ingestooor-sdk = { path = "../../libs/step-common-rust/crates/ingestooor-sdk" }
+step-ingestooor-sdk = { workspace = true }
 step-ingestooor-parsers = { path = "../parsers" }
 step-ingestooor-engine = { path = "../engine" }

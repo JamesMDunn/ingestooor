@@ -14,4 +14,4 @@ fixed = { workspace = true }
 bytemuck = { workspace = true }
 rust_decimal = { workspace = true }
 
-step-ingestooor-sdk = { path = "../../libs/step-common-rust/crates/ingestooor-sdk" }
+step-ingestooor-sdk = { workspace = true }
