@@ -90,7 +90,8 @@ solana-transaction-status = "=1.18.22"
 solana-account-decoder = "=1.18.22"
 solana-ledger = "=1.18.22"
 
-step-common-rust = { path = "./libs/step-common-rust/step-common-rust" }
+step-ingestooor-sdk = { path = "./libs/step-common-rust/crates/ingestooor-sdk" }
+step-common-rust = { path = "./libs/step-common-rust/crates/step-common-rust" }
 
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "4e1f4da4c266a3e92c2854a7be45c22aff8ffe41" }
 anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "44cbb461e3c22fab4094816c0f68761f1db8d557" }
