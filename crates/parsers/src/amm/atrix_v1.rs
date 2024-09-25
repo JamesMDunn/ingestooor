@@ -12,11 +12,11 @@ use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::atrix_v1_gen::PoolAccount;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{
-        LPInfoGStateSchema, LPInfoUnderlyingMintVault, LiquidityChangeEventSchema,
-        MintUnderlyingSchema, Schema,
+    dooot::{
+        Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+        MintUnderlyingDooot,
     },
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -42,7 +42,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -65,11 +65,11 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let was_created = acct.pre_datum.is_none();
             if was_created {
                 let curve_type = if post_pool_acc.pool_type == 0 {
-                    step_ingestooor_sdk::schema::CurveType::ConstantProduct
+                    step_ingestooor_sdk::dooot::CurveType::ConstantProduct
                 } else {
-                    step_ingestooor_sdk::schema::CurveType::Stable
+                    step_ingestooor_sdk::dooot::CurveType::Stable
                 };
-                let lp_info = Schema::LPInfoGState(LPInfoGStateSchema {
+                let lp_info = Dooot::LPInfoGState(LPInfoGStateDooot {
                     curve_type,
                     lp_mint: Some(post_pool_acc.lp_mint.to_string()),
                     pool: acct.pubkey.into(),
@@ -85,7 +85,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                         },
                     ],
                 });
-                schema.push(lp_info);
+                dooot.push(lp_info);
             }
             let pool_mint = post_pool_acc.lp_mint.to_string();
             let token_a = post_pool_acc.coin_mint.to_string();
@@ -102,7 +102,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                 let a_diff = post_pool_acc.pca - pre_pool_acc.pca;
                 let b_diff = post_pool_acc.ppca - pre_pool_acc.ppca;
 
-                let liq_change = Schema::LiquidityChangeEvent(LiquidityChangeEventSchema {
+                let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                     time,
                     owner: decoded_transaction
                         .get_signer()
@@ -114,7 +114,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                         Decimal::from(b_diff) * Decimal::NEGATIVE_ONE,
                     ],
                 });
-                schema.push(liq_change);
+                dooot.push(liq_change);
             }
 
             if let Some(supply) = lp_mint_data {
@@ -128,7 +128,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                 let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
                 let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
 
-                let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                     mint_pubkey: pool_mint,
                     platform_program_pubkey: ATRIX_AMM_V1_PROGRAM.into(),
                     mints: vec![token_a, token_b],
@@ -140,7 +140,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                     mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
                 });
 
-                schema.push(mint_underlying_schema);
+                dooot.push(mint_underlying_dooot);
             }
         }
         Ok(())
@@ -207,7 +207,7 @@ impl StateSource for AtrixAmmV1 {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
     ) {
         let blocktime =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
@@ -229,14 +229,14 @@ impl StateSource for AtrixAmmV1 {
             let token_a = pool_acct.coin_mint.to_string();
             let token_b = pool_acct.pc_mint.to_string();
             let curve_type = if pool_acct.pool_type == 0 {
-                step_ingestooor_sdk::schema::CurveType::ConstantProduct
+                step_ingestooor_sdk::dooot::CurveType::ConstantProduct
             } else {
-                step_ingestooor_sdk::schema::CurveType::Stable
+                step_ingestooor_sdk::dooot::CurveType::Stable
             };
             let lp_mint_pk = Pubkey::from_str(&pool_mint).unwrap();
             lp_mints.insert(lp_mint_pk);
 
-            let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 curve_type,
                 lp_mint: Some(pool_mint.clone()),
                 pool: pk.to_string(),
@@ -252,7 +252,7 @@ impl StateSource for AtrixAmmV1 {
                     },
                 ],
             });
-            tx.send(lp_info_schema).unwrap();
+            tx.send(lp_info_dooot).unwrap();
 
             atrix_accounts_lookup.insert(pk, pool_acct);
         }
@@ -278,7 +278,7 @@ impl StateSource for AtrixAmmV1 {
             let a_per_parent = (a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (b_reserve_amt as f64) / (*supply as f64);
 
-            let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: lp_mint_pk.to_string(),
                 platform_program_pubkey: ATRIX_AMM_V1_PROGRAM.into(),
                 mints: vec![
@@ -289,7 +289,7 @@ impl StateSource for AtrixAmmV1 {
                 total_underlying_amounts: vec![(a_reserve_amt).into(), (b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
-            tx.send(mint_underlying_schema).unwrap();
+            tx.send(mint_underlying_dooot).unwrap();
         }
     }
 }
