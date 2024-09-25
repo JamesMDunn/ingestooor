@@ -6,8 +6,8 @@ use rust_decimal::prelude::ToPrimitive;
 use solana_sdk::pubkey::Pubkey;
 use std::sync::Arc;
 use step_ingestooor_sdk::{
+    dooot::{ClobFillDooot, Dooot},
     rpc::RpcInstance,
-    schema::{ClobFillSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
@@ -54,7 +54,7 @@ impl TransactionParserTrait for Manifest {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
@@ -141,7 +141,7 @@ impl TransactionParserTrait for Manifest {
                     price * 10u64.pow(dec_diff.unsigned_abs() as u32) as f64
                 };
 
-                schema.push(Schema::ClobFill(ClobFillSchema {
+                dooot.push(Dooot::ClobFill(ClobFillDooot {
                     time: txn.get_block_time(),
                     market_pubkey: market_pubkey.clone(),
                     base_mint_pubkey: base_mint_pubkey.clone(),

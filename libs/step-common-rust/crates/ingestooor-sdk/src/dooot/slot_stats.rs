@@ -1,15 +1,15 @@
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-/// This schema represents slot stats.
+/// This dooot represents slot stats.
 /// The topic prefix is `SlotStats`.
-/// The schema is exposed as a general topic `SlotStats` and has no other field level topics.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+/// The dooot is exposed as a general topic `SlotStats` and has no other field level topics.
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_time_slot_stats")]
-#[schema(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
-pub struct SlotStatsSchema {
+#[dooot(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
+pub struct SlotStatsDooot {
     pub time: chrono::NaiveDateTime,
     pub slot: i64,
     pub tx_success_count: i32,

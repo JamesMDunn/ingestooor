@@ -3,12 +3,15 @@ members = ["crates/*"]
 resolver = "2"
 
 [workspace.package]
-# update this if schema changes!
-version = "0.3.1"
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
 repository = "https://github.com/step-finance/step-common-rust"
 homepage = "https://step.finance/"
 edition = "2021"
+
+
+# update this if there are Dooot changes!
+version = "0.4.0"
+
 
 [workspace.dependencies]
 proc-macro2 = "1"

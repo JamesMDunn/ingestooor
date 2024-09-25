@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
+    dooot::{Dooot, SolTransferDooot},
     rpc::RpcInstance,
-    schema::{Schema, SolTransferSchema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::SYSTEM_PROGRAM_ID, step_utils::StepUtils,
@@ -34,7 +34,7 @@ impl TransactionParserTrait for SolTransfer {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -58,7 +58,7 @@ impl TransactionParserTrait for SolTransfer {
                         }
                     }
 
-                    let sol_schema = Schema::SolTransfer(SolTransferSchema {
+                    let sol_dooot = Dooot::SolTransfer(SolTransferDooot {
                         amount: sol_transfer_ix.lamports.try_into()?,
                         destination_pubkey: sol_transfer_ix.destination,
                         source_pubkey: sol_transfer_ix.source,
@@ -66,7 +66,7 @@ impl TransactionParserTrait for SolTransfer {
                         time: decoded_transaction.get_block_time(),
                     });
 
-                    schema.push(sol_schema);
+                    dooot.push(sol_dooot);
                 }
             }
         }

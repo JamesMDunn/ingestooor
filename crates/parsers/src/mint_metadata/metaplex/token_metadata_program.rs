@@ -13,8 +13,8 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
+    dooot::{Dooot, MintMetadataDooot, SupplyDooot},
     rpc::RpcInstance,
-    schema::{MintMetadataSchema, Schema, SupplySchema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -74,7 +74,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         step_utils: &StepUtils,
@@ -234,7 +234,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 description = None;
             }
 
-            let row = Schema::MintMetadata(MintMetadataSchema {
+            let row = Dooot::MintMetadata(MintMetadataDooot {
                 mint,
                 name,
                 symbol,
@@ -247,7 +247,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 metadata_uri: uri,
             });
 
-            schema.push(row);
+            dooot.push(row);
         }
 
         Ok(())
@@ -389,7 +389,7 @@ impl StateSource for MetaplexTokenMetadata {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
     ) {
         let block_time = acct_provider.get_block_time();
         let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
@@ -423,16 +423,16 @@ impl StateSource for MetaplexTokenMetadata {
                     let spl_version = get_spl_version_from_program_id(&owner);
 
                     let dec_supply: Decimal = supply.into();
-                    let supply = SupplySchema {
+                    let supply = SupplyDooot {
                         block_time: converted_bt_time,
                         mint: mint.clone(),
                         total_supply: dec_supply,
                         circulating_supply: None,
                         spl_version,
                     };
-                    // Submit a schema here just for decimals?
-                    // Will have another schema for same mint if it has metadata
-                    let mint_metadata = MintMetadataSchema {
+                    // Submit a dooot here just for decimals?
+                    // Will have another dooot for same mint if it has metadata
+                    let mint_metadata = MintMetadataDooot {
                         mint,
                         decimals: Some(decimals),
                         spl_version: Some(spl_version),
@@ -440,8 +440,8 @@ impl StateSource for MetaplexTokenMetadata {
                         ..Default::default()
                     };
 
-                    tx.send(Schema::SupplyChange(supply)).unwrap();
-                    tx.send(Schema::MintMetadata(mint_metadata)).unwrap();
+                    tx.send(Dooot::SupplyChange(supply)).unwrap();
+                    tx.send(Dooot::MintMetadata(mint_metadata)).unwrap();
                 }
             } else if owner == MPL_TOKEN_METADATA_PROGRAM || owner == TOKEN_2022_METADATA_PROGRAM {
                 let mut data = acc.account.data();
@@ -458,7 +458,7 @@ impl StateSource for MetaplexTokenMetadata {
                     let token_standard = data.token_standard.map(|s| s as i16);
                     let metadata_uri = data.uri.replace('\0', "");
 
-                    let metadata = MintMetadataSchema {
+                    let metadata = MintMetadataDooot {
                         mint,
                         name,
                         symbol,
@@ -471,7 +471,7 @@ impl StateSource for MetaplexTokenMetadata {
                         metadata_uri: Some(metadata_uri),
                     };
 
-                    tx.send(Schema::MintMetadata(metadata)).unwrap();
+                    tx.send(Dooot::MintMetadata(metadata)).unwrap();
                 }
             }
         }
