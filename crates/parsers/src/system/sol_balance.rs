@@ -10,8 +10,8 @@ use step_ingestooor_sdk::dooot::SolBalanceDooot;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::Dooot,
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
 };
 use tokio::sync::Mutex;

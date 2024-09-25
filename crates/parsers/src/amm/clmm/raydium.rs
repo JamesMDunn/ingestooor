@@ -10,10 +10,8 @@ use std::sync::Arc;
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
 };
+use step_ingestooor_sdk::dooot::{CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::dooot::{
-    CurveType, LPInfoGStateDooot, LPInfoUnderlyingMintVault, Dooot,
-};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;

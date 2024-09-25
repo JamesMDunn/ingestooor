@@ -6,8 +6,8 @@ use borsh::{BorshDeserialize, BorshSerialize};
 
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{ClobFillDooot, Dooot},
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, types::RedisValueBorshWrapper, util_fns::get_mint},
 };

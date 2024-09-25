@@ -12,8 +12,8 @@ use log::{debug, info, warn};
 use solana_sdk::{account::ReadableAccount, program_pack::Pack, pubkey::Pubkey};
 use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{AccountMetadata, Dooot},
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,

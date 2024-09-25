@@ -10,8 +10,8 @@ use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnio
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{Dooot, SwapDooot},
+    rpc::RpcInstance,
     trait_defs::{
         cache::CacheLike,
         transaction::{FlattenedIxWithIndex, TransactionLike, TransferDirection},

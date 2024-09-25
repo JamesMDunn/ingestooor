@@ -13,8 +13,8 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
+    dooot::{Dooot, MintMetadataDooot, SupplyDooot},
     rpc::RpcInstance,
-    dooot::{MintMetadataDooot, Dooot, SupplyDooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},

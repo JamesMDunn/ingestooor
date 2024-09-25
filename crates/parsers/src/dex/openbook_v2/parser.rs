@@ -16,11 +16,11 @@ use step_ingestooor_idl_gens::openbook_v2_gen::{
     EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
 };
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{
-        ClobFillDooot, OpenOrderUStateDooot, OrderBookGStateDooot, OrderBookDoootEntry, Dooot,
+        ClobFillDooot, Dooot, OpenOrderUStateDooot, OrderBookDoootEntry, OrderBookGStateDooot,
         WalletClaimableBalance,
     },
+    rpc::RpcInstance,
     trait_defs::{
         cache::CacheLike,
         transaction::{TransactionLike, TxAccountInfoStage},

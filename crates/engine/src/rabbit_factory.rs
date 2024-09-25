@@ -240,16 +240,10 @@ pub async fn assert_rabbit_dooot<'a>(
 
     log::info!("Declaring dooot queue: {dooot_queue_name}");
     dooot_publish_channel
-        .queue_declare(
-            &dooot_queue_name,
-            queue_options,
-            incoming_dooot_queue_args,
-        )
+        .queue_declare(&dooot_queue_name, queue_options, incoming_dooot_queue_args)
         .await?;
 
-    log::info!(
-        "Binding dooot queue: {dooot_queue_name} to dooot.* on exchange {dooot_queue_name}"
-    );
+    log::info!("Binding dooot queue: {dooot_queue_name} to dooot.* on exchange {dooot_queue_name}");
     dooot_publish_channel
         .queue_bind(
             &dooot_queue_name,

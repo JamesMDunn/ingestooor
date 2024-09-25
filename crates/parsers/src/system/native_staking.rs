@@ -5,8 +5,8 @@ use async_trait::async_trait;
 use log::debug;
 use solana_account_decoder::parse_stake::{parse_stake, StakeAccountType};
 use step_ingestooor_sdk::{
+    dooot::{Dooot, NativeStakeEventDooot, NativeStakeEventType},
     rpc::RpcInstance,
-    dooot::{NativeStakeEventDooot, NativeStakeEventType, Dooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };

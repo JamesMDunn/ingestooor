@@ -10,8 +10,8 @@ use borsh::BorshDeserialize;
 use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{ClobFillDooot, Dooot},
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };

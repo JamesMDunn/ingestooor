@@ -13,11 +13,11 @@ use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
-use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::dooot::{
-    CurveType, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, Dooot,
+    CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
     SwapDooot,
 };
+use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::spl_ixs::{

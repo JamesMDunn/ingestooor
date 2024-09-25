@@ -16,8 +16,8 @@ use solana_transaction_status::{
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction,
 };
 use step_ingestooor_sdk::{
+    dooot::{Dooot, MintUnderlyingDooot, SwapDooot},
     rpc::RpcInstance,
-    dooot::{MintUnderlyingDooot, Dooot, SwapDooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},

@@ -8,8 +8,8 @@ use rust_decimal::{prelude::Zero, Decimal};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
+    dooot::{lending::LendingGStateDooot, Dooot, LendingUStateDooot},
     rpc::RpcInstance,
-    dooot::{lending::LendingGStateDooot, LendingUStateDooot, Dooot},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,

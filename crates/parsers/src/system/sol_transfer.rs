@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{Dooot, SolTransferDooot},
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::SYSTEM_PROGRAM_ID, step_utils::StepUtils,

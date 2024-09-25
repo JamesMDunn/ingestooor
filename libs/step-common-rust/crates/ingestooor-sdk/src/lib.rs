@@ -1,6 +1,6 @@
 pub mod decoded_transaction;
-pub mod rpc;
 pub mod dooot;
+pub mod rpc;
 pub mod structs;
 pub mod trait_defs;
 pub mod utils;

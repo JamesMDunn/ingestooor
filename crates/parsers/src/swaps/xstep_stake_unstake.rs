@@ -10,8 +10,8 @@ use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, TokenParsedInstruction,
 };
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{Dooot, SwapDooot},
+    rpc::RpcInstance,
     trait_defs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
 };

@@ -9,11 +9,11 @@ use step_ingestooor_idl_gens::kamino_lend_gen::{Obligation, Reserve};
 
 use async_trait::async_trait;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
     dooot::{
         lending::{LendingGStateDooot, LendingUStateDooot},
         Dooot,
     },
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
