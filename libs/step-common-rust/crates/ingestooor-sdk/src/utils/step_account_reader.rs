@@ -159,3 +159,72 @@ impl<'a> StepAccountReader<'a> {
         Ok(value)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use borsh::{BorshDeserialize, BorshSerialize};
+    use bytemuck::{Pod, Zeroable};
+    use solana_sdk::pubkey::Pubkey;
+
+    use crate::utils::step_account_reader::StepAccountReader;
+
+    #[derive(BorshSerialize, BorshDeserialize)]
+    pub struct Thing {
+        pk1: Pubkey,
+        v1: u64,
+        pk2: Pubkey,
+        pod1: SomePodType,
+        pod2: SomePodType,
+        borsh1: SomePodType,
+        borsh2: SomePodType,
+    }
+
+    #[derive(Clone, Copy, Zeroable, BorshSerialize, BorshDeserialize, PartialEq, Eq, Debug)]
+    pub struct SomePodType {
+        v1: u64,
+        v2: u64,
+    }
+
+    unsafe impl Pod for SomePodType {}
+
+    #[test]
+    fn test_reader() {
+        let pk1 = Pubkey::new_unique();
+        let pk2 = Pubkey::new_unique();
+        let pod1 = SomePodType { v1: 1, v2: 2 };
+        let pod2 = SomePodType { v1: 3, v2: 4 };
+        let borsh1 = SomePodType { v1: 5, v2: 6 };
+        let borsh2 = SomePodType { v1: 7, v2: 8 };
+
+        let t1 = Thing {
+            pk1,
+            v1: 42,
+            pk2,
+            pod1,
+            pod2,
+            borsh1,
+            borsh2,
+        };
+
+        let mut buf = vec![];
+        t1.serialize(&mut buf).unwrap();
+
+        let mut reader = StepAccountReader::new(&buf);
+
+        let pk1_read = reader.read_next_pubkey();
+        let v1_read = reader.read_next_le_u64();
+        let pk2_read = reader.read_next_pubkey();
+        let pod1_read = reader.read_next_pod_type::<SomePodType>();
+        let pod2_read = reader.read_next_pod_type::<SomePodType>();
+        let borsh1_read = reader.read_next_borsh_type::<SomePodType>();
+        let borsh2_read = reader.read_next_borsh_type::<SomePodType>();
+
+        assert_eq!(pk1, *pk1_read.unwrap());
+        assert_eq!(42, v1_read.unwrap());
+        assert_eq!(pk2, *pk2_read.unwrap());
+        assert_eq!(pod1, *pod1_read.unwrap());
+        assert_eq!(pod2, *pod2_read.unwrap());
+        assert_eq!(borsh1, borsh1_read.unwrap());
+        assert_eq!(borsh2, borsh2_read.unwrap());
+    }
+}
