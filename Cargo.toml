@@ -10,7 +10,7 @@ resolver = "2"
 [workspace.package]
 
 
-# update this if schema changes!
+# update this if dooot changes!
 version = "0.3.1"
 
 
