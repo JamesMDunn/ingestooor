@@ -152,6 +152,7 @@ impl StateSource for StakePool {
 
                 tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: timestamp,
+
                     mint_pubkey: mint.to_string(),
                     platform_program_pubkey: program_id.to_string(),
                     mints: vec!["So11111111111111111111111111111111111111112".to_string()],
