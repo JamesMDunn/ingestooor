@@ -1,12 +1,17 @@
 [workspace]
-members = ["./crates/*"]
+members = [
+  "./crates/*",
+  "libs/step-common-rust/crates/ingestooor-sdk",
+  "libs/step-common-rust/crates/ingestooor-derive",
+  "libs/step-common-rust/crates/step-common-rust",
+]
 resolver = "2"
 
 [workspace.package]
 
 
 # update this if schema changes!
-version = "0.3.0"
+version = "0.3.1"
 
 
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
@@ -85,8 +90,9 @@ solana-transaction-status = "=1.18.22"
 solana-account-decoder = "=1.18.22"
 solana-ledger = "=1.18.22"
 
-step-common-rust = { git = "ssh://git@github.com/step-finance/step-common-rust.git", tag = "0.1.3" }
-# step-common-rust = { path = "../step-common-rust" }
+step-ingestooor-sdk = { path = "./libs/step-common-rust/crates/ingestooor-sdk" }
+step-common-rust = { path = "./libs/step-common-rust/crates/step-common-rust" }
+
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "4e1f4da4c266a3e92c2854a7be45c22aff8ffe41" }
 anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "44cbb461e3c22fab4094816c0f68761f1db8d557" }
 # anchor-gen = { path = "../anchor-gen/crates/anchor-generate-cpi-crate", package = "anchor-generate-cpi-crate" }

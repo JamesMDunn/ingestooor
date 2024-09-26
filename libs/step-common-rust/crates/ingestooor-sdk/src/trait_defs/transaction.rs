@@ -1,4 +1,4 @@
-use std::{iter::Peekable, usize, vec};
+use std::{collections::HashMap, iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Result};
 use base64::{prelude::BASE64_STANDARD, Engine};
@@ -12,7 +12,6 @@ use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
 };
-use step_ingestooor_idl_gens::RefFromByteRef;
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -23,7 +22,11 @@ use crate::utils::{
     },
 };
 
-use super::typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost};
+use super::{
+    discriminatable::Discriminatable,
+    pod_types::RefFromByteRef,
+    typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost},
+};
 
 #[derive(Clone)]
 pub struct AccountDatumIterItem<'a> {
@@ -89,6 +92,41 @@ impl TransferDirection {
             TransferDirection::Send => TransferDirection::Receive,
             TransferDirection::Receive => TransferDirection::Send,
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct DirectionalTransferAmounts {
+    in_amount: i128,
+    out_amount: i128,
+}
+
+impl DirectionalTransferAmounts {
+    pub fn in_amount(&self) -> u64 {
+        self.in_amount as u64
+    }
+
+    pub fn out_amount(&self) -> u64 {
+        self.out_amount as u64
+    }
+}
+
+#[derive(Debug)]
+pub struct AggregatedTransferAmounts {
+    inner_map: HashMap<String, DirectionalTransferAmounts>,
+}
+
+impl AggregatedTransferAmounts {
+    pub fn new(inner_map: HashMap<String, DirectionalTransferAmounts>) -> Self {
+        Self { inner_map }
+    }
+
+    pub fn get_amount_in(&self, mint: &str) -> u64 {
+        self.inner_map.get(mint).map_or(0, |v| v.in_amount())
+    }
+
+    pub fn get_amount_out(&self, mint: &str) -> u64 {
+        self.inner_map.get(mint).map_or(0, |v| v.out_amount())
     }
 }
 
@@ -474,7 +512,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     fn get_accounts_typed<'a, T>(&'a self) -> Result<Vec<AccountTypedPrePost<'a, T>>>
     where
-        T: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T: Discriminatable + 'a,
         T: RefFromByteRef,
     {
         make_accounts_typed(self.iter_accounts())
@@ -488,9 +526,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Vec<AccountTypedPrePost<'a, T2>>,
     )>
     where
-        T1: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T1: Discriminatable + 'a,
         T1: RefFromByteRef,
-        T2: step_ingestooor_idl_gens::Discriminatable + 'a,
+        T2: Discriminatable + 'a,
         T2: RefFromByteRef,
     {
         make_accounts_typed_2(self.iter_accounts())
@@ -561,17 +599,33 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(result)
     }
 
-    fn get_total_transfer_amounts_for_pubkey(
-        &self,
-        ixs: &[FlattenedIxWithIndex],
-        key: &str,
-        mint: &str,
-        direction: &TransferDirection,
-    ) -> Result<u64> {
-        let mut result: u64 = 0;
+    fn get_total_transfer_amounts_for_pubkey_flattened_ixs<'a>(
+        &'a self,
+        ixs: impl Iterator<Item = &'a FlattenedIxWithIndex<'a>>,
+        authority_key: &str,
+        in_mints: &[&str],
+        out_mints: &[&str],
+    ) -> Result<AggregatedTransferAmounts> {
+        let ixs_iter = ixs.map(|f| f.instruction);
+        self.get_total_transfer_amounts_for_pubkey_ui_ixs(
+            ixs_iter,
+            authority_key,
+            in_mints,
+            out_mints,
+        )
+    }
+
+    fn get_total_transfer_amounts_for_pubkey_ui_ixs<'a>(
+        &'a self,
+        ixs: impl Iterator<Item = &'a UiInstruction>,
+        authority_key: &str,
+        in_mints: &'a [&'a str],
+        out_mints: &'a [&'a str],
+    ) -> Result<AggregatedTransferAmounts> {
+        let mut result = HashMap::new();
 
         for ix in ixs {
-            let parsed = get_parsed_variant(ix.instruction);
+            let parsed = get_parsed_variant(ix);
             if parsed.is_none() {
                 continue;
             }
@@ -585,7 +639,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             let mut source: Option<String> = None;
             let mut source_authority: Option<String> = None;
             let mut destination: Option<String> = None;
-            let destination_authority: Option<String> = None;
+            let mut destination_authority: Option<String> = None;
             let transfer_amount: u64;
 
             // Grab max amount of information we can just from the JSON
@@ -627,25 +681,61 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 }
             }
 
-            // Check against existing data.
-            // If some requirements not found, then we'll have to go searching in the token account data
-            let (token_account_key, authority) = match direction {
-                TransferDirection::Receive => (destination, destination_authority),
-                TransferDirection::Send => (source, source_authority),
-            };
-
-            if let Some((auth, cmp_mint)) =
-                self.get_missing_ata_info(token_account_key, authority, cmp_mint)?
+            // Try to fill in missing info
+            if let Some((auth, mint)) =
+                self.get_missing_ata_info(source, source_authority.clone(), cmp_mint.clone())?
             {
-                if cmp_mint != *mint || auth != *key {
-                    continue;
-                }
+                source_authority = Some(auth);
+                cmp_mint = Some(mint);
+            }
 
-                result += transfer_amount;
+            if source_authority == Some(authority_key.to_string()) {
+                if let Some(cmp_mint) = cmp_mint {
+                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
+                        DirectionalTransferAmounts {
+                            in_amount: 0,
+                            out_amount: 0,
+                        }
+                    });
+                    if in_mints.contains(&cmp_mint.as_str()) {
+                        entry.in_amount += transfer_amount as i128;
+                    }
+                    if out_mints.contains(&cmp_mint.as_str()) {
+                        entry.out_amount -= transfer_amount as i128;
+                    }
+                }
+                continue;
+            }
+
+            if let Some((auth, mint)) = self.get_missing_ata_info(
+                destination,
+                destination_authority.clone(),
+                cmp_mint.clone(),
+            )? {
+                destination_authority = Some(auth);
+                cmp_mint = Some(mint);
+            }
+
+            if destination_authority == Some(authority_key.to_string()) {
+                if let Some(cmp_mint) = cmp_mint {
+                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
+                        DirectionalTransferAmounts {
+                            in_amount: 0,
+                            out_amount: 0,
+                        }
+                    });
+                    if in_mints.contains(&cmp_mint.as_str()) {
+                        entry.in_amount -= transfer_amount as i128;
+                    }
+                    if out_mints.contains(&cmp_mint.as_str()) {
+                        entry.out_amount += transfer_amount as i128;
+                    }
+                }
+                continue;
             }
         }
 
-        Ok(result)
+        Ok(AggregatedTransferAmounts::new(result))
     }
 
     /// see `get_total_transfer_amounts_for_pubkey`
@@ -715,6 +805,21 @@ impl FlattenedIxWithIndex<'_> {
         } else {
             None
         }
+    }
+    pub fn get_parsed_system_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::sys_ixs::SystemProgramParsedInstruction>> {
+        crate::utils::sys_ixs::get_parsed_system_program_instruction(self.instruction)
+    }
+    pub fn get_parsed_token_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::spl_ixs::TokenParsedInstruction>> {
+        crate::utils::spl_ixs::get_parsed_token_program_instruction(self.instruction)
+    }
+    pub fn get_parsed_stake_program_instruction(
+        &self,
+    ) -> Result<Option<crate::utils::stake_ixs::StakeProgramParsedInstruction>> {
+        crate::utils::stake_ixs::get_parsed_stake_program_instruction(self.instruction)
     }
 }
 

@@ -40,7 +40,6 @@ primitive-types = { workspace = true }
 bytemuck = { workspace = true }
 num_enum = { workspace = true }
 
-step-common-rust = { workspace = true }
+step-common-rust = { path = "../step-common-rust" }
 
-step-ingestooor-derive = { path = "../derive" }
-step-ingestooor-idl-gens = { path = "../idl-gens" }
+step-ingestooor-derive = { path = "../ingestooor-derive" }

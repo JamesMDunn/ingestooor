@@ -7627,7 +7627,7 @@ dependencies = [
 
 [[package]]
 name = "state_initializer"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7665,8 +7665,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.1.3"
-source = "git+ssh://git@github.com/step-finance/step-common-rust.git?tag=0.1.3#3f521805190b45fb600f735f9c85c01d90061259"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7685,7 +7684,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-derive"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7695,7 +7694,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-engine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "bincode",
@@ -7741,7 +7740,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-idl-gens"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anchor-gen",
  "anchor-lang",
@@ -7749,11 +7748,12 @@ dependencies = [
  "bytemuck",
  "fixed",
  "rust_decimal",
+ "step-ingestooor-sdk",
 ]
 
 [[package]]
 name = "step-ingestooor-parsers"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7791,7 +7791,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-sdk"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7821,7 +7821,6 @@ dependencies = [
  "spl-token",
  "step-common-rust",
  "step-ingestooor-derive",
- "step-ingestooor-idl-gens",
  "strum 0.26.1",
  "strum_macros 0.26.1",
  "tokio",
