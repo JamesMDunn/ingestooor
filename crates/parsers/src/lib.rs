@@ -14,6 +14,7 @@ use std::sync::Arc;
 pub use amm::dlmm::meteora::MeteoraDLMM;
 use anyhow::Result;
 use async_trait::async_trait;
+use dex::manifest::Manifest;
 use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
@@ -77,6 +78,7 @@ pub enum TransactionParser {
     JupV6,
     PhoenixV1,
     SolTransfer,
+    Manifest,
     XStepStaking,
     StepStakingSwap,
     Openbook,
@@ -107,6 +109,7 @@ impl Clone for TransactionParser {
             TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
+            TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
             TransactionParser::StepStakingSwap(_) => {
                 TransactionParser::StepStakingSwap(StepStakingSwap {})
@@ -140,6 +143,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
+        TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
