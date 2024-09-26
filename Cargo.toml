@@ -10,8 +10,8 @@ resolver = "2"
 [workspace.package]
 
 
-# update this if schema changes!
-version = "0.3.1"
+# update this if there are Dooot changes!
+version = "0.4.0"
 
 
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]

@@ -8,8 +8,8 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
+    dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
-    schema::{MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -39,7 +39,7 @@ impl crate::TransactionParserTrait for StakePool {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -81,7 +81,7 @@ impl crate::TransactionParserTrait for StakePool {
                     continue;
                 }
                 let price_per_sol_after = vault_after as f64 / supply_after as f64;
-                schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+                dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: decoded_transaction.get_block_time(),
                     mint_pubkey: mint.to_string(),
                     platform_program_pubkey: ix.program_id.to_string(),
@@ -97,7 +97,7 @@ impl crate::TransactionParserTrait for StakePool {
                 let price_per_sol_after = vault_after as f64 / supply_after as f64;
 
                 if price_per_sol_before != price_per_sol_after {
-                    schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+                    dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
                         time: decoded_transaction.get_block_time(),
                         mint_pubkey: mint.to_string(),
                         platform_program_pubkey: ix.program_id.to_string(),
@@ -121,7 +121,7 @@ impl StateSource for StakePool {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
+        tx: SyncSender<Dooot>,
     ) {
         let program_ids: Vec<String> = vec![
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),
@@ -147,7 +147,7 @@ impl StateSource for StakePool {
 
                 let price_per_sol = vault as f64 / supply as f64;
 
-                tx.send(Schema::MintUnderlyings(MintUnderlyingSchema {
+                tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: convert_blocktime_to_micros(
                         acct_provider.get_block_time(),
                         Some(0),

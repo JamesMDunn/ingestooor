@@ -11,8 +11,8 @@ use step_ingestooor_idl_gens::{
     raydium_clmm_gen,
 };
 use step_ingestooor_sdk::{
+    dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
-    schema::{MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
@@ -42,7 +42,7 @@ impl TransactionParserTrait for KaminoVaults {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -146,7 +146,7 @@ impl TransactionParserTrait for KaminoVaults {
                     &position_data[8..],
                 )?;
 
-            let mut mint_underlying_rows = MintUnderlyingSchema {
+            let mut mint_underlying_rows = MintUnderlyingDooot {
                 mint_pubkey: shares_mint.to_string(),
                 platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
                 mints: vec![],
@@ -268,7 +268,7 @@ impl TransactionParserTrait for KaminoVaults {
                 .total_underlying_amounts
                 .push(Decimal::from(total_b));
 
-            schema.push(Schema::MintUnderlyings(mint_underlying_rows));
+            dooot.push(Dooot::MintUnderlyings(mint_underlying_rows));
         }
 
         Ok(())

@@ -2,13 +2,13 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_time_user_open_order")]
-#[schema(name = "OpenOrder", proc = "indexer.fn_insert_time_user_open_order")]
-pub struct OpenOrderUStateSchema {
+#[dooot(name = "OpenOrder", proc = "indexer.fn_insert_time_user_open_order")]
+pub struct OpenOrderUStateDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub program: String,

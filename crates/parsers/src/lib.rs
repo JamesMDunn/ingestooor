@@ -24,8 +24,8 @@ use mint_underlyings::saber::SaberPools;
 use mint_underlyings::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
+use step_ingestooor_sdk::dooot::Dooot;
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub use amm::clmm::orca::OrcaWhirlies;
@@ -59,11 +59,11 @@ pub trait TransactionParserTrait {
     fn get_name(&self) -> &'static str;
     fn get_filters(&self) -> Vec<TransactionParserFilter>;
     /// Given a [DecodedTransaction], this function should parse the inner instructions and
-    /// append any [Schema] to the input `schema` vector.
+    /// append any [Dooot] to the input `dooot` vector.
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         rpc_client: RpcInstance,
         step_utils: &StepUtils,

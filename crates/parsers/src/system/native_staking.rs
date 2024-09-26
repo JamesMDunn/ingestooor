@@ -5,8 +5,8 @@ use async_trait::async_trait;
 use log::debug;
 use solana_account_decoder::parse_stake::{parse_stake, StakeAccountType};
 use step_ingestooor_sdk::{
+    dooot::{Dooot, NativeStakeEventDooot, NativeStakeEventType},
     rpc::RpcInstance,
-    schema::{NativeStakeEventSchema, NativeStakeEventType, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };
@@ -31,7 +31,7 @@ impl TransactionParserTrait for NativeStaking {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -92,7 +92,7 @@ impl TransactionParserTrait for NativeStaking {
                     _ => account_balance,
                 };
 
-                schema.push(Schema::NativeStakeEvent(NativeStakeEventSchema {
+                dooot.push(Dooot::NativeStakeEvent(NativeStakeEventDooot {
                     time: block_time,
                     tx_id: tx_id.to_string(),
                     event_type,
@@ -123,7 +123,7 @@ impl TransactionParserTrait for NativeStaking {
                     stake_account_pubkey
                 ))?;
 
-            schema.push(Schema::NativeStakeEvent(NativeStakeEventSchema {
+            dooot.push(Dooot::NativeStakeEvent(NativeStakeEventDooot {
                 time: block_time,
                 tx_id: tx_id.to_string(),
                 event_type,
@@ -182,17 +182,17 @@ mod tests {
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = NativeStaking;
         parser
-            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
             .await
             .unwrap();
 
-        println!("schema: {:#?}", schema);
+        println!("dooot: {:#?}", dooot);
 
-        let Schema::NativeStakeEvent(stake_event) = &schema[0] else {
-            panic!("Expected a stake schema");
+        let Dooot::NativeStakeEvent(stake_event) = &dooot[0] else {
+            panic!("Expected a stake dooot");
         };
         assert!(matches!(
             stake_event.event_type,

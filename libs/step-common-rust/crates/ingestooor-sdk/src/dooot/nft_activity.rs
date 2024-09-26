@@ -1,14 +1,14 @@
 use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-/// This schema represents an NFT activity.
+/// This dooot represents an NFT activity.
 /// The topic prefix is `NftActivity`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
-#[schema(name = "NftActivity", topic)]
-pub struct NftActivitySchema {
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[dooot(name = "NftActivity", topic)]
+pub struct NftActivityDooot {
     pub signature: String,
     pub time: NaiveDateTime,
     /// This field is exposed as a topic

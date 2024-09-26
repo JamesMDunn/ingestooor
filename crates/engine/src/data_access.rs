@@ -4,7 +4,7 @@ use anyhow::Result;
 use deadpool_postgres::{Config, GenericClient, Object, Pool, Runtime, Transaction};
 use itertools::Itertools;
 use metrics_cloudwatch::metrics;
-use step_ingestooor_sdk::schema::SchemaTrait;
+use step_ingestooor_sdk::dooot::DoootTrait;
 use tokio::time::sleep;
 use tokio_postgres::{types::ToSql, NoTls};
 
@@ -26,29 +26,29 @@ impl DataWriter {
         })
     }
 
-    /// Writes an array of a single schema to the database without transactions or retires
-    /// The schema insert proc will be picked up by the first item in the vector
+    /// Writes an array of a single dooot to the database without transactions or retires
+    /// The dooot insert proc will be picked up by the first item in the vector
     #[allow(dead_code)]
     pub async fn write_single_type_no_tx_no_retry(
         &self,
-        schemas: &Vec<impl SchemaTrait + ToSql + Sync>,
+        dooots: &Vec<impl DoootTrait + ToSql + Sync>,
     ) -> Result<()> {
-        let proc_name = schemas[0].get_proc_name().unwrap();
+        let proc_name = dooots[0].get_proc_name().unwrap();
         let client = self.connection_pool.get().await?;
         let stmt_string = format!("call {}($1)", proc_name);
         let statement = client.prepare_cached(&stmt_string).await?;
-        client.execute(&statement, &[schemas]).await?;
+        client.execute(&statement, &[dooots]).await?;
         Ok(())
     }
 
     #[allow(dead_code)]
     pub async fn write_many_no_tx_no_retry(
         &self,
-        schemas: &[impl SchemaTrait + ToSql + Sync],
+        dooots: &[impl DoootTrait + ToSql + Sync],
     ) -> Result<()> {
-        //group the schemas by proc name and put in vec so they're Sync
-        let schema_groups = schemas.iter().group_by(|s| s.get_proc_name());
-        let schema_groups: Vec<(Option<&str>, Vec<_>)> = schema_groups
+        //group the dooots by proc name and put in vec so they're Sync
+        let dooot_groups = dooots.iter().group_by(|s| s.get_proc_name());
+        let dooot_groups: Vec<(Option<&str>, Vec<_>)> = dooot_groups
             .into_iter()
             .map(|(k, v)| (k, v.collect::<Vec<_>>()))
             .collect_vec();
@@ -57,26 +57,26 @@ impl DataWriter {
         let client = self.connection_pool.get().await?;
 
         //loop through each type
-        for schema_group in schema_groups.into_iter() {
-            let Some(proc_name) = schema_group.0 else {
+        for dooot_group in dooot_groups.into_iter() {
+            let Some(proc_name) = dooot_group.0 else {
                 continue;
             };
-            let schemas = schema_group.1;
+            let dooots = dooot_group.1;
             let stmt_string = format!("call {}($1)", proc_name);
 
-            log::debug!("writing {} schemas for proc {}", schemas.len(), proc_name);
+            log::debug!("writing {} dooots for proc {}", dooots.len(), proc_name);
 
             //prepare the statement or get from cache
             let statement = client.prepare_cached(&stmt_string).await?;
-            client.execute(&statement, &[&schemas]).await?;
+            client.execute(&statement, &[&dooots]).await?;
         }
         Ok(())
     }
 
-    pub async fn write_many(&self, schemas: &[impl SchemaTrait + ToSql + Sync]) -> Result<()> {
-        //group the schemas by proc name
-        let schema_groups = schemas.iter().group_by(|s| s.get_proc_name());
-        let schema_groups: Vec<(Option<&str>, Vec<_>)> = schema_groups
+    pub async fn write_many(&self, dooots: &[impl DoootTrait + ToSql + Sync]) -> Result<()> {
+        //group the dooots by proc name
+        let dooot_groups = dooots.iter().group_by(|s| s.get_proc_name());
+        let dooot_groups: Vec<(Option<&str>, Vec<_>)> = dooot_groups
             .into_iter()
             .map(|(k, v)| (k, v.collect::<Vec<_>>()))
             .collect_vec();
@@ -90,20 +90,20 @@ impl DataWriter {
         'outer: loop {
             transaction = client.transaction().await?;
             //loop through each type
-            for schema_group in schema_groups.iter() {
-                let Some(proc_name) = schema_group.0 else {
+            for dooot_group in dooot_groups.iter() {
+                let Some(proc_name) = dooot_group.0 else {
                     continue;
                 };
-                let schemas = &schema_group.1;
+                let dooots = &dooot_group.1;
                 let stmt_string = format!("call {}($1)", proc_name);
 
-                log::debug!("writing {} schemas for proc {}", schemas.len(), proc_name);
+                log::debug!("writing {} dooots for proc {}", dooots.len(), proc_name);
 
                 //prepare the statement or get from cache
                 let statement = transaction.prepare_cached(&stmt_string).await?;
-                match transaction.execute(&statement, &[&schemas]).await {
+                match transaction.execute(&statement, &[&dooots]).await {
                     Ok(_) => {
-                        metrics::counter!("WriteSuccess", schemas.len() as u64, "Proc" => proc_name);
+                        metrics::counter!("WriteSuccess", dooots.len() as u64, "Proc" => proc_name);
                     }
                     Err(e)
                         if remaining_retries > 0
@@ -125,18 +125,18 @@ impl DataWriter {
                     }
                     Err(e) => {
                         log::error!(
-                            "error writing {} schemas for proc {}: {:?}",
-                            schemas.len(),
+                            "error writing {} dooots for proc {}: {:?}",
+                            dooots.len(),
                             proc_name,
                             e,
                         );
-                        metrics::counter!("WriteFailure", schemas.len() as u64, "Proc" => proc_name);
+                        metrics::counter!("WriteFailure", dooots.len() as u64, "Proc" => proc_name);
                         transaction.rollback().await?;
                         return Err(e.into());
                     }
                 }
             }
-            //all schema groups wrote successfully so don't loop again
+            //all dooot groups wrote successfully so don't loop again
             break;
         }
 

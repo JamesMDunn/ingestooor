@@ -3,17 +3,17 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use strum_macros::Display;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_time_native_stake_event")]
-#[schema(
+#[dooot(
     name = "NativeStakeEvent",
     proc = "indexer.fn_insert_time_native_stake_event"
 )]
-pub struct NativeStakeEventSchema {
+pub struct NativeStakeEventDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub tx_id: String,
