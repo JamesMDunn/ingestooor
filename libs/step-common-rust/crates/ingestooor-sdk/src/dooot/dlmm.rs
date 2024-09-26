@@ -3,13 +3,13 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_insert_dlmm_parts")]
-#[schema(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
-pub struct DlmmBinArraySchema {
+#[dooot(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
+pub struct DlmmBinArrayDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub parts_account_pubkey: String,
@@ -50,10 +50,10 @@ impl From<DLMMPart> for ValueWrapper {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_user_dlmm_position")]
-#[schema(name = "LpUserDlmmPosition", proc = "indexer.fn_insert_dlmm_positions")]
-pub struct LpUserDlmmPositionSchema {
+#[dooot(name = "LpUserDlmmPosition", proc = "indexer.fn_insert_dlmm_positions")]
+pub struct LpUserDlmmPositionDooot {
     pub time: NaiveDateTime,
     pub lower_part_account_pubkey: String,
     pub upper_part_account_pubkey: String,

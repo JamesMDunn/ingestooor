@@ -14,6 +14,7 @@ use std::sync::Arc;
 pub use amm::dlmm::meteora::MeteoraDLMM;
 use anyhow::Result;
 use async_trait::async_trait;
+use dex::manifest::Manifest;
 use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
@@ -24,16 +25,18 @@ use mint_underlyings::saber::SaberPools;
 use mint_underlyings::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
+use step_ingestooor_sdk::dooot::Dooot;
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::Schema;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
+pub use amm::atrix_v1::AtrixAmmV1;
 pub use amm::clmm::orca::OrcaWhirlies;
 pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
+pub use mint_underlyings::marinade::MarinadeFinance;
 pub use mint_underlyings::xstep::XStepStaking;
 use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
@@ -59,11 +62,11 @@ pub trait TransactionParserTrait {
     fn get_name(&self) -> &'static str;
     fn get_filters(&self) -> Vec<TransactionParserFilter>;
     /// Given a [DecodedTransaction], this function should parse the inner instructions and
-    /// append any [Schema] to the input `schema` vector.
+    /// append any [Dooot] to the input `dooot` vector.
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         rpc_client: RpcInstance,
         step_utils: &StepUtils,
@@ -77,12 +80,14 @@ pub enum TransactionParser {
     JupV6,
     PhoenixV1,
     SolTransfer,
+    Manifest,
     XStepStaking,
     StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
+    MarinadeFinance,
     KaminoVaults,
     OpenbookV2,
     Marginfi,
@@ -93,11 +98,13 @@ pub enum TransactionParser {
     MeteoraDLMM,
     RaydiumCLMM,
     SaberPools,
+    AtrixAmmV1,
 }
 
 impl Clone for TransactionParser {
     fn clone(&self) -> Self {
         match *self {
+            TransactionParser::AtrixAmmV1(_) => TransactionParser::AtrixAmmV1(AtrixAmmV1 {}),
             TransactionParser::NativeStaking(_) => {
                 TransactionParser::NativeStaking(NativeStaking {})
             }
@@ -107,6 +114,7 @@ impl Clone for TransactionParser {
             TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
+            TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
             TransactionParser::StepStakingSwap(_) => {
                 TransactionParser::StepStakingSwap(StepStakingSwap {})
@@ -118,6 +126,9 @@ impl Clone for TransactionParser {
             }
             TransactionParser::TeamRaccoonsReferrals(_) => {
                 TransactionParser::TeamRaccoonsReferrals(TeamRaccoonsReferrals {})
+            }
+            TransactionParser::MarinadeFinance(_) => {
+                TransactionParser::MarinadeFinance(MarinadeFinance {})
             }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
@@ -135,17 +146,20 @@ impl Clone for TransactionParser {
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
+        TransactionParser::from(AtrixAmmV1),
         TransactionParser::from(NativeStaking),
         TransactionParser::from(TeamRaccoonsReferrals),
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
+        TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
+        TransactionParser::from(MarinadeFinance),
         TransactionParser::from(KaminoVaults),
         // TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),

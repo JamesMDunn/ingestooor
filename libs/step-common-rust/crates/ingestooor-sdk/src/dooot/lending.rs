@@ -2,16 +2,16 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_global_lending_state")]
-#[schema(
+#[dooot(
     name = "LendingGState",
     proc = "indexer.fn_insert_time_global_lending_state"
 )]
-pub struct LendingGStateSchema {
+pub struct LendingGStateDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub mint: String,
@@ -26,13 +26,13 @@ pub struct LendingGStateSchema {
     pub pool_pubkey: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_user_lending_state")]
-#[schema(
+#[dooot(
     name = "LendingUState",
     proc = "indexer.fn_insert_time_user_lending_state"
 )]
-pub struct LendingUStateSchema {
+pub struct LendingUStateDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub mint: String,

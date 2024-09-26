@@ -2,19 +2,19 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-/// This schema representschanges to a mints underlying assets.  This could
+/// This dooot representschanges to a mints underlying assets.  This could
 /// be a LP token, a yield bearing token, or other derivatives supported.
 /// The topic prefix is `MintUnderlyings`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_time_mint_underlyings")]
-#[schema(
+#[dooot(
     name = "MintUnderlyings",
     proc = "indexer.fn_insert_time_mint_underlyings"
 )]
-pub struct MintUnderlyingSchema {
+pub struct MintUnderlyingDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]

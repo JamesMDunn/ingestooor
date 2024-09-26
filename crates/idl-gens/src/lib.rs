@@ -28,6 +28,14 @@ pub mod kamino_vaults_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./kamino_vaults.json");
 }
 
+pub mod atrix_v1_gen {
+    declare_id!("HvwYjjzPbXWpykgVZhqvvfeeaSraQVnTiQibofaFw9M7");
+    anchor_gen::generate_cpi_crate!(
+        idl_path = "./atrix_v1.json",
+        borsh(PoolAccount, PlacedOrder),
+    );
+}
+
 pub mod openbook_v2_gen {
     declare_id!("opnb2LAfJYbRMAHHvqjCwQxanZn7ReEHp1k81EohpZb");
     anchor_gen::generate_cpi_crate!(idl_path = "./openbook_v2.json",);
@@ -41,4 +49,9 @@ pub mod orca_whirlies_gen {
 pub mod raydium_clmm_gen {
     declare_id!("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK");
     anchor_gen::generate_cpi_crate!(idl_path = "./raydium_clmm.json");
+}
+
+pub mod marinade_finance_gen {
+    declare_id!("MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD");
+    anchor_gen::generate_cpi_crate!(idl_path = "./marinade_finance.json");
 }

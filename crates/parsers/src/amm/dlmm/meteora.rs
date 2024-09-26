@@ -7,11 +7,11 @@ use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{
-        CurveType, DLMMPart, DlmmBinArraySchema, LPInfoGStateSchema, LPInfoUnderlyingMintVault,
-        LpUserDlmmPositionSchema, Schema, VaultBalancesSchema,
+    dooot::{
+        CurveType, DLMMPart, DlmmBinArrayDooot, Dooot, LPInfoGStateDooot,
+        LPInfoUnderlyingMintVault, LpUserDlmmPositionDooot, VaultBalancesDooot,
     },
+    rpc::RpcInstance,
     trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -43,7 +43,7 @@ impl TransactionParserTrait for MeteoraDLMM {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -85,16 +85,16 @@ impl TransactionParserTrait for MeteoraDLMM {
             let y_balance = txn.get_post_token_account_balance(&vault_y);
 
             if let (Ok(Some(x_balance)), Ok(Some(y_balance))) = (x_balance, y_balance) {
-                let vault_balance_schema = Schema::VaultBalances(VaultBalancesSchema {
+                let vault_balance_dooot = Dooot::VaultBalances(VaultBalancesDooot {
                     pool_pubkey: pool_key.to_string(),
                     time,
                     vault_balances: vec![Decimal::from(x_balance), Decimal::from(y_balance)],
                 });
 
-                schema.push(vault_balance_schema);
+                dooot.push(vault_balance_dooot);
             }
 
-            let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+            let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 curve_type: CurveType::DynamicLiquidity,
                 lp_mint: None,
                 pool: pool_key.to_string(),
@@ -111,7 +111,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 ],
             });
 
-            schema.push(info_schema);
+            dooot.push(info_dooot);
         }
 
         for pos in changed_positions {
@@ -135,8 +135,8 @@ impl TransactionParserTrait for MeteoraDLMM {
                 let lower_bin = BinArray::from_bytes(&lower_bin[8..]).map_err(|e| anyhow!(e))?;
                 let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
 
-                // make pool parts schemas FIRST, or else sql will insert out of order and possibly break
-                let lower_parts_schema = Schema::LPPoolParts(DlmmBinArraySchema {
+                // make pool parts dooots FIRST, or else sql will insert out of order and possibly break
+                let lower_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: lower_pk.to_string(),
@@ -144,7 +144,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                     parts: lower_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 });
 
-                let upper_parts_schema = Schema::LPPoolParts(DlmmBinArraySchema {
+                let upper_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: upper_pk.to_string(),
@@ -152,15 +152,15 @@ impl TransactionParserTrait for MeteoraDLMM {
                     parts: upper_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 });
 
-                schema.push(lower_parts_schema);
-                schema.push(upper_parts_schema);
+                dooot.push(lower_parts_dooot);
+                dooot.push(upper_parts_dooot);
             } else {
                 // skip because position can change but bin arrays might not, and won't be in the txn
                 continue;
             };
 
-            // Now create user position schema to insert
-            let dlmm_position_schema = Schema::LPUserPoolPartPosition(LpUserDlmmPositionSchema {
+            // Now create user position dooot to insert
+            let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
                 time,
                 lower_part_account_pubkey: lower_pk.to_string(),
                 upper_part_account_pubkey: upper_pk.to_string(),
@@ -180,7 +180,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 upper_inner_id: pos_data.upper_bin_id,
             });
 
-            schema.push(dlmm_position_schema);
+            dooot.push(dlmm_position_dooot);
         }
 
         Ok(())
@@ -196,7 +196,7 @@ impl StateSource for MeteoraDLMM {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
     ) {
         let blocktime =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
@@ -227,7 +227,7 @@ impl StateSource for MeteoraDLMM {
 
         for (pk, pool) in pools {
             let pool = LbPair::from_bytes(&pool).unwrap();
-            let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+            let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 curve_type: CurveType::DynamicLiquidity,
                 lp_mint: None,
                 pool: pk.to_string(),
@@ -244,12 +244,12 @@ impl StateSource for MeteoraDLMM {
                 ],
             });
 
-            tx.send(info_schema).unwrap();
+            tx.send(info_dooot).unwrap();
         }
 
         for (pk, bin_array) in bin_arrays.iter() {
             let bin_array = BinArray::from_bytes(bin_array).unwrap();
-            let bin_schema = Schema::LPPoolParts(DlmmBinArraySchema {
+            let bin_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
                 time: blocktime,
                 part_index: bin_array.index as i32,
                 parts: bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect(),
@@ -257,14 +257,14 @@ impl StateSource for MeteoraDLMM {
                 pool_pubkey: bin_array.lb_pair.to_string(),
             });
 
-            tx.send(bin_schema).unwrap();
+            tx.send(bin_dooot).unwrap();
         }
 
         for position in positions {
             let position = PositionV2::from_bytes(&position).unwrap();
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(position);
 
-            let lower_schema = Schema::LPUserPoolPartPosition(LpUserDlmmPositionSchema {
+            let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
                 time: blocktime,
                 lower_part_account_pubkey: lower_pk.to_string(),
                 upper_part_account_pubkey: upper_pk.to_string(),
@@ -283,7 +283,7 @@ impl StateSource for MeteoraDLMM {
                 upper_inner_id: position.upper_bin_id,
             });
 
-            tx.send(lower_schema).unwrap();
+            tx.send(dlmm_position_dooot).unwrap();
         }
     }
 }

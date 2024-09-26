@@ -2,15 +2,15 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-/// This schema represents a Solana transfer.
+/// This dooot represents a Solana transfer.
 /// The topic prefix is `SolTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_time_sol_transfer")]
-#[schema(name = "SolTransfer", proc = "indexer.fn_insert_time_sol_transfer")]
-pub struct SolTransferSchema {
+#[dooot(name = "SolTransfer", proc = "indexer.fn_insert_time_sol_transfer")]
+pub struct SolTransferDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -23,12 +23,12 @@ pub struct SolTransferSchema {
     pub parent_program: Option<String>,
 }
 
-/// This schema represents a Solana token transfer.
+/// This dooot represents a Solana token transfer.
 /// The topic prefix is `SplTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_time_token_transfer")]
-#[schema(name = "SplTransfer", proc = "indexer.fn_insert_time_token_transfer")]
-pub struct SplTransferSchema {
+#[dooot(name = "SplTransfer", proc = "indexer.fn_insert_time_token_transfer")]
+pub struct SplTransferDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -49,15 +49,15 @@ pub struct SplTransferSchema {
     pub tx_id: String,
 }
 
-/// This schema represents a Solana token account balance change.
+/// This dooot represents a Solana token account balance change.
 /// The topic prefix is `SplTokenBalance`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_time_token_balance")]
-#[schema(
+#[dooot(
     name = "SplTokenBalance",
     proc = "indexer.fn_insert_time_token_balance"
 )]
-pub struct SplTokenBalanceSchema {
+pub struct SplTokenBalanceDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -73,12 +73,12 @@ pub struct SplTokenBalanceSchema {
     pub spl_version: i16,
 }
 
-/// This schema represents a Solana mint supply change.
+/// This dooot represents a Solana mint supply change.
 /// The topic prefix is `SplTokenSupply`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_mint_supply_data")]
-#[schema(name = "Supply", proc = "indexer.fn_insert_time_mint_supply")]
-pub struct SupplySchema {
+#[dooot(name = "Supply", proc = "indexer.fn_insert_time_mint_supply")]
+pub struct SupplyDooot {
     pub block_time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]

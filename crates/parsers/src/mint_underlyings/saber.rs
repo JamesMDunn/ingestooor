@@ -4,17 +4,26 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use step_ingestooor_sdk::{
+    dooot::{
+        Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+        MintUnderlyingDooot, SwapDooot,
+    },
     rpc::RpcInstance,
-    schema::{LPInfoGStateSchema, LPInfoUnderlyingMintVault, MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
+    utils::{
+        step_utils::StepUtils,
+        util_fns::{
+            convert_blocktime_to_micros, get_partially_decoded_variant, get_program_id_of_ix,
+        },
+    },
 };
 use tokio::sync::Mutex;
 
@@ -38,7 +47,7 @@ impl TransactionParserTrait for SaberPools {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schemas: &mut Vec<Schema>,
+        dooots: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -76,8 +85,8 @@ impl TransactionParserTrait for SaberPools {
             let was_created = acct.pre_datum.is_none();
 
             if was_created {
-                let lp_info = Schema::LPInfoGState(LPInfoGStateSchema {
-                    curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
+                let lp_info = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                     lp_mint: Some(pool_mint.clone()),
                     pool: pool_id.into(),
                     program: SABER_PROGRAM_ID.into(),
@@ -93,7 +102,7 @@ impl TransactionParserTrait for SaberPools {
                     ],
                 });
 
-                schemas.push(lp_info);
+                dooots.push(lp_info);
             }
 
             let lp_mint_data = Self::get_lp_mint_supply(txn, cache.clone(), &pool_mint).await;
@@ -109,7 +118,7 @@ impl TransactionParserTrait for SaberPools {
                 let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
                 let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
 
-                let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                     mint_pubkey: pool_mint,
                     platform_program_pubkey: SABER_PROGRAM_ID.into(),
                     mints: vec![token_a_mint, token_b_mint],
@@ -121,7 +130,7 @@ impl TransactionParserTrait for SaberPools {
                     mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
                 });
 
-                schemas.push(mint_underlying_schema);
+                dooots.push(mint_underlying_dooot);
             } else {
                 log::warn!(
                     "Saber - LP mint supply not found in both this txn or cache {}",
@@ -129,6 +138,136 @@ impl TransactionParserTrait for SaberPools {
                 );
             }
         }
+
+        let ix_tree = txn.get_ix_tree()?;
+        let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
+
+        for node in ix_iter {
+            let ix = node.data().unwrap();
+            let Some(ix) = get_partially_decoded_variant(ix) else {
+                continue;
+            };
+
+            if ix.program_id != SABER_PROGRAM_ID {
+                continue;
+            }
+
+            let ix_data = bs58::decode(&ix.data).into_vec()?;
+
+            let Some(tag) = ix_data.first() else {
+                continue;
+            };
+
+            if *tag == 0 || *tag > 4 {
+                continue;
+            }
+
+            let pool = &ix.accounts[0];
+            let user = &ix.accounts[2];
+            let ixs_scan = node.children().filter_map(|kid| *kid.data());
+
+            match tag {
+                1 => {
+                    // Swap ix
+                    let parent_id = node
+                        .parent()
+                        .and_then(|p| *p.data())
+                        .and_then(get_program_id_of_ix);
+
+                    let ata_in = &ix.accounts[3];
+                    let ata_out = &ix.accounts[6];
+
+                    let ata_in_data = txn.get_token_account_data_by_key(ata_in)?;
+                    let ata_out_data = txn.get_token_account_data_by_key(ata_out)?;
+
+                    let mint_in = ata_in_data.mint;
+                    let mint_out = ata_out_data.mint;
+
+                    let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                        ixs_scan,
+                        user,
+                        &[&mint_in],
+                        &[&mint_out],
+                    )?;
+
+                    let amount_in = txfer_amounts.get_amount_in(&mint_in);
+                    let amount_out = txfer_amounts.get_amount_out(&mint_out);
+
+                    let swap_row = Dooot::Swap(SwapDooot {
+                        time,
+                        in_amount: amount_in.into(),
+                        out_amount: amount_out.into(),
+                        in_mint_pubkey: mint_in.to_string(),
+                        out_mint_pubkey: mint_out.to_string(),
+                        program_pubkey: SABER_PROGRAM_ID.to_string(),
+                        swap_auth_pubkey: user.to_string(),
+                        market_pubkey: Some(pool.to_string()),
+                        parent_amm_program_pubkey: parent_id,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                    });
+
+                    dooots.push(swap_row);
+                }
+                2..=4 => {
+                    // Liq change
+                    let mint_a = &ix.accounts[5];
+                    let mint_b = &ix.accounts[6];
+                    let liq_row = match tag {
+                        2 => {
+                            // Deposit
+                            let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                ixs_scan,
+                                user,
+                                &[mint_a, mint_b],
+                                &[],
+                            )?;
+
+                            let a_in = txfer_amounts.get_amount_in(mint_a);
+                            let b_in = txfer_amounts.get_amount_in(mint_b);
+
+                            Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                time,
+                                mints: vec![mint_a.to_string(), mint_b.to_string()],
+                                amounts: vec![a_in.into(), b_in.into()],
+                                owner: user.to_string(),
+                                pool: pool.to_string(),
+                            })
+                        }
+                        3 | 4 => {
+                            // Withdraw
+                            let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                ixs_scan,
+                                user,
+                                &[],
+                                &[mint_a, mint_b],
+                            )?;
+
+                            let a_out = txfer_amounts.get_amount_out(mint_a);
+                            let b_out = txfer_amounts.get_amount_out(mint_b);
+
+                            Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                time,
+                                mints: vec![mint_a.to_string(), mint_b.to_string()],
+                                amounts: vec![
+                                    Decimal::from(a_out) * Decimal::NEGATIVE_ONE,
+                                    Decimal::from(b_out) * Decimal::NEGATIVE_ONE,
+                                ],
+                                owner: user.to_string(),
+                                pool: pool.to_string(),
+                            })
+                        }
+                        _ => bail!("[Saber] UNREACHABLE - Tag is checked by above match statement"),
+                    };
+
+                    dooots.push(liq_row);
+                }
+                _ => {
+                    continue;
+                }
+            }
+        }
+
         Ok(())
     }
 }
@@ -230,7 +369,7 @@ impl StateSource for SaberPools {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
     ) {
         let blocktime =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
@@ -259,8 +398,8 @@ impl StateSource for SaberPools {
             vault_accounts.insert(b_reserve_pk);
             lp_mints.insert(lp_mint_pk);
 
-            let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
-                curve_type: step_ingestooor_sdk::schema::CurveType::Stable,
+            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                 lp_mint: Some(pool_info.pool_mint.clone()),
                 pool: pk.to_string(),
                 program: SABER_PROGRAM_ID.into(),
@@ -276,7 +415,7 @@ impl StateSource for SaberPools {
                 ],
             });
 
-            tx.send(lp_info_schema).unwrap();
+            tx.send(lp_info_dooot).unwrap();
 
             saber_accounts_lookup.insert(pk, pool_info);
         }
@@ -310,7 +449,7 @@ impl StateSource for SaberPools {
             let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
 
-            let mint_underlying_schema = Schema::MintUnderlyings(MintUnderlyingSchema {
+            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: pool_info.pool_mint.clone(),
                 platform_program_pubkey: SABER_PROGRAM_ID.into(),
                 mints: vec![
@@ -322,7 +461,7 @@ impl StateSource for SaberPools {
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
 
-            tx.send(mint_underlying_schema).unwrap();
+            tx.send(mint_underlying_dooot).unwrap();
         }
     }
 
