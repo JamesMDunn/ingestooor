@@ -6,8 +6,8 @@ use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
+use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{MintUnderlyingSchema, Schema};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -36,7 +36,7 @@ impl TransactionParserTrait for MarinadeFinance {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -71,7 +71,7 @@ impl TransactionParserTrait for MarinadeFinance {
                 (total_active_balance + total_cooling_down + reserve - circulating_ticket_balance)
                     / msol_supply
             };
-            let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
+            let dooot_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 time: decoded_transaction.get_block_time(),
                 mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
                 platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
@@ -79,9 +79,9 @@ impl TransactionParserTrait for MarinadeFinance {
                 mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
                 total_underlying_amounts: vec![total_active_balance],
             });
-            log::debug!("schema_underlying: {:#?}", schema_underlying);
-            schema.push(schema_underlying);
-            log::info!("Marinade Finance MSOL Staking schema updated");
+            log::debug!("dooot_underlying: {:#?}", dooot_underlying);
+            dooot.push(dooot_underlying);
+            log::info!("Marinade Finance MSOL Staking dooot updated");
         }
 
         Ok(())
@@ -109,10 +109,10 @@ mod tests {
         match decoded_txn {
             Ok(txn) => {
                 let step_utils = Rc::new(StepUtils::new(None));
-                let mut schema = vec![];
+                let mut dooot = vec![];
                 let parser: MarinadeFinance = MarinadeFinance;
                 parser
-                    .invoke(&txn, &mut schema, cache, rpc, &step_utils)
+                    .invoke(&txn, &mut dooot, cache, rpc, &step_utils)
                     .await
                     .unwrap();
                 log::info!("test txn parsed successfully no price changes expected");
