@@ -6,10 +6,10 @@ use rust_decimal::prelude::ToPrimitive;
 use solana_sdk::pubkey::Pubkey;
 use std::sync::Arc;
 use step_ingestooor_sdk::{
+    dooot::{ClobFillDooot, Dooot},
     rpc::RpcInstance,
-    schema::{ClobFillSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{events::get_program_events_from_logs, step_utils::StepUtils},
+    utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
 
@@ -54,28 +54,30 @@ impl TransactionParserTrait for Manifest {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         //can only fill if ix disc is 4 (swap) or 6 (batch update)
         //https://github.com/CKS-Systems/manifest/blob/1db2131f2d45f3177c067a171d110a0fb364a506/programs/manifest/src/program/instruction.rs#L8
-        let any_ixs_that_fill = txn.get_non_parsed_program_ixs(MANIFEST_PROGRAM).any(|a| {
-            if let Ok(data) = bs58::decode(&a.data).into_vec() {
-                data[0] == 4 || data[0] == 6
-            } else {
-                log::error!("Could not decode ix data for manifest");
-                false
-            }
-        });
+        let any_ixs_that_fill = txn
+            .get_non_parsed_program_ixs(&[MANIFEST_PROGRAM.into()])
+            .any(|a| {
+                if let Ok(data) = bs58::decode(&a.data).into_vec() {
+                    data[0] == 4 || data[0] == 6
+                } else {
+                    log::error!("Could not decode ix data for manifest");
+                    false
+                }
+            });
         if !any_ixs_that_fill {
             return Ok(());
         }
 
         //there was a batch update or swap
         //get all the logs
-        let logs = get_program_events_from_logs(txn.get_logs(), MANIFEST_PROGRAM);
+        let logs = txn.get_program_events_from_logs(MANIFEST_PROGRAM);
         //grab fills from the logs
         let fills = logs
             .iter()
@@ -139,7 +141,7 @@ impl TransactionParserTrait for Manifest {
                     price * 10u64.pow(dec_diff.unsigned_abs() as u32) as f64
                 };
 
-                schema.push(Schema::ClobFill(ClobFillSchema {
+                dooot.push(Dooot::ClobFill(ClobFillDooot {
                     time: txn.get_block_time(),
                     market_pubkey: market_pubkey.clone(),
                     base_mint_pubkey: base_mint_pubkey.clone(),
