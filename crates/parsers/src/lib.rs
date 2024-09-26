@@ -161,7 +161,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
         TransactionParser::from(KaminoVaults),
-        TransactionParser::from(OpenbookV2),
+        // TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
