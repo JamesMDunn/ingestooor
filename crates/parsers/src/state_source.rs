@@ -21,6 +21,7 @@ use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
 use crate::system::sol_balance::SolBalance;
+use crate::AtrixAmmV1;
 
 pub struct StateSourceParserManager;
 
@@ -41,6 +42,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
+            StateSourcingParser::from(AtrixAmmV1),
         ]
     }
 
@@ -92,6 +94,7 @@ pub enum StateSourcingParser {
     RaydiumCLMM,
     MeteoraDLMM,
     SaberPools,
+    AtrixAmmV1,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
