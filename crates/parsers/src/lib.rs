@@ -2,16 +2,18 @@ pub mod amm;
 pub mod dex;
 pub mod lending;
 pub mod mint_metadata;
-pub mod mint_underlyings;
 pub mod misc;
 pub mod spl;
+pub mod staking;
 pub mod state_source;
 pub mod swaps;
 pub mod system;
+pub mod vaults;
 
 use std::sync::Arc;
 
 pub use amm::dlmm::meteora::MeteoraDLMM;
+use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
 use dex::manifest::Manifest;
@@ -20,9 +22,7 @@ use enum_dispatch::enum_dispatch;
 
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
-use mint_underlyings::kamino::KaminoVaults;
-use mint_underlyings::saber::SaberPools;
-use mint_underlyings::stake_pool::StakePool;
+use staking::stake_pool::StakePool;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::dooot::Dooot;
@@ -36,10 +36,11 @@ pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
-pub use mint_underlyings::marinade::MarinadeFinance;
-pub use mint_underlyings::xstep::XStepStaking;
+pub use staking::marinade::MarinadeFinance;
+pub use staking::xstep::XStepStaking;
 use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
+use vaults::kamino::KaminoVaults;
 
 use crate::system::sol_balance::SolBalance;
 use misc::tr_referrals::TeamRaccoonsReferrals;
