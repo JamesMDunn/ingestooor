@@ -128,6 +128,9 @@ impl StateSource for StakePool {
             STAKE_POOL_PROGRAM_ID.into(),
         ];
 
+        let timestamp =
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+
         for program_id in program_ids {
             let accts = acct_provider.program_accounts(
                 Pubkey::from_str(&program_id).expect("failed to parse program_id to pubkey"),
@@ -148,12 +151,8 @@ impl StateSource for StakePool {
                 let price_per_sol = vault as f64 / supply as f64;
 
                 tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    time: convert_blocktime_to_micros(
-                        acct_provider.get_block_time(),
-                        Some(0),
-                        None,
-                    )
-                    .unwrap(),
+                    time: timestamp,
+
                     mint_pubkey: mint.to_string(),
                     platform_program_pubkey: program_id.to_string(),
                     mints: vec!["So11111111111111111111111111111111111111112".to_string()],
