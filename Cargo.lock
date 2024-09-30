@@ -7766,6 +7766,7 @@ dependencies = [
  "deadpool-postgres",
  "enum_dispatch",
  "fixed",
+ "glob",
  "log",
  "mpl-token-metadata",
  "num_enum 0.7.2",
