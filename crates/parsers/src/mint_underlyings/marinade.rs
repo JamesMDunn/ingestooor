@@ -96,10 +96,12 @@ impl TransactionParserTrait for MarinadeFinance {
         // log::info!("Marinade Finance MSOL Staking invoked");
         println!("Transaction signature: {:?}", decoded_transaction.get_signature());
         // Filter accounts that are writable, match MARINADE_STATE, and where datum_changed is true
+        // let mut accounts = decoded_transaction
+        //     .iter_accounts_filtered(|a| a.pubkey == MARINADE_STATE)
+        //     .filter(|a| a.datum_changed);
         let mut accounts = decoded_transaction
-            .iter_accounts_filtered(|a| a.pubkey == MARINADE_STATE)
-            .filter(|a| a.datum_changed);
-
+        .iter_accounts_filtered(|a| a.pubkey == MARINADE_STATE)
+        .filter(|a| a.datum_changed);
         // Use the first (and only) account if it exists
         if let Some(account) = accounts.next() {
             let pre_data_option = account.unpack_pre_datum().context("expected str data")?;
