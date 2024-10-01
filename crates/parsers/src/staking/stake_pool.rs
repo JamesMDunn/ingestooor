@@ -46,14 +46,12 @@ impl crate::TransactionParserTrait for StakePool {
     ) -> Result<()> {
         //hold onto the accounts for later use
         let accounts = decoded_transaction.get_account_keys();
-
-        log::debug!("processing ix");
-
         //get all the stake pool ixs
         for ix in decoded_transaction.get_non_parsed_program_ixs(&[
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
             STAKE_POOL_PROGRAM_ID.to_string(),
         ]) {
+            log::debug!("processing ix");
             //check if is writable
             let stake_account = &ix.accounts[0];
             let pa = accounts
@@ -71,7 +69,6 @@ impl crate::TransactionParserTrait for StakePool {
                 .context("didn't find account data for stake account")?;
 
             let mint = Pubkey::new_from_array(pool_acct_data_after[162..194].try_into()?);
-
             let vault_after = u64::from_le_bytes(pool_acct_data_after[258..266].try_into()?);
             let supply_after = u64::from_le_bytes(pool_acct_data_after[266..274].try_into()?);
 
@@ -80,7 +77,11 @@ impl crate::TransactionParserTrait for StakePool {
                     log::debug!("supply is 0");
                     continue;
                 }
+
                 let price_per_sol_after = vault_after as f64 / supply_after as f64;
+                if price_per_sol_after.is_infinite() {
+                    return Err(anyhow::anyhow!("price per sol is infinite/null"));
+                }
                 dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: decoded_transaction.get_block_time(),
                     mint_pubkey: mint.to_string(),
@@ -95,6 +96,10 @@ impl crate::TransactionParserTrait for StakePool {
 
                 let price_per_sol_before = vault_before as f64 / supply_before as f64;
                 let price_per_sol_after = vault_after as f64 / supply_after as f64;
+
+                if price_per_sol_after.is_infinite() {
+                    return Err(anyhow::anyhow!("price per sol is infinite/null"));
+                }
 
                 if price_per_sol_before != price_per_sol_after {
                     dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
@@ -127,7 +132,6 @@ impl StateSource for StakePool {
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),
             STAKE_POOL_PROGRAM_ID.into(),
         ];
-
         for program_id in program_ids {
             let accts = acct_provider.program_accounts(
                 Pubkey::from_str(&program_id).expect("failed to parse program_id to pubkey"),
@@ -146,6 +150,10 @@ impl StateSource for StakePool {
                 let supply = u64::from_le_bytes(data[266..274].try_into().expect("supply fail"));
 
                 let price_per_sol = vault as f64 / supply as f64;
+
+                if price_per_sol.is_infinite() {
+                    log::error!("price per sol is infinite/null");
+                }
 
                 tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: convert_blocktime_to_micros(
