@@ -12,7 +12,6 @@ pub mod vaults;
 
 use std::sync::Arc;
 
-pub use amm::dlmm::meteora::MeteoraDLMM;
 use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
@@ -32,22 +31,25 @@ use step_ingestooor_sdk::utils::step_utils::StepUtils;
 pub use amm::atrix_v1::AtrixAmmV1;
 pub use amm::clmm::orca::OrcaWhirlies;
 pub use amm::clmm::raydium::RaydiumCLMM;
+pub use amm::dlmm::meteora::MeteoraDLMM;
+pub use amm::meteora_amm::MeteoraAMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::xstep::XStepStaking;
-use system::native_staking::NativeStaking;
+pub use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
-use vaults::kamino::KaminoVaults;
+pub use vaults::kamino::KaminoVaults;
+pub use vaults::meteora_vaults::MeteoraVaults;
 
-use crate::system::sol_balance::SolBalance;
-use misc::tr_referrals::TeamRaccoonsReferrals;
+pub use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use swaps::xstep_stake_unstake::*;
+pub use system::sol_balance::SolBalance;
 use tokio::sync::Mutex;
 
 #[derive(Clone)]
@@ -86,6 +88,7 @@ pub enum TransactionParser {
     StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
+    MeteoraAMM,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -132,6 +135,7 @@ impl Clone for TransactionParser {
                 TransactionParser::MarinadeFinance(MarinadeFinance {})
             }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
+            TransactionParser::MeteoraAMM(_) => TransactionParser::MeteoraAMM(MeteoraAMM {}),
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
@@ -157,6 +161,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(XStepStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
+        TransactionParser::from(MeteoraAMM),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),

@@ -1,6 +1,7 @@
-use std::{collections::HashMap, iter::Peekable, usize, vec};
+use std::{collections::HashMap, iter::Peekable, sync::Arc, usize, vec};
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
+use async_trait::async_trait;
 use base64::{prelude::BASE64_STANDARD, Engine};
 use borsh::BorshDeserialize;
 use bytemuck::{Pod, Zeroable};
@@ -12,6 +13,7 @@ use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
 };
+use tokio::sync::Mutex;
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -23,8 +25,10 @@ use crate::utils::{
 };
 
 use super::{
+    cache::CacheLike,
     discriminatable::Discriminatable,
     pod_types::RefFromByteRef,
+    step_option_helpers::StepOptionHelperTrait,
     typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost},
 };
 
@@ -61,7 +65,7 @@ impl<'a> AccountDatumIterItem<'a> {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Serialize, Clone, PartialEq, Eq, Debug)]
 pub struct FlattenedIxWithIndex<'a> {
     pub instruction: &'a UiInstruction,
     pub is_inner: bool,
@@ -84,15 +88,7 @@ pub struct TokenAccountInfo {
 pub enum TransferDirection {
     Send,
     Receive,
-}
-
-impl TransferDirection {
-    pub fn opposite(&self) -> Self {
-        match self {
-            TransferDirection::Send => TransferDirection::Receive,
-            TransferDirection::Receive => TransferDirection::Send,
-        }
-    }
+    Zero,
 }
 
 #[derive(Debug)]
@@ -102,12 +98,37 @@ pub struct DirectionalTransferAmounts {
 }
 
 impl DirectionalTransferAmounts {
-    pub fn in_amount(&self) -> u64 {
+    pub fn is_zero(&self) -> bool {
+        self.in_amount == 0 && self.out_amount == 0
+    }
+
+    pub const fn direction(&self) -> TransferDirection {
+        let in_amount = self.in_amount;
+        let out_amount = self.out_amount;
+
+        if in_amount > out_amount {
+            TransferDirection::Receive
+        } else if out_amount > in_amount {
+            TransferDirection::Send
+        } else {
+            TransferDirection::Zero
+        }
+    }
+
+    pub fn in_amount_u64(&self) -> u64 {
         self.in_amount as u64
     }
 
-    pub fn out_amount(&self) -> u64 {
+    pub fn out_amount_u64(&self) -> u64 {
         self.out_amount as u64
+    }
+
+    pub fn in_amount_i128(&self) -> i128 {
+        self.in_amount
+    }
+
+    pub fn out_amount_i128(&self) -> i128 {
+        self.out_amount
     }
 }
 
@@ -121,12 +142,30 @@ impl AggregatedTransferAmounts {
         Self { inner_map }
     }
 
-    pub fn get_amount_in(&self, mint: &str) -> u64 {
-        self.inner_map.get(mint).map_or(0, |v| v.in_amount())
+    pub fn get_is_zero(&self, mint: &str) -> bool {
+        self.inner_map.get(mint).map_or(true, |v| v.is_zero())
     }
 
-    pub fn get_amount_out(&self, mint: &str) -> u64 {
-        self.inner_map.get(mint).map_or(0, |v| v.out_amount())
+    pub fn get_direction(&self, mint: &str) -> TransferDirection {
+        self.inner_map
+            .get(mint)
+            .map_or(TransferDirection::Zero, |v| v.direction())
+    }
+
+    pub fn get_amount_in_u64(&self, mint: &str) -> u64 {
+        self.inner_map.get(mint).map_or(0, |v| v.in_amount_u64())
+    }
+
+    pub fn get_amount_out_u64(&self, mint: &str) -> u64 {
+        self.inner_map.get(mint).map_or(0, |v| v.out_amount_u64())
+    }
+
+    pub fn get_amount_in_i128(&self, mint: &str) -> i128 {
+        self.inner_map.get(mint).map_or(0, |v| v.in_amount_i128())
+    }
+
+    pub fn get_amount_out_i128(&self, mint: &str) -> i128 {
+        self.inner_map.get(mint).map_or(0, |v| v.out_amount_i128())
     }
 }
 
@@ -135,6 +174,7 @@ pub enum TxAccountInfoStage {
     Post,
 }
 
+#[async_trait]
 pub trait TransactionLike: Send + Sync + Serialize {
     // Basic getters for txn objects
 
@@ -324,7 +364,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(Some(decode_base64_compressed_data(datum_string)?))
     }
 
-    fn get_signer(&self) -> Option<String> {
+    fn get_first_signer(&self) -> Option<String> {
         let keys = self.get_account_keys();
         let signer_acc = keys.iter().find(|k| k.signer);
         if let Some(signer) = signer_acc {
@@ -646,11 +686,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
         let mut result = HashMap::new();
 
         for ix in ixs {
-            let parsed = get_parsed_variant(ix);
-            if parsed.is_none() {
+            let Some(parsed) = get_parsed_variant(ix) else {
                 continue;
-            }
-            let parsed = parsed.unwrap();
+            };
             if parsed.program_id != TOKEN_PROGRAM_ID && parsed.program_id != TOKEN_2022_PROGRAM_ID {
                 continue;
             }
@@ -658,7 +696,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             // If something makes one of these guaranteed, please change to a variable declaration instead of an Option
             let mut cmp_mint: Option<String> = None;
             let mut source: Option<String> = None;
-            let mut source_authority: Option<String> = None;
+            let source_authority: String;
             let mut destination: Option<String> = None;
             let mut destination_authority: Option<String> = None;
             let transfer_amount: u64;
@@ -666,33 +704,37 @@ pub trait TransactionLike: Send + Sync + Serialize {
             // Grab max amount of information we can just from the JSON
             match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone())? {
                 TokenParsedInstruction::TokenBurn(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
+                    source_authority = ix.get_authority()?.to_string();
+                    source = Some(ix.account);
                     cmp_mint = Some(ix.mint);
                     transfer_amount = ix.amount;
                 }
                 TokenParsedInstruction::TokenBurnChecked(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
+                    source_authority = ix.get_authority()?.to_string();
+                    source = Some(ix.account);
                     cmp_mint = Some(ix.mint);
                     transfer_amount = ix.token_amount.amount.parse()?;
                 }
                 TokenParsedInstruction::TokenMintTo(ix) => {
+                    source_authority = ix.get_authority()?.to_string();
                     cmp_mint = Some(ix.mint);
                     destination = Some(ix.account);
                     transfer_amount = ix.amount;
                 }
                 TokenParsedInstruction::TokenMintToChecked(ix) => {
+                    source_authority = ix.get_authority()?.to_string();
                     cmp_mint = Some(ix.mint);
                     destination = Some(ix.account);
                     transfer_amount = ix.token_amount.amount.parse()?;
                 }
                 TokenParsedInstruction::TokenTransfer(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
+                    source_authority = ix.get_authority()?.to_string();
                     source = Some(ix.source);
                     destination = Some(ix.destination);
                     transfer_amount = ix.amount;
                 }
                 TokenParsedInstruction::TokenTransferChecked(ix) => {
-                    source_authority = Some(ix.get_authority()?.to_string());
+                    source_authority = ix.get_authority()?.to_string();
                     source = Some(ix.source);
                     destination = Some(ix.destination);
                     transfer_amount = ix.token_amount.amount.parse()?;
@@ -703,14 +745,13 @@ pub trait TransactionLike: Send + Sync + Serialize {
             }
 
             // Try to fill in missing info
-            if let Some((auth, mint)) =
-                self.get_missing_ata_info(source, source_authority.clone(), cmp_mint.clone())?
+            if let Some((_, mint)) =
+                self.get_missing_ata_info(source, Some(source_authority.clone()), cmp_mint.clone())?
             {
-                source_authority = Some(auth);
                 cmp_mint = Some(mint);
             }
 
-            if source_authority == Some(authority_key.to_string()) {
+            if source_authority == *authority_key {
                 if let Some(cmp_mint) = cmp_mint {
                     let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
                         DirectionalTransferAmounts {
@@ -790,6 +831,77 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 // No account key and at least one of the other values is None, so we're screwed.
                 Ok(None)
             }
+        }
+    }
+
+    /// Returns (pre_balance, post_balance) for a given account key, if found
+    fn get_pre_and_post_token_balance<'a>(
+        &'a self,
+        account: &str,
+    ) -> Result<(
+        Option<&'a UiTransactionTokenBalance>,
+        Option<&'a UiTransactionTokenBalance>,
+    )> {
+        let acct_idx = self
+            .get_account_keys()
+            .iter()
+            .position(|a| a.pubkey == *account)
+            .context("Account not found in account keys")?;
+
+        let pre_token_balances = self.get_pre_token_balances().as_ref().into_option();
+        let pre_balance =
+            pre_token_balances.and_then(|v| v.iter().find(|a| a.account_index == acct_idx as u8));
+
+        let post_token_balances = self.get_post_token_balances().as_ref().into_option();
+        let post_balance =
+            post_token_balances.and_then(|v| v.iter().find(|a| a.account_index == acct_idx as u8));
+
+        Ok((pre_balance, post_balance))
+    }
+
+    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
+    async fn get_post_lp_mint_supply_with_cache<'a>(
+        &self,
+        supply_cache_key: &'a str,
+        cache: Arc<Mutex<impl CacheLike + 'a>>,
+        mint: &'a str,
+    ) -> Option<u64> {
+        let supply_from_accts =
+            self.get_account_data_after(mint)
+                .ok()
+                .flatten()
+                .and_then(|bytes| {
+                    bytes
+                        .get(36..44)
+                        .map(|b| b.try_into())
+                        .transpose()
+                        .ok()
+                        .flatten()
+                        .map(u64::from_le_bytes)
+                });
+
+        let mut cache = cache.lock().await;
+
+        match supply_from_accts {
+            Some(supply) => {
+                // Cache the supply since we've found it in this txn
+                cache
+                    .set(
+                        supply_cache_key,
+                        supply,
+                        self.get_block_time().and_utc().timestamp(),
+                        None,
+                    )
+                    .await
+                    .ok();
+                Some(supply)
+            }
+            None => cache
+                .get::<Option<u64>, &str>(supply_cache_key)
+                .await
+                .inspect_err(|e| log::error!("{e}"))
+                .ok()
+                .flatten(),
         }
     }
 }

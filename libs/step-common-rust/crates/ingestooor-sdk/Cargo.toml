@@ -39,6 +39,7 @@ ts-rs = { workspace = true, features = ["chrono-impl"] }
 primitive-types = { workspace = true }
 bytemuck = { workspace = true }
 num_enum = { workspace = true }
+itertools = { workspace = true }
 
 step-common-rust = { path = "../step-common-rust" }
 
