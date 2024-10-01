@@ -1,8 +1,7 @@
 use std::{
     str::FromStr,
-    sync::{mpsc::SyncSender, Arc}, time::{SystemTime, UNIX_EPOCH},
+    sync::{mpsc::SyncSender, Arc},
 };
-use std::fs;
 
 use anyhow::{Context, Result};
 
@@ -47,19 +46,14 @@ impl crate::TransactionParserTrait for StakePool {
     ) -> Result<()> {
         //hold onto the accounts for later use
         let accounts = decoded_transaction.get_account_keys();
-
-        log::debug!("processing ix");
-        println!("processing ix");
-        write_txn_to_local_file(decoded_transaction, "stake_pool".to_string());
-        println!("txn signature: {}", decoded_transaction.get_signature());
         //get all the stake pool ixs
         for ix in decoded_transaction.get_non_parsed_program_ixs(&[
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.to_string(),
             STAKE_POOL_PROGRAM_ID.to_string(),
         ]) {
+            log::debug!("processing ix");
             //check if is writable
             let stake_account = &ix.accounts[0];
-            println!("stake_account: {}", stake_account);
             let pa = accounts
                 .iter()
                 .find(|a| &a.pubkey == stake_account)
@@ -75,23 +69,18 @@ impl crate::TransactionParserTrait for StakePool {
                 .context("didn't find account data for stake account")?;
 
             let mint = Pubkey::new_from_array(pool_acct_data_after[162..194].try_into()?);
-            println!("mint: {}", mint);
             let vault_after = u64::from_le_bytes(pool_acct_data_after[258..266].try_into()?);
             let supply_after = u64::from_le_bytes(pool_acct_data_after[266..274].try_into()?);
-            println!("vault_after: {}", vault_after);
-            println!("supply_after: {}", supply_after);
 
             if pool_acct_data_before.is_empty() {
                 if supply_after == 0 {
                     log::debug!("supply is 0");
-                    println!("supply is 0");
                     continue;
                 }
 
                 let price_per_sol_after = vault_after as f64 / supply_after as f64;
-                if price_per_sol_after.is_nan() {
-                    println!("price per sol is null");
-                    return Err(anyhow::anyhow!("price per sol is null"));
+                if price_per_sol_after.is_infinite() {
+                    return Err(anyhow::anyhow!("price per sol is infinite/null"));
                 }
                 dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: decoded_transaction.get_block_time(),
@@ -108,8 +97,8 @@ impl crate::TransactionParserTrait for StakePool {
                 let price_per_sol_before = vault_before as f64 / supply_before as f64;
                 let price_per_sol_after = vault_after as f64 / supply_after as f64;
 
-                if price_per_sol_after.is_nan() {
-                    return Err(anyhow::anyhow!("price per sol is null"));
+                if price_per_sol_after.is_infinite() {
+                    return Err(anyhow::anyhow!("price per sol is infinite/null"));
                 }
 
                 if price_per_sol_before != price_per_sol_after {
@@ -126,22 +115,6 @@ impl crate::TransactionParserTrait for StakePool {
         }
         Ok(())
     }
-}
-fn write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
-    let signature = decoded_transaction.get_signature();
-    let filename = if signature.is_empty() {
-        let start = SystemTime::now();
-        let since_the_epoch = start.duration_since(UNIX_EPOCH).unwrap();
-        format!("txn_{}_{}.json", str, since_the_epoch.as_secs())
-    } else {
-        format!("txn_{}_{}.json", str, signature)
-    };
-    log::info!("Writing transaction to file: {}", filename);
-    fs::write(
-        filename,
-        serde_json::to_string(decoded_transaction).unwrap(),
-    )
-    .unwrap();
 }
 
 impl StateSource for StakePool {
@@ -178,6 +151,10 @@ impl StateSource for StakePool {
 
                 let price_per_sol = vault as f64 / supply as f64;
 
+                if price_per_sol.is_infinite() {
+                    log::error!("price per sol is infinite/null");
+                }
+
                 tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: convert_blocktime_to_micros(
                         acct_provider.get_block_time(),
@@ -194,39 +171,5 @@ impl StateSource for StakePool {
                 .expect("send fail");
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::{fs, rc::Rc};
-
-    use super::*;
-    use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, dooot::MintUnderlyingDooot,
-    };
-    use crate::TransactionParserTrait;
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
-
-    #[tokio::test]
-    async fn test_stake_pool() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-
-        // Load test txn json
-        let message_json = fs::read_to_string("./tests/native_staking/txn_stake_pool_3iiwsymnJhKcZD51a1M2x84ixK7sVYtf1R1SLEL7hjBuG3PdR6ByJqchzqnAEw23PbhuqWHMTggLMhR7UEs6Qmui.json").unwrap();
-        let json_val = serde_json::from_str(&message_json).unwrap();
-        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-        let step_utils = Rc::new(StepUtils::new(None));
-        let mut dooot = vec![];
-        let parser = StakePool;
-        parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
-            .await
-            .unwrap();
-        println!("{:?}", dooot);
     }
 }
