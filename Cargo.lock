@@ -7627,7 +7627,7 @@ dependencies = [
 
 [[package]]
 name = "state_initializer"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7665,7 +7665,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7684,7 +7684,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-derive"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7694,7 +7694,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-engine"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "bincode",
@@ -7740,7 +7740,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-idl-gens"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "anchor-gen",
  "anchor-lang",
@@ -7753,7 +7753,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-parsers"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7766,7 +7766,7 @@ dependencies = [
  "deadpool-postgres",
  "enum_dispatch",
  "fixed",
- "glob",
+ "itertools 0.12.1",
  "log",
  "mpl-token-metadata",
  "num_enum 0.7.2",
@@ -7792,7 +7792,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-sdk"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8070,18 +8070,18 @@ checksum = "222a222a5bfe1bba4a77b45ec488a741b3cb8872e5e499451fd7d0129c9c7c3d"
 
 [[package]]
 name = "thiserror"
-version = "1.0.63"
+version = "1.0.57"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0342370b38b6a11b6cc11d6a805569958d54cfa061a29969c3b5ce2ea405724"
+checksum = "1e45bcbe8ed29775f228095caf2cd67af7a4ccf756ebff23a306bf3e8b47b24b"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "1.0.63"
+version = "1.0.57"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4558b58466b9ad7ca0f102865eccc95938dca1a74a856f2b57b6629050da261"
+checksum = "a953cb265bef375dae3de6663da4d3804eee9682ea80d8e2542529b73c531c81"
 dependencies = [
  "proc-macro2",
  "quote",

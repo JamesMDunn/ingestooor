@@ -16,11 +16,11 @@ use step_ingestooor_idl_gens::openbook_v2_gen::{
     EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
 };
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{
-        ClobFillSchema, OpenOrderUStateSchema, OrderBookGStateSchema, OrderBookSchemaEntry, Schema,
+    dooot::{
+        ClobFillDooot, Dooot, OpenOrderUStateDooot, OrderBookDoootEntry, OrderBookGStateDooot,
         WalletClaimableBalance,
     },
+    rpc::RpcInstance,
     trait_defs::{
         cache::CacheLike,
         transaction::{TransactionLike, TxAccountInfoStage},
@@ -75,7 +75,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -123,7 +123,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let maker_fee = fill.maker_fee as f64 / 100000.0;
             let taker_fee = fill.taker_fee_ceil as f64 / 100000.0;
 
-            let clob = ClobFillSchema {
+            let clob = ClobFillDooot {
                 price,
                 base_qty: converted_quantity,
                 maker_fee,
@@ -139,7 +139,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 time: decoded_transaction.get_block_time(),
                 referrer_pubkey: None,
             };
-            schema.push(Schema::ClobFill(clob));
+            dooot.push(Dooot::ClobFill(clob));
         }
 
         for ix in decoded_transaction.get_flattened_ixs() {
@@ -277,7 +277,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     relates_to: market_pubkey.to_string(),
                     relates_to_type: "m".to_string(),
                 };
-                self.submit_wallet_claimable(schema, oo.0.clone(), wc_base, &mut processed_cache)?;
+                self.submit_wallet_claimable(dooot, oo.0.clone(), wc_base, &mut processed_cache)?;
                 let quote_amount: Decimal = oo.1.position.quote_free_native.into();
                 let wc_quote = WalletClaimableBalance {
                     time: decoded_transaction.get_block_time(),
@@ -288,7 +288,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                     relates_to: market_pubkey.to_string(),
                     relates_to_type: "m".to_string(),
                 };
-                self.submit_wallet_claimable(schema, oo.0.clone(), wc_quote, &mut processed_cache)?;
+                self.submit_wallet_claimable(dooot, oo.0.clone(), wc_quote, &mut processed_cache)?;
             }
             if pre_books.len() < 2 || post_books.len() < 2 {
                 // likely was just a consume event here or a settle funds. So all we needed to do
@@ -309,14 +309,14 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let post_two: Vec<BookSideIterItem> =
                 post_books[1].1.iter_valid(now_ts, None).collect();
 
-            let mut order_side_one: Vec<OrderBookSchemaEntry> = vec![];
-            let mut order_side_two: Vec<OrderBookSchemaEntry> = vec![];
+            let mut order_side_one: Vec<OrderBookDoootEntry> = vec![];
+            let mut order_side_two: Vec<OrderBookDoootEntry> = vec![];
 
             self.compare_order_books(
                 &mut cache,
                 &mut processed_cache,
                 decoded_transaction,
-                schema,
+                dooot,
                 &market,
                 market_pubkey,
                 &pre_one,
@@ -329,7 +329,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 &mut cache,
                 &mut processed_cache,
                 decoded_transaction,
-                schema,
+                dooot,
                 &market,
                 market_pubkey,
                 &pre_two,
@@ -339,8 +339,8 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             )
             .await?;
 
-            let bids: Vec<OrderBookSchemaEntry>;
-            let asks: Vec<OrderBookSchemaEntry>;
+            let bids: Vec<OrderBookDoootEntry>;
+            let asks: Vec<OrderBookDoootEntry>;
 
             if is_buy {
                 order_side_one.sort_by(|a, b| b.price.partial_cmp(&a.price).unwrap());
@@ -356,7 +356,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 asks = self.merge_orders(order_side_one);
             }
 
-            let global_schema = OrderBookGStateSchema {
+            let global_dooot = OrderBookGStateDooot {
                 time: decoded_transaction.get_block_time(),
                 program: OPENBOOK_V2_PROGRAM.to_string(),
                 market: market_pubkey.to_string(),
@@ -366,7 +366,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 quote_mint: market.quote_mint.to_string(),
             };
 
-            self.submit_global_book(schema, global_schema, &mut processed_cache)?;
+            self.submit_global_book(dooot, global_dooot, &mut processed_cache)?;
         }
 
         Ok(())
@@ -438,19 +438,19 @@ impl OpenbookV2 {
         Ok(())
     }
 
-    // Handles diffs between pre and post data to determine what user schemas need to be published
+    // Handles diffs between pre and post data to determine what user dooots need to be published
     #[allow(clippy::too_many_arguments)]
     pub async fn compare_order_books<'a>(
         &self,
         cache: &mut MutexGuard<'_, impl CacheLike>,
         processed_cached: &mut HashMap<String, bool>,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         market: &Market,
         market_pubkey: &String,
         before: &[BookSideIterItem<'a>],
         after: &[BookSideIterItem<'a>],
-        global_order: &mut Vec<OrderBookSchemaEntry>,
+        global_order: &mut Vec<OrderBookDoootEntry>,
         is_buy: bool,
     ) -> Result<()> {
         let before_map: HashMap<u128, &LeafNode> =
@@ -477,7 +477,7 @@ impl OpenbookV2 {
                     if before_order == after_order {
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
-                        global_order.push(OrderBookSchemaEntry { price, quantity });
+                        global_order.push(OrderBookDoootEntry { price, quantity });
                         continue;
                     } else {
                         // After order was modified.
@@ -486,9 +486,9 @@ impl OpenbookV2 {
                         let owner = self.read_from_cache(cache, &oo_acc).await?;
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
-                        global_order.push(OrderBookSchemaEntry { price, quantity });
+                        global_order.push(OrderBookDoootEntry { price, quantity });
                         let key = after_order.key;
-                        let oo = OpenOrderUStateSchema {
+                        let oo = OpenOrderUStateDooot {
                             time,
                             program: OPENBOOK_V2_PROGRAM.to_string(),
                             owner,
@@ -501,7 +501,7 @@ impl OpenbookV2 {
                             base_mint: market.base_mint.to_string(),
                             quote_mint: market.quote_mint.to_string(),
                         };
-                        self.submit_user_order(schema, oo, processed_cached)?;
+                        self.submit_user_order(dooot, oo, processed_cached)?;
                     }
                 }
                 // only existed in pre
@@ -511,7 +511,7 @@ impl OpenbookV2 {
                     let owner = self.read_from_cache(cache, &oo_acc).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
                     let key = before_order.key;
-                    let oo = OpenOrderUStateSchema {
+                    let oo = OpenOrderUStateDooot {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         owner,
@@ -524,7 +524,7 @@ impl OpenbookV2 {
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                     };
-                    self.submit_user_order(schema, oo, processed_cached)?;
+                    self.submit_user_order(dooot, oo, processed_cached)?;
                 }
                 // only existed in post
                 (None, Some(after_order)) => {
@@ -534,9 +534,9 @@ impl OpenbookV2 {
                     let owner = self.read_from_cache(cache, &oo_acc).await?;
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
-                    global_order.push(OrderBookSchemaEntry { price, quantity });
+                    global_order.push(OrderBookDoootEntry { price, quantity });
                     let key = after_order.key;
-                    let oo = OpenOrderUStateSchema {
+                    let oo = OpenOrderUStateDooot {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         owner,
@@ -549,7 +549,7 @@ impl OpenbookV2 {
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                     };
-                    self.submit_user_order(schema, oo, processed_cached)?;
+                    self.submit_user_order(dooot, oo, processed_cached)?;
                 }
                 //??
                 (None, None) => {
@@ -585,8 +585,8 @@ impl OpenbookV2 {
 
     pub fn submit_global_book(
         &self,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
-        global_book: OrderBookGStateSchema,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
+        global_book: OrderBookGStateDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
         if cache.contains_key(&global_book.market) {
@@ -594,14 +594,14 @@ impl OpenbookV2 {
         }
         cache.insert(global_book.market.to_owned(), true);
 
-        schema.push(Schema::OrderBook(global_book));
+        dooot.push(Dooot::OrderBook(global_book));
         Ok(())
     }
 
     pub fn submit_user_order(
         &self,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
-        open_order: OpenOrderUStateSchema,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
+        open_order: OpenOrderUStateDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
         let processed_key = format!(
@@ -612,13 +612,13 @@ impl OpenbookV2 {
             return Ok(());
         }
         cache.insert(processed_key, true);
-        schema.push(Schema::OpenOrder(open_order));
+        dooot.push(Dooot::OpenOrder(open_order));
         Ok(())
     }
 
     pub fn submit_wallet_claimable(
         &self,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         oo_acc: String,
         claimbable: WalletClaimableBalance,
         cache: &mut HashMap<String, bool>,
@@ -628,15 +628,15 @@ impl OpenbookV2 {
             return Ok(());
         }
         cache.insert(processed_key, true);
-        schema.push(Schema::WalletClaimableBalance(claimbable));
+        dooot.push(Dooot::WalletClaimableBalance(claimbable));
         Ok(())
     }
 
     // this will take a side of a book and merge the orders together
     // Ex:
     // [price: 10, qty: 20, price: 10, qty: 30, price: 5, qty: 5] -> [price: 10, qty: 50, price: 5, qty: 5]
-    pub fn merge_orders(&self, orders: Vec<OrderBookSchemaEntry>) -> Vec<OrderBookSchemaEntry> {
-        let mut merged: Vec<OrderBookSchemaEntry> = Vec::with_capacity(orders.len());
+    pub fn merge_orders(&self, orders: Vec<OrderBookDoootEntry>) -> Vec<OrderBookDoootEntry> {
+        let mut merged: Vec<OrderBookDoootEntry> = Vec::with_capacity(orders.len());
         for order in orders {
             if let Some(last) = merged.last_mut() {
                 if last.price == order.price {
@@ -661,7 +661,7 @@ impl StateSource for OpenbookV2 {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
+        tx: SyncSender<Dooot>,
     ) {
         info!("begin get state for Openbook v2");
 
@@ -707,8 +707,8 @@ impl StateSource for OpenbookV2 {
 
         for (market_acc, market) in markets.iter() {
             let mut submitted_g_state = false;
-            let mut g_bids: Vec<OrderBookSchemaEntry> = vec![];
-            let mut g_asks: Vec<OrderBookSchemaEntry> = vec![];
+            let mut g_bids: Vec<OrderBookDoootEntry> = vec![];
+            let mut g_asks: Vec<OrderBookDoootEntry> = vec![];
             let bids_key = market.bids.to_string();
             let asks_key = market.asks.to_string();
             let base_mint = market.base_mint.to_string();
@@ -760,9 +760,9 @@ impl StateSource for OpenbookV2 {
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                 };
 
-                tx.send(Schema::WalletClaimableBalance(claimable_base))
+                tx.send(Dooot::WalletClaimableBalance(claimable_base))
                     .unwrap();
-                tx.send(Schema::WalletClaimableBalance(claimable_quote))
+                tx.send(Dooot::WalletClaimableBalance(claimable_quote))
                     .unwrap();
 
                 for bid in bids.iter_valid(now_ts, None) {
@@ -772,7 +772,7 @@ impl StateSource for OpenbookV2 {
                         .expect("expected to have price, qty");
                     let key = leaf.key;
                     if leaf.owner.to_string() == *open_order_key {
-                        let oo = OpenOrderUStateSchema {
+                        let oo = OpenOrderUStateDooot {
                             time,
                             price,
                             unfilled_qty: quantity,
@@ -785,10 +785,10 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                         };
-                        tx.send(Schema::OpenOrder(oo)).unwrap();
+                        tx.send(Dooot::OpenOrder(oo)).unwrap();
                     }
                     if !submitted_g_state {
-                        g_bids.push(OrderBookSchemaEntry { price, quantity });
+                        g_bids.push(OrderBookDoootEntry { price, quantity });
                     }
                 }
 
@@ -799,7 +799,7 @@ impl StateSource for OpenbookV2 {
                         .expect("expected to have price, qty");
                     let key = leaf.key;
                     if leaf.owner.to_string() == *open_order_key {
-                        let oo = OpenOrderUStateSchema {
+                        let oo = OpenOrderUStateDooot {
                             time,
                             price,
                             unfilled_qty: quantity,
@@ -812,14 +812,14 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                         };
-                        tx.send(Schema::OpenOrder(oo)).unwrap();
+                        tx.send(Dooot::OpenOrder(oo)).unwrap();
                     }
                     if !submitted_g_state {
-                        g_asks.push(OrderBookSchemaEntry { price, quantity });
+                        g_asks.push(OrderBookDoootEntry { price, quantity });
                     }
                 }
                 if !submitted_g_state {
-                    let global = OrderBookGStateSchema {
+                    let global = OrderBookGStateDooot {
                         quote_mint: quote_mint.to_string(),
                         base_mint: base_mint.to_string(),
                         program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -828,7 +828,7 @@ impl StateSource for OpenbookV2 {
                         bids: g_bids.clone(), // only cloned once, should be fine
                         asks: g_asks.clone(),
                     };
-                    tx.send(Schema::OrderBook(global)).unwrap();
+                    tx.send(Dooot::OrderBook(global)).unwrap();
                     submitted_g_state = true;
                 }
             }
@@ -870,7 +870,7 @@ mod tests {
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, schema::Schema,
+        decoded_transaction::DecodedTransaction, dooot::Dooot,
         structs::simple_mem_cache::SimpleMemCache,
     };
 
@@ -891,19 +891,19 @@ mod tests {
 
         let step_utils = Rc::new(StepUtils::new(None));
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = OpenbookV2;
 
         parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 
-        assert_eq!(schema.len(), 1);
+        assert_eq!(dooot.len(), 1);
         // first event
-        let first_event = schema.first().unwrap();
+        let first_event = dooot.first().unwrap();
         match first_event {
-            Schema::ClobFill(clob) => {
+            Dooot::ClobFill(clob) => {
                 assert_eq!(clob.base_qty, 27508.82);
                 assert_eq!(clob.price, 0.0022);
                 assert!(clob.buy_side);
@@ -944,7 +944,7 @@ mod tests {
         let message_json = fs::read_to_string("./tests/openbook_v2/place_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = OpenbookV2;
 
         let oo_accounts_to_owner = vec![
@@ -970,13 +970,13 @@ mod tests {
 
         let cache = Arc::new(Mutex::new(simple_cache));
         parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 
-        let wc = &schema[0];
+        let wc = &dooot[0];
         let is_wallet_claimable = match wc {
-            Schema::WalletClaimableBalance(wc) => {
+            Dooot::WalletClaimableBalance(wc) => {
                 assert_eq!(wc.amount.to_string(), "55.95");
                 assert_eq!(wc.mint, "StepAscQoEioFxxWGnh2sLBDFp9d8rvKz2Yp39iDpyT");
                 assert_eq!(wc.relates_to_type, "m");
@@ -986,7 +986,7 @@ mod tests {
         };
         assert!(is_wallet_claimable);
 
-        assert_eq!(schema.len(), 4);
+        assert_eq!(dooot.len(), 4);
     }
 
     #[tokio::test]
@@ -1002,11 +1002,11 @@ mod tests {
 
         let step_utils = Rc::new(StepUtils::new(None));
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = OpenbookV2;
 
         parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
         let mut cache = cache.lock().await;
@@ -1019,10 +1019,10 @@ mod tests {
             assert_eq!(key, "JAMESC37CTVoFEt7TAEcqBjdjAfAWZiPR1YdWotAFjeQ");
         }
 
-        let oo_schema = &schema[2];
+        let oo_dooot = &dooot[2];
 
-        let oo_schema = match oo_schema {
-            Schema::OpenOrder(oo) => {
+        let oo_dooot = match oo_dooot {
+            Dooot::OpenOrder(oo) => {
                 assert_eq!(oo.price.to_string(), "0.0830");
                 assert!(!oo.is_buy);
                 true
@@ -1030,8 +1030,8 @@ mod tests {
             _ => false,
         };
 
-        assert!(oo_schema);
-        assert_eq!(schema.len(), 4);
+        assert!(oo_dooot);
+        assert_eq!(dooot.len(), 4);
         Ok(())
     }
 }

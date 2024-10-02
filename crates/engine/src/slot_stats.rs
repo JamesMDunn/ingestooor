@@ -1,7 +1,7 @@
 use anyhow::anyhow;
 use indexer_rabbitmq::geyser::SlotStatistics;
 use step_ingestooor_sdk::{
-    schema::{slot_stats::SlotStatsSchema, Schema},
+    dooot::{slot_stats::SlotStatsDooot, Dooot},
     utils::util_fns::convert_blocktime_to_micros,
 };
 
@@ -15,7 +15,7 @@ impl SlotStatsParser {
     pub fn invoke(
         &self,
         slot_stats: SlotStatistics,
-        schemas: &mut Vec<Schema>,
+        dooots: &mut Vec<Dooot>,
     ) -> anyhow::Result<()> {
         let block_time = slot_stats
             .block_time
@@ -23,7 +23,7 @@ impl SlotStatsParser {
         let converted_bt_micros =
             convert_blocktime_to_micros(block_time, slot_stats.slot_second_idx, None)?;
 
-        let slot_stats_schema = SlotStatsSchema {
+        let slot_stats_dooot = SlotStatsDooot {
             time: converted_bt_micros,
             slot: slot_stats.slot as i64,
             tx_success_count: slot_stats.tx_success as i32,
@@ -62,7 +62,7 @@ impl SlotStatsParser {
             new_mints_nonfungible_count: slot_stats.mints_nonfungible_new as i32,
             info: None,
         };
-        schemas.push(Schema::SlotStats(slot_stats_schema));
+        dooots.push(Dooot::SlotStats(slot_stats_dooot));
         Ok(())
     }
 }
