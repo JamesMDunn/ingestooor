@@ -72,12 +72,15 @@ impl crate::TransactionParserTrait for StakePool {
             let vault_after = u64::from_le_bytes(pool_acct_data_after[258..266].try_into()?);
             let supply_after = u64::from_le_bytes(pool_acct_data_after[266..274].try_into()?);
 
-            if pool_acct_data_before.is_empty() {
-                if supply_after == 0 {
-                    log::debug!("supply is 0");
-                    continue;
-                }
+            if supply_after == 0 {
+                log::debug!(
+                    "skipping processing as supply_after is 0 for account {}",
+                    stake_account
+                );
+                continue;
+            }
 
+            if pool_acct_data_before.is_empty() {
                 let price_per_sol_after = vault_after as f64 / supply_after as f64;
                 if price_per_sol_after.is_infinite() {
                     return Err(anyhow::anyhow!("price per sol is infinite/null"));
