@@ -5,7 +5,6 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
-use std::fs;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
 use step_ingestooor_sdk::rpc::RpcInstance;
@@ -14,7 +13,6 @@ use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use tokio::sync::Mutex;
-
 pub struct MarinadeFinance;
 
 pub const MARINADE_MSOL_MINT: &str = "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So";
@@ -24,7 +22,7 @@ pub const SOL_MINT: &str = "So11111111111111111111111111111111111111112";
 
 impl MarinadeFinance {
     pub fn get_total_sol(data: &[u8]) -> Decimal {
-        let mut reader = &data[8..]; // Skip the discriminator
+        let mut reader = &data[8..];
         let state = State::deserialize(&mut reader)
             .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))
             .unwrap();
@@ -46,7 +44,12 @@ impl MarinadeFinance {
     pub fn get_total_active_balance(data: &[u8]) -> Decimal {
         let mut reader = &data[8..]; // Skip the discriminator
         let state = State::deserialize(&mut reader)
-            .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))
+            .map_err(|e| {
+                anyhow!(
+                    "Error deserializing state_after while getting total: {:?}",
+                    e
+                )
+            })
             .unwrap();
         Decimal::from(state.validator_system.total_active_balance)
     }
@@ -72,19 +75,16 @@ impl TransactionParserTrait for MarinadeFinance {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
-        println!("Marinade Finance MSOL Staking invoked");
-        // write_txn_to_local_file(decoded_transaction, "marinade".to_string());
-        println!("Transaction signature: {:?}", decoded_transaction.get_signature());
         let mut accounts = decoded_transaction
-        .iter_accounts_filtered(|a| a.pubkey == MARINADE_STATE)
-        .filter(|a| a.datum_changed && a.owner_program == Some(MARINADE_PROGRAM_ID));
+            .iter_accounts_filtered(|a| a.pubkey == MARINADE_STATE)
+            .filter(|a| a.datum_changed);
+
         // Use the first (and only) account if it exists
-        
         if let Some(account) = accounts.next() {
             let pre_data_option = account.unpack_pre_datum().context("expected str data")?;
             let post_data_option = account.unpack_post_datum().context("expected str data")?;
 
-            let pre_data = match pre_data_option {
+            let _pre_data = match pre_data_option {
                 Some(data) => data,
                 None => return Err(anyhow!("pre_data is None")),
             };
@@ -94,44 +94,23 @@ impl TransactionParserTrait for MarinadeFinance {
                 None => return Err(anyhow!("post_data is None")),
             };
 
-            let pre_sol_supply = Self::get_total_sol(&pre_data);
-            println!("Pre SOL supply: {:?}", pre_sol_supply);
-            let post_sol_supply = Self::get_total_sol(&post_data);
-            println!("Post SOL supply: {:?}", post_sol_supply);
-
-            if pre_sol_supply != post_sol_supply {
-                let total_sol_supply = Self::get_total_sol(&post_data);
-                println!("Total SOL supply: {:?}", total_sol_supply);
-
-                let msol_supply = Self::get_msol_supply(&post_data);
-                println!("MSOL supply: {:?}", msol_supply);
-
-                let total_active_balance = Self::get_total_active_balance(&post_data);
-                println!("Total active balance: {:?}", total_active_balance);
-
-                let price_per_sol = if msol_supply.is_zero() {
-                    Decimal::zero()
-                } else {
-                    total_sol_supply / msol_supply
-                };
-                println!("Price per SOL: {}", price_per_sol);
-
-                let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
-                    time: decoded_transaction.get_block_time(),
-                    mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
-                    platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
-                    mints: vec![SOL_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
-                    total_underlying_amounts: vec![total_active_balance],
-                });
-                log::debug!("schema_underlying: {:#?}", schema_underlying);
-                println!("Schema underlying: {:#?}", schema_underlying);
-                schema.push(schema_underlying);
-                log::info!("Marinade Finance MSOL Staking schema updated");
-                println!("Marinade Finance MSOL Staking schema updated");
-            }
-        } else {
-            println!("No matching account found");
+            let total_sol_supply = Self::get_total_sol(&post_data);
+            let msol_supply = Self::get_msol_supply(&post_data);
+            let total_active_balance = Self::get_total_active_balance(&post_data);
+            let price_per_sol = if msol_supply.is_zero() {
+                Decimal::zero()
+            } else {
+                total_sol_supply / msol_supply
+            };
+            let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
+                time: decoded_transaction.get_block_time(),
+                mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
+                platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
+                mints: vec![SOL_MINT.to_string()],
+                mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
+                total_underlying_amounts: vec![total_active_balance],
+            });
+            schema.push(schema_underlying);
         }
 
         Ok(())
@@ -140,14 +119,14 @@ impl TransactionParserTrait for MarinadeFinance {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, rc::Rc};
-    use glob::glob; // Add this to read multiple files
     use super::*;
     use solana_client::nonblocking::rpc_client::RpcClient;
+    use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
         trait_defs::cache::CacheLike,
     };
+    use TransactionParserTrait;
 
     #[tokio::test]
     async fn invoke_test() {
@@ -155,35 +134,40 @@ mod tests {
             "https://api.mainnet-beta.solana.com/".into(),
         ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-        for entry in glob("./tests/marinade/*.json").expect("Failed to read glob pattern") {
-            match entry {
-                Ok(path) => {
-                    let message_json = fs::read_to_string(&path).unwrap();
-                    let decoded_txn: Result<DecodedTransaction, serde_json::Error> =
-                        serde_json::from_str(&message_json);
-                    match decoded_txn {
-                        Ok(txn) => {
-                            let step_utils = Rc::new(StepUtils::new(None));
-                            let mut schema = vec![];
-                            let parser: MarinadeFinance = MarinadeFinance;
-                            parser
-                                .invoke(&txn, &mut schema, cache.clone(), rpc.clone(), &step_utils)
-                                .await
-                                .unwrap();
-                            log::info!("Test txn parsed successfully for file: {:?}", path);
-                            println!(
-                                "Test transaction parsed successfully for file: {:?}, no price changes expected",
-                                path
-                            );
-                        }
-                        Err(e) => {
-                            log::error!("Failed to decode transaction in file {:?}: {:#?}", path, e);
-                            println!("Failed to decode transaction in file {:?}: {:#?}", path, e);
-                        }
-                    };
-                }
-                Err(e) => println!("Failed to process file: {:?}", e),
+        let path = "./tests/marinade/txn_marinade_2LUunymVvw83ZvPtFjxnoyECaR8SEj8M6zoRus2mYVDNvSBSSRMHpBybYU5xVSd5AkNrnPBBGq7PhehZSSPNqH7Y.json";
+        let message_json = fs::read_to_string(&path).unwrap();
+        let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser: MarinadeFinance = MarinadeFinance;
+        parser
+            .invoke(
+                &decoded_txn,
+                &mut dooot,
+                cache.clone(),
+                rpc.clone(),
+                &step_utils,
+            )
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+
+        let dooot = dooot.get(0).unwrap();
+        match dooot {
+            Schema::MintUnderlyings(mint_underlying) => {
+                assert_eq!(mint_underlying.mint_pubkey, MARINADE_MSOL_MINT);
+                assert_eq!(mint_underlying.platform_program_pubkey, MARINADE_PROGRAM_ID);
+                assert_eq!(mint_underlying.mints, vec![SOL_MINT.to_string()]);
+                assert_eq!(
+                    mint_underlying.mints_qty_per_one_parent,
+                    vec![1.2226702269600085]
+                );
+                assert_eq!(
+                    mint_underlying.total_underlying_amounts,
+                    vec![Decimal::from(5178226377635173u64)]
+                );
             }
+            _ => panic!("Expected MintUnderlyings"),
         }
     }
 }
