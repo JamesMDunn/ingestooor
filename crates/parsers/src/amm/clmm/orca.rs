@@ -655,6 +655,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     });
                     dooot.push(lp_info_dooot.clone());
                 }
+                
                 InstructionUnion::IncreaseLiquidity(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[2];
                     let token_owner_acc_a = &swap_decoded_ix.accounts[5];
@@ -682,7 +683,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_a = vault_a_balance_post - vault_a_balance_pre;
+                    let change_a = *vault_a_balance_post as i128 - *vault_a_balance_pre as i128;
                     let token_vault_b = &swap_decoded_ix.accounts[8];
                     let vault_b_balance_pre = &decoded_transaction
                         .get_pre_token_account_balance(token_vault_b)?
@@ -700,7 +701,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_b = vault_b_balance_post - vault_b_balance_pre;
+                    let change_b = *vault_b_balance_post as i128 - *vault_b_balance_pre as i128;
                     let whirlpool = &swap_decoded_ix.accounts[0];
                     let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                         time: decoded_transaction.get_block_time(),
@@ -738,7 +739,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_a = vault_a_balance_post - vault_a_balance_pre;
+                    let change_a = *vault_a_balance_post as i128 - *vault_a_balance_pre as i128;
                     let token_vault_b = &swap_decoded_ix.accounts[12];
                     let vault_b_balance_pre = &decoded_transaction
                         .get_pre_token_account_balance(token_vault_b)?
@@ -756,7 +757,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_b = vault_b_balance_post - vault_b_balance_pre;
+                    let change_b = *vault_b_balance_post as i128 - *vault_b_balance_pre as i128;
                     let whirlpool = &swap_decoded_ix.accounts[0];
                     let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                         time: decoded_transaction.get_block_time(),
@@ -795,7 +796,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_a = vault_a_balance_pre - vault_a_balance_post;
+                    let change_a = *vault_a_balance_pre as i128 - *vault_a_balance_post as i128;
 
                     let token_vault_b = &swap_decoded_ix.accounts[8];
                     let vault_b_balance_pre = &decoded_transaction
@@ -814,7 +815,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_b = vault_b_balance_pre - vault_b_balance_post;
+                    let change_b = *vault_b_balance_pre as i128 - *vault_b_balance_post as i128;
                     let whirlpool = &swap_decoded_ix.accounts[0];
 
                     let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
@@ -857,7 +858,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_a = vault_a_balance_pre - vault_a_balance_post;
+
+                    let change_a = *vault_a_balance_pre as i128 - *vault_a_balance_post as i128;
 
                     let token_vault_b = &swap_decoded_ix.accounts[12];
                     let vault_b_balance_pre = &decoded_transaction
@@ -876,7 +878,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                 token_vault_a
                             )
                         })?;
-                    let change_b = vault_b_balance_pre - vault_b_balance_post;
+                    let change_b = *vault_b_balance_pre as i128 - *vault_b_balance_post as i128;
                     let whirlpool = &swap_decoded_ix.accounts[0];
 
                     let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
@@ -889,8 +891,10 @@ impl TransactionParserTrait for OrcaWhirlies {
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
                     });
+                    println!("{:?}", liq_change);
                     dooot.push(liq_change);
                 }
+                
                 _ => {
                     continue;
                 }
