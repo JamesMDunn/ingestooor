@@ -153,6 +153,7 @@ impl StateSource for StakePool {
 
                 if price_per_sol.is_infinite() {
                     log::error!("price per sol is infinite/null");
+                    continue;
                 }
 
                 tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
