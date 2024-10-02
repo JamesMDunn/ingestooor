@@ -7,8 +7,6 @@ use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use std::fs;
 use std::sync::Arc;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::schema::{MintUnderlyingSchema, Schema};
@@ -16,23 +14,6 @@ use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use tokio::sync::Mutex;
-
-fn write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
-    let signature = decoded_transaction.get_signature();
-    let filename = if signature.is_empty() {
-        let start = SystemTime::now();
-        let since_the_epoch = start.duration_since(UNIX_EPOCH).unwrap();
-        format!("txn_{}_{}.json", str, since_the_epoch.as_secs())
-    } else {
-        format!("txn_{}_{}.json", str, signature)
-    };
-    log::info!("Writing transaction to file: {}", filename);
-    fs::write(
-        filename,
-        serde_json::to_string(decoded_transaction).unwrap(),
-    )
-    .unwrap();
-}
 
 pub struct MarinadeFinance;
 
@@ -92,17 +73,13 @@ impl TransactionParserTrait for MarinadeFinance {
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         println!("Marinade Finance MSOL Staking invoked");
-        write_txn_to_local_file(decoded_transaction, "marinade".to_string());
-        // log::info!("Marinade Finance MSOL Staking invoked");
+        // write_txn_to_local_file(decoded_transaction, "marinade".to_string());
         println!("Transaction signature: {:?}", decoded_transaction.get_signature());
-        // Filter accounts that are writable, match MARINADE_STATE, and where datum_changed is true
-        // let mut accounts = decoded_transaction
-        //     .iter_accounts_filtered(|a| a.pubkey == MARINADE_STATE)
-        //     .filter(|a| a.datum_changed);
         let mut accounts = decoded_transaction
         .iter_accounts_filtered(|a| a.pubkey == MARINADE_STATE)
-        .filter(|a| a.datum_changed);
+        .filter(|a| a.datum_changed && a.owner_program == Some(MARINADE_PROGRAM_ID));
         // Use the first (and only) account if it exists
+        
         if let Some(account) = accounts.next() {
             let pre_data_option = account.unpack_pre_datum().context("expected str data")?;
             let post_data_option = account.unpack_post_datum().context("expected str data")?;
@@ -118,11 +95,11 @@ impl TransactionParserTrait for MarinadeFinance {
             };
 
             let pre_sol_supply = Self::get_total_sol(&pre_data);
+            println!("Pre SOL supply: {:?}", pre_sol_supply);
             let post_sol_supply = Self::get_total_sol(&post_data);
+            println!("Post SOL supply: {:?}", post_sol_supply);
 
             if pre_sol_supply != post_sol_supply {
-                write_txn_to_local_file(decoded_transaction, "marinade_changed".to_string());
-
                 let total_sol_supply = Self::get_total_sol(&post_data);
                 println!("Total SOL supply: {:?}", total_sol_supply);
 
@@ -164,7 +141,7 @@ impl TransactionParserTrait for MarinadeFinance {
 #[cfg(test)]
 mod tests {
     use std::{fs, rc::Rc};
-    // use glob::glob; // Add this to read multiple files
+    use glob::glob; // Add this to read multiple files
     use super::*;
     use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{
@@ -178,13 +155,9 @@ mod tests {
             "https://api.mainnet-beta.solana.com/".into(),
         ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-
-        // Use glob to find all JSON files in the folder
-        // for entry in glob("./tests/marinade/*.json").expect("Failed to read glob pattern") {
-            // match entry {
-                // Ok(path) => {
-
-                    let path = "./tests/marinade/txn_2KSNX73cUHFYPE72nzGNgWBV2ZwimkCy1vJ73M3U8vsBv9s9EHYvzki5P2KvhgNZQHf8ZSaHgQhu5bX8rWTo2UrL.json";
+        for entry in glob("./tests/marinade/*.json").expect("Failed to read glob pattern") {
+            match entry {
+                Ok(path) => {
                     let message_json = fs::read_to_string(&path).unwrap();
                     let decoded_txn: Result<DecodedTransaction, serde_json::Error> =
                         serde_json::from_str(&message_json);
@@ -208,9 +181,9 @@ mod tests {
                             println!("Failed to decode transaction in file {:?}: {:#?}", path, e);
                         }
                     };
-                // }
-                // Err(e) => println!("Failed to process file: {:?}", e),
-            // }
-        // }
+                }
+                Err(e) => println!("Failed to process file: {:?}", e),
+            }
+        }
     }
 }
