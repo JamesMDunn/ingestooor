@@ -9,13 +9,13 @@ use lapin::{
 pub struct UserRabbitQueueInfo {
     pub exchange_name: String,
     pub msg_exchange_options: ExchangeDeclareOptions,
-    pub schema_exchange_options: ExchangeDeclareOptions,
+    pub dooot_exchange_options: ExchangeDeclareOptions,
     pub msg_dlx_options: ExchangeDeclareOptions,
-    pub schema_dlx_options: ExchangeDeclareOptions,
+    pub dooot_dlx_options: ExchangeDeclareOptions,
     pub incoming_queue_name: String,
-    pub schema_queue_name: String,
+    pub dooot_queue_name: String,
     pub dlq_name: String,
-    pub schema_dlq_name: String,
+    pub dooot_dlq_name: String,
     pub queue_options: QueueDeclareOptions,
 }
 
@@ -56,10 +56,10 @@ pub fn get_queue_info(
     debug_exchange: bool,
     auto_delete_queues_setting: Option<bool>,
 ) -> UserRabbitQueueInfo {
-    let mut schema_queue_name = format!("{prefix}.schema");
+    let mut dooot_queue_name = format!("{prefix}.dooot");
     let mut incoming_queue_name = format!("{prefix}.incoming");
     let mut dlq_name = format!("{incoming_queue_name}.dead-letter");
-    let mut schema_dlq_name = format!("{schema_queue_name}.dead-letter");
+    let mut dooot_dlq_name = format!("{dooot_queue_name}.dead-letter");
     let mut exchange_name = exchange_name;
 
     let is_debug = debug_user.is_some();
@@ -68,8 +68,8 @@ pub fn get_queue_info(
         // Add debug username to queue names
         incoming_queue_name.push_str(&format!(".debug.{username}"));
         dlq_name.push_str(&format!(".debug.{username}"));
-        schema_queue_name.push_str(&format!(".debug.{username}"));
-        schema_dlq_name.push_str(&format!(".debug.{username}"));
+        dooot_queue_name.push_str(&format!(".debug.{username}"));
+        dooot_dlq_name.push_str(&format!(".debug.{username}"));
 
         if debug_exchange {
             exchange_name.push_str(&format!(".debug.{username}"));
@@ -87,7 +87,7 @@ pub fn get_queue_info(
         ..Default::default()
     };
 
-    let schema_exchange_options = ExchangeDeclareOptions {
+    let dooot_exchange_options = ExchangeDeclareOptions {
         durable: true,
         auto_delete: false,
         ..Default::default()
@@ -106,7 +106,7 @@ pub fn get_queue_info(
         ..Default::default()
     };
 
-    let schema_dlx_options = ExchangeDeclareOptions {
+    let dooot_dlx_options = ExchangeDeclareOptions {
         durable: !is_debug,
         auto_delete,
         ..Default::default()
@@ -115,35 +115,35 @@ pub fn get_queue_info(
     UserRabbitQueueInfo {
         exchange_name,
         msg_exchange_options,
-        schema_exchange_options,
+        dooot_exchange_options,
         msg_dlx_options,
-        schema_dlx_options,
+        dooot_dlx_options,
         incoming_queue_name,
-        schema_queue_name,
+        dooot_queue_name,
         dlq_name,
-        schema_dlq_name,
+        dooot_dlq_name,
         queue_options,
     }
 }
 
-pub async fn assert_rabbit_schema<'a>(
+pub async fn assert_rabbit_dooot<'a>(
     rabbit: &'a Connection,
     queue_info: &UserRabbitQueueInfo,
 ) -> Result<()> {
     let UserRabbitQueueInfo {
         exchange_name,
         msg_exchange_options,
-        schema_exchange_options,
+        dooot_exchange_options,
         msg_dlx_options,
-        schema_dlx_options,
+        dooot_dlx_options,
         incoming_queue_name,
-        schema_queue_name,
+        dooot_queue_name,
         dlq_name,
-        schema_dlq_name,
+        dooot_dlq_name,
         queue_options,
     } = queue_info.clone();
 
-    let schema_publish_channel = rabbit.create_channel().await.unwrap();
+    let dooot_publish_channel = rabbit.create_channel().await.unwrap();
     let mut incoming_queue_args = FieldTable::default();
 
     incoming_queue_args.insert(
@@ -152,7 +152,7 @@ pub async fn assert_rabbit_schema<'a>(
     );
 
     log::info!("Declaring Incoming TX exchange: {exchange_name}");
-    schema_publish_channel
+    dooot_publish_channel
         .exchange_declare(
             &exchange_name,
             ExchangeKind::Topic,
@@ -163,7 +163,7 @@ pub async fn assert_rabbit_schema<'a>(
 
     // Declare Incoming TX DL Exchange (DLX)
     log::info!("Declaring Incoming TX DLX: {dlq_name}");
-    schema_publish_channel
+    dooot_publish_channel
         .exchange_declare(
             &dlq_name,
             ExchangeKind::Topic,
@@ -174,12 +174,12 @@ pub async fn assert_rabbit_schema<'a>(
 
     // Declare Incoming TX DLQ
     log::info!("Declaring Incoming TX DLQ: {dlq_name}");
-    schema_publish_channel
+    dooot_publish_channel
         .queue_declare(&dlq_name, queue_options, FieldTable::default())
         .await?;
 
     // Bind Incoming TX DLX -> Incoming TX DLQ
-    schema_publish_channel
+    dooot_publish_channel
         .queue_bind(
             &dlq_name,
             &dlq_name,
@@ -191,7 +191,7 @@ pub async fn assert_rabbit_schema<'a>(
 
     // Declare Incoming TX Queue
     log::info!("Declaring Incoming TX Queue: {incoming_queue_name}");
-    schema_publish_channel
+    dooot_publish_channel
         .queue_declare(&incoming_queue_name, queue_options, incoming_queue_args)
         .await?;
 
@@ -199,7 +199,7 @@ pub async fn assert_rabbit_schema<'a>(
     log::info!(
         "Binding Incoming TX Queue: {incoming_queue_name} to defi.# on exchange {exchange_name}"
     );
-    schema_publish_channel
+    dooot_publish_channel
         .queue_bind(
             &incoming_queue_name,
             exchange_name.as_ref(),
@@ -211,7 +211,7 @@ pub async fn assert_rabbit_schema<'a>(
     log::info!(
         "Binding Incoming TX Queue: {incoming_queue_name} to multi.# on exchange {exchange_name}"
     );
-    schema_publish_channel
+    dooot_publish_channel
         .queue_bind(
             &incoming_queue_name,
             exchange_name.as_ref(),
@@ -222,73 +222,67 @@ pub async fn assert_rabbit_schema<'a>(
         .await?;
 
     //outgoing topology
-    log::info!("Declaring schema exchange: {schema_queue_name}");
-    schema_publish_channel
+    log::info!("Declaring dooot exchange: {dooot_queue_name}");
+    dooot_publish_channel
         .exchange_declare(
-            &schema_queue_name,
+            &dooot_queue_name,
             ExchangeKind::Topic,
-            schema_exchange_options,
+            dooot_exchange_options,
             FieldTable::default(),
         )
         .await?;
 
-    let mut incoming_schema_queue_args = FieldTable::default();
-    incoming_schema_queue_args.insert(
+    let mut incoming_dooot_queue_args = FieldTable::default();
+    incoming_dooot_queue_args.insert(
         "x-dead-letter-exchange".into(),
-        AMQPValue::LongString(schema_dlq_name.clone().into()),
+        AMQPValue::LongString(dooot_dlq_name.clone().into()),
     );
 
-    log::info!("Declaring schema queue: {schema_queue_name}");
-    schema_publish_channel
-        .queue_declare(
-            &schema_queue_name,
-            queue_options,
-            incoming_schema_queue_args,
-        )
+    log::info!("Declaring dooot queue: {dooot_queue_name}");
+    dooot_publish_channel
+        .queue_declare(&dooot_queue_name, queue_options, incoming_dooot_queue_args)
         .await?;
 
-    log::info!(
-        "Binding schema queue: {schema_queue_name} to schema.* on exchange {schema_queue_name}"
-    );
-    schema_publish_channel
+    log::info!("Binding dooot queue: {dooot_queue_name} to dooot.* on exchange {dooot_queue_name}");
+    dooot_publish_channel
         .queue_bind(
-            &schema_queue_name,
-            schema_queue_name.as_ref(),
+            &dooot_queue_name,
+            dooot_queue_name.as_ref(),
             "#",
             QueueBindOptions::default(),
             FieldTable::default(),
         )
         .await?;
 
-    // Declare Schema DL Exchange (DLX)
-    log::info!("Declaring Schema DLX: {schema_dlq_name}");
-    schema_publish_channel
+    // Declare Dooot DL Exchange (DLX)
+    log::info!("Declaring Dooot DLX: {dooot_dlq_name}");
+    dooot_publish_channel
         .exchange_declare(
-            &schema_dlq_name,
+            &dooot_dlq_name,
             ExchangeKind::Topic,
-            schema_dlx_options,
+            dooot_dlx_options,
             FieldTable::default(),
         )
         .await?;
 
     // Declare DLQ
-    log::info!("Declaring DLQ: {schema_dlq_name}");
-    schema_publish_channel
-        .queue_declare(&schema_dlq_name, queue_options, FieldTable::default())
+    log::info!("Declaring DLQ: {dooot_dlq_name}");
+    dooot_publish_channel
+        .queue_declare(&dooot_dlq_name, queue_options, FieldTable::default())
         .await?;
 
     // Bind DLX -> DLQ (Queue)
-    schema_publish_channel
+    dooot_publish_channel
         .queue_bind(
-            &schema_dlq_name,
-            &schema_dlq_name,
+            &dooot_dlq_name,
+            &dooot_dlq_name,
             "#",
             QueueBindOptions::default(),
             FieldTable::default(),
         )
         .await?;
 
-    schema_publish_channel.close(200, "Bye").await?;
+    dooot_publish_channel.close(200, "Bye").await?;
 
     Ok(())
 }

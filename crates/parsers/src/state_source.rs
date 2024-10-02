@@ -6,21 +6,22 @@ use deadpool_postgres::Object;
 use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::schema::Schema;
+use step_ingestooor_sdk::dooot::Dooot;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::saber::SaberPools;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
-use crate::mint_underlyings::saber::SaberPools;
-use crate::mint_underlyings::stake_pool::StakePool;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
+use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
+use crate::AtrixAmmV1;
 
 pub struct StateSourceParserManager;
 
@@ -41,6 +42,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
+            StateSourcingParser::from(AtrixAmmV1),
         ]
     }
 
@@ -57,12 +59,12 @@ pub trait StateSource {
         &self,
         config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
+        tx: SyncSender<Dooot>,
     );
 
     fn get_name(&self) -> &'static str;
 
-    fn is_single_schema(&self) -> bool {
+    fn is_single_dooot(&self) -> bool {
         false
     }
 
@@ -92,6 +94,7 @@ pub enum StateSourcingParser {
     RaydiumCLMM,
     MeteoraDLMM,
     SaberPools,
+    AtrixAmmV1,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

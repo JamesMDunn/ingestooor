@@ -1,14 +1,14 @@
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
-use step_ingestooor_derive::Schema;
+use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-/// This schema represents mint metadata being created or updated.
+/// This dooot represents mint metadata being created or updated.
 /// The topic prefix is `MintMetadata`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Schema, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
 #[postgres(name = "type_lookup_mint_metadata")]
-#[schema(name = "MintMetadata", proc = "indexer.fn_update_mint_metadata")]
-pub struct MintMetadataSchema {
+#[dooot(name = "MintMetadata", proc = "indexer.fn_update_mint_metadata")]
+pub struct MintMetadataDooot {
     /// This field is exposed as a topic
     #[topic]
     pub mint: String,

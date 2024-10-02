@@ -114,11 +114,11 @@ async fn main() -> Result<()> {
         args.auto_delete_queues,
     );
 
-    //create rabbit schema
+    //create rabbit dooot
     let rabbit_connection = rabbit_factory::connect_to_rabbit(&args.rabbitmq_url).await?;
     //build up the names of queues and such
-    //assert the schema on the rabbit server (creates exchanges, queues, and bindings)
-    rabbit_factory::assert_rabbit_schema(&rabbit_connection, &queue_info).await?;
+    //assert the dooot on the rabbit server (creates exchanges, queues, and bindings)
+    rabbit_factory::assert_rabbit_dooot(&rabbit_connection, &queue_info).await?;
 
     //setup rpc
     let rpc_client: RpcInstance = Arc::new(RpcClient::new(args.rpc_url.to_string()));
@@ -151,7 +151,7 @@ async fn main() -> Result<()> {
     };
 
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
-    let term_signal_schema = Arc::new(AtomicBool::new(false));
+    let term_signal_dooot = Arc::new(AtomicBool::new(false));
 
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
@@ -164,7 +164,7 @@ async fn main() -> Result<()> {
         args.rabbitmq_prefetch.unwrap_or(1),
         step_utils,
         term_signal_incoming,
-        term_signal_schema,
+        term_signal_dooot,
     )?;
     log::info!("Enable parsing: {}", args.enable_parsing);
     log::info!("Enable db writes: {}", args.enable_db_writes);

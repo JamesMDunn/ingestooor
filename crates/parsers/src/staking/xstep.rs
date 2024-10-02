@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
+    dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
-    schema::{MintUnderlyingSchema, Schema},
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
         constants::{
@@ -39,7 +39,7 @@ impl crate::TransactionParserTrait for XStepStaking {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -182,7 +182,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     vault_balance,
                     decoded_transaction.get_signature()
                 );
-                schema.push(Schema::MintUnderlyings(MintUnderlyingSchema {
+                dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
                     mint_pubkey: XSTEP_MINT.to_owned(),
                     platform_program_pubkey: XSTEP_PROGRAM_ID.to_owned(),
                     mints: vec![STEP_MINT.to_owned()],
@@ -220,17 +220,17 @@ mod tests {
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = XStepStaking;
         parser
-            .invoke(&decoded_txn, &mut schema, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
             .await
             .unwrap();
 
-        assert_eq!(schema.len(), 1);
+        assert_eq!(dooot.len(), 1);
 
-        let Schema::MintUnderlyings(mint_underlying) = &schema[0] else {
-            panic!("Expected MintUnderlyings schema, got something else");
+        let Dooot::MintUnderlyings(mint_underlying) = &dooot[0] else {
+            panic!("Expected MintUnderlyings dooot, got something else");
         };
 
         let data_after = decoded_txn
