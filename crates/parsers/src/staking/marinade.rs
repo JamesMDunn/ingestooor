@@ -7,8 +7,8 @@ use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
+use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{MintUnderlyingSchema, Schema};
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -70,7 +70,7 @@ impl TransactionParserTrait for MarinadeFinance {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
+        schema: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
         _connection: RpcInstance,
         _step_utils: &StepUtils,
@@ -102,7 +102,7 @@ impl TransactionParserTrait for MarinadeFinance {
             } else {
                 total_sol_supply / msol_supply
             };
-            let schema_underlying = Schema::MintUnderlyings(MintUnderlyingSchema {
+            let schema_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 time: decoded_transaction.get_block_time(),
                 mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
                 platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
@@ -154,7 +154,7 @@ mod tests {
 
         let dooot = dooot.get(0).unwrap();
         match dooot {
-            Schema::MintUnderlyings(mint_underlying) => {
+            Dooot::MintUnderlyings(mint_underlying) => {
                 assert_eq!(mint_underlying.mint_pubkey, MARINADE_MSOL_MINT);
                 assert_eq!(mint_underlying.platform_program_pubkey, MARINADE_PROGRAM_ID);
                 assert_eq!(mint_underlying.mints, vec![SOL_MINT.to_string()]);
