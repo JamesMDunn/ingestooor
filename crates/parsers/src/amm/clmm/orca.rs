@@ -655,7 +655,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     });
                     dooot.push(lp_info_dooot.clone());
                 }
-                
+
                 InstructionUnion::IncreaseLiquidity(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[2];
                     let token_owner_acc_a = &swap_decoded_ix.accounts[5];
@@ -891,10 +891,9 @@ impl TransactionParserTrait for OrcaWhirlies {
                             Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
                         ],
                     });
-                    println!("{:?}", liq_change);
                     dooot.push(liq_change);
                 }
-                
+
                 _ => {
                     continue;
                 }
