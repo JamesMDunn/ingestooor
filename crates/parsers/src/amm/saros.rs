@@ -6,18 +6,21 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::dooot::{
     LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingDooot,
     SwapDooot,
 };
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::{convert_blocktime_to_micros, get_program_id_of_ix};
+use step_ingestooor_sdk::utils::util_fns::{
+    convert_blocktime_to_micros, get_partially_decoded_variant, get_program_id_of_ix,
+};
 
 use std::collections::{HashMap, HashSet};
+use std::fs;
 use std::str::FromStr;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use step_ingestooor_sdk::trait_defs::pod_types::RefFromByteRef;
 
@@ -136,6 +139,23 @@ impl Saros {
     }
 }
 
+fn _write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
+    let signature = decoded_transaction.get_signature();
+    let filename = if signature.is_empty() {
+        let start = SystemTime::now();
+        let since_the_epoch = start.duration_since(UNIX_EPOCH).unwrap();
+        format!("txn_{}_{}.json", str, since_the_epoch.as_secs())
+    } else {
+        format!("txn_{}_{}.json", str, signature)
+    };
+    log::info!("Writing transaction to file: {}", filename);
+    fs::write(
+        filename,
+        serde_json::to_string(decoded_transaction).unwrap(),
+    )
+    .unwrap();
+}
+
 #[async_trait]
 impl TransactionParserTrait for Saros {
     fn get_name(&self) -> &'static str {
@@ -250,132 +270,150 @@ impl TransactionParserTrait for Saros {
                     let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
 
                     for node in ix_iter {
-                        if let Some(UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(
-                            ix,
-                        ))) = node.data()
-                        {
-                            if ix.program_id != SAROS_SWAP_PROGRAM {
+                        let ix = node.data().unwrap();
+                        let Some(ix) = get_partially_decoded_variant(ix) else {
+                            continue;
+                        };
+
+                        if ix.program_id != SAROS_SWAP_PROGRAM {
+                            continue;
+                        }
+
+                        let ix_data = bs58::decode(&ix.data).into_vec()?;
+
+                        let Some(tag) = ix_data.first() else {
+                            continue;
+                        };
+
+                        if *tag == 0 || *tag > 4 {
+                            continue;
+                        }
+
+                        let user = &ix.accounts[2];
+                        let pool = &ix.accounts[0];
+                        let ixs_scan = node.children().filter_map(|kid| *kid.data());
+                        match tag {
+                            1 => {
+                                // Swap ix
+                                let parent_id = node
+                                    .parent()
+                                    .and_then(|p| *p.data())
+                                    .and_then(get_program_id_of_ix);
+
+                                let ata_in = &ix.accounts[3];
+                                let ata_out = &ix.accounts[6];
+
+                                let ata_in_data =
+                                    decoded_transaction.get_token_account_data_by_key(ata_in)?;
+                                let ata_out_data =
+                                    decoded_transaction.get_token_account_data_by_key(ata_out)?;
+
+                                let mint_in = ata_in_data.mint;
+                                let mint_out = ata_out_data.mint;
+
+                                let txfer_amounts = decoded_transaction
+                                    .get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                        ixs_scan,
+                                        user,
+                                        &[&mint_in],
+                                        &[&mint_out],
+                                    )?;
+
+                                let amount_in = txfer_amounts.get_amount_in(&mint_in);
+                                let amount_out = txfer_amounts.get_amount_out(&mint_out);
+
+                                let swap_row = Dooot::Swap(SwapDooot {
+                                    time,
+                                    in_amount: amount_in.into(),
+                                    out_amount: amount_out.into(),
+                                    in_mint_pubkey: mint_in.to_string(),
+                                    out_mint_pubkey: mint_out.to_string(),
+                                    program_pubkey: SAROS_SWAP_PROGRAM.to_string(),
+                                    swap_auth_pubkey: user.to_string(),
+                                    market_pubkey: Some(pool.to_string()),
+                                    parent_amm_program_pubkey: parent_id,
+                                    referring_platform_account_pubkey: None,
+                                    platform_referral_fee: None,
+                                });
+                                dooot.push(swap_row);
+                            }
+                            2..=4 => {
+                                // Liq change
+                                let mint_a = &ix.accounts[5];
+                                let mint_b = &ix.accounts[6];
+                                let liq_row = match tag {
+                                    2 => {
+                                        // Deposit
+                                        let txfer_amounts = decoded_transaction
+                                            .get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                                ixs_scan,
+                                                user,
+                                                &[mint_a, mint_b],
+                                                &[],
+                                            )?;
+
+                                        let a_in = txfer_amounts.get_amount_in(mint_a);
+                                        let b_in = txfer_amounts.get_amount_in(mint_b);
+
+                                        let mint_a_acc = decoded_transaction
+                                            .get_token_account_data_by_key(mint_a)?
+                                            .mint;
+                                        let mint_b_acc = decoded_transaction
+                                            .get_token_account_data_by_key(mint_b)?
+                                            .mint;
+
+                                        Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                            time,
+                                            mints: vec![
+                                                mint_a_acc.to_string(),
+                                                mint_b_acc.to_string(),
+                                            ],
+                                            amounts: vec![a_in.into(), b_in.into()],
+                                            owner: user.to_string(),
+                                            pool: pool.to_string(),
+                                        })
+                                    }
+                                    3 | 4 => {
+                                        // Withdraw
+                                        let txfer_amounts = decoded_transaction
+                                            .get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                                ixs_scan,
+                                                user,
+                                                &[],
+                                                &[mint_a, mint_b],
+                                            )?;
+
+                                        let a_out = txfer_amounts.get_amount_out(mint_a);
+                                        let b_out = txfer_amounts.get_amount_out(mint_b);
+
+                                        let mint_a_acc = decoded_transaction
+                                            .get_token_account_data_by_key(mint_a)?
+                                            .mint;
+                                        let mint_b_acc = decoded_transaction
+                                            .get_token_account_data_by_key(mint_b)?
+                                            .mint;
+
+                                        Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                            time,
+                                            mints: vec![
+                                                mint_a_acc.to_string(),
+                                                mint_b_acc.to_string(),
+                                            ],
+                                            amounts: vec![
+                                                Decimal::from(a_out) * Decimal::NEGATIVE_ONE,
+                                                Decimal::from(b_out) * Decimal::NEGATIVE_ONE,
+                                            ],
+                                            owner: user.to_string(),
+                                            pool: pool.to_string(),
+                                        })
+                                    }
+                                    _ => continue,
+                                };
+                                dooot.push(liq_row);
+                            }
+                            _ => {
                                 continue;
                             }
-
-                            let ix_data = bs58::decode(&ix.data).into_vec()?;
-
-                            let Some(tag) = ix_data.first() else {
-                                continue;
-                            };
-
-                            if *tag == 0 || *tag > 4 {
-                                continue;
-                            }
-
-                            let user = &ix.accounts[2];
-                            let pool = &ix.accounts[0];
-                            let ixs_scan = node.children().filter_map(|kid| *kid.data());
-                            match tag {
-                                1 => {
-                                    // Swap ix
-                                    let parent_id = node
-                                        .parent()
-                                        .and_then(|p| *p.data())
-                                        .and_then(get_program_id_of_ix);
-
-                                    let ata_in = &ix.accounts[3];
-                                    let ata_out = &ix.accounts[6];
-
-                                    let ata_in_data = decoded_transaction
-                                        .get_token_account_data_by_key(ata_in)?;
-                                    let ata_out_data = decoded_transaction
-                                        .get_token_account_data_by_key(ata_out)?;
-
-                                    let mint_in = ata_in_data.mint;
-                                    let mint_out = ata_out_data.mint;
-
-                                    let txfer_amounts = decoded_transaction
-                                        .get_total_transfer_amounts_for_pubkey_ui_ixs(
-                                            ixs_scan,
-                                            user,
-                                            &[&mint_in],
-                                            &[&mint_out],
-                                        )?;
-
-                                    let amount_in = txfer_amounts.get_amount_in(&mint_in);
-                                    let amount_out = txfer_amounts.get_amount_out(&mint_out);
-
-                                    let swap_row = Dooot::Swap(SwapDooot {
-                                        time,
-                                        in_amount: amount_in.into(),
-                                        out_amount: amount_out.into(),
-                                        in_mint_pubkey: mint_in.to_string(),
-                                        out_mint_pubkey: mint_out.to_string(),
-                                        program_pubkey: SAROS_SWAP_PROGRAM.to_string(),
-                                        swap_auth_pubkey: user.to_string(),
-                                        market_pubkey: Some(pool.to_string()),
-                                        parent_amm_program_pubkey: parent_id,
-                                        referring_platform_account_pubkey: None,
-                                        platform_referral_fee: None,
-                                    });
-
-                                    dooot.push(swap_row);
-                                }
-                                2..=4 => {
-                                    // Liq change
-                                    let mint_a = &ix.accounts[5];
-                                    let mint_b = &ix.accounts[6];
-                                    let liq_row = match tag {
-                                        2 => {
-                                            // Deposit
-                                            let txfer_amounts = decoded_transaction
-                                                .get_total_transfer_amounts_for_pubkey_ui_ixs(
-                                                    ixs_scan,
-                                                    user,
-                                                    &[mint_a, mint_b],
-                                                    &[],
-                                                )?;
-
-                                            let a_in = txfer_amounts.get_amount_in(mint_a);
-                                            let b_in = txfer_amounts.get_amount_in(mint_b);
-
-                                            Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-                                                time,
-                                                mints: vec![mint_a.to_string(), mint_b.to_string()],
-                                                amounts: vec![a_in.into(), b_in.into()],
-                                                owner: user.to_string(),
-                                                pool: pool.to_string(),
-                                            })
-                                        }
-                                        3 | 4 => {
-                                            // Withdraw
-                                            let txfer_amounts = decoded_transaction
-                                                .get_total_transfer_amounts_for_pubkey_ui_ixs(
-                                                    ixs_scan,
-                                                    user,
-                                                    &[],
-                                                    &[mint_a, mint_b],
-                                                )?;
-
-                                            let a_out = txfer_amounts.get_amount_out(mint_a);
-                                            let b_out = txfer_amounts.get_amount_out(mint_b);
-
-                                            Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-                                                time,
-                                                mints: vec![mint_a.to_string(), mint_b.to_string()],
-                                                amounts: vec![
-                                                    Decimal::from(a_out) * Decimal::NEGATIVE_ONE,
-                                                    Decimal::from(b_out) * Decimal::NEGATIVE_ONE,
-                                                ],
-                                                owner: user.to_string(),
-                                                pool: pool.to_string(),
-                                            })
-                                        }
-                                        _ => continue,
-                                    };
-                                    dooot.push(liq_row);
-                                }
-                                _ => {
-                                    continue;
-                                }
-                            }
-                            // }
                         }
                     }
                 }
