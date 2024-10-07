@@ -17,10 +17,8 @@ use step_ingestooor_sdk::utils::util_fns::{
 };
 
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::str::FromStr;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use step_ingestooor_sdk::trait_defs::pod_types::RefFromByteRef;
 
@@ -137,23 +135,6 @@ impl Saros {
     pub fn get_supply_cache_key(mint: &str) -> String {
         format!("saros_lp_supply_{}", mint)
     }
-}
-
-fn _write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
-    let signature = decoded_transaction.get_signature();
-    let filename = if signature.is_empty() {
-        let start = SystemTime::now();
-        let since_the_epoch = start.duration_since(UNIX_EPOCH).unwrap();
-        format!("txn_{}_{}.json", str, since_the_epoch.as_secs())
-    } else {
-        format!("txn_{}_{}.json", str, signature)
-    };
-    log::info!("Writing transaction to file: {}", filename);
-    fs::write(
-        filename,
-        serde_json::to_string(decoded_transaction).unwrap(),
-    )
-    .unwrap();
 }
 
 #[async_trait]
