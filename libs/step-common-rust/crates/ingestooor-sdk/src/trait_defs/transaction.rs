@@ -512,24 +512,21 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
         // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
         // Enumerate that and use `get`
-        let iter = keys
-            .iter()
-            .filter(move |a| filter(a))
-            .enumerate()
-            .map(move |(idx, acc)| {
-                let pubkey = &acc.pubkey;
-                let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-                let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-                let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+        let iter = keys.iter().filter(move |a| filter(a)).map(move |acc| {
+            let idx = keys.iter().position(|k| k.pubkey == acc.pubkey).unwrap();
+            let pubkey = &acc.pubkey;
+            let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+            let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
 
-                AccountDatumIterItem {
-                    pubkey,
-                    pre_datum,
-                    post_datum,
-                    owner_program: owner,
-                    datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
-                }
-            });
+            AccountDatumIterItem {
+                pubkey,
+                pre_datum,
+                post_datum,
+                owner_program: owner,
+                datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
+            }
+        });
 
         iter
     }
