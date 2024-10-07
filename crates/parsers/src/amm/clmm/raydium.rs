@@ -1,16 +1,22 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::anyhow;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use primitive_types::U256;
+use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
+
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
 };
-use step_ingestooor_sdk::dooot::{CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault};
+use step_ingestooor_sdk::dooot::{
+    CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+};
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -257,6 +263,142 @@ impl TransactionParserTrait for RaydiumCLMM {
                     });
                     dooot.push(lp_info_dooot);
                 }
+                InstructionUnion::IncreaseLiquidityV2(_) => {
+                    let owner = &part_dec.accounts[0];
+                    let pool_addr = &part_dec.accounts[2];
+                    let pool_data = txn
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
+
+                    let token_mint_a = pool_state.token_mint0;
+                    let token_mint_b = pool_state.token_mint1;
+
+                    let token_vault_a = &part_dec.accounts[9];
+                    let token_vault_b = &part_dec.accounts[10];
+
+                    let vault_a_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_a_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = *vault_a_balance_post as i128 - *vault_a_balance_pre as i128;
+                    let vault_b_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = *vault_b_balance_post as i128 - *vault_b_balance_pre as i128;
+                    let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                        time: txn.get_block_time(),
+                        owner: owner.parse()?,
+                        pool: pool_addr.to_string(),
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![Decimal::from(change_a), Decimal::from(change_b)],
+                    });
+                    dooot.push(liq_change);
+                }
+                InstructionUnion::DecreaseLiquidityV2(_) => {
+                    let owner = &part_dec.accounts[0];
+                    let pool_addr = &part_dec.accounts[3];
+                    let pool_data = txn
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
+
+                    let token_mint_a = pool_state.token_mint0;
+                    let token_mint_b = pool_state.token_mint1;
+
+                    let token_vault_a = &part_dec.accounts[5];
+                    let token_vault_b = &part_dec.accounts[6];
+
+                    let vault_a_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_a_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = *vault_a_balance_pre as i128 - *vault_a_balance_post as i128;
+
+                    let vault_b_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = *vault_b_balance_pre as i128 - *vault_b_balance_post as i128;
+                    let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                        time: txn.get_block_time(),
+                        owner: owner.parse()?,
+                        pool: pool_addr.to_string(),
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![
+                            Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
+                            Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
+                        ],
+                    });
+                    dooot.push(liq_change);
+                }
                 _ => {
                     continue;
                 }
@@ -301,5 +443,94 @@ impl StateSource for RaydiumCLMM {
     }
     fn get_name(&self) -> &'static str {
         "RaydiumCLMM"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, rc::Rc};
+
+    use super::*;
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+        trait_defs::cache::CacheLike,
+    };
+
+    #[tokio::test]
+    async fn invoke_increase_liq() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let txn_json = fs::read_to_string("tests/raydium/txn_increase_liquidity_3z7WC7PfXcCLaQP3eLMSLZjd5WmpkGcWVnrK6UDXr7AGgkH36zmaxV5Dp97UFwY4zV8rzAwv8TDZP9pMSiHZFGuv.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(schema.len(), 1);
+        let Dooot::LiquidityChangeEvent(liq_change) = &schema[0] else {
+            panic!("Expected a liquidity change dooot");
+        };
+        let expected_owner = "9cgv1eY5Yj9j8zCYqeot2p6K9WQC7Z3zWt6ogEnfjJno";
+        let expected_pool = "3BVNZ9vzUZ9ohoXbvwZXbmkv76vvbZSBSQjNK38YAFJp";
+        let expected_mints = vec![
+            "So11111111111111111111111111111111111111112",
+            "5LafQUrVco6o7KMz42eqVEJ9LW31StPyGjeeu5sKoMtA",
+        ];
+        let expected_amounts = vec![
+            Decimal::from(1701812970u64),
+            Decimal::from(3535124014552u64),
+        ];
+        let actual_owner = &liq_change.owner;
+        let actual_pool = &liq_change.pool;
+        let actual_mints = &liq_change.mints;
+        let actual_amounts = &liq_change.amounts;
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(*actual_mints, *expected_mints);
+        assert_eq!(*actual_amounts, *expected_amounts);
+    }
+    #[tokio::test]
+    async fn invoke_decrease_liq() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let txn_json = fs::read_to_string("tests/raydium/txn_decrease_liquidity_3oZutjeSzMMUZpJ7YsPC8Dyfjr4JjEcuHABDpZgijbwAHZ7SboEDzDKphv1wwmWfRt4atJDLqmdrg1TTFKodcQ8y.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(schema.len(), 1);
+        let Dooot::LiquidityChangeEvent(liq_change) = &schema[0] else {
+            panic!("Expected a liquidity change dooot");
+        };
+
+        let expected_owner = "DDsVVof9vHURHutsgJEUkFhTFuJscpt81b5DxKEUt6YS";
+        let expected_pool = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
+        let expected_mints = vec![
+            "So11111111111111111111111111111111111111112",
+            "ZEUS1aR7aX8DFFJf5QjWj2ftDDdNTroMNGo8YoQm3Gq",
+        ];
+        let expected_amounts = vec![Decimal::from(-3699310752i64), Decimal::from(-4521266i64)];
+        let actual_owner = &liq_change.owner;
+        let actual_pool = &liq_change.pool;
+        let actual_mints = &liq_change.mints;
+        let actual_amounts = &liq_change.amounts;
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(*actual_mints, *expected_mints);
+        assert_eq!(*actual_amounts, *expected_amounts);
     }
 }
