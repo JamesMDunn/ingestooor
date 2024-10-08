@@ -7,6 +7,7 @@ use borsh::BorshDeserialize;
 use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
@@ -16,12 +17,13 @@ use step_ingestooor_idl_gens::raydium_clmm_gen::{
 };
 use step_ingestooor_sdk::dooot::{
     CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+    SwapDooot,
 };
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
+use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};
 use tokio::sync::Mutex;
 
 pub struct RaydiumCLMM;
@@ -195,6 +197,135 @@ impl RaydiumCLMM {
 
         ratio.as_u128()
     }
+    pub fn get_transfer_amounts(
+        in_mint_acc: String,
+        out_mint_acc: String,
+        decoded_transaction: &impl TransactionLike,
+    ) -> (Decimal, Decimal, Option<String>) {
+        let mut in_amount = 0u64;
+        let mut out_amount = 0u64;
+        let mut parent_amm = None;
+        let tree = decoded_transaction.get_ix_tree().unwrap();
+        let root = tree
+            .root()
+            .ok_or_else(|| anyhow::anyhow!("Failed to get root of ix tree"))
+            .unwrap();
+
+        for a in root.traverse_level_order().skip(1) {
+            if let Some(UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed_instruction))) =
+                a.data()
+            {
+                if let Some(parsed_type) = parsed_instruction
+                    .parsed
+                    .get("type")
+                    .and_then(|v| v.as_str())
+                {
+                    if parsed_type == "transfer" {
+                        if let Some(info) = parsed_instruction.parsed.get("info") {
+                            let source = info
+                                .get("source")
+                                .and_then(|s| s.as_str())
+                                .unwrap_or_default();
+                            let destination = info
+                                .get("destination")
+                                .and_then(|d| d.as_str())
+                                .unwrap_or_default();
+                            let amount_str = info
+                                .get("amount")
+                                .and_then(|amt| amt.as_str())
+                                .unwrap_or_default();
+
+                            if let Ok(amount) = amount_str.parse::<u64>() {
+                                if source == in_mint_acc {
+                                    in_amount = amount;
+                                }
+
+                                if destination == out_mint_acc {
+                                    out_amount = amount;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            parent_amm = a
+                .parent()
+                .and_then(|p| *p.data())
+                .and_then(get_program_id_of_ix);
+        }
+        (
+            Decimal::from(in_amount),
+            Decimal::from(out_amount),
+            parent_amm,
+        )
+    }
+    pub fn get_transfer_amounts_for_v2(
+        in_mint_acc: String,
+        out_mint_acc: String,
+        decoded_transaction: &impl TransactionLike,
+    ) -> (Decimal, Decimal, Option<String>) {
+        let mut in_amount = 0u64;
+        let mut out_amount = 0u64;
+        let mut parent_amm = None;
+
+        let tree = decoded_transaction.get_ix_tree().unwrap();
+        let root = tree
+            .root()
+            .ok_or_else(|| anyhow::anyhow!("Failed to get root of ix tree"))
+            .unwrap();
+
+        for a in root.traverse_level_order().skip(1) {
+            if let Some(UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed_instruction))) =
+                a.data()
+            {
+                if let Some(parsed_type) = parsed_instruction
+                    .parsed
+                    .get("type")
+                    .and_then(|v| v.as_str())
+                {
+                    if parsed_type == "transfer" || parsed_type == "transferChecked" {
+                        if let Some(info) = parsed_instruction.parsed.get("info") {
+                            let source = info
+                                .get("source")
+                                .and_then(|s| s.as_str())
+                                .unwrap_or_default();
+                            let destination = info
+                                .get("destination")
+                                .and_then(|d| d.as_str())
+                                .unwrap_or_default();
+
+                            let amount_str = info
+                                .get("tokenAmount")
+                                .and_then(|token_amount| token_amount.get("amount"))
+                                .and_then(|amt| amt.as_str())
+                                .unwrap_or_default();
+
+                            if let Ok(amount) = amount_str.parse::<u64>() {
+                                if source == in_mint_acc {
+                                    in_amount = amount;
+                                }
+
+                                if destination == out_mint_acc {
+                                    out_amount = amount;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            parent_amm = a
+                .parent()
+                .and_then(|p| *p.data())
+                .and_then(get_program_id_of_ix);
+        }
+
+        (
+            Decimal::from(in_amount),
+            Decimal::from(out_amount),
+            parent_amm,
+        )
+    }
 }
 
 #[async_trait]
@@ -221,6 +352,7 @@ impl TransactionParserTrait for RaydiumCLMM {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
                 continue;
             };
+
             if part_dec.program_id != RAYDIUM_CLMM_PROGRAM_ID {
                 continue;
             };
@@ -399,6 +531,83 @@ impl TransactionParserTrait for RaydiumCLMM {
                     });
                     dooot.push(liq_change);
                 }
+                InstructionUnion::Swap(_) => {
+                    let pool = &part_dec.accounts[2];
+                    let in_mint_ata = &part_dec.accounts[3];
+                    let out_mint_ata = &part_dec.accounts[4];
+                    let pool_data = txn
+                        .get_account_data_after(pool)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| anyhow!("Missing pool post datum for address: {}", pool))?;
+                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
+                    let in_mint = pool_state.token_mint0;
+                    let out_mint = pool_state.token_mint1;
+                    let owner = pool_state.owner;
+                    let (in_amount, out_amount, parent_amm) = Self::get_transfer_amounts(
+                        in_mint_ata.to_string(),
+                        out_mint_ata.to_string(),
+                        txn,
+                    );
+                    let swap_dooot = Dooot::Swap(SwapDooot {
+                        time: txn.get_block_time(),
+                        program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        swap_auth_pubkey: owner.to_string(),
+                        in_mint_pubkey: in_mint.to_string(),
+                        out_mint_pubkey: out_mint.to_string(),
+                        in_amount,
+                        out_amount,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: parent_amm,
+                        market_pubkey: Some(pool.to_string()),
+                    });
+                    dooot.push(swap_dooot);
+                }
+                InstructionUnion::SwapV2(_) => {
+                    let pool = &part_dec.accounts[2];
+                    let in_mint_ata = &part_dec.accounts[3];
+                    let out_mint_ata = &part_dec.accounts[4];
+                    let pool_data = txn
+                        .get_account_data_after(pool)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| anyhow!("Missing pool post datum for address: {}", pool))?;
+                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
+                    let in_mint = pool_state.token_mint0;
+                    let out_mint = pool_state.token_mint1;
+                    let owner = pool_state.owner;
+                    let (in_amount, out_amount, parent_amm) = Self::get_transfer_amounts_for_v2(
+                        in_mint_ata.to_string(),
+                        out_mint_ata.to_string(),
+                        txn,
+                    );
+
+                    let swap_v2_dooot = Dooot::Swap(SwapDooot {
+                        time: txn.get_block_time(),
+                        program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        swap_auth_pubkey: owner.to_string(),
+                        in_mint_pubkey: in_mint.to_string(),
+                        out_mint_pubkey: out_mint.to_string(),
+                        in_amount,
+                        out_amount,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: parent_amm,
+                        market_pubkey: Some(pool.to_string()),
+                    });
+                    dooot.push(swap_v2_dooot);
+                }
                 _ => {
                     continue;
                 }
@@ -532,5 +741,102 @@ mod tests {
         assert_eq!(actual_pool, expected_pool);
         assert_eq!(*actual_mints, *expected_mints);
         assert_eq!(*actual_amounts, *expected_amounts);
+    }
+    #[tokio::test]
+    async fn invoke_swap() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_nMno3Sw1M9NPvcwCPc7aawnQr1A9DY9heHB1fotbTEWRgToePawcR3NLtdWGJyoCABraBW4dXU6KuJquDxzSZb3.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+
+        assert_eq!(dooot.len(), 1);
+
+        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+            panic!("Expected a swap dooot");
+        };
+        let expected_swap_auth_pubkey = "57e9WjTwt6S6XJFartPW8GQmGVP9bwz215CYzKvcEgTG";
+        let expected_in_mint_pubkey = "So11111111111111111111111111111111111111112";
+        let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_in_amount = Decimal::from(84183497u64);
+        let expected_out_amount = Decimal::from(12288681u64);
+        let expected_parent_amm_program_pubkey =
+            Some("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK".to_string());
+        let expected_market_pubkey =
+            Some("2QdhepnKRTLjjSqPL1PtKNwqrUkoLee5Gqs8bvZhRdMv".to_string());
+        let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
+        let actual_in_mint_pubkey = &swap_dooot.in_mint_pubkey;
+        let actual_out_mint_pubkey = &swap_dooot.out_mint_pubkey;
+        let actual_in_amount = &swap_dooot.in_amount;
+        let actual_out_amount = &swap_dooot.out_amount;
+        let actual_parent_amm_program_pubkey = &swap_dooot.parent_amm_program_pubkey;
+        let actual_market_pubkey = &swap_dooot.market_pubkey;
+        assert_eq!(actual_swap_auth_pubkey, expected_swap_auth_pubkey);
+        assert_eq!(actual_in_mint_pubkey, expected_in_mint_pubkey);
+        assert_eq!(actual_out_mint_pubkey, expected_out_mint_pubkey);
+        assert_eq!(*actual_in_amount, expected_in_amount);
+        assert_eq!(*actual_out_amount, expected_out_amount);
+        assert_eq!(
+            *actual_parent_amm_program_pubkey,
+            expected_parent_amm_program_pubkey
+        );
+        assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn invoke_swap_v2() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_4nycrrYq3T5QyzBmdBCaR8DhSGTCsqATiRKjdA7x5wBrNV9RZuwbiNnckQTvDp1LHPA9VZRJ9UbtwsrwDG92mTS3.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+
+        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+            panic!("Expected a swap dooot");
+        };
+        let expected_swap_auth_pubkey = "6wQYcdpUR3naeZJNaJZCAoUZ9zfwUDgc43yoDu9bn5tb";
+        let expected_in_mint_pubkey = "So11111111111111111111111111111111111111112";
+        let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_in_amount = Decimal::from(744750901u64);
+        let expected_out_amount = Decimal::from(5100957214u64);
+        let expected_parent_amm_program_pubkey =
+            Some("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK".to_string());
+        let expected_market_pubkey =
+            Some("8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj".to_string());
+        let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
+        let actual_in_mint_pubkey = &swap_dooot.in_mint_pubkey;
+        let actual_out_mint_pubkey = &swap_dooot.out_mint_pubkey;
+        let actual_in_amount = &swap_dooot.in_amount;
+        let actual_out_amount = &swap_dooot.out_amount;
+        let actual_parent_amm_program_pubkey = &swap_dooot.parent_amm_program_pubkey;
+        let actual_market_pubkey = &swap_dooot.market_pubkey;
+        assert_eq!(actual_swap_auth_pubkey, expected_swap_auth_pubkey);
+        assert_eq!(actual_in_mint_pubkey, expected_in_mint_pubkey);
+        assert_eq!(actual_out_mint_pubkey, expected_out_mint_pubkey);
+        assert_eq!(*actual_in_amount, expected_in_amount);
+        assert_eq!(*actual_out_amount, expected_out_amount);
+        assert_eq!(
+            *actual_parent_amm_program_pubkey,
+            expected_parent_amm_program_pubkey
+        );
+        assert_eq!(*actual_market_pubkey, expected_market_pubkey);
     }
 }
