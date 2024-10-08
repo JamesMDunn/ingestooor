@@ -348,9 +348,6 @@ impl TransactionParserTrait for MeteoraAMM {
                         platform_referral_fee: None,
                     });
 
-                    log::warn!("Swap dooot: {:?}", swap_dooot);
-                    log::warn!("Sig: {}", sig);
-
                     doots.push(swap_dooot);
                 }
             }
