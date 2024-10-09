@@ -150,7 +150,6 @@ pub struct StateData {
     pub swap_acc_coin_fee: u64,
 }
 
-#[cfg_attr(feature = "client", derive(Debug))]
 #[repr(C)]
 #[derive(Clone, Copy, Default, PartialEq)]
 pub struct AmmInfo {
@@ -778,7 +777,8 @@ impl StateSource for RaydiumAmmV4 {
                 continue;
             }
 
-            let pool = AmmInfo::from(data);
+            // let pool = AmmInfo::from(data);
+            let pool = RaydiumAmmPoolV4::try_from_slice(&data).unwrap();
 
             let pool_coin_mint = pool.coin_vault_mint;
             let pool_pc_mint = pool.pc_vault_mint;
