@@ -2,21 +2,27 @@
  * Good doc:
  * https://github.com/raydium-io/raydium-docs/blob/master/dev-resources/raydium-hybrid-amm-dev-doc.pdf
  */
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::HashSet,
+    sync::{mpsc::SyncSender, Arc},
+};
 
 use anyhow::Result;
 use async_trait::async_trait;
-use borsh::BorshDeserialize;
 
+use borsh::BorshDeserialize;
 use log::{debug, error, trace};
 use rust_decimal::Decimal;
 use slab_tree::NodeRef;
-use solana_sdk::pubkey::Pubkey;
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use solana_transaction_status::{
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction,
 };
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintUnderlyingDooot, SwapDooot},
+    dooot::{
+        CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, MintUnderlyingDooot,
+        SwapDooot,
+    },
     rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
     utils::{
@@ -25,6 +31,8 @@ use step_ingestooor_sdk::{
     },
 };
 use tokio::sync::Mutex;
+
+use crate::state_source::{AccountProvider, StateSource};
 
 #[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {
@@ -82,6 +90,232 @@ struct RaydiumAmmPoolV4 {
     pub lp_reserve: u64,
     pub _padding: [u64; 3],
 }
+
+// https://github.com/raydium-io/raydium-amm/blob/master/program/src/state.rs
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Fees {
+    /// numerator of the min_separate
+    pub min_separate_numerator: u64,
+    /// denominator of the min_separate
+    pub min_separate_denominator: u64,
+
+    /// numerator of the fee
+    pub trade_fee_numerator: u64,
+    /// denominator of the fee
+    /// and 'trade_fee_denominator' must be equal to 'min_separate_denominator'
+    pub trade_fee_denominator: u64,
+
+    /// numerator of the pnl
+    pub pnl_numerator: u64,
+    /// denominator of the pnl
+    pub pnl_denominator: u64,
+
+    /// numerator of the swap_fee
+    pub swap_fee_numerator: u64,
+    /// denominator of the swap_fee
+    pub swap_fee_denominator: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StateData {
+    /// delay to take pnl coin
+    pub need_take_pnl_coin: u64,
+    /// delay to take pnl pc
+    pub need_take_pnl_pc: u64,
+    /// total pnl pc
+    pub total_pnl_pc: u64,
+    /// total pnl coin
+    pub total_pnl_coin: u64,
+    /// ido pool open time
+    pub pool_open_time: u64,
+    /// padding for future updates
+    pub padding: [u64; 2],
+    /// switch from orderbookonly to init
+    pub orderbook_to_init_time: u64,
+
+    /// swap coin in amount
+    pub swap_coin_in_amount: u128,
+    /// swap pc out amount
+    pub swap_pc_out_amount: u128,
+    /// charge pc as swap fee while swap pc to coin
+    pub swap_acc_pc_fee: u64,
+
+    /// swap pc in amount
+    pub swap_pc_in_amount: u128,
+    /// swap coin out amount
+    pub swap_coin_out_amount: u128,
+    /// charge coin as swap fee while swap coin to pc
+    pub swap_acc_coin_fee: u64,
+}
+
+#[cfg_attr(feature = "client", derive(Debug))]
+#[repr(C)]
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct AmmInfo {
+    /// Initialized status.
+    pub status: u64,
+    /// Nonce used in program address.
+    /// The program address is created deterministically with the nonce,
+    /// amm program id, and amm account pubkey.  This program address has
+    /// authority over the amm's token coin account, token pc account, and pool
+    /// token mint.
+    pub nonce: u64,
+    /// max order count
+    pub order_num: u64,
+    /// within this range, 5 => 5% range
+    pub depth: u64,
+    /// coin decimal
+    pub coin_decimals: u64,
+    /// pc decimal
+    pub pc_decimals: u64,
+    /// amm machine state
+    pub state: u64,
+    /// amm reset_flag
+    pub reset_flag: u64,
+    /// min size 1->0.000001
+    pub min_size: u64,
+    /// vol_max_cut_ratio numerator, sys_decimal_value as denominator
+    pub vol_max_cut_ratio: u64,
+    /// amount wave numerator, sys_decimal_value as denominator
+    pub amount_wave: u64,
+    /// coinLotSize 1 -> 0.000001
+    pub coin_lot_size: u64,
+    /// pcLotSize 1 -> 0.000001
+    pub pc_lot_size: u64,
+    /// min_cur_price: (2 * amm.order_num * amm.pc_lot_size) * max_price_multiplier
+    pub min_price_multiplier: u64,
+    /// max_cur_price: (2 * amm.order_num * amm.pc_lot_size) * max_price_multiplier
+    pub max_price_multiplier: u64,
+    /// system decimal value, used to normalize the value of coin and pc amount
+    pub sys_decimal_value: u64,
+    /// All fee information
+    pub fees: Fees,
+    /// Statistical data
+    pub state_data: StateData,
+    /// Coin vault
+    pub coin_vault: Pubkey,
+    /// Pc vault
+    pub pc_vault: Pubkey,
+    /// Coin vault mint
+    pub coin_vault_mint: Pubkey,
+    /// Pc vault mint
+    pub pc_vault_mint: Pubkey,
+    /// lp mint
+    pub lp_mint: Pubkey,
+    /// open_orders key
+    pub open_orders: Pubkey,
+    /// market key
+    pub market: Pubkey,
+    /// market program key
+    pub market_program: Pubkey,
+    /// target_orders key
+    pub target_orders: Pubkey,
+    /// padding
+    pub padding1: [u64; 8],
+    /// amm owner key
+    pub amm_owner: Pubkey,
+    /// pool lp amount
+    pub lp_amount: u64,
+    /// client order id
+    pub client_order_id: u64,
+    /// recent epoch
+    pub recent_epoch: u64,
+    /// padding
+    pub padding2: u64,
+}
+
+pub const PUBKEY_LENGTH: usize = 32;
+
+// #[derive(Clone, Copy, Debug, Default, PartialEq)]
+impl From<&[u8]> for AmmInfo {
+    fn from(data: &[u8]) -> Self {
+        AmmInfo {
+            status: u64::from_le_bytes(data[0..8].try_into().unwrap()),
+            nonce: u64::from_le_bytes(data[8..16].try_into().unwrap()),
+            order_num: u64::from_le_bytes(data[16..24].try_into().unwrap()),
+            depth: u64::from_le_bytes(data[24..32].try_into().unwrap()),
+            coin_decimals: u64::from_le_bytes(data[32..40].try_into().unwrap()),
+            pc_decimals: u64::from_le_bytes(data[40..48].try_into().unwrap()),
+            state: u64::from_le_bytes(data[48..56].try_into().unwrap()),
+            reset_flag: u64::from_le_bytes(data[56..64].try_into().unwrap()),
+            min_size: u64::from_le_bytes(data[64..72].try_into().unwrap()),
+            vol_max_cut_ratio: u64::from_le_bytes(data[72..80].try_into().unwrap()),
+            amount_wave: u64::from_le_bytes(data[80..88].try_into().unwrap()),
+            coin_lot_size: u64::from_le_bytes(data[88..96].try_into().unwrap()),
+            pc_lot_size: u64::from_le_bytes(data[96..104].try_into().unwrap()),
+            min_price_multiplier: u64::from_le_bytes(data[104..112].try_into().unwrap()),
+            max_price_multiplier: u64::from_le_bytes(data[112..120].try_into().unwrap()),
+            sys_decimal_value: u64::from_le_bytes(data[120..128].try_into().unwrap()),
+            fees: Fees {
+                min_separate_numerator: u64::from_le_bytes(data[128..136].try_into().unwrap()),
+                min_separate_denominator: u64::from_le_bytes(data[136..144].try_into().unwrap()),
+                trade_fee_numerator: u64::from_le_bytes(data[144..152].try_into().unwrap()),
+                trade_fee_denominator: u64::from_le_bytes(data[152..160].try_into().unwrap()),
+                pnl_numerator: u64::from_le_bytes(data[160..168].try_into().unwrap()),
+                pnl_denominator: u64::from_le_bytes(data[168..176].try_into().unwrap()),
+                swap_fee_numerator: u64::from_le_bytes(data[176..184].try_into().unwrap()),
+                swap_fee_denominator: u64::from_le_bytes(data[184..192].try_into().unwrap()),
+            },
+            state_data: StateData {
+                need_take_pnl_coin: u64::from_le_bytes(data[192..200].try_into().unwrap()),
+                need_take_pnl_pc: u64::from_le_bytes(data[200..208].try_into().unwrap()),
+                total_pnl_pc: u64::from_le_bytes(data[208..216].try_into().unwrap()),
+                total_pnl_coin: u64::from_le_bytes(data[216..224].try_into().unwrap()),
+                pool_open_time: u64::from_le_bytes(data[224..232].try_into().unwrap()),
+                padding: [
+                    u64::from_le_bytes(data[232..240].try_into().unwrap()),
+                    u64::from_le_bytes(data[240..248].try_into().unwrap()),
+                ],
+                orderbook_to_init_time: u64::from_le_bytes(data[248..256].try_into().unwrap()),
+                swap_coin_in_amount: u128::from_le_bytes(data[256..272].try_into().unwrap()),
+                swap_pc_out_amount: u128::from_le_bytes(data[272..288].try_into().unwrap()),
+                swap_acc_pc_fee: u64::from_le_bytes(data[288..296].try_into().unwrap()),
+                swap_pc_in_amount: u128::from_le_bytes(data[296..312].try_into().unwrap()),
+                swap_coin_out_amount: u128::from_le_bytes(data[312..328].try_into().unwrap()),
+                swap_acc_coin_fee: u64::from_le_bytes(data[328..336].try_into().unwrap()),
+            },
+            coin_vault: Pubkey::new_from_array(
+                data[336..(336 + PUBKEY_LENGTH)].try_into().unwrap(),
+            ),
+            pc_vault: Pubkey::new_from_array(data[368..(368 + PUBKEY_LENGTH)].try_into().unwrap()),
+            coin_vault_mint: Pubkey::new_from_array(
+                data[400..(400 + PUBKEY_LENGTH)].try_into().unwrap(),
+            ),
+            pc_vault_mint: Pubkey::new_from_array(
+                data[432..(432 + PUBKEY_LENGTH)].try_into().unwrap(),
+            ),
+            lp_mint: Pubkey::new_from_array(data[464..(464 + PUBKEY_LENGTH)].try_into().unwrap()),
+            open_orders: Pubkey::new_from_array(
+                data[496..(496 + PUBKEY_LENGTH)].try_into().unwrap(),
+            ),
+            market: Pubkey::new_from_array(data[528..(528 + PUBKEY_LENGTH)].try_into().unwrap()),
+            market_program: Pubkey::new_from_array(
+                data[560..(560 + PUBKEY_LENGTH)].try_into().unwrap(),
+            ),
+            target_orders: Pubkey::new_from_array(
+                data[592..(592 + PUBKEY_LENGTH)].try_into().unwrap(),
+            ),
+            padding1: [
+                u64::from_le_bytes(data[624..632].try_into().unwrap()),
+                u64::from_le_bytes(data[632..640].try_into().unwrap()),
+                u64::from_le_bytes(data[640..648].try_into().unwrap()),
+                u64::from_le_bytes(data[648..656].try_into().unwrap()),
+                u64::from_le_bytes(data[656..664].try_into().unwrap()),
+                u64::from_le_bytes(data[664..672].try_into().unwrap()),
+                u64::from_le_bytes(data[672..680].try_into().unwrap()),
+                u64::from_le_bytes(data[680..688].try_into().unwrap()),
+            ],
+            amm_owner: Pubkey::new_from_array(data[688..(688 + PUBKEY_LENGTH)].try_into().unwrap()),
+            lp_amount: u64::from_le_bytes(data[720..728].try_into().unwrap()),
+            client_order_id: u64::from_le_bytes(data[728..736].try_into().unwrap()),
+            recent_epoch: u64::from_le_bytes(data[736..744].try_into().unwrap()),
+            padding2: u64::from_le_bytes(data[744..752].try_into().unwrap()),
+        }
+    }
+}
+
 enum LiquidityPoolStatus {
     Uninitialized,
     _Initialized,
@@ -540,6 +774,56 @@ async fn get_underlying_info(
         dooot
     );
     Ok(Some(dooot))
+}
+
+impl StateSource for RaydiumAmmV4 {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Dooot>,
+    ) {
+        let all_accs =
+            acct_provider.program_accounts(RAYDIUM_AMM_V4_PROGRAM.try_into().unwrap(), None);
+        for acct in all_accs {
+            let data = acct.account.data();
+            let pool_pk = acct.pubkey;
+
+            if data.len() != 752 {
+                continue;
+            }
+
+            let pool = AmmInfo::from(data);
+
+            let pool_coin_mint = pool.coin_vault_mint;
+            let pool_pc_mint = pool.pc_vault_mint;
+            let pool_lp_mint = pool.lp_mint;
+            let pool_coin_vault_mint = pool.coin_vault;
+            let pool_pc_vault_mint = pool.pc_vault;
+
+            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                pool: pool_pk.to_string(),
+                program: RAYDIUM_AMM_V4_PROGRAM.to_string(),
+                lp_mint: Some(pool_lp_mint.to_string()),
+                underlyings: vec![
+                    LPInfoUnderlyingMintVault {
+                        mint: pool_coin_mint.to_string(),
+                        vault: pool_coin_vault_mint.to_string(),
+                    },
+                    LPInfoUnderlyingMintVault {
+                        mint: pool_pc_mint.to_string(),
+                        vault: pool_pc_vault_mint.to_string(),
+                    },
+                ],
+                curve_type: CurveType::ConstantProduct,
+            });
+            tx.send(lp_info_dooot).unwrap();
+        }
+    }
+
+    fn get_name(&self) -> &'static str {
+        "RaydiumAMMV4"
+    }
 }
 
 #[cfg(test)]

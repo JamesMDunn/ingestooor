@@ -12,6 +12,7 @@ use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::saber::SaberPools;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
@@ -43,6 +44,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
+            StateSourcingParser::from(RaydiumAmmV4),
         ]
     }
 
@@ -95,6 +97,7 @@ pub enum StateSourcingParser {
     MeteoraDLMM,
     SaberPools,
     AtrixAmmV1,
+    RaydiumAmmV4,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
