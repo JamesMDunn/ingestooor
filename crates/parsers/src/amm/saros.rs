@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -247,8 +247,9 @@ impl TransactionParserTrait for Saros {
                 dooot.push(mint_underlying_dooot);
 
                 if lp_supply_changed {
-                    let ix_tree = decoded_transaction.get_ix_tree()?;
-                    let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
+                    let tree = decoded_transaction.get_ix_tree()?;
+                    let root = tree.root().context("No root node found in ix tree")?;
+                    let ix_iter = root.traverse_level_order().skip(1);
 
                     for node in ix_iter {
                         let ix = node.data().unwrap();
