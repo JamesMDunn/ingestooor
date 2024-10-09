@@ -506,7 +506,7 @@ impl StateSource for Saros {
                     },
                 ],
             });
-            tx.send(lp_info_schema).unwrap();
+            let _ = tx.send(lp_info_schema);
 
             saros_accounts_lookup.insert(pk, pool_info);
         }
