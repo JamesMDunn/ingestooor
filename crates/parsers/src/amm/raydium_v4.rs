@@ -226,9 +226,6 @@ pub struct AmmInfo {
     pub padding2: u64,
 }
 
-pub const PUBKEY_LENGTH: usize = 32;
-
-// #[derive(Clone, Copy, Debug, Default, PartialEq)]
 impl From<&[u8]> for AmmInfo {
     fn from(data: &[u8]) -> Self {
         AmmInfo {
@@ -276,27 +273,15 @@ impl From<&[u8]> for AmmInfo {
                 swap_coin_out_amount: u128::from_le_bytes(data[312..328].try_into().unwrap()),
                 swap_acc_coin_fee: u64::from_le_bytes(data[328..336].try_into().unwrap()),
             },
-            coin_vault: Pubkey::new_from_array(
-                data[336..(336 + PUBKEY_LENGTH)].try_into().unwrap(),
-            ),
-            pc_vault: Pubkey::new_from_array(data[368..(368 + PUBKEY_LENGTH)].try_into().unwrap()),
-            coin_vault_mint: Pubkey::new_from_array(
-                data[400..(400 + PUBKEY_LENGTH)].try_into().unwrap(),
-            ),
-            pc_vault_mint: Pubkey::new_from_array(
-                data[432..(432 + PUBKEY_LENGTH)].try_into().unwrap(),
-            ),
-            lp_mint: Pubkey::new_from_array(data[464..(464 + PUBKEY_LENGTH)].try_into().unwrap()),
-            open_orders: Pubkey::new_from_array(
-                data[496..(496 + PUBKEY_LENGTH)].try_into().unwrap(),
-            ),
-            market: Pubkey::new_from_array(data[528..(528 + PUBKEY_LENGTH)].try_into().unwrap()),
-            market_program: Pubkey::new_from_array(
-                data[560..(560 + PUBKEY_LENGTH)].try_into().unwrap(),
-            ),
-            target_orders: Pubkey::new_from_array(
-                data[592..(592 + PUBKEY_LENGTH)].try_into().unwrap(),
-            ),
+            coin_vault: Pubkey::new_from_array(data[336..368].try_into().unwrap()),
+            pc_vault: Pubkey::new_from_array(data[368..400].try_into().unwrap()),
+            coin_vault_mint: Pubkey::new_from_array(data[400..432].try_into().unwrap()),
+            pc_vault_mint: Pubkey::new_from_array(data[432..464].try_into().unwrap()),
+            lp_mint: Pubkey::new_from_array(data[464..496].try_into().unwrap()),
+            open_orders: Pubkey::new_from_array(data[496..528].try_into().unwrap()),
+            market: Pubkey::new_from_array(data[528..560].try_into().unwrap()),
+            market_program: Pubkey::new_from_array(data[560..592].try_into().unwrap()),
+            target_orders: Pubkey::new_from_array(data[592..624].try_into().unwrap()),
             padding1: [
                 u64::from_le_bytes(data[624..632].try_into().unwrap()),
                 u64::from_le_bytes(data[632..640].try_into().unwrap()),
@@ -307,7 +292,7 @@ impl From<&[u8]> for AmmInfo {
                 u64::from_le_bytes(data[672..680].try_into().unwrap()),
                 u64::from_le_bytes(data[680..688].try_into().unwrap()),
             ],
-            amm_owner: Pubkey::new_from_array(data[688..(688 + PUBKEY_LENGTH)].try_into().unwrap()),
+            amm_owner: Pubkey::new_from_array(data[688..720].try_into().unwrap()),
             lp_amount: u64::from_le_bytes(data[720..728].try_into().unwrap()),
             client_order_id: u64::from_le_bytes(data[728..736].try_into().unwrap()),
             recent_epoch: u64::from_le_bytes(data[736..744].try_into().unwrap()),
