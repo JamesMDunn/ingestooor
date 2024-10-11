@@ -3,6 +3,7 @@ use borsh::BorshDeserialize;
 use bytemuck::Pod;
 use solana_sdk::pubkey::Pubkey;
 
+#[must_use = "StepAccountReader holds an immutable reference to potentially-large heap data. Read the data, or drop the reader."]
 pub struct StepAccountReader<'a> {
     current_index: usize,
     data: &'a [u8],
@@ -41,9 +42,11 @@ impl<'a> StepAccountReader<'a> {
     ///
     /// Returns an error if the read would go out of bounds.
     pub fn read_bytes(&self, count: usize) -> Result<&'a [u8]> {
-        self.data
-            .get(self.current_index..self.current_index + count)
-            .context("read bytes out of bounds")
+        let start = &self.current_index;
+        let end = start + count;
+        self.data.get(*start..end).context(format!(
+            "Cannot read bytes from [{start}..{end}]. Went out of bounds"
+        ))
     }
 
     /// Read `count` bytes from the data at the current index and advance the index.
@@ -107,8 +110,7 @@ impl<'a> StepAccountReader<'a> {
     ///
     /// Returns an error if the read would go out of bounds.
     pub fn read_pubkey(&self) -> Result<&'a Pubkey> {
-        let bytes = self.read_bytes(32)?;
-        Ok(bytemuck::from_bytes(bytes))
+        self.read_pod_type()
     }
 
     /// Reads a pubkey from the data and advances the index.
@@ -139,7 +141,7 @@ impl<'a> StepAccountReader<'a> {
 
     /// Read a Borsh-deserializable type from the data.
     ///
-    /// Note that this copies the underlying bytes from [current_index..] into a new slice.
+    /// Note that this copies the underlying bytes from \[current_index..\] into a new slice.
     pub fn read_borsh_type<T: BorshDeserialize>(&self) -> Result<T> {
         let mut bytes = self.read_bytes_to_end_no_advance();
         Ok(T::deserialize(&mut bytes)?)
@@ -147,7 +149,7 @@ impl<'a> StepAccountReader<'a> {
 
     /// Read a Borsh-deserializable type from the data and advance the index.
     ///
-    /// Note that this copies the underlying bytes from [current_index..] into a new slice.
+    /// Note that this copies the underlying bytes from \[current_index..\] into a new slice.
     pub fn read_next_borsh_type<T: BorshDeserialize>(&mut self) -> Result<T> {
         let mut bytes = self.read_bytes_to_end_no_advance();
 

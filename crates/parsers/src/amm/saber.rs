@@ -105,7 +105,10 @@ impl TransactionParserTrait for SaberPools {
                 dooots.push(lp_info);
             }
 
-            let lp_mint_data = Self::get_lp_mint_supply(txn, cache.clone(), &pool_mint).await;
+            let cache_key = SaberPools::get_supply_cache_key(&pool_mint);
+            let lp_mint_data = txn
+                .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool_mint)
+                .await;
 
             if let Some(supply) = lp_mint_data {
                 let post_token_a_balance = txn
@@ -190,8 +193,8 @@ impl TransactionParserTrait for SaberPools {
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_out(&mint_out);
+                    let amount_in = txfer_amounts.get_amount_in_u64(&mint_in);
+                    let amount_out = txfer_amounts.get_amount_out_u64(&mint_out);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -223,8 +226,8 @@ impl TransactionParserTrait for SaberPools {
                                 &[],
                             )?;
 
-                            let a_in = txfer_amounts.get_amount_in(mint_a);
-                            let b_in = txfer_amounts.get_amount_in(mint_b);
+                            let a_in = txfer_amounts.get_amount_in_u64(mint_a);
+                            let b_in = txfer_amounts.get_amount_in_u64(mint_b);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,
@@ -243,8 +246,8 @@ impl TransactionParserTrait for SaberPools {
                                 &[mint_a, mint_b],
                             )?;
 
-                            let a_out = txfer_amounts.get_amount_out(mint_a);
-                            let b_out = txfer_amounts.get_amount_out(mint_b);
+                            let a_out = txfer_amounts.get_amount_out_u64(mint_a);
+                            let b_out = txfer_amounts.get_amount_out_u64(mint_b);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,
@@ -307,52 +310,6 @@ impl SaberPools {
             token_a_mint,
             token_b_mint,
         })
-    }
-
-    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
-    pub async fn get_lp_mint_supply<'a>(
-        txn: &'a impl TransactionLike,
-        cache: Arc<Mutex<impl CacheLike + 'a>>,
-        mint: &'a str,
-    ) -> Option<u64> {
-        let supply_from_accts = txn
-            .get_account_data_after(mint)
-            .ok()
-            .and_then(|bytes| bytes)
-            .and_then(|bytes| {
-                bytes
-                    .get(36..44)
-                    .map(|b| b.try_into())
-                    .transpose()
-                    .ok()
-                    .and_then(|b| b)
-                    .map(u64::from_le_bytes)
-            });
-
-        let mut cache = cache.lock().await;
-        let supply_cache_key = Self::get_supply_cache_key(mint);
-
-        match supply_from_accts {
-            Some(supply) => {
-                // Cache the supply since we've found it in this txn
-                cache
-                    .set(
-                        &supply_cache_key,
-                        supply,
-                        txn.get_block_time().and_utc().timestamp(),
-                        None,
-                    )
-                    .await
-                    .ok();
-                Some(supply)
-            }
-            None => cache
-                .get::<Option<u64>, String>(supply_cache_key)
-                .await
-                .inspect_err(|e| log::error!("{e}"))
-                .ok()
-                .and_then(|result| result),
-        }
     }
 
     pub fn get_supply_cache_key(mint: &str) -> String {

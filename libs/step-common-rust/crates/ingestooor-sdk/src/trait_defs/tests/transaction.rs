@@ -476,11 +476,11 @@ fn amount_by_pubkey_match() {
         )
         .unwrap();
 
-    let alice_in = alice_txfer_amounts.get_amount_in(TOKEN_A_MINT);
-    let alice_out = alice_txfer_amounts.get_amount_out(TOKEN_B_MINT);
+    let alice_in = alice_txfer_amounts.get_amount_in_u64(TOKEN_A_MINT);
+    let alice_out = alice_txfer_amounts.get_amount_out_u64(TOKEN_B_MINT);
 
-    let bob_in = bob_txfer_amounts.get_amount_in(TOKEN_A_MINT);
-    let bob_out = bob_txfer_amounts.get_amount_out(TOKEN_B_MINT);
+    let bob_in = bob_txfer_amounts.get_amount_in_u64(TOKEN_A_MINT);
+    let bob_out = bob_txfer_amounts.get_amount_out_u64(TOKEN_B_MINT);
 
     assert_eq!(alice_in, 100);
     assert_eq!(alice_out, 20);
