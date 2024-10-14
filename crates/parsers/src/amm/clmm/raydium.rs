@@ -562,9 +562,9 @@ impl TransactionParserTrait for RaydiumCLMM {
                     )?;
 
                     let in_amount =
-                        Decimal::from(txfer_amounts.get_amount_in(&in_mint.to_string(), auth));
+                        Decimal::from(txfer_amounts.get_in_amount(&in_mint.to_string(), auth));
                     let out_amount =
-                        Decimal::from(txfer_amounts.get_amount_out(&out_mint.to_string(), auth));
+                        Decimal::from(txfer_amounts.get_out_amount(&out_mint.to_string(), auth));
 
                     let swap_dooot = Dooot::Swap(SwapDooot {
                         time: txn.get_block_time(),
@@ -604,9 +604,9 @@ impl TransactionParserTrait for RaydiumCLMM {
                     )?;
 
                     let in_amount =
-                        Decimal::from(txfer_amounts.get_total_amount_in(&in_mint.to_string()));
+                        Decimal::from(txfer_amounts.get_total_in_amount(&in_mint.to_string()));
                     let out_amount =
-                        Decimal::from(txfer_amounts.get_total_amount_out(&out_mint.to_string()));
+                        Decimal::from(txfer_amounts.get_total_out_amount(&out_mint.to_string()));
 
                     let swap_v2_dooot = Dooot::Swap(SwapDooot {
                         time: txn.get_block_time(),

@@ -128,7 +128,7 @@ mod tests {
         ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
         let path = "./tests/marinade/txn_marinade_2LUunymVvw83ZvPtFjxnoyECaR8SEj8M6zoRus2mYVDNvSBSSRMHpBybYU5xVSd5AkNrnPBBGq7PhehZSSPNqH7Y.json";
-        let message_json = fs::read_to_string(&path).unwrap();
+        let message_json = fs::read_to_string(path).unwrap();
         let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
         let mut dooot = vec![];
@@ -145,7 +145,7 @@ mod tests {
             .unwrap();
         assert_eq!(dooot.len(), 1);
 
-        let dooot = dooot.get(0).unwrap();
+        let dooot = dooot.first().unwrap();
         match dooot {
             Dooot::MintUnderlyings(mint_underlying) => {
                 assert_eq!(mint_underlying.mint_pubkey, MARINADE_MSOL_MINT);
