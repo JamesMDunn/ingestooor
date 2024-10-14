@@ -135,6 +135,8 @@ impl StateSource for StakePool {
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),
             STAKE_POOL_PROGRAM_ID.into(),
         ];
+        let timestamp =
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
         for program_id in program_ids {
             let accts = acct_provider.program_accounts(
                 Pubkey::from_str(&program_id).expect("failed to parse program_id to pubkey"),
@@ -160,12 +162,7 @@ impl StateSource for StakePool {
                 }
 
                 tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    time: convert_blocktime_to_micros(
-                        acct_provider.get_block_time(),
-                        Some(0),
-                        None,
-                    )
-                    .unwrap(),
+                    time: timestamp,
                     mint_pubkey: mint.to_string(),
                     platform_program_pubkey: program_id.to_string(),
                     mints: vec!["So11111111111111111111111111111111111111112".to_string()],

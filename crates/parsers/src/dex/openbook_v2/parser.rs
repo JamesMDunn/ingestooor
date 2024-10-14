@@ -176,6 +176,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 InstructionUnion::CloseOpenOrdersIndexer(_) => continue,
                 InstructionUnion::SweepFees(_) => continue,
                 InstructionUnion::SetMarketExpired(_) => continue,
+                InstructionUnion::CloseMarket(_) => continue,
                 InstructionUnion::StubOracleCreate(_) => continue,
                 InstructionUnion::StubOracleClose(_) => continue,
                 InstructionUnion::StubOracleSet(_) => continue,
@@ -293,7 +294,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             if pre_books.len() < 2 || post_books.len() < 2 {
                 // likely was just a consume event here or a settle funds. So all we needed to do
                 // was submit a WalletClaimableBalance
-                debug!("Less than 2 pre/post books here {:#?}", ix_decoded);
+                // debug!("Less than 2 pre/post books here {:#?}", ix_decoded);
                 continue;
             }
             //They should be matching but just in case!
@@ -301,11 +302,19 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 return Err(anyhow!("Pre and Post BookSides did not match!"));
             }
             let is_buy = *post_books[0].0 == bids_pubkey;
-            let pre_one: Vec<BookSideIterItem> = pre_books[0].1.iter_valid(now_ts, None).collect();
+            // we only want to check the invalids on the pre books
+            let pre_one: Vec<BookSideIterItem> = pre_books[0]
+                .1
+                .iter_all_including_invalid(now_ts, None)
+                .collect();
             let post_one: Vec<BookSideIterItem> =
                 post_books[0].1.iter_valid(now_ts, None).collect();
 
-            let pre_two: Vec<BookSideIterItem> = pre_books[1].1.iter_valid(now_ts, None).collect();
+            // we only want to check the invalids on the pre books
+            let pre_two: Vec<BookSideIterItem> = pre_books[1]
+                .1
+                .iter_all_including_invalid(now_ts, None)
+                .collect();
             let post_two: Vec<BookSideIterItem> =
                 post_books[1].1.iter_valid(now_ts, None).collect();
 

@@ -188,13 +188,13 @@ impl TransactionParserTrait for SaberPools {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        user,
+                        &[&user.as_str()],
                         &[&mint_in],
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in_u64(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_out_u64(&mint_out);
+                    let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
+                    let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -221,13 +221,13 @@ impl TransactionParserTrait for SaberPools {
                             // Deposit
                             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                                 ixs_scan,
-                                user,
+                                &[&user.as_str()],
                                 &[mint_a, mint_b],
                                 &[],
                             )?;
 
-                            let a_in = txfer_amounts.get_amount_in_u64(mint_a);
-                            let b_in = txfer_amounts.get_amount_in_u64(mint_b);
+                            let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
+                            let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,
@@ -241,13 +241,13 @@ impl TransactionParserTrait for SaberPools {
                             // Withdraw
                             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                                 ixs_scan,
-                                user,
+                                &[&user.as_str()],
                                 &[],
                                 &[mint_a, mint_b],
                             )?;
 
-                            let a_out = txfer_amounts.get_amount_out_u64(mint_a);
-                            let b_out = txfer_amounts.get_amount_out_u64(mint_b);
+                            let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
+                            let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,
