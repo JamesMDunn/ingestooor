@@ -4,3 +4,4 @@ pub mod dlmm;
 pub mod meteora_amm;
 pub mod raydium_v4;
 pub mod saber;
+pub mod saros;
