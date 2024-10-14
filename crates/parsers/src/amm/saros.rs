@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -247,12 +247,13 @@ impl TransactionParserTrait for Saros {
                 dooot.push(mint_underlying_dooot);
 
                 if lp_supply_changed {
-                    let ix_tree = decoded_transaction.get_ix_tree()?;
-                    let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
+                    let tree = decoded_transaction.get_ix_tree()?;
+                    let root = tree.root().context("No root node found in ix tree")?;
+                    let ix_iter = root.traverse_level_order().skip(1);
 
                     for node in ix_iter {
-                        let ix = node.data().unwrap();
-                        let Some(ix) = get_partially_decoded_variant(ix) else {
+                        let ix = node.data();
+                        let Some(ix) = ix.and_then(get_partially_decoded_variant) else {
                             continue;
                         };
 
@@ -505,7 +506,7 @@ impl StateSource for Saros {
                     },
                 ],
             });
-            tx.send(lp_info_schema).unwrap();
+            let _ = tx.send(lp_info_schema);
 
             saros_accounts_lookup.insert(pk, pool_info);
         }
@@ -607,7 +608,9 @@ impl StateSource for Saros {
                 total_underlying_amounts: vec![(*a_reserve_amt).into(), (*b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
-            tx.send(mint_underlying_schema).unwrap();
+            if let Err(e) = tx.send(mint_underlying_schema) {
+                log::error!("Failed to send mint underlying schema: {:?}", e);
+            }
         }
     }
 
@@ -639,7 +642,7 @@ impl StateSource for Saros {
             let time = row.get::<_, DateTime<Utc>>("time");
             let mint: String = row.get("mint");
             let supply: String = row.get("supply");
-            let supply_parsed = u64::from_str(&supply).unwrap();
+            let supply_parsed = u64::from_str(&supply);
             let time_i64 = time.timestamp();
 
             (time_i64, mint, supply_parsed)
@@ -648,7 +651,11 @@ impl StateSource for Saros {
         for (time, mint, supply) in rows_iter {
             let key = Saros::get_supply_cache_key(&mint);
             // Using `time` so that newer cache entries are not overwritten
-            cache.set(&key, supply, time, None).await?
+            if let Ok(supply_value) = supply {
+                cache.set(&key, supply_value, time, None).await?;
+            } else {
+                log::error!("Failed to parse supply for mint: {}", mint);
+            }
         }
 
         Ok(())
