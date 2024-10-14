@@ -729,7 +729,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             if let Some(authority) = source_authority {
                 if authority_keys.contains(&authority.as_str()) {
                     if let Some(ref cmp_mint) = cmp_mint.clone() {
-                        let auth_entry = result.entry(authority).or_insert_with(|| HashMap::new());
+                        let auth_entry = result.entry(authority).or_insert_with(HashMap::new);
                         let txfer_entry = auth_entry.entry(cmp_mint.clone()).or_insert_with(|| {
                             DirectionalTransferAmounts {
                                 in_amount: 0,
@@ -758,7 +758,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             if let Some(authority) = destination_authority {
                 if authority_keys.contains(&authority.as_str()) {
                     if let Some(cmp_mint) = cmp_mint {
-                        let auth_entry = result.entry(authority).or_insert_with(|| HashMap::new());
+                        let auth_entry = result.entry(authority).or_insert_with(HashMap::new);
                         let txfer_entry = auth_entry.entry(cmp_mint.clone()).or_insert_with(|| {
                             DirectionalTransferAmounts {
                                 in_amount: 0,
