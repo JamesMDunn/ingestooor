@@ -9,10 +9,8 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
-use std::fs;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
@@ -329,22 +327,7 @@ impl RaydiumCLMM {
         )
     }
 }
-fn write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
-    let signature = decoded_transaction.get_signature();
-    let filename = if signature.is_empty() {
-        let start = SystemTime::now();
-        let since_the_epoch = start.duration_since(UNIX_EPOCH).unwrap();
-        format!("txn_{}_{}.json", str, since_the_epoch.as_secs())
-    } else {
-        format!("txn_{}_{}.json", str, signature)
-    };
-    log::info!("Writing transaction to file: {}", filename);
-    fs::write(
-        filename,
-        serde_json::to_string(decoded_transaction).unwrap(),
-    )
-    .unwrap();
-}
+
 #[async_trait]
 impl TransactionParserTrait for RaydiumCLMM {
     fn get_name(&self) -> &'static str {
@@ -560,48 +543,33 @@ impl TransactionParserTrait for RaydiumCLMM {
                     dooot.push(liq_change);
                 }
                 InstructionUnion::Swap(_) => {
-                    println!("SWAP");
-                    println!("signature: {}", txn.get_signature());
-                    write_txn_to_local_file(txn, "raydium_swap".to_string());
                     let pool = &part_dec.accounts[2];
-                    let pool_data = txn
-                        .get_account_data_after(pool)
-                        .map_err(|e| {
-                            anyhow!(
-                                "Failed to get account data for pool address: {}: {:?}",
-                                pool,
-                                e
-                            )
-                        })?
-                        .ok_or_else(|| anyhow!("Missing pool post datum for address: {}", pool))?;
-                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
-                    let in_mint = pool_state.token_mint0;
-                    let out_mint = pool_state.token_mint1;
+                    let in_mint_acc = &part_dec.accounts[3];
+                    let in_mint = txn.get_token_account_data_by_key(in_mint_acc)?.mint;
+                    let out_mint_acc = &part_dec.accounts[4];
+                    let out_mint = txn.get_token_account_data_by_key(out_mint_acc)?.mint;
                     let auth = &part_dec.accounts[0];
-                    let owner = pool_state.owner;
-                    println!("OWNER: {}", owner);
                     let parent_amm = node
                         .parent()
                         .and_then(|p| *p.data())
                         .and_then(get_program_id_of_ix);
 
-                    println!("in_mint: {}, out_mint: {}", in_mint, out_mint);
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &auth.to_string(),
+                        &[&auth],
                         &[&in_mint.to_string()],
                         &[&out_mint.to_string()],
                     )?;
 
                     let in_amount =
-                        Decimal::from(txfer_amounts.get_amount_in(&in_mint.to_string()));
+                        Decimal::from(txfer_amounts.get_amount_in(&in_mint.to_string(), auth));
                     let out_amount =
-                        Decimal::from(txfer_amounts.get_amount_out(&out_mint.to_string()));
+                        Decimal::from(txfer_amounts.get_amount_out(&out_mint.to_string(), auth));
 
                     let swap_dooot = Dooot::Swap(SwapDooot {
                         time: txn.get_block_time(),
                         program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-                        swap_auth_pubkey: owner.to_string(),
+                        swap_auth_pubkey: auth.to_string(),
                         in_mint_pubkey: in_mint.to_string(),
                         out_mint_pubkey: out_mint.to_string(),
                         in_amount,
@@ -611,29 +579,18 @@ impl TransactionParserTrait for RaydiumCLMM {
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
                     });
-                    println!("SWAP DOOOT: {:?}", swap_dooot);
                     dooot.push(swap_dooot);
                 }
                 InstructionUnion::SwapV2(_) => {
-                    println!("SWAP V2");
-                    println!("signature: {}", txn.get_signature());
-                    write_txn_to_local_file(txn, "raydium_swap_v2".to_string());
                     let pool = &part_dec.accounts[2];
-                    let pool_data = txn
-                        .get_account_data_after(pool)
-                        .map_err(|e| {
-                            anyhow!(
-                                "Failed to get account data for pool address: {}: {:?}",
-                                pool,
-                                e
-                            )
-                        })?
-                        .ok_or_else(|| anyhow!("Missing pool post datum for address: {}", pool))?;
-                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
-                    let in_mint = pool_state.token_mint0;
-                    let out_mint = pool_state.token_mint1;
+                    let in_mint = &part_dec.accounts[11];
+                    let out_mint = &part_dec.accounts[12];
+                    let out_token_acc = &part_dec.accounts[4];
+                    let auth_owner = txn
+                        .get_token_account_data_by_key(out_token_acc)?
+                        .owner
+                        .context("Failed to get owner of out token account")?;
                     let auth = &part_dec.accounts[0];
-                    let owner = pool_state.owner;
                     let parent_amm = node
                         .parent()
                         .and_then(|p| *p.data())
@@ -641,20 +598,20 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &auth.to_string(),
+                        &[&auth_owner, &auth],
                         &[&in_mint.to_string()],
                         &[&out_mint.to_string()],
                     )?;
 
                     let in_amount =
-                        Decimal::from(txfer_amounts.get_amount_in(&in_mint.to_string()));
+                        Decimal::from(txfer_amounts.get_total_amount_in(&in_mint.to_string()));
                     let out_amount =
-                        Decimal::from(txfer_amounts.get_amount_out(&out_mint.to_string()));
+                        Decimal::from(txfer_amounts.get_total_amount_out(&out_mint.to_string()));
 
                     let swap_v2_dooot = Dooot::Swap(SwapDooot {
                         time: txn.get_block_time(),
                         program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-                        swap_auth_pubkey: owner.to_string(),
+                        swap_auth_pubkey: auth.to_string(),
                         in_mint_pubkey: in_mint.to_string(),
                         out_mint_pubkey: out_mint.to_string(),
                         in_amount,
@@ -664,7 +621,6 @@ impl TransactionParserTrait for RaydiumCLMM {
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
                     });
-                    println!("SWAP V2 DOOOT: {:?}", swap_v2_dooot);
                     dooot.push(swap_v2_dooot);
                 }
                 _ => {
@@ -823,7 +779,7 @@ mod tests {
         let Dooot::Swap(swap_dooot) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
-        let expected_swap_auth_pubkey = "57e9WjTwt6S6XJFartPW8GQmGVP9bwz215CYzKvcEgTG";
+        let expected_swap_auth_pubkey = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
         let expected_in_mint_pubkey = "So11111111111111111111111111111111111111112";
         let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
         let expected_in_amount = Decimal::from(84183497u64);
@@ -871,9 +827,9 @@ mod tests {
         let Dooot::Swap(swap_dooot) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
-        let expected_swap_auth_pubkey = "6wQYcdpUR3naeZJNaJZCAoUZ9zfwUDgc43yoDu9bn5tb";
-        let expected_in_mint_pubkey = "So11111111111111111111111111111111111111112";
-        let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_swap_auth_pubkey = "MfDuWeqSHEqTFVYZ7LoexgAK9dxk7cy4DFJWjWMGVWa";
+        let expected_in_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_out_mint_pubkey = "So11111111111111111111111111111111111111112";
         let expected_in_amount = Decimal::from(744750901u64);
         let expected_out_amount = Decimal::from(5100957214u64);
         let expected_parent_amm_program_pubkey = None;
@@ -897,4 +853,55 @@ mod tests {
         );
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
     }
+
+    #[tokio::test]
+    async fn invoke_swap_v2_zero_amount() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_3btmrMCFSbzkxNe525ZBeFjwLKPNqZFti2ZUYCsRVKZwLJisPKKhEVkyChVLAMTcaNc7nqcQq7a4eW262ZuLeyUD.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+
+        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+            panic!("Expected a swap dooot");
+        };
+        let expected_swap_auth_pubkey = "J99nkSn8AMnVgeHYR3N8s1tcb9s2g2mw8cNimvq3mu7q";
+        let expected_in_mint_pubkey = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+        let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_in_amount = Decimal::from(400000000u64);
+        let expected_out_amount = Decimal::from(399924384u64);
+        let expected_parent_amm_program_pubkey =
+            Some("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4".to_string());
+        let expected_market_pubkey =
+            Some("H6fxtvWLFYSJ66mPJqoz7cg6tk32Pcgc9vXrywu4LEWk".to_string());
+        let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
+        let actual_in_mint_pubkey = &swap_dooot.in_mint_pubkey;
+        let actual_out_mint_pubkey = &swap_dooot.out_mint_pubkey;
+        let actual_in_amount = &swap_dooot.in_amount;
+        let actual_out_amount = &swap_dooot.out_amount;
+        let actual_parent_amm_program_pubkey = &swap_dooot.parent_amm_program_pubkey;
+        let actual_market_pubkey = &swap_dooot.market_pubkey;
+        assert_eq!(actual_swap_auth_pubkey, expected_swap_auth_pubkey);
+        assert_eq!(actual_in_mint_pubkey, expected_in_mint_pubkey);
+        assert_eq!(actual_out_mint_pubkey, expected_out_mint_pubkey);
+        assert_eq!(*actual_in_amount, expected_in_amount);
+        assert_eq!(*actual_out_amount, expected_out_amount);
+        assert_eq!(
+            *actual_parent_amm_program_pubkey,
+            expected_parent_amm_program_pubkey
+        );
+        assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
 }
+//58aEdLWgVJqXLJ9kYP68DreqV6dooZHi7xGtWDLEd2Rwz1tTup8Z5UVuBkP7TSiVV5XWji9g6XmW6JLf2uVb91M
+//3btmrMCFSbzkxNe525ZBeFjwLKPNqZFti2ZUYCsRVKZwLJisPKKhEVkyChVLAMTcaNc7nqcQq7a4eW262ZuLeyUD
