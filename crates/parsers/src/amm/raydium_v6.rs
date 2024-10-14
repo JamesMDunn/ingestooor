@@ -122,10 +122,7 @@ impl TransactionParserTrait for RaydiumV6 {
                         .ok_or(anyhow!("Unreachable - No signer?"))?,
                     pool: acct.pubkey.to_string(),
                     mints: vec![token_0.clone(), token_1.clone()],
-                    amounts: vec![
-                        Decimal::from(a_diff) * Decimal::NEGATIVE_ONE,
-                        Decimal::from(b_diff) * Decimal::NEGATIVE_ONE,
-                    ],
+                    amounts: vec![Decimal::from(a_diff), Decimal::from(b_diff)],
                 });
 
                 let lp_supply = pool_state.lp_supply;
@@ -216,11 +213,6 @@ impl TransactionParserTrait for RaydiumV6 {
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
                     });
-                    println!(
-                        "sig {:?} Swap row: {:?}",
-                        txn.get_signature(),
-                        swap_row.clone()
-                    );
 
                     dooot.push(swap_row);
                 }
@@ -261,11 +253,6 @@ impl TransactionParserTrait for RaydiumV6 {
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
                     });
-                    println!(
-                        "sig {:?} Swap row: {:?}",
-                        txn.get_signature(),
-                        swap_row.clone()
-                    );
 
                     dooot.push(swap_row);
                 }
@@ -373,7 +360,7 @@ impl StateSource for RaydiumV6 {
             } else {
                 (*b_reserve_amt as f64) / (*supply as f64)
             };
-            println!("creating mint underlying dooot");
+
             let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: lp_mint_pk.to_string(),
                 platform_program_pubkey: RAYDIUM_V6.into(),
