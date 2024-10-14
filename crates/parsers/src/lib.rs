@@ -33,6 +33,8 @@ pub use amm::atrix_v1::AtrixAmmV1;
 pub use amm::clmm::orca::OrcaWhirlies;
 pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
+pub use amm::raydium_v5::RaydiumV5;
+pub use amm::raydium_v6::RaydiumV6;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
@@ -86,6 +88,8 @@ pub enum TransactionParser {
     StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
+    RaydiumV5,
+    RaydiumV6,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -122,6 +126,8 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::RaydiumV5(_) => TransactionParser::RaydiumV5(RaydiumV5 {}),
+            TransactionParser::RaydiumV6(_) => TransactionParser::RaydiumV6(RaydiumV6 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
                 TransactionParser::MetaplexTokenMetadata(MetaplexTokenMetadata {})
             }
@@ -157,6 +163,8 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(XStepStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
+        TransactionParser::from(RaydiumV5),
+        TransactionParser::from(RaydiumV6),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
