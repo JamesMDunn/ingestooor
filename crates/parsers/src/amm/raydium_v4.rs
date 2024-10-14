@@ -9,10 +9,8 @@ use std::{
 
 use anyhow::Result;
 use async_trait::async_trait;
-use std::str::FromStr;
 
 use borsh::BorshDeserialize;
-use chrono::{DateTime, Utc};
 use log::{debug, error, trace};
 use rust_decimal::Decimal;
 use slab_tree::NodeRef;
@@ -699,41 +697,6 @@ impl StateSource for RaydiumAmmV4 {
             });
             let _ = tx.send(mint_underlying_dooot);
         }
-    }
-    async fn get_cache(
-        &self,
-        _config: Option<String>,
-        client: deadpool_postgres::Object,
-        mut cache: impl CacheLike,
-        _dry_run: bool,
-    ) -> Result<()> {
-        let query = "
-            SELECT
-                time,
-                mint,
-                last(total_supply, time)::text AS supply
-            FROM indexer.time_mint_supply tms
-            JOIN indexer.lookup_liq_pool llp ON llp.lp_mint_id = tms.mint_id
-            JOIN indexer.lookup_mint lm ON lm.mint_id = llp.lp_mint_id
-            JOIN indexer.lookup_program lp ON lp.program_id = llp.program_id
-            WHERE lp.program_pubkey = $1
-            GROUP BY time, mint;
-        ";
-
-        let result = client.query(query, &[&RAYDIUM_AMM_V4_PROGRAM]).await?;
-
-        for row in result {
-            let time: DateTime<Utc> = row.get("time");
-            let mint: String = row.get("mint");
-            let supply: String = row.get("supply");
-            let supply_parsed = u64::from_str(&supply).unwrap();
-            let time_i64 = time.timestamp();
-
-            let key = format!("raydium_supply_cache:{}", mint);
-            cache.set(&key, supply_parsed, time_i64, None).await?;
-        }
-
-        Ok(())
     }
 
     fn get_name(&self) -> &'static str {
