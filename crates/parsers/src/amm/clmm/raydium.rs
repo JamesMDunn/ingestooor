@@ -7,7 +7,6 @@ use borsh::BorshDeserialize;
 use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
@@ -197,135 +196,6 @@ impl RaydiumCLMM {
 
         ratio.as_u128()
     }
-    pub fn get_transfer_amounts(
-        in_mint_acc: String,
-        out_mint_acc: String,
-        decoded_transaction: &impl TransactionLike,
-    ) -> (Decimal, Decimal, Option<String>) {
-        let mut in_amount = 0u64;
-        let mut out_amount = 0u64;
-        let mut parent_amm = None;
-        let tree = decoded_transaction.get_ix_tree().unwrap();
-        let root = tree
-            .root()
-            .ok_or_else(|| anyhow::anyhow!("Failed to get root of ix tree"))
-            .unwrap();
-
-        for a in root.traverse_level_order().skip(1) {
-            if let Some(UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed_instruction))) =
-                a.data()
-            {
-                if let Some(parsed_type) = parsed_instruction
-                    .parsed
-                    .get("type")
-                    .and_then(|v| v.as_str())
-                {
-                    if parsed_type == "transfer" {
-                        if let Some(info) = parsed_instruction.parsed.get("info") {
-                            let source = info
-                                .get("source")
-                                .and_then(|s| s.as_str())
-                                .unwrap_or_default();
-                            let destination = info
-                                .get("destination")
-                                .and_then(|d| d.as_str())
-                                .unwrap_or_default();
-                            let amount_str = info
-                                .get("amount")
-                                .and_then(|amt| amt.as_str())
-                                .unwrap_or_default();
-
-                            if let Ok(amount) = amount_str.parse::<u64>() {
-                                if source == in_mint_acc {
-                                    in_amount = amount;
-                                }
-
-                                if destination == out_mint_acc {
-                                    out_amount = amount;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            parent_amm = a
-                .parent()
-                .and_then(|p| *p.data())
-                .and_then(get_program_id_of_ix);
-        }
-        (
-            Decimal::from(in_amount),
-            Decimal::from(out_amount),
-            parent_amm,
-        )
-    }
-    pub fn get_transfer_amounts_for_v2(
-        in_mint_acc: String,
-        out_mint_acc: String,
-        decoded_transaction: &impl TransactionLike,
-    ) -> (Decimal, Decimal, Option<String>) {
-        let mut in_amount = 0u64;
-        let mut out_amount = 0u64;
-        let mut parent_amm = None;
-
-        let tree = decoded_transaction.get_ix_tree().unwrap();
-        let root = tree
-            .root()
-            .ok_or_else(|| anyhow::anyhow!("Failed to get root of ix tree"))
-            .unwrap();
-
-        for a in root.traverse_level_order().skip(1) {
-            if let Some(UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed_instruction))) =
-                a.data()
-            {
-                if let Some(parsed_type) = parsed_instruction
-                    .parsed
-                    .get("type")
-                    .and_then(|v| v.as_str())
-                {
-                    if parsed_type == "transfer" || parsed_type == "transferChecked" {
-                        if let Some(info) = parsed_instruction.parsed.get("info") {
-                            let source = info
-                                .get("source")
-                                .and_then(|s| s.as_str())
-                                .unwrap_or_default();
-                            let destination = info
-                                .get("destination")
-                                .and_then(|d| d.as_str())
-                                .unwrap_or_default();
-
-                            let amount_str = info
-                                .get("tokenAmount")
-                                .and_then(|token_amount| token_amount.get("amount"))
-                                .and_then(|amt| amt.as_str())
-                                .unwrap_or_default();
-
-                            if let Ok(amount) = amount_str.parse::<u64>() {
-                                if source == in_mint_acc {
-                                    in_amount = amount;
-                                }
-
-                                if destination == out_mint_acc {
-                                    out_amount = amount;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            parent_amm = a
-                .parent()
-                .and_then(|p| *p.data())
-                .and_then(get_program_id_of_ix);
-        }
-
-        (
-            Decimal::from(in_amount),
-            Decimal::from(out_amount),
-            parent_amm,
-        )
-    }
 }
 
 #[async_trait]
@@ -352,10 +222,6 @@ impl TransactionParserTrait for RaydiumCLMM {
         let root = ix_tree.root().context("No root in ix tree")?;
         let ix_iter = root.traverse_level_order().skip(1);
         for node in ix_iter {
-            // let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
-            //     continue;
-            // };
-
             let part_dec = node.data();
             let Some(part_dec) = part_dec.and_then(get_partially_decoded_variant) else {
                 continue;
@@ -905,5 +771,3 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
     }
 }
-//58aEdLWgVJqXLJ9kYP68DreqV6dooZHi7xGtWDLEd2Rwz1tTup8Z5UVuBkP7TSiVV5XWji9g6XmW6JLf2uVb91M
-//3btmrMCFSbzkxNe525ZBeFjwLKPNqZFti2ZUYCsRVKZwLJisPKKhEVkyChVLAMTcaNc7nqcQq7a4eW262ZuLeyUD
