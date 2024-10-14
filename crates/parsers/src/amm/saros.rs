@@ -295,13 +295,13 @@ impl TransactionParserTrait for Saros {
                                 let txfer_amounts = decoded_transaction
                                     .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                         ixs_scan,
-                                        user,
+                                        &[user],
                                         &[&mint_in],
                                         &[&mint_out],
                                     )?;
 
-                                let amount_in = txfer_amounts.get_amount_in(&mint_in);
-                                let amount_out = txfer_amounts.get_amount_out(&mint_out);
+                                let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
+                                let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
                                 let swap_row = Dooot::Swap(SwapDooot {
                                     time,
@@ -328,13 +328,13 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[mint_a, mint_b],
                                                 &[],
                                             )?;
 
-                                        let a_in = txfer_amounts.get_amount_in(mint_a);
-                                        let b_in = txfer_amounts.get_amount_in(mint_b);
+                                        let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
+                                        let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
 
                                         let mint_a_acc = decoded_transaction
                                             .get_token_account_data_by_key(mint_a)?
@@ -359,13 +359,13 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[],
                                                 &[mint_a, mint_b],
                                             )?;
 
-                                        let a_out = txfer_amounts.get_amount_out(mint_a);
-                                        let b_out = txfer_amounts.get_amount_out(mint_b);
+                                        let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
+                                        let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
 
                                         let mint_a_acc = decoded_transaction
                                             .get_token_account_data_by_key(mint_a)?
