@@ -7804,6 +7804,7 @@ dependencies = [
  "enum_dispatch",
  "evalexpr",
  "holaplex-indexer-rabbitmq",
+ "itertools 0.12.1",
  "log",
  "num_enum 0.7.2",
  "postgres-types",
