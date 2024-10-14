@@ -3,14 +3,16 @@
  * https://github.com/raydium-io/raydium-docs/blob/master/dev-resources/raydium-hybrid-amm-dev-doc.pdf
  */
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     sync::{mpsc::SyncSender, Arc},
 };
 
 use anyhow::Result;
 use async_trait::async_trait;
+use std::str::FromStr;
 
 use borsh::BorshDeserialize;
+use chrono::{DateTime, Utc};
 use log::{debug, error, trace};
 use rust_decimal::Decimal;
 use slab_tree::NodeRef;
@@ -28,6 +30,7 @@ use step_ingestooor_sdk::{
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
+        util_fns::convert_blocktime_to_micros,
     },
 };
 use tokio::sync::Mutex;
@@ -558,9 +561,16 @@ impl StateSource for RaydiumAmmV4 {
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
     ) {
-        let all_accs =
-            acct_provider.program_accounts(RAYDIUM_AMM_V4_PROGRAM.try_into().unwrap(), None);
-        for acct in all_accs {
+        let blocktime =
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+        let raydium_pk = RAYDIUM_AMM_V4_PROGRAM.parse::<Pubkey>().unwrap();
+        let raydium_accts_iter = acct_provider.program_accounts(raydium_pk, None);
+
+        let mut raydium_accounts_lookup = HashMap::new();
+        let mut vault_accounts = HashSet::new();
+        let mut lp_mints = HashSet::new();
+
+        for acct in raydium_accts_iter {
             let data = acct.account.data();
             let pool_pk = acct.pubkey;
 
@@ -579,8 +589,12 @@ impl StateSource for RaydiumAmmV4 {
             let pool_coin_mint = pool.coin_mint_address;
             let pool_pc_mint = pool.pc_mint_address;
             let pool_lp_mint = pool.lp_mint_address;
-            let pool_coin_vault_mint = pool.pool_coin_token_account;
-            let pool_pc_vault_mint = pool.pool_pc_token_account;
+            let pool_coin_vault = pool.pool_coin_token_account;
+            let pool_pc_vault = pool.pool_pc_token_account;
+
+            vault_accounts.insert(pool_coin_vault);
+            vault_accounts.insert(pool_pc_vault);
+            lp_mints.insert(pool_lp_mint);
 
             let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 pool: pool_pk.to_string(),
@@ -589,17 +603,137 @@ impl StateSource for RaydiumAmmV4 {
                 underlyings: vec![
                     LPInfoUnderlyingMintVault {
                         mint: pool_coin_mint.to_string(),
-                        vault: pool_coin_vault_mint.to_string(),
+                        vault: pool_coin_vault.to_string(),
                     },
                     LPInfoUnderlyingMintVault {
                         mint: pool_pc_mint.to_string(),
-                        vault: pool_pc_vault_mint.to_string(),
+                        vault: pool_pc_vault.to_string(),
                     },
                 ],
                 curve_type: CurveType::ConstantProduct,
             });
             let _ = tx.send(lp_info_dooot);
+
+            raydium_accounts_lookup.insert(pool_pk, pool);
         }
+
+        let all_accounts_iter = acct_provider.all_accounts();
+        let mut balances = HashMap::new();
+        let mut supply_amts = HashMap::new();
+
+        for acct in all_accounts_iter {
+            let pk = acct.pubkey;
+            let data = acct.account.data();
+
+            if vault_accounts.contains(&pk) {
+                if data.len() >= 165 {
+                    let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                    balances.insert(pk, amount);
+                } else {
+                    error!("Vault account data too short: {}", data.len());
+                }
+            }
+
+            if lp_mints.contains(&pk) {
+                if data.len() >= 82 {
+                    let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                    supply_amts.insert(pk, supply);
+                } else {
+                    error!("Mint account data too short: {}", data.len());
+                }
+            }
+        }
+
+        for (pool_pk, pool) in raydium_accounts_lookup.into_iter() {
+            let pool_lp_mint = pool.lp_mint_address;
+            let pool_coin_vault = pool.pool_coin_token_account;
+            let pool_pc_vault = pool.pool_pc_token_account;
+
+            let lp_supply = match supply_amts.get(&pool_lp_mint) {
+                Some(supply) => *supply,
+                None => {
+                    error!("Missing LP supply for LP mint: {}", pool_lp_mint);
+                    continue;
+                }
+            };
+
+            let coin_vault_balance = match balances.get(&pool_coin_vault) {
+                Some(amount) => *amount,
+                None => {
+                    error!("Missing balance for vault: {}", pool_coin_vault);
+                    continue;
+                }
+            };
+
+            let pc_vault_balance = match balances.get(&pool_pc_vault) {
+                Some(amount) => *amount,
+                None => {
+                    error!("Missing balance for vault: {}", pool_pc_vault);
+                    continue;
+                }
+            };
+
+            if lp_supply == 0 {
+                error!("LP supply is zero for pool: {}", pool_pk);
+                continue;
+            }
+
+            let coin_per_parent = (coin_vault_balance as f64) / (lp_supply as f64);
+            let pc_per_parent = (pc_vault_balance as f64) / (lp_supply as f64);
+
+            if coin_per_parent.is_nan() || pc_per_parent.is_nan() {
+                error!("Invalid per-parent amounts for pool: {}", pool_pk);
+                continue;
+            }
+
+            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                mint_pubkey: pool_lp_mint.to_string(),
+                platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
+                mints: vec![
+                    pool.coin_mint_address.to_string(),
+                    pool.pc_mint_address.to_string(),
+                ],
+                time: blocktime,
+                total_underlying_amounts: vec![coin_vault_balance.into(), pc_vault_balance.into()],
+                mints_qty_per_one_parent: vec![coin_per_parent, pc_per_parent],
+            });
+            let _ = tx.send(mint_underlying_dooot);
+        }
+    }
+    async fn get_cache(
+        &self,
+        _config: Option<String>,
+        client: deadpool_postgres::Object,
+        mut cache: impl CacheLike,
+        _dry_run: bool,
+    ) -> Result<()> {
+        let query = "
+            SELECT
+                time,
+                mint,
+                last(total_supply, time)::text AS supply
+            FROM indexer.time_mint_supply tms
+            JOIN indexer.lookup_liq_pool llp ON llp.lp_mint_id = tms.mint_id
+            JOIN indexer.lookup_mint lm ON lm.mint_id = llp.lp_mint_id
+            JOIN indexer.lookup_program lp ON lp.program_id = llp.program_id
+            WHERE lp.program_pubkey = $1
+            GROUP BY time, mint;
+        ";
+
+        let result = client.query(query, &[&RAYDIUM_AMM_V4_PROGRAM]).await?;
+
+        for row in result {
+            let time: DateTime<Utc> = row.get("time");
+            let mint: String = row.get("mint");
+            let supply: String = row.get("supply");
+            let supply_parsed = u64::from_str(&supply).unwrap();
+            let time_i64 = time.timestamp();
+
+            let key = format!("raydium_supply_cache:{}", mint);
+            cache.set(&key, supply_parsed, time_i64, None).await?;
+        }
+
+        Ok(())
     }
 
     fn get_name(&self) -> &'static str {
