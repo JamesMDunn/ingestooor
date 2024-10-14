@@ -268,8 +268,8 @@ impl TransactionParserTrait for JupV6 {
                     &[&out_mint],
                 )?;
 
-            let in_amount = txfer_amounts.get_amount_in(&in_mint).into();
-            let out_amount = txfer_amounts.get_amount_out(&out_mint).into();
+            let in_amount = txfer_amounts.get_amount_in_u64(&in_mint).into();
+            let out_amount = txfer_amounts.get_amount_out_u64(&out_mint).into();
 
             let swap_dooot = Dooot::Swap(SwapDooot {
                 in_amount,
