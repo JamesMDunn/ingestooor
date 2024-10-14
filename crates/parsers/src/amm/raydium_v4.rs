@@ -624,21 +624,13 @@ impl StateSource for RaydiumAmmV4 {
             let data = acct.account.data();
 
             if vault_accounts.contains(&pk) {
-                if data.len() >= 165 {
-                    let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
-                    balances.insert(pk, amount);
-                } else {
-                    error!("Vault account data too short: {}", data.len());
-                }
+                let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                balances.insert(pk, amount);
             }
-
+    
             if lp_mints.contains(&pk) {
-                if data.len() >= 82 {
-                    let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
-                    supply_amts.insert(pk, supply);
-                } else {
-                    error!("Mint account data too short: {}", data.len());
-                }
+                let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                supply_amts.insert(pk, supply);
             }
         }
 
@@ -671,16 +663,17 @@ impl StateSource for RaydiumAmmV4 {
                 }
             };
 
-            if lp_supply == 0 {
-                error!("LP supply is zero for pool: {}", pool_pk);
-                continue;
-            }
+            let (coin_per_parent, pc_per_parent) = if lp_supply == 0 {
+                (0.0, 0.0)
+            } else {
+                (
+                    (coin_vault_balance as f64) / (lp_supply as f64),
+                    (pc_vault_balance as f64) / (lp_supply as f64),
+                )
+            };
 
-            let coin_per_parent = (coin_vault_balance as f64) / (lp_supply as f64);
-            let pc_per_parent = (pc_vault_balance as f64) / (lp_supply as f64);
-
-            if coin_per_parent.is_nan() || pc_per_parent.is_nan() {
-                error!("Invalid per-parent amounts for pool: {}", pool_pk);
+            if coin_per_parent.is_nan() || pc_per_parent.is_nan() || coin_per_parent.is_infinite() || pc_per_parent.is_infinite() {
+                log::error!("Invalid per-parent amounts for pool: {}", pool_pk);
                 continue;
             }
 
