@@ -627,7 +627,7 @@ impl StateSource for RaydiumAmmV4 {
                 let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
                 balances.insert(pk, amount);
             }
-    
+
             if lp_mints.contains(&pk) {
                 let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
                 supply_amts.insert(pk, supply);
@@ -672,7 +672,11 @@ impl StateSource for RaydiumAmmV4 {
                 )
             };
 
-            if coin_per_parent.is_nan() || pc_per_parent.is_nan() || coin_per_parent.is_infinite() || pc_per_parent.is_infinite() {
+            if coin_per_parent.is_nan()
+                || pc_per_parent.is_nan()
+                || coin_per_parent.is_infinite()
+                || pc_per_parent.is_infinite()
+            {
                 log::error!("Invalid per-parent amounts for pool: {}", pool_pk);
                 continue;
             }
