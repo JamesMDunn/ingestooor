@@ -1,7 +1,7 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::anyhow;
+use anyhow::{anyhow, Context};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use primitive_types::U256;
@@ -9,8 +9,10 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
+use std::fs;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
@@ -327,7 +329,22 @@ impl RaydiumCLMM {
         )
     }
 }
-
+fn write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
+    let signature = decoded_transaction.get_signature();
+    let filename = if signature.is_empty() {
+        let start = SystemTime::now();
+        let since_the_epoch = start.duration_since(UNIX_EPOCH).unwrap();
+        format!("txn_{}_{}.json", str, since_the_epoch.as_secs())
+    } else {
+        format!("txn_{}_{}.json", str, signature)
+    };
+    log::info!("Writing transaction to file: {}", filename);
+    fs::write(
+        filename,
+        serde_json::to_string(decoded_transaction).unwrap(),
+    )
+    .unwrap();
+}
 #[async_trait]
 impl TransactionParserTrait for RaydiumCLMM {
     fn get_name(&self) -> &'static str {
@@ -348,14 +365,25 @@ impl TransactionParserTrait for RaydiumCLMM {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
-        for ix in txn.get_flattened_ixs() {
-            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+        let ix_tree = txn.get_ix_tree()?;
+        let root = ix_tree.root().context("No root in ix tree")?;
+        let ix_iter = root.traverse_level_order().skip(1);
+        for node in ix_iter {
+            // let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+            //     continue;
+            // };
+
+            let part_dec = node.data();
+            let Some(part_dec) = part_dec.and_then(get_partially_decoded_variant) else {
                 continue;
             };
 
             if part_dec.program_id != RAYDIUM_CLMM_PROGRAM_ID {
                 continue;
             };
+
+            let ixs_scan = node.children().filter_map(|kid| *kid.data());
+
             let bytes = bs58::decode(&part_dec.data).into_vec()?;
             let decoded_ix = match InstructionUnion::try_from_slice(&bytes) {
                 Ok(union) => union,
@@ -532,9 +560,10 @@ impl TransactionParserTrait for RaydiumCLMM {
                     dooot.push(liq_change);
                 }
                 InstructionUnion::Swap(_) => {
+                    println!("SWAP");
+                    println!("signature: {}", txn.get_signature());
+                    write_txn_to_local_file(txn, "raydium_swap".to_string());
                     let pool = &part_dec.accounts[2];
-                    let in_mint_ata = &part_dec.accounts[3];
-                    let out_mint_ata = &part_dec.accounts[4];
                     let pool_data = txn
                         .get_account_data_after(pool)
                         .map_err(|e| {
@@ -548,12 +577,27 @@ impl TransactionParserTrait for RaydiumCLMM {
                     let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
                     let in_mint = pool_state.token_mint0;
                     let out_mint = pool_state.token_mint1;
+                    let auth = &part_dec.accounts[0];
                     let owner = pool_state.owner;
-                    let (in_amount, out_amount, parent_amm) = Self::get_transfer_amounts(
-                        in_mint_ata.to_string(),
-                        out_mint_ata.to_string(),
-                        txn,
-                    );
+                    println!("OWNER: {}", owner);
+                    let parent_amm = node
+                        .parent()
+                        .and_then(|p| *p.data())
+                        .and_then(get_program_id_of_ix);
+
+                    println!("in_mint: {}, out_mint: {}", in_mint, out_mint);
+                    let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                        ixs_scan,
+                        &auth.to_string(),
+                        &[&in_mint.to_string()],
+                        &[&out_mint.to_string()],
+                    )?;
+
+                    let in_amount =
+                        Decimal::from(txfer_amounts.get_amount_in(&in_mint.to_string()));
+                    let out_amount =
+                        Decimal::from(txfer_amounts.get_amount_out(&out_mint.to_string()));
+
                     let swap_dooot = Dooot::Swap(SwapDooot {
                         time: txn.get_block_time(),
                         program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
@@ -567,12 +611,14 @@ impl TransactionParserTrait for RaydiumCLMM {
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
                     });
+                    println!("SWAP DOOOT: {:?}", swap_dooot);
                     dooot.push(swap_dooot);
                 }
                 InstructionUnion::SwapV2(_) => {
+                    println!("SWAP V2");
+                    println!("signature: {}", txn.get_signature());
+                    write_txn_to_local_file(txn, "raydium_swap_v2".to_string());
                     let pool = &part_dec.accounts[2];
-                    let in_mint_ata = &part_dec.accounts[3];
-                    let out_mint_ata = &part_dec.accounts[4];
                     let pool_data = txn
                         .get_account_data_after(pool)
                         .map_err(|e| {
@@ -586,12 +632,24 @@ impl TransactionParserTrait for RaydiumCLMM {
                     let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
                     let in_mint = pool_state.token_mint0;
                     let out_mint = pool_state.token_mint1;
+                    let auth = &part_dec.accounts[0];
                     let owner = pool_state.owner;
-                    let (in_amount, out_amount, parent_amm) = Self::get_transfer_amounts_for_v2(
-                        in_mint_ata.to_string(),
-                        out_mint_ata.to_string(),
-                        txn,
-                    );
+                    let parent_amm = node
+                        .parent()
+                        .and_then(|p| *p.data())
+                        .and_then(get_program_id_of_ix);
+
+                    let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                        ixs_scan,
+                        &auth.to_string(),
+                        &[&in_mint.to_string()],
+                        &[&out_mint.to_string()],
+                    )?;
+
+                    let in_amount =
+                        Decimal::from(txfer_amounts.get_amount_in(&in_mint.to_string()));
+                    let out_amount =
+                        Decimal::from(txfer_amounts.get_amount_out(&out_mint.to_string()));
 
                     let swap_v2_dooot = Dooot::Swap(SwapDooot {
                         time: txn.get_block_time(),
@@ -606,6 +664,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
                     });
+                    println!("SWAP V2 DOOOT: {:?}", swap_v2_dooot);
                     dooot.push(swap_v2_dooot);
                 }
                 _ => {
@@ -770,7 +829,7 @@ mod tests {
         let expected_in_amount = Decimal::from(84183497u64);
         let expected_out_amount = Decimal::from(12288681u64);
         let expected_parent_amm_program_pubkey =
-            Some("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK".to_string());
+            Some("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4".to_string());
         let expected_market_pubkey =
             Some("2QdhepnKRTLjjSqPL1PtKNwqrUkoLee5Gqs8bvZhRdMv".to_string());
         let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
@@ -817,8 +876,7 @@ mod tests {
         let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
         let expected_in_amount = Decimal::from(744750901u64);
         let expected_out_amount = Decimal::from(5100957214u64);
-        let expected_parent_amm_program_pubkey =
-            Some("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK".to_string());
+        let expected_parent_amm_program_pubkey = None;
         let expected_market_pubkey =
             Some("8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj".to_string());
         let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
