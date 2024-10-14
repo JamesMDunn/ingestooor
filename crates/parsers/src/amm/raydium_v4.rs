@@ -568,7 +568,7 @@ impl StateSource for RaydiumAmmV4 {
                 continue;
             }
 
-            let pool = match RaydiumAmmPoolV4::try_from_slice(data) {
+            let pool = match RaydiumAmmPoolV4::deserialize(&mut &data[..]) {
                 Ok(pool) => pool,
                 Err(e) => {
                     error!("Failed to decode Raydium AMM V4 pool data: {e}");
