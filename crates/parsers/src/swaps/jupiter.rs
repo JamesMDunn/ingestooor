@@ -269,10 +269,10 @@ impl TransactionParserTrait for JupV6 {
                 )?;
 
             let in_amount = txfer_amounts
-                .get_amount_in(&in_mint, transfer_signer)
+                .get_in_amount(&in_mint, transfer_signer)
                 .into();
             let out_amount = txfer_amounts
-                .get_amount_out(&out_mint, transfer_signer)
+                .get_out_amount(&out_mint, transfer_signer)
                 .into();
 
             let swap_dooot = Dooot::Swap(SwapDooot {

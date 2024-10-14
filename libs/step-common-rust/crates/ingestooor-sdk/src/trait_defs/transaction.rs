@@ -121,25 +121,25 @@ impl AggregatedTransferAmounts {
         Self { inner_map }
     }
 
-    pub fn get_amount_in(&self, mint: &str, auth_pk: &str) -> u64 {
+    pub fn get_in_amount(&self, mint: &str, auth_pk: &str) -> u64 {
         self.inner_map
             .get(auth_pk)
             .and_then(|txfer_map| txfer_map.get(mint))
             .map_or(0, |txfer| txfer.in_amount())
     }
 
-    pub fn get_amount_out(&self, mint: &str, auth_pk: &str) -> u64 {
+    pub fn get_out_amount(&self, mint: &str, auth_pk: &str) -> u64 {
         self.inner_map
             .get(auth_pk)
             .and_then(|txfer_map| txfer_map.get(mint))
             .map_or(0, |txfer| txfer.out_amount())
     }
-    pub fn get_total_amount_in(&self, mint: &str) -> u64 {
+    pub fn get_total_in_amount(&self, mint: &str) -> u64 {
         self.inner_map.values().fold(0, |acc, txfer_map| {
             acc + txfer_map.get(mint).map_or(0, |txfer| txfer.in_amount())
         })
     }
-    pub fn get_total_amount_out(&self, mint: &str) -> u64 {
+    pub fn get_total_out_amount(&self, mint: &str) -> u64 {
         self.inner_map.values().fold(0, |acc, txfer_map| {
             acc + txfer_map.get(mint).map_or(0, |txfer| txfer.out_amount())
         })
