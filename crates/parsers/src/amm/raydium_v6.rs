@@ -189,13 +189,13 @@ impl TransactionParserTrait for RaydiumV6 {
                     let mint_out = ata_out_data.mint;
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        user,
+                        &[&user],
                         &[&mint_in],
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in_i128(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_out_i128(&mint_out);
+                    let amount_in = txfer_amounts.get_total_in_amount_i128(&mint_in);
+                    let amount_out = txfer_amounts.get_total_out_amount_i128(&mint_out);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -229,13 +229,13 @@ impl TransactionParserTrait for RaydiumV6 {
                     let mint_out = ata_out_data.mint;
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        user,
+                        &[&user],
                         &[&mint_in],
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in_i128(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_out_i128(&mint_out);
+                    let amount_in = txfer_amounts.get_total_in_amount_i128(&mint_in);
+                    let amount_out = txfer_amounts.get_total_out_amount_i128(&mint_out);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
