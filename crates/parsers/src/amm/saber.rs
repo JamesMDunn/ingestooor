@@ -193,8 +193,8 @@ impl TransactionParserTrait for SaberPools {
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in_u64(&mint_in, user);
-                    let amount_out = txfer_amounts.get_amount_out_u64(&mint_out, user);
+                    let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
+                    let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -226,8 +226,8 @@ impl TransactionParserTrait for SaberPools {
                                 &[],
                             )?;
 
-                            let a_in = txfer_amounts.get_amount_in_u64(mint_a, user);
-                            let b_in = txfer_amounts.get_amount_in_u64(mint_b, user);
+                            let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
+                            let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,
@@ -246,8 +246,8 @@ impl TransactionParserTrait for SaberPools {
                                 &[mint_a, mint_b],
                             )?;
 
-                            let a_out = txfer_amounts.get_amount_out_u64(mint_a, user);
-                            let b_out = txfer_amounts.get_amount_out_u64(mint_b, user);
+                            let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
+                            let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,

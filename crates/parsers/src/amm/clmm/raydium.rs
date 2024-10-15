@@ -428,9 +428,9 @@ impl TransactionParserTrait for RaydiumCLMM {
                     )?;
 
                     let in_amount =
-                        Decimal::from(txfer_amounts.get_amount_in_u64(&in_mint.to_string(), auth));
+                        Decimal::from(txfer_amounts.get_in_amount_u64(&in_mint.to_string(), auth));
                     let out_amount = Decimal::from(
-                        txfer_amounts.get_amount_out_u64(&out_mint.to_string(), auth),
+                        txfer_amounts.get_out_amount_u64(&out_mint.to_string(), auth),
                     );
 
                     let swap_dooot = Dooot::Swap(SwapDooot {

@@ -156,28 +156,28 @@ impl AggregatedTransferAmounts {
             .map_or(TransferDirection::Zero, |v| v.direction())
     }
 
-    pub fn get_amount_in_u64(&self, mint: &str, auth_pk: &str) -> u64 {
+    pub fn get_in_amount_u64(&self, mint: &str, auth_pk: &str) -> u64 {
         self.inner_map
             .get(auth_pk)
             .and_then(|txfers| txfers.get(mint))
             .map_or(0, |v| v.in_amount_u64())
     }
 
-    pub fn get_amount_out_u64(&self, mint: &str, auth_pk: &str) -> u64 {
+    pub fn get_out_amount_u64(&self, mint: &str, auth_pk: &str) -> u64 {
         self.inner_map
             .get(auth_pk)
             .and_then(|txfers| txfers.get(mint))
             .map_or(0, |v| v.out_amount_u64())
     }
 
-    pub fn get_amount_in_i128(&self, mint: &str, auth_pk: &str) -> i128 {
+    pub fn get_in_amount_i128(&self, mint: &str, auth_pk: &str) -> i128 {
         self.inner_map
             .get(auth_pk)
             .and_then(|txfers| txfers.get(mint))
             .map_or(0, |v| v.in_amount_i128())
     }
 
-    pub fn get_amount_out_i128(&self, mint: &str, auth_pk: &str) -> i128 {
+    pub fn get_out_amount_i128(&self, mint: &str, auth_pk: &str) -> i128 {
         self.inner_map
             .get(auth_pk)
             .and_then(|txfers| txfers.get(mint))
