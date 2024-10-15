@@ -20,7 +20,10 @@ pub type InnerMeta = solana_transaction_status::UiTransactionStatusMeta;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct DecodedTransaction {
-    #[serde(deserialize_with = "deserialize_naive_datetime_from_i64")]
+    #[serde(
+        deserialize_with = "deserialize_naive_datetime_from_i64",
+        serialize_with = "serialize_naive_datetime_to_i64"
+    )]
     block_time: NaiveDateTime,
     slot: u64,
     meta: InnerMeta,
@@ -213,4 +216,15 @@ where
     let block_time = i64::deserialize(deserializer)?;
     let convert_bt_micros = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
     Ok(convert_bt_micros)
+}
+
+fn serialize_naive_datetime_to_i64<S>(
+    block_time: &NaiveDateTime,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    let bt_micros = block_time.and_utc().timestamp();
+    serializer.serialize_i64(bt_micros)
 }
