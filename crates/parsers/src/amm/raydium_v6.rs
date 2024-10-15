@@ -127,15 +127,12 @@ impl TransactionParserTrait for RaydiumV6 {
 
                 let lp_supply = pool_state.lp_supply;
 
-                let a_per_parent = if lp_supply == 0 {
-                    0.0
+                let (a_per_parent, b_per_parent) = if lp_supply == 0 {
+                    (0.0, 0.0)
                 } else {
-                    (post_token0_balance as f64) / (lp_supply as f64)
-                };
-                let b_per_parent = if lp_supply == 0 {
-                    0.0
-                } else {
-                    (post_token1_balance as f64) / (lp_supply as f64)
+                    let a_per_parent = (post_token0_balance as f64) / (lp_supply as f64);
+                    let b_per_parent = (post_token1_balance as f64) / (lp_supply as f64);
+                    (a_per_parent, b_per_parent)
                 };
 
                 let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
@@ -198,7 +195,7 @@ impl TransactionParserTrait for RaydiumV6 {
                     )?;
 
                     let amount_in = txfer_amounts.get_amount_in_i128(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_in_i128(&mint_out);
+                    let amount_out = txfer_amounts.get_amount_out_i128(&mint_out);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -238,7 +235,7 @@ impl TransactionParserTrait for RaydiumV6 {
                     )?;
 
                     let amount_in = txfer_amounts.get_amount_in_i128(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_in_i128(&mint_out);
+                    let amount_out = txfer_amounts.get_amount_out_i128(&mint_out);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -350,15 +347,12 @@ impl StateSource for RaydiumV6 {
             let b_reserve_amt = balances.get(&b_reserve_pk).unwrap();
             let supply = supply_amts.get(&lp_mint_pk).unwrap();
 
-            let a_per_parent = if *supply == 0 {
-                0.0
+            let (a_per_parent, b_per_parent) = if *supply == 0 {
+                (0.0, 0.0)
             } else {
-                (*a_reserve_amt as f64) / (*supply as f64)
-            };
-            let b_per_parent = if *supply == 0 {
-                0.0
-            } else {
-                (*b_reserve_amt as f64) / (*supply as f64)
+                let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
+                let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
+                (a_per_parent, b_per_parent)
             };
 
             let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
