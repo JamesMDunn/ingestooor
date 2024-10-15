@@ -235,7 +235,11 @@ impl TransactionParserTrait for Saros {
                 let a_per_parent = (vault_a_post as f64) / (supply_after.unwrap_or(1) as f64);
                 let b_per_parent = (vault_b_post as f64) / (supply_after.unwrap_or(1) as f64);
 
-                if a_per_parent.is_infinite() || b_per_parent.is_infinite() {
+                if a_per_parent.is_infinite()
+                    || b_per_parent.is_infinite()
+                    || a_per_parent.is_nan()
+                    || b_per_parent.is_nan()
+                {
                     log::error!("a_per_parent or b_per_parent is infinite/null");
                     continue;
                 }
@@ -602,7 +606,11 @@ impl StateSource for Saros {
             let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
 
-            if a_per_parent.is_infinite() || b_per_parent.is_infinite() {
+            if a_per_parent.is_infinite()
+                || b_per_parent.is_infinite()
+                || a_per_parent.is_nan()
+                || b_per_parent.is_nan()
+            {
                 log::error!("a_per_parent or b_per_parent is infinite/null");
                 continue;
             }
