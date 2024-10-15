@@ -54,8 +54,8 @@ impl TransactionParserTrait for MeteoraDLMM {
             .map(|p| Ok((Pubkey::from_str(p.pubkey)?, p)))
             .collect::<Result<HashMap<_, _>>>()?;
 
-        let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.is_changed && pool.post_bytes_exist() {
+        let pools = pool_lookup.iter().filter_map(|(key, pool)| {
+            if pool.post_bytes_exist() {
                 Some(key)
             } else {
                 None
@@ -67,7 +67,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             .filter(|p| p.is_changed && p.post_bytes_exist());
         let time = txn.get_block_time();
 
-        for pool_key in changed_pools {
+        for pool_key in pools {
             let entry = pool_lookup
                 .get(pool_key)
                 .ok_or_else(|| anyhow!("UNREACHABLE - should find pool in lookup"))?;
