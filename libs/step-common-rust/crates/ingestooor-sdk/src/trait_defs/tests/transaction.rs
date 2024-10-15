@@ -458,20 +458,29 @@ fn amount_by_pubkey_match() {
     let txn = UtilFuncsTestTransaction::new();
     let ixs = txn.get_flattened_ixs().collect::<Vec<_>>();
 
-    let txfer_amounts = txn
+    let alice_txfer_amounts = txn
         .get_total_transfer_amounts_for_pubkey_flattened_ixs(
             ixs.iter(),
-            &[&ALICE_PUBKEY, &BOB_PUBKEY],
+            &[&ALICE_PUBKEY],
             &[TOKEN_A_MINT],
             &[TOKEN_B_MINT],
         )
         .unwrap();
 
-    let alice_in = txfer_amounts.get_in_amount_u64(TOKEN_A_MINT, ALICE_PUBKEY);
-    let alice_out = txfer_amounts.get_out_amount_u64(TOKEN_B_MINT, ALICE_PUBKEY);
+    let bob_txfer_amounts = txn
+        .get_total_transfer_amounts_for_pubkey_flattened_ixs(
+            ixs.iter(),
+            &[&BOB_PUBKEY],
+            &[TOKEN_A_MINT],
+            &[TOKEN_B_MINT],
+        )
+        .unwrap();
 
-    let bob_in = txfer_amounts.get_in_amount_u64(TOKEN_A_MINT, BOB_PUBKEY);
-    let bob_out = txfer_amounts.get_out_amount_u64(TOKEN_B_MINT, BOB_PUBKEY);
+    let alice_in = alice_txfer_amounts.get_in_amount_u64(TOKEN_A_MINT, ALICE_PUBKEY);
+    let alice_out = alice_txfer_amounts.get_out_amount_u64(TOKEN_B_MINT, ALICE_PUBKEY);
+
+    let bob_in = bob_txfer_amounts.get_in_amount_u64(TOKEN_A_MINT, BOB_PUBKEY);
+    let bob_out = bob_txfer_amounts.get_out_amount_u64(TOKEN_B_MINT, BOB_PUBKEY);
 
     assert_eq!(alice_in, 100);
     assert_eq!(alice_out, 20);

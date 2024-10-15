@@ -142,10 +142,11 @@ impl AggregatedTransferAmounts {
         Self { inner_map }
     }
 
-    pub fn get_is_zero(&self, mint: &str) -> bool {
+    pub fn get_is_zero(&self, mint: &str, auth_pk: &str) -> bool {
         self.inner_map
-            .values()
-            .all(|v| v.get(mint).map_or(true, |v| v.is_zero()))
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(true, |v| v.is_zero())
     }
 
     pub fn get_direction(&self, mint: &str, auth_pk: &str) -> TransferDirection {
@@ -186,28 +187,28 @@ impl AggregatedTransferAmounts {
     pub fn get_total_in_amount_u64(&self, mint: &str) -> u64 {
         self.inner_map
             .values()
-            .map(|v| v.get(mint).map_or(0, |v| v.in_amount_u64()))
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.in_amount_u64()))
             .sum()
     }
 
     pub fn get_total_out_amount_u64(&self, mint: &str) -> u64 {
         self.inner_map
             .values()
-            .map(|v| v.get(mint).map_or(0, |v| v.out_amount_u64()))
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.out_amount_u64()))
             .sum()
     }
 
     pub fn get_total_in_amount_i128(&self, mint: &str) -> i128 {
         self.inner_map
             .values()
-            .map(|v| v.get(mint).map_or(0, |v| v.in_amount_i128()))
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.in_amount_i128()))
             .sum()
     }
 
     pub fn get_total_out_amount_i128(&self, mint: &str) -> i128 {
         self.inner_map
             .values()
-            .map(|v| v.get(mint).map_or(0, |v| v.out_amount_i128()))
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.out_amount_i128()))
             .sum()
     }
 }
