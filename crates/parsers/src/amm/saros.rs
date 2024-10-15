@@ -296,7 +296,7 @@ impl TransactionParserTrait for Saros {
                                 let txfer_amounts = decoded_transaction
                                     .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                         ixs_scan,
-                                        user,
+                                        &[user],
                                         &[&mint_in],
                                         &[&mint_out],
                                     )?;
@@ -329,7 +329,7 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[mint_a, mint_b],
                                                 &[],
                                             )?;
@@ -360,7 +360,7 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[],
                                                 &[mint_a, mint_b],
                                             )?;
