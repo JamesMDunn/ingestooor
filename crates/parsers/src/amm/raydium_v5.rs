@@ -178,7 +178,7 @@ impl TransactionParserTrait for RaydiumV5 {
                 let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                     time,
                     owner: txn
-                        .get_signer()
+                        .get_first_signer()
                         .ok_or(anyhow!("Unreachable - No signer?"))?,
                     pool: acct.pubkey.to_string(),
                     mints: vec![token_0.clone(), token_1.clone()],
@@ -252,8 +252,8 @@ impl TransactionParserTrait for RaydiumV5 {
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_out(&mint_out);
+                    let amount_in = txfer_amounts.get_amount_in_i128(&mint_in);
+                    let amount_out = txfer_amounts.get_amount_out_i128(&mint_out);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -292,8 +292,8 @@ impl TransactionParserTrait for RaydiumV5 {
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_out(&mint_out);
+                    let amount_in = txfer_amounts.get_amount_in_i128(&mint_in);
+                    let amount_out = txfer_amounts.get_amount_out_i128(&mint_out);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
