@@ -15,6 +15,7 @@ use crate::amm::dlmm::meteora::MeteoraDLMM;
 use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
+use crate::amm::saros::Saros;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
@@ -47,6 +48,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
+            StateSourcingParser::from(Saros),
         ]
     }
 
@@ -101,6 +103,7 @@ pub enum StateSourcingParser {
     MeteoraDLMM,
     SaberPools,
     AtrixAmmV1,
+    Saros,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

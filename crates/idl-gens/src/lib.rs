@@ -5,6 +5,7 @@ pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
 pub mod kamino_lend_gen;
 pub mod marginfi_gen;
+pub mod meteora_amm_gen;
 pub mod meteora_dlmm_gen;
 
 pub mod jup_v6_gen {
@@ -49,6 +50,11 @@ pub mod orca_whirlies_gen {
 pub mod raydium_clmm_gen {
     declare_id!("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK");
     anchor_gen::generate_cpi_crate!(idl_path = "./raydium_clmm.json");
+}
+
+pub mod meteora_vaults_gen {
+    declare_id!("24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi");
+    anchor_gen::generate_cpi_crate!(idl_path = "./meteora_vaults.json");
 }
 
 pub mod raydium_v6_gen {
