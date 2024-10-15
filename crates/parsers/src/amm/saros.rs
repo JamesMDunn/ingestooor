@@ -232,25 +232,28 @@ impl TransactionParserTrait for Saros {
             let vault_b_changed = vault_b_pre != vault_b_post;
 
             if lp_supply_changed || vault_a_changed || vault_b_changed {
-                let (a_per_parent, b_per_parent) = match supply_after {
-                    Some(supply) if supply != 0 => {
+                if let Some(supply) = supply_after {
+                    // MintUnderlying
+                    let (a_per_parent, b_per_parent) = if supply == 0 {
+                        (0.0, 0.0)
+                    } else {
                         let a_per_parent = (vault_a_post as f64) / (supply as f64);
                         let b_per_parent = (vault_b_post as f64) / (supply as f64);
+
                         (a_per_parent, b_per_parent)
-                    }
-                    _ => (0.0, 0.0),
-                };
+                    };
 
-                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    mint_pubkey: pool_mint.clone(),
-                    platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
-                    mints: vec![token_a_mint.clone(), token_b_mint.clone()],
-                    total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
-                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                    time,
-                });
+                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                        mint_pubkey: pool_mint.clone(),
+                        platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
+                        mints: vec![token_a_mint.clone(), token_b_mint.clone()],
+                        total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
+                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                        time,
+                    });
 
-                dooot.push(mint_underlying_dooot);
+                    dooot.push(mint_underlying_dooot);
+                }
 
                 if lp_supply_changed {
                     let tree = decoded_transaction.get_ix_tree()?;
