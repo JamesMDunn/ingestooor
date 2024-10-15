@@ -263,13 +263,17 @@ impl TransactionParserTrait for JupV6 {
             let txfer_amounts = decoded_transaction
                 .get_total_transfer_amounts_for_pubkey_flattened_ixs(
                     grouped_ix.involved_instructions.iter(),
-                    transfer_signer,
+                    &[transfer_signer.as_str()],
                     &[&in_mint],
                     &[&out_mint],
                 )?;
 
-            let in_amount = txfer_amounts.get_amount_in_u64(&in_mint).into();
-            let out_amount = txfer_amounts.get_amount_out_u64(&out_mint).into();
+            let in_amount = txfer_amounts
+                .get_in_amount_u64(&in_mint, transfer_signer)
+                .into();
+            let out_amount = txfer_amounts
+                .get_out_amount_u64(&out_mint, transfer_signer)
+                .into();
 
             let swap_dooot = Dooot::Swap(SwapDooot {
                 in_amount,

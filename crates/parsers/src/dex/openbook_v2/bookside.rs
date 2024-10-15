@@ -29,6 +29,14 @@ impl BookSide {
     pub fn root(&self, component: BookSideOrderTree) -> &OrderTreeRoot {
         &self.roots[component as usize]
     }
+    /// Iterate over all entries, including invalid orders
+    pub fn iter_all_including_invalid(
+        &self,
+        now_ts: u64,
+        oracle_price_lots: Option<i64>,
+    ) -> BookSideIter {
+        BookSideIter::new(self, now_ts, oracle_price_lots)
+    }
 }
 
 pub struct BookSideIterItem<'a> {
