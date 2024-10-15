@@ -624,13 +624,21 @@ impl StateSource for RaydiumAmmV4 {
             let data = acct.account.data();
 
             if vault_accounts.contains(&pk) {
-                let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
-                balances.insert(pk, amount);
+                if data.len() >= 165 {
+                    let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                    balances.insert(pk, amount);
+                } else {
+                    error!("Vault account data too short: {}", data.len());
+                }
             }
 
             if lp_mints.contains(&pk) {
-                let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
-                supply_amts.insert(pk, supply);
+                if data.len() >= 82 {
+                    let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                    supply_amts.insert(pk, supply);
+                } else {
+                    error!("Mint account data too short: {}", data.len());
+                }
             }
         }
 
