@@ -23,7 +23,7 @@ use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::AtrixAmmV1;
+use crate::{AtrixAmmV1, MeteoraAMM};
 
 pub struct StateSourceParserManager;
 
@@ -38,6 +38,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(MeteoraAMM),
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
@@ -91,6 +92,7 @@ pub enum StateSourcingParser {
     Marginfi,
     StakePool,
     SolBalance,
+    MeteoraAMM,
     OrcaWhirlies,
     KaminoLend,
     TokenTransfer,
