@@ -110,7 +110,6 @@ pub enum StateSourcingParser {
     AtrixAmmV1,
     RaydiumAmmV4,
     Saros,
-    RaydiumAmmV4,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
