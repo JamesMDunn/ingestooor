@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use fixed::{traits::Fixed, types::I80F48};
+use fixed::types::I80F48;
 use rust_decimal::Decimal;
 
 declare_id!("MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA");
