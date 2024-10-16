@@ -38,7 +38,7 @@ impl TransactionParserTrait for Solend {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(
+        vec![TransactionParserFilter::AccountId(
             SOLEND_PROTOCOL_ID.to_string(),
         )]
     }
