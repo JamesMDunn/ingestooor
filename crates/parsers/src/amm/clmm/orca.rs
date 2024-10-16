@@ -654,7 +654,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    dooot.push(lp_info_dooot.clone());
+                    dooot.push(lp_info_dooot);
                 }
                 InstructionUnion::InitializePoolV2(_) => {
                     token_mint_a = &swap_decoded_ix.accounts[1];
@@ -679,7 +679,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    dooot.push(lp_info_dooot.clone());
+                    dooot.push(lp_info_dooot);
                 }
 
                 InstructionUnion::IncreaseLiquidity(_) => {
