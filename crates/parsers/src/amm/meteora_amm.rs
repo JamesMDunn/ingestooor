@@ -151,30 +151,29 @@ impl TransactionParserTrait for MeteoraAMM {
             vault_ata_infos.insert(vault_ata_b, vault_b_mint.clone());
 
             // Grab GState info before we check for mintunderlying info
-            if pool.was_created {
-                let vault_ata_underlying =
-                    MeteoraVaults::derive_vault_ata_pk(&Pubkey::from_str(&pool.vault_a)?);
-                let vault_ata_underlying_b =
-                    MeteoraVaults::derive_vault_ata_pk(&Pubkey::from_str(&pool.vault_b)?);
-                let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
-                    curve_type: pool.curve_type.clone(),
-                    lp_mint: Some(pool.lp_mint.clone()),
-                    pool: pk.to_string(),
-                    underlyings: vec![
-                        LPInfoUnderlyingMintVault {
-                            mint: pool.token_a_mint.clone(),
-                            vault: vault_ata_underlying.to_string(),
-                        },
-                        LPInfoUnderlyingMintVault {
-                            mint: pool.token_b_mint.clone(),
-                            vault: vault_ata_underlying_b.to_string(),
-                        },
-                    ],
-                    program: METEORA_AMM_PROGRAM_ID.to_string(),
-                });
 
-                doots.push(lp_info_dooot);
-            }
+            let vault_ata_underlying =
+                MeteoraVaults::derive_vault_ata_pk(&Pubkey::from_str(&pool.vault_a)?);
+            let vault_ata_underlying_b =
+                MeteoraVaults::derive_vault_ata_pk(&Pubkey::from_str(&pool.vault_b)?);
+            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                curve_type: pool.curve_type.clone(),
+                lp_mint: Some(pool.lp_mint.clone()),
+                pool: pk.to_string(),
+                underlyings: vec![
+                    LPInfoUnderlyingMintVault {
+                        mint: pool.token_a_mint.clone(),
+                        vault: vault_ata_underlying.to_string(),
+                    },
+                    LPInfoUnderlyingMintVault {
+                        mint: pool.token_b_mint.clone(),
+                        vault: vault_ata_underlying_b.to_string(),
+                    },
+                ],
+                program: METEORA_AMM_PROGRAM_ID.to_string(),
+            });
+
+            doots.push(lp_info_dooot);
 
             if !a_changed && !b_changed {
                 continue;
