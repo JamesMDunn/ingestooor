@@ -299,6 +299,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                     | InstructionUnion::TwoHopSwapV2(_)
                                     | InstructionUnion::IncreaseLiquidity(_)
                                     | InstructionUnion::IncreaseLiquidityV2(_)
+                                    | InstructionUnion::InitializePool(_)
                                     | InstructionUnion::InitializePoolV2(_)
                                     | InstructionUnion::OpenPosition(_)
                                     | InstructionUnion::OpenPositionWithMetadata(_)
@@ -629,6 +630,31 @@ impl TransactionParserTrait for OrcaWhirlies {
                         referring_platform_account_pubkey: None,
                     });
                     dooot.push(dooot_sec);
+                }
+                InstructionUnion::InitializePool(_) => {
+                    token_mint_a = &swap_decoded_ix.accounts[1];
+                    token_vault_a = &swap_decoded_ix.accounts[5];
+                    token_mint_b = &swap_decoded_ix.accounts[2];
+                    token_vault_b = &swap_decoded_ix.accounts[6];
+                    let pool_addr = &swap_decoded_ix.accounts[4];
+
+                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                        pool: pool_addr.to_string(),
+                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_a.to_string(),
+                                vault: token_vault_a.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_b.to_string(),
+                                vault: token_vault_b.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    dooot.push(lp_info_dooot.clone());
                 }
                 InstructionUnion::InitializePoolV2(_) => {
                     token_mint_a = &swap_decoded_ix.accounts[1];
