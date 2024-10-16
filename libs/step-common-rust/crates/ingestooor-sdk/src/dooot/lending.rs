@@ -23,6 +23,10 @@ pub struct LendingGStateDooot {
     pub total_borrows: Decimal,
     pub supply_apr: f64,
     pub borrow_apr: f64,
+    #[ts(type = "number")]
+    pub supply_value_ratio: Option<Decimal>,
+    #[ts(type = "number")]
+    pub borrow_value_ratio: Option<Decimal>,
     pub pool_pubkey: Option<String>,
 }
 
@@ -44,5 +48,9 @@ pub struct LendingUStateDooot {
     pub deposits: Decimal,
     #[ts(type = "number")]
     pub borrows: Decimal,
+    #[ts(type = "number")]
+    pub deposit_shares: Option<Decimal>,
+    #[ts(type = "number")]
+    pub borrow_shares: Option<Decimal>,
     pub pool_pubkey: Option<String>,
 }
