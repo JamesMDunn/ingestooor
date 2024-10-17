@@ -39,24 +39,18 @@ jobs:
             - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
       - run:
           name: "Check rust code"
-          command: "cargo clippy -- -D warnings --warn clippy::all"
+          command: "cargo clippy --frozen --release -- -D warnings --warn clippy::all"
       - run:
           name: "Unit tests"
-          command: "cargo test"
+          command: "cargo test --frozen --release"
       - run:
           name: "Build check"
-          command: "cargo check --release"
+          command: "cargo check --frozen --release"
       - save_cache:
           paths:
-            - /usr/local/cargo
-            - target/debug/.fingerprint
-            - target/debug/build
-            - target/debug/deps
-            - target/debug/incremental
-            - target/release/.fingerprint
-            - target/release/build
-            - target/release/deps
-            - target/release/incremental
+            - /usr/local/cargo/registry
+            - /usr/local/cargo/git
+            - target/release
           key: v1-cargo-cache-{{ .Branch }}-{{ checksum "Cargo.lock" }}
 
 workflows:
