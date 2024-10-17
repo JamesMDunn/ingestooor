@@ -94,6 +94,7 @@ pub enum TransactionParser {
     MeteoraAMM,
     RaydiumV5,
     RaydiumV6,
+    MeteoraVaults,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -144,6 +145,9 @@ impl Clone for TransactionParser {
             }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::MeteoraAMM(_) => TransactionParser::MeteoraAMM(MeteoraAMM {}),
+            TransactionParser::MeteoraVaults(_) => {
+                TransactionParser::MeteoraVaults(MeteoraVaults {})
+            }
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
@@ -173,6 +177,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(MeteoraAMM),
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
+        TransactionParser::from(MeteoraVaults),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
