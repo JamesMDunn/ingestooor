@@ -39,13 +39,13 @@ jobs:
             - "SHA256:JNM7M2vDYYXuIiTFU3dtgRdBZrT6+uASFIwZ2DFL9z4"
       - run:
           name: "Check rust code"
-          command: "cargo clippy --frozen --release -- -D warnings --warn clippy::all"
+          command: "cargo clippy --release -- -D warnings --warn clippy::all"
       - run:
           name: "Unit tests"
-          command: "cargo test --frozen --release"
+          command: "cargo test --release"
       - run:
           name: "Build check"
-          command: "cargo check --frozen --release"
+          command: "cargo check --release"
       - save_cache:
           paths:
             - /usr/local/cargo/registry
