@@ -120,7 +120,6 @@ impl TransactionParserTrait for Manifest {
             //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/market.rs#L70
             let base_mint_decimals = market_data[9];
             let quote_mint_decimals = market_data[10];
-            println!("base decimals: {} quote decimals: {}", base_mint_decimals, quote_mint_decimals);
 
             let base_mint_pubkey = Pubkey::new_from_array(
                 market_data[16..48]
@@ -181,7 +180,6 @@ fn u64_slice_to_u128(a: [u64; 2]) -> u128 {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use std::{fs, rc::Rc};
@@ -216,12 +214,30 @@ mod tests {
         let dooot = dooots.get(0).unwrap();
         match dooot {
             Dooot::ClobFill(fill) => {
-                assert_eq!(fill.program_id, "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms");
-                assert_eq!(fill.market_pubkey, "FbvzQZheEPt7ppvLUxMYcyqqsyaFccLawpEk1NstidvS");
-                assert_eq!(fill.base_mint_pubkey, "6cvrZWgEUkr82yKAmxp5cQu7wgYYBPULf16EUBp4pump");
-                assert_eq!(fill.quote_mint_pubkey, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
-                assert_eq!(fill.taker_pubkey, "DanayVvgHg3dFjhJgjNECxU589vGjzmwRBBZ7nCMVzUg");
-                assert_eq!(fill.maker_pubkey, "CDY3cxDRUrcJp8DNhPS8X6CR3FGDjrErYv1PcgsEeNMV");
+                assert_eq!(
+                    fill.program_id,
+                    "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"
+                );
+                assert_eq!(
+                    fill.market_pubkey,
+                    "FbvzQZheEPt7ppvLUxMYcyqqsyaFccLawpEk1NstidvS"
+                );
+                assert_eq!(
+                    fill.base_mint_pubkey,
+                    "6cvrZWgEUkr82yKAmxp5cQu7wgYYBPULf16EUBp4pump"
+                );
+                assert_eq!(
+                    fill.quote_mint_pubkey,
+                    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+                );
+                assert_eq!(
+                    fill.taker_pubkey,
+                    "DanayVvgHg3dFjhJgjNECxU589vGjzmwRBBZ7nCMVzUg"
+                );
+                assert_eq!(
+                    fill.maker_pubkey,
+                    "CDY3cxDRUrcJp8DNhPS8X6CR3FGDjrErYv1PcgsEeNMV"
+                );
                 assert_eq!(fill.buy_side, true);
                 assert_eq!(fill.base_qty, 3.0);
                 assert_eq!(fill.price, 0.010248081);
@@ -252,18 +268,34 @@ mod tests {
             .await
             .unwrap();
 
-        println!("dooots: {:#?}", dooots);
-
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.get(0).unwrap();
         match dooot {
             Dooot::ClobFill(fill) => {
-                assert_eq!(fill.program_id, "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms");
-                assert_eq!(fill.market_pubkey, "ENhU8LsaR7vDD2G1CsWcsuSGNrih9Cv5WZEk7q9kPapQ");
-                assert_eq!(fill.base_mint_pubkey, "So11111111111111111111111111111111111111112");
-                assert_eq!(fill.quote_mint_pubkey, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
-                assert_eq!(fill.taker_pubkey, "DanayVvgHg3dFjhJgjNECxU589vGjzmwRBBZ7nCMVzUg");
-                assert_eq!(fill.maker_pubkey, "CVxGkSTTkmKCf1RvSw1S72HYe6P8SnWrdiSufoT65gBz");
+                assert_eq!(
+                    fill.program_id,
+                    "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"
+                );
+                assert_eq!(
+                    fill.market_pubkey,
+                    "ENhU8LsaR7vDD2G1CsWcsuSGNrih9Cv5WZEk7q9kPapQ"
+                );
+                assert_eq!(
+                    fill.base_mint_pubkey,
+                    "So11111111111111111111111111111111111111112"
+                );
+                assert_eq!(
+                    fill.quote_mint_pubkey,
+                    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+                );
+                assert_eq!(
+                    fill.taker_pubkey,
+                    "DanayVvgHg3dFjhJgjNECxU589vGjzmwRBBZ7nCMVzUg"
+                );
+                assert_eq!(
+                    fill.maker_pubkey,
+                    "CVxGkSTTkmKCf1RvSw1S72HYe6P8SnWrdiSufoT65gBz"
+                );
                 assert_eq!(fill.buy_side, true);
                 assert_eq!(fill.base_qty, 0.004472347);
                 assert_eq!(fill.price, 223.59622000000002);
