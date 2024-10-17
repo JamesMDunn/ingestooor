@@ -74,7 +74,7 @@ impl TransactionParserTrait for MeteoraVaults {
             let was_created = acct.pre_datum.is_none();
 
             if was_created {
-                // VaultInfo?
+                // TODO: VaultInfo?
             }
 
             let Some(vtoken_supply) = txn
@@ -113,8 +113,6 @@ impl TransactionParserTrait for MeteoraVaults {
                 mints_qty_per_one_parent: vec![amt_per_parent],
                 total_underlying_amounts: vec![withdrawable.into()],
             });
-
-            log::warn!("{:?} {}", mint_underlying_dooot, txn.get_signature());
 
             dooot.push(mint_underlying_dooot);
         }
