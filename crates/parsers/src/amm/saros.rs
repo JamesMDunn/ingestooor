@@ -232,19 +232,28 @@ impl TransactionParserTrait for Saros {
             let vault_b_changed = vault_b_pre != vault_b_post;
 
             if lp_supply_changed || vault_a_changed || vault_b_changed {
-                let a_per_parent = (vault_a_post as f64) / (supply_after.unwrap_or(1) as f64);
-                let b_per_parent = (vault_b_post as f64) / (supply_after.unwrap_or(1) as f64);
+                if let Some(supply) = supply_after {
+                    // MintUnderlying
+                    let (a_per_parent, b_per_parent) = if supply == 0 {
+                        (0.0, 0.0)
+                    } else {
+                        let a_per_parent = (vault_a_post as f64) / (supply as f64);
+                        let b_per_parent = (vault_b_post as f64) / (supply as f64);
 
-                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    mint_pubkey: pool_mint.clone(),
-                    platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
-                    mints: vec![token_a_mint.clone(), token_b_mint.clone()],
-                    total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
-                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                    time,
-                });
+                        (a_per_parent, b_per_parent)
+                    };
 
-                dooot.push(mint_underlying_dooot);
+                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                        mint_pubkey: pool_mint.clone(),
+                        platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
+                        mints: vec![token_a_mint.clone(), token_b_mint.clone()],
+                        total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
+                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                        time,
+                    });
+
+                    dooot.push(mint_underlying_dooot);
+                }
 
                 if lp_supply_changed {
                     let tree = decoded_transaction.get_ix_tree()?;
@@ -296,13 +305,13 @@ impl TransactionParserTrait for Saros {
                                 let txfer_amounts = decoded_transaction
                                     .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                         ixs_scan,
-                                        user,
+                                        &[user],
                                         &[&mint_in],
                                         &[&mint_out],
                                     )?;
 
-                                let amount_in = txfer_amounts.get_amount_in_u64(&mint_in);
-                                let amount_out = txfer_amounts.get_amount_out_u64(&mint_out);
+                                let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
+                                let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
                                 let swap_row = Dooot::Swap(SwapDooot {
                                     time,
@@ -329,13 +338,13 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[mint_a, mint_b],
                                                 &[],
                                             )?;
 
-                                        let a_in = txfer_amounts.get_amount_in_u64(mint_a);
-                                        let b_in = txfer_amounts.get_amount_in_u64(mint_b);
+                                        let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
+                                        let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
 
                                         let mint_a_acc = decoded_transaction
                                             .get_token_account_data_by_key(mint_a)?
@@ -360,13 +369,13 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[],
                                                 &[mint_a, mint_b],
                                             )?;
 
-                                        let a_out = txfer_amounts.get_amount_out_u64(mint_a);
-                                        let b_out = txfer_amounts.get_amount_out_u64(mint_b);
+                                        let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
+                                        let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
 
                                         let mint_a_acc = decoded_transaction
                                             .get_token_account_data_by_key(mint_a)?
@@ -594,8 +603,14 @@ impl StateSource for Saros {
                 }
             };
 
-            let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
-            let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
+            let (a_per_parent, b_per_parent) = if *supply == 0 {
+                (0.0, 0.0)
+            } else {
+                let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
+                let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
+
+                (a_per_parent, b_per_parent)
+            };
 
             let mint_underlying_schema = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: pool_info.pool_mint.clone(),

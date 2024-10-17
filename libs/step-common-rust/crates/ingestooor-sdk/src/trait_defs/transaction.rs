@@ -134,38 +134,82 @@ impl DirectionalTransferAmounts {
 
 #[derive(Debug)]
 pub struct AggregatedTransferAmounts {
-    inner_map: HashMap<String, DirectionalTransferAmounts>,
+    inner_map: HashMap<String, HashMap<String, DirectionalTransferAmounts>>,
 }
 
 impl AggregatedTransferAmounts {
-    pub fn new(inner_map: HashMap<String, DirectionalTransferAmounts>) -> Self {
+    pub fn new(inner_map: HashMap<String, HashMap<String, DirectionalTransferAmounts>>) -> Self {
         Self { inner_map }
     }
 
-    pub fn get_is_zero(&self, mint: &str) -> bool {
-        self.inner_map.get(mint).map_or(true, |v| v.is_zero())
+    pub fn get_is_zero(&self, mint: &str, auth_pk: &str) -> bool {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(true, |v| v.is_zero())
     }
 
-    pub fn get_direction(&self, mint: &str) -> TransferDirection {
+    pub fn get_direction(&self, mint: &str, auth_pk: &str) -> TransferDirection {
         self.inner_map
-            .get(mint)
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
             .map_or(TransferDirection::Zero, |v| v.direction())
     }
 
-    pub fn get_amount_in_u64(&self, mint: &str) -> u64 {
-        self.inner_map.get(mint).map_or(0, |v| v.in_amount_u64())
+    pub fn get_in_amount_u64(&self, mint: &str, auth_pk: &str) -> u64 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.in_amount_u64())
     }
 
-    pub fn get_amount_out_u64(&self, mint: &str) -> u64 {
-        self.inner_map.get(mint).map_or(0, |v| v.out_amount_u64())
+    pub fn get_out_amount_u64(&self, mint: &str, auth_pk: &str) -> u64 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.out_amount_u64())
     }
 
-    pub fn get_amount_in_i128(&self, mint: &str) -> i128 {
-        self.inner_map.get(mint).map_or(0, |v| v.in_amount_i128())
+    pub fn get_in_amount_i128(&self, mint: &str, auth_pk: &str) -> i128 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.in_amount_i128())
     }
 
-    pub fn get_amount_out_i128(&self, mint: &str) -> i128 {
-        self.inner_map.get(mint).map_or(0, |v| v.out_amount_i128())
+    pub fn get_out_amount_i128(&self, mint: &str, auth_pk: &str) -> i128 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.out_amount_i128())
+    }
+
+    pub fn get_total_in_amount_u64(&self, mint: &str) -> u64 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.in_amount_u64()))
+            .sum()
+    }
+
+    pub fn get_total_out_amount_u64(&self, mint: &str) -> u64 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.out_amount_u64()))
+            .sum()
+    }
+
+    pub fn get_total_in_amount_i128(&self, mint: &str) -> i128 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.in_amount_i128()))
+            .sum()
+    }
+
+    pub fn get_total_out_amount_i128(&self, mint: &str) -> i128 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.out_amount_i128()))
+            .sum()
     }
 }
 
@@ -666,14 +710,14 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_total_transfer_amounts_for_pubkey_flattened_ixs<'a>(
         &'a self,
         ixs: impl Iterator<Item = &'a FlattenedIxWithIndex<'a>>,
-        authority_key: &str,
+        authority_keys: &'a [&'a str],
         in_mints: &[&str],
         out_mints: &[&str],
     ) -> Result<AggregatedTransferAmounts> {
         let ixs_iter = ixs.map(|f| f.instruction);
         self.get_total_transfer_amounts_for_pubkey_ui_ixs(
             ixs_iter,
-            authority_key,
+            authority_keys,
             in_mints,
             out_mints,
         )
@@ -682,7 +726,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_total_transfer_amounts_for_pubkey_ui_ixs<'a>(
         &'a self,
         ixs: impl Iterator<Item = &'a UiInstruction>,
-        authority_key: &str,
+        authority_keys: &'a [&'a str],
         in_mints: &'a [&'a str],
         out_mints: &'a [&'a str],
     ) -> Result<AggregatedTransferAmounts> {
@@ -754,22 +798,22 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 cmp_mint = Some(mint);
             }
 
-            if source_authority == *authority_key {
-                if let Some(cmp_mint) = cmp_mint {
-                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
+            if authority_keys.contains(&source_authority.as_str()) {
+                if let Some(ref cmp_mint) = cmp_mint.clone() {
+                    let auth_entry = result.entry(source_authority).or_insert_with(HashMap::new);
+                    let txfer_entry = auth_entry.entry(cmp_mint.clone()).or_insert_with(|| {
                         DirectionalTransferAmounts {
                             in_amount: 0,
                             out_amount: 0,
                         }
                     });
                     if in_mints.contains(&cmp_mint.as_str()) {
-                        entry.in_amount += transfer_amount as i128;
+                        txfer_entry.in_amount += transfer_amount as i128;
                     }
                     if out_mints.contains(&cmp_mint.as_str()) {
-                        entry.out_amount -= transfer_amount as i128;
+                        txfer_entry.out_amount -= transfer_amount as i128;
                     }
                 }
-                continue;
             }
 
             if let Some((auth, mint)) = self.get_missing_ata_info(
@@ -781,22 +825,24 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 cmp_mint = Some(mint);
             }
 
-            if destination_authority == Some(authority_key.to_string()) {
-                if let Some(cmp_mint) = cmp_mint {
-                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
-                        DirectionalTransferAmounts {
-                            in_amount: 0,
-                            out_amount: 0,
+            if let Some(authority) = destination_authority {
+                if authority_keys.contains(&authority.as_str()) {
+                    if let Some(cmp_mint) = cmp_mint {
+                        let auth_entry = result.entry(authority).or_insert_with(HashMap::new);
+                        let txfer_entry = auth_entry.entry(cmp_mint.clone()).or_insert_with(|| {
+                            DirectionalTransferAmounts {
+                                in_amount: 0,
+                                out_amount: 0,
+                            }
+                        });
+                        if in_mints.contains(&cmp_mint.as_str()) {
+                            txfer_entry.in_amount -= transfer_amount as i128;
                         }
-                    });
-                    if in_mints.contains(&cmp_mint.as_str()) {
-                        entry.in_amount -= transfer_amount as i128;
-                    }
-                    if out_mints.contains(&cmp_mint.as_str()) {
-                        entry.out_amount += transfer_amount as i128;
+                        if out_mints.contains(&cmp_mint.as_str()) {
+                            txfer_entry.out_amount += transfer_amount as i128;
+                        }
                     }
                 }
-                continue;
             }
         }
 
