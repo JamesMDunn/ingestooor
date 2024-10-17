@@ -12,6 +12,7 @@ use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 use crate::dex::openbook_v2::parser::OpenbookV2;
@@ -22,7 +23,7 @@ use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::AtrixAmmV1;
+use crate::{AtrixAmmV1, MeteoraAMM};
 
 pub struct StateSourceParserManager;
 
@@ -37,6 +38,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(MeteoraAMM),
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
@@ -45,6 +47,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
             StateSourcingParser::from(Saros),
+            StateSourcingParser::from(RaydiumAmmV4),
         ]
     }
 
@@ -89,6 +92,7 @@ pub enum StateSourcingParser {
     Marginfi,
     StakePool,
     SolBalance,
+    MeteoraAMM,
     OrcaWhirlies,
     KaminoLend,
     TokenTransfer,
@@ -98,6 +102,7 @@ pub enum StateSourcingParser {
     SaberPools,
     AtrixAmmV1,
     Saros,
+    RaydiumAmmV4,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
