@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
@@ -172,20 +172,27 @@ impl TransactionParserTrait for RaydiumV5 {
                     .get_token_account_balance(&token_1_vault, TxAccountInfoStage::Post)?
                     .ok_or_else(|| anyhow!("Raydium v5 - No post balance for token 1"))?;
 
+                let Some(pre) = acct.unpack_pre_datum()? else {
+                    bail!("Raydium v5 pre datum empty. Unreachable - it should exist here.");
+                };
+
                 let a_diff = post_token0_balance as i128 - pre_token0_balance as i128;
                 let b_diff = post_token1_balance as i128 - pre_token1_balance as i128;
-
-                let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-                    time,
-                    owner: txn
-                        .get_first_signer()
-                        .ok_or(anyhow!("Unreachable - No signer?"))?,
-                    pool: acct.pubkey.to_string(),
-                    mints: vec![token_0.clone(), token_1.clone()],
-                    amounts: vec![Decimal::from(a_diff), Decimal::from(b_diff)],
-                });
-
+                let pre_pool_state = RaydiumInfoV5::try_from_slice(&pre)?;
                 let lp_supply = pool_state.lp_amount;
+
+                if pre_pool_state.lp_amount != lp_supply {
+                    let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                        time,
+                        owner: txn
+                            .get_first_signer()
+                            .ok_or(anyhow!("Unreachable - No signer?"))?,
+                        pool: acct.pubkey.to_string(),
+                        mints: vec![token_0.clone(), token_1.clone()],
+                        amounts: vec![Decimal::from(a_diff), Decimal::from(b_diff)],
+                    });
+                    dooot.push(liq_change);
+                }
 
                 let (a_per_parent, b_per_parent) = if lp_supply == 0 {
                     (0.0, 0.0)
@@ -207,7 +214,6 @@ impl TransactionParserTrait for RaydiumV5 {
                     ],
                 });
 
-                dooot.push(liq_change);
                 dooot.push(mint_underlying_dooot);
             }
         }
