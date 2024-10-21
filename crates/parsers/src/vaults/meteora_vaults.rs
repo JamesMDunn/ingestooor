@@ -1,20 +1,22 @@
+use std::collections::HashMap;
 use std::{array::TryFromSliceError, sync::Arc};
 
 use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use solana_sdk::pubkey;
 use solana_sdk::pubkey::Pubkey;
+use solana_sdk::{account::ReadableAccount, pubkey};
 use step_ingestooor_idl_gens::meteora_vaults_gen::Vault;
+
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::step_utils::StepUtils,
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
 
-use crate::{TransactionParserFilter, TransactionParserTrait};
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const METEORA_VAULTS_PROGRAM_ID: &str = "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi";
 pub const METEORA_VAULTS_PROGRAM_ID_PK: Pubkey =
@@ -121,10 +123,89 @@ impl TransactionParserTrait for MeteoraVaults {
     }
 }
 
+impl StateSource for MeteoraVaults {
+    fn get_name(&self) -> &'static str {
+        "MeteoraVaults"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl crate::state_source::AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
+    ) {
+        let blocktime = acct_provider.get_block_time();
+        let time = convert_blocktime_to_micros(blocktime, Some(0), None).unwrap();
+
+        let mut lp_supplies = HashMap::new();
+        let mut vaults = HashMap::new();
+
+        let vaults_iter = acct_provider.program_accounts(
+            METEORA_VAULTS_PROGRAM_ID_PK,
+            Some(&VAULT_ACCOUNT_DISCRIMINATOR),
+        );
+
+        for vault_acct in vaults_iter {
+            let data = vault_acct.account.data();
+            let pk = vault_acct.pubkey;
+            let vault = Vault::deserialize(&mut &data[8..]).unwrap();
+            let lp_mint = vault.lp_mint;
+            lp_supplies.insert(lp_mint, 0);
+            vaults.insert(pk, vault);
+        }
+
+        let all_mints_iter = acct_provider.all_accounts();
+
+        for acct in all_mints_iter {
+            let pk = acct.pubkey;
+            if !lp_supplies.contains_key(&pk) {
+                continue;
+            }
+
+            let data = acct.account.data();
+            let supply_bytes = data[36..44].try_into().unwrap();
+            let supply = u64::from_le_bytes(supply_bytes);
+            lp_supplies.insert(pk, supply);
+        }
+
+        for (pk, vault) in vaults {
+            let Some(withdrawable) = Self::get_withdrawable_amount(&vault, blocktime as u64) else {
+                log::warn!(
+                    "Cannot get withdrawable amount from Meteora Vaults? Vault: {}",
+                    pk
+                );
+                continue;
+            };
+
+            let Some(vtoken_supply) = lp_supplies.get(&vault.lp_mint) else {
+                log::warn!("vToken supply not found for vault: {}", pk);
+                continue;
+            };
+
+            let amt_per_parent = if *vtoken_supply == 0 {
+                0.0
+            } else {
+                (withdrawable as f64) / (*vtoken_supply as f64)
+            };
+
+            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                time,
+                mint_pubkey: vault.lp_mint.to_string(),
+                platform_program_pubkey: METEORA_VAULTS_PROGRAM_ID.to_string(),
+                mints: vec![vault.token_mint.to_string()],
+                mints_qty_per_one_parent: vec![amt_per_parent],
+                total_underlying_amounts: vec![withdrawable.into()],
+            });
+
+            tx.send(mint_underlying_dooot).unwrap();
+        }
+    }
+}
+
 impl MeteoraVaults {
     pub const LOCKED_PROFIT_DEGRADATION_DENOMINATOR: u128 = 1_000_000_000_000;
 
-    /// Ripped from https://github.com/mercurial-finance/vault-sdk/blob/main/ts-client/src/vault/helper/index.ts#L33
+    /// Ripped from https://github.com/mercurial-finance/mercurial-dynamic-amm-sdk/blob/master/programs/dynamic-vault/src/state.rs#L60
     pub fn get_withdrawable_amount(vault: &Vault, current_time: u64) -> Option<u64> {
         let duration =
             u128::from(current_time.checked_sub(vault.locked_profit_tracker.last_report)?);
