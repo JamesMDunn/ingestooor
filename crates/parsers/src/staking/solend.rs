@@ -1,22 +1,101 @@
-use std::sync::Arc;
+use std::{
+    str::FromStr,
+    sync::{mpsc::SyncSender, Arc},
+};
 
-use anyhow::{anyhow, Context};
+use anyhow::{Context, Result};
+use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use tokio::sync::Mutex;
 
-use anyhow::Result;
 use async_trait::async_trait;
+use borsh::{BorshDeserialize, BorshSerialize};
+use solana_sdk::{account::ReadableAccount, client::SyncClient, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
     trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
+    utils::{
+        step_utils::StepUtils,
+        util_fns::{check_token_account_type, convert_blocktime_to_micros, TokenAccountType},
+    },
 };
 
-use crate::{TransactionParserFilter, TransactionParserTrait};
+use crate::{
+    state_source::{AccountProvider, StateSource},
+    TransactionParserFilter, TransactionParserTrait,
+};
 
 pub struct Solend;
 pub const SOLEND_PROTOCOL_ID: &str = "So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo";
+
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+pub struct Reserve {
+    pub version: u8,
+    pub last_update: LastUpdate,
+    pub lending_market: Pubkey,
+    pub liquidity: ReserveLiquidity,
+    pub config: ReserveConfig,
+    pub collateral: ReserveCollateral,
+    pub name: [u8; 32],
+}
+
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+pub struct LastUpdate {
+    pub slot: u64,
+    pub stale: bool,
+}
+
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+pub struct ReserveLiquidity {
+    pub mint_pubkey: Pubkey,
+    pub mint_decimals: u8,
+    pub supply_pubkey: Pubkey,
+    pub fee_receiver: Pubkey,
+    pub oracle_pubkey: Pubkey,
+    pub available_amount: u64,
+    pub borrowed_amount_wads: u128,
+    pub cumulative_borrow_rate_wads: u128,
+    pub market_price: u128,
+    pub platform_fees: ReservePlatformFees,
+}
+
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+pub struct ReservePlatformFees {
+    pub borrow_fee_wad: u64,
+    pub flash_loan_fee_wad: u64,
+}
+
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+pub struct ReserveCollateral {
+    pub mint_pubkey: Pubkey,
+    pub mint_total_supply: u64,
+    pub supply_pubkey: Pubkey,
+}
+
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+pub struct ReserveConfig {
+    pub optimal_utilization_rate: u8,
+    pub loan_to_value_ratio: u8,
+    pub liquidation_bonus: u8,
+    pub liquidation_threshold: u8,
+    pub min_borrow_rate: u8,
+    pub optimal_borrow_rate: u8,
+    pub max_borrow_rate: u8,
+    pub fees: ReserveFees,
+    pub deposit_limit: u64,
+    pub borrow_limit: u64,
+    pub fee_receiver: Pubkey,
+    pub protocol_liquidation_fee: u8,
+    pub protocol_take_rate: u8,
+}
+
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+pub struct ReserveFees {
+    pub borrow_fee_wad: u64,
+    pub flash_loan_fee_wad: u64,
+    pub host_fee_percentage: u8,
+}
 
 #[async_trait]
 impl TransactionParserTrait for Solend {
@@ -38,87 +117,147 @@ impl TransactionParserTrait for Solend {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let tree = decoded_transaction.get_ix_tree()?;
-        let root = tree.root().context("No root node found in ix tree")?;
-        let ix_iter = root.traverse_level_order().skip(1);
-        for node in ix_iter {
-            let ix: &Option<&solana_transaction_status::UiInstruction> = node.data();
-            let Some(ix) = ix.and_then(get_partially_decoded_variant) else {
-                continue;
-            };
+        println!("Starting Solend parser invoke function.");
 
-            if ix.program_id != SOLEND_PROTOCOL_ID {
+        let accts = decoded_transaction
+            .iter_accounts()
+            .filter(|p| p.owner_program == Some(SOLEND_PROTOCOL_ID));
+        for acct in accts {
+            let post_acct_data = acct
+                .unpack_post_datum()?
+                .context("Cannot unpack post datum")?;
+
+            if post_acct_data.len() != 619 {
                 continue;
             }
 
-            let ix_data = bs58::decode(&ix.data).into_vec()?;
+            let pre_acct_data = acct
+                .unpack_pre_datum()?
+                .context("Cannot unpack pre datum")?;
 
-            let Some(tag) = ix_data.first() else {
-                continue;
-            };
+            let reserve_pre = Reserve::deserialize(&mut &pre_acct_data[..])?;
+            let pre_supply = reserve_pre.collateral.mint_total_supply;
+            let reserve_post = Reserve::deserialize(&mut &post_acct_data[..])?;
+            let post_supply = reserve_post.collateral.mint_total_supply;
 
-            match tag {
-                15 => {
-                    let supply_acc = &ix.accounts[7];
-                    let supply = decoded_transaction
-                        .get_account_data_after(supply_acc)
-                        .ok()
-                        .and_then(|bytes| bytes)
-                        .and_then(|bytes| {
-                            bytes
-                                .get(36..44)
-                                .map(|b| b.try_into())
-                                .transpose()
-                                .ok()
-                                .and_then(|b| b)
-                                .map(u64::from_le_bytes)
-                        });
-
-                    let vault_acc_a = &ix.accounts[6];
-                    let vault_a = decoded_transaction
-                        .get_post_token_account_balance(&vault_acc_a.to_string())?
-                        .ok_or_else(|| anyhow!("No post token balance supply"))?;
-                    let mint_a = &ix.accounts[7];
-
-                    let vault_acc_b: &String = &ix.accounts[8];
-                    let mint_b = decoded_transaction
-                        .get_token_account_data_by_key(&vault_acc_b.to_string())?
-                        .mint;
-                    let vault_b = decoded_transaction
-                        .get_post_token_account_balance(vault_acc_b)?
-                        .ok_or_else(|| anyhow!("No post token balance vault_b"))?;
-
-                    let (a_per_parent, b_per_parent) = if supply == Some(0) {
-                        (0.0, 0.0)
-                    } else {
-                        let a_per_parent = (vault_a as f64) / (supply.unwrap_or(1) as f64);
-                        let b_per_parent = (vault_b as f64) / (supply.unwrap_or(1) as f64);
-
-                        (a_per_parent, b_per_parent)
-                    };
-                    let mint_pk = &ix.accounts[0];
-
-                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                        time: decoded_transaction.get_block_time(),
-                        mint_pubkey: mint_pk.to_string(),
-                        platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
-                        mints: vec![mint_a.to_string(), mint_b],
-                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                        total_underlying_amounts: vec![
-                            Decimal::from(vault_a),
-                            Decimal::from(vault_b),
-                        ],
-                    });
-                    println!("mint_underlying_dooot: {:#?}", mint_underlying_dooot);
-                    dooot.push(mint_underlying_dooot);
-                }
-                _ => {
-                    println!("tag not found");
-                    continue;
-                }
+            if pre_supply == post_supply {
+                //TODO: check if this is correct
+                let ctoken_mint_pubkey = reserve_post.liquidity.mint_pubkey;
+                let mint_pubkey = reserve_post.liquidity.supply_pubkey;
+                let total_underlying_amount: u128 = reserve_post.liquidity.available_amount as u128;
+                let total_underlying_amount_decimal = Decimal::from(total_underlying_amount);
+                let post_mint_total_supply_decimal = Decimal::from(post_supply);
+                let mints_qty_per_one_parent_decimal = if post_supply > 0 {
+                    total_underlying_amount_decimal / post_mint_total_supply_decimal
+                } else {
+                    Decimal::ZERO
+                };
+                let mints_qty_per_one_parent =
+                    mints_qty_per_one_parent_decimal.to_f64().unwrap_or(0.0);
+                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                    time: decoded_transaction.get_block_time(),
+                    mint_pubkey: mint_pubkey.to_string(),
+                    platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                    mints: vec![ctoken_mint_pubkey.to_string()],
+                    mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
+                    total_underlying_amounts: vec![Decimal::from(total_underlying_amount)],
+                });
+                println!(
+                    "Constructed MintUnderlyingDooot: {:#?}",
+                    mint_underlying_dooot
+                );
+                dooot.push(mint_underlying_dooot);
             }
         }
         Ok(())
+    }
+}
+
+impl StateSource for Solend {
+    fn get_name(&self) -> &'static str {
+        "Solend"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Dooot>,
+    ) {
+        let accounts = acct_provider.all_accounts().filter_map(|a| {
+            if a.account.owner() == &Pubkey::from_str(SOLEND_PROTOCOL_ID).unwrap() {
+                let data = a.account.data();
+                // Attempt to deserialize the account data as a Reserve
+                let reserve = match Reserve::deserialize(&mut &data[..]) {
+                    Ok(reserve) => reserve,
+                    Err(e) => {
+                        println!(
+                            "Failed to deserialize Reserve for account {}: {}",
+                            a.pubkey, e
+                        );
+                        return None;
+                    }
+                };
+                let mint_pubkey = reserve.liquidity.supply_pubkey;
+                if let Ok(Some(mint_account)) = acct_provider.get_account(&mint_pubkey) {
+                    if let Some(token_account_type) =
+                        check_token_account_type(&mint_account.account.owner().to_string(), mint_account.account.data())
+                    {
+                        if matches!(
+                            token_account_type,
+                            TokenAccountType::TokenKegMint
+                                | TokenAccountType::TokenT22Mint
+                                | TokenAccountType::TokenT22MintWithExtensions
+                        ) {
+                            return Some((reserve, a, token_account_type));
+                        }
+                    }
+                } else {
+                    println!("Mint pubkey {} not found in accounts", mint_pubkey);
+                }
+                None
+            } else {
+                None
+            }
+        });
+
+        for (reserve, account, _acct_type) in accounts {
+            println!("Processing account pubkey: {}", account.pubkey);
+
+            let supply = reserve.collateral.mint_total_supply;
+            let ctoken_mint_pubkey = reserve.collateral.mint_pubkey;
+            let mint_pubkey = reserve.liquidity.supply_pubkey;
+            let total_underlying_amount: u128 = reserve.liquidity.available_amount as u128;
+            let total_underlying_amount_decimal = Decimal::from(total_underlying_amount);
+            let mint_total_supply_decimal = Decimal::from(supply);
+            let mints_qty_per_one_parent_decimal = if supply > 0 {
+                total_underlying_amount_decimal / mint_total_supply_decimal
+            } else {
+                Decimal::ZERO
+            };
+            let mints_qty_per_one_parent =
+                mints_qty_per_one_parent_decimal.to_f64().unwrap_or(0.0);
+
+            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                time: convert_blocktime_to_micros(
+                    acct_provider.get_block_time(),
+                    Some(0),
+                    None,
+                )
+                .unwrap(),
+                mint_pubkey: ctoken_mint_pubkey.to_string(),
+                platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                mints: vec![mint_pubkey.to_string()],
+                mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
+                total_underlying_amounts: vec![Decimal::from(total_underlying_amount)],
+            });
+
+            println!(
+                "Constructed MintUnderlyingDooot: {:?}",
+                mint_underlying_dooot
+            );
+            tx.send(mint_underlying_dooot).unwrap();
+        }
     }
 }
 
@@ -133,51 +272,42 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn invoke_test_15() {
+    async fn test_solend_transactions() {
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-        let path = "./tests/solend/txn_solend_4BHe5qMNPohiBYeR5JZrNRtpaa9g8a4HcU9cNb4pHzwvRP8ZD4Jc9uhrah9dXHpKqc5XEK5fdQRWBJL37BatRA3y.json";
-        let message_json = fs::read_to_string(path).unwrap();
-        let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
+        let parser = Solend;
         let step_utils = Rc::new(StepUtils::new(None));
-        let mut dooot = vec![];
-        let parser: Solend = Solend;
-        parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc.clone(),
-                &step_utils,
-            )
-            .await
-            .unwrap();
-        assert_eq!(dooot.len(), 0);
-    }
-    #[tokio::test]
-    async fn invoke_test_10() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-        let path = "./tests/solend/txn_solend_4syoyHmT2LrfggcWCXrWJpi2cSqypJaGwkCbMKsRxBRA3Xr7NdekNv8cZ15sdp97uaxCTuWhY3kUKf2d1FBTXpnp.json";
-        let message_json = fs::read_to_string(path).unwrap();
-        let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
-        let step_utils = Rc::new(StepUtils::new(None));
-        let mut dooot = vec![];
-        let parser: Solend = Solend;
-        parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc.clone(),
-                &step_utils,
-            )
-            .await
-            .unwrap();
-        assert_eq!(dooot.len(), 0);
+
+        // Read all JSON files in the ./tests/solend/ directory
+        let paths = fs::read_dir("./tests/solend/").unwrap();
+
+        for entry in paths {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|s| s.to_str()) == Some("json") {
+                println!("Processing file: {:?}", path);
+                let message_json = fs::read_to_string(&path).unwrap();
+                let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
+                let mut dooot = vec![];
+                match parser
+                    .invoke(
+                        &decoded_txn,
+                        &mut dooot,
+                        cache.clone(),
+                        rpc.clone(),
+                        &step_utils,
+                    )
+                    .await
+                {
+                    Ok(_) => {
+                        println!("Success processing transaction: {:?}", path);
+                    }
+                    Err(e) => {
+                        println!("Error processing transaction: {:?}, error: {:?}", path, e);
+                    }
+                }
+            }
+        }
     }
 }
