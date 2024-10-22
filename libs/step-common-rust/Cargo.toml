@@ -79,7 +79,7 @@ solana-program = "=2.0.13"
 solana-transaction-status = "=2.0.13"
 solana-account-decoder = "=2.0.13"
 solana-ledger = "=2.0.13"
-solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "c591cb50eb080a8aa31c4f137fdfa85931e7e64c" }
+solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "cd7f93a1a52f7d2fe2690b6fb1fa1d0a8064a93f" }
 
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "ab21fe1cdc75e260fb22ae8a6c14e06493afc8a0" }
 
