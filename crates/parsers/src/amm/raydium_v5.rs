@@ -250,7 +250,7 @@ impl TransactionParserTrait for RaydiumV5 {
                     let mint_out = ata_out_data.mint;
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &[&user],
+                        &[user],
                         &[&mint_in],
                         &[&mint_out],
                     )?;
@@ -290,7 +290,7 @@ impl TransactionParserTrait for RaydiumV5 {
                     let mint_out = ata_out_data.mint;
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &[&user],
+                        &[user],
                         &[&mint_in],
                         &[&mint_out],
                     )?;
