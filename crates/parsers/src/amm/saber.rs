@@ -188,7 +188,7 @@ impl TransactionParserTrait for SaberPools {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &[&user.as_str()],
+                        &[user.as_str()],
                         &[&mint_in],
                         &[&mint_out],
                     )?;
@@ -221,7 +221,7 @@ impl TransactionParserTrait for SaberPools {
                             // Deposit
                             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                                 ixs_scan,
-                                &[&user.as_str()],
+                                &[user.as_str()],
                                 &[mint_a, mint_b],
                                 &[],
                             )?;
@@ -241,7 +241,7 @@ impl TransactionParserTrait for SaberPools {
                             // Withdraw
                             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                                 ixs_scan,
-                                &[&user.as_str()],
+                                &[user.as_str()],
                                 &[],
                                 &[mint_a, mint_b],
                             )?;
