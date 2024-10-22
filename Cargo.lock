@@ -7268,7 +7268,7 @@ checksum = "468aa43b7edb1f9b7b7b686d5c3aeb6630dc1708e86e31343499dd5c4d775183"
 [[package]]
 name = "solana-snapshot-etl"
 version = "0.6.0"
-source = "git+https://github.com/step-finance/solana-snapshot-etl.git?rev=c591cb50eb080a8aa31c4f137fdfa85931e7e64c#c591cb50eb080a8aa31c4f137fdfa85931e7e64c"
+source = "git+https://github.com/step-finance/solana-snapshot-etl.git?rev=4b507e1dde101f1b2236f6647259b28f4d813b9d#4b507e1dde101f1b2236f6647259b28f4d813b9d"
 dependencies = [
  "anyhow",
  "async-trait",

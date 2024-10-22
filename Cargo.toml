@@ -97,7 +97,7 @@ step-common-rust = { path = "./libs/step-common-rust/crates/step-common-rust" }
 indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "ab21fe1cdc75e260fb22ae8a6c14e06493afc8a0" }
 anchor-gen = { git = "https://github.com/step-finance/anchor-gen.git", rev = "44cbb461e3c22fab4094816c0f68761f1db8d557" }
 # anchor-gen = { path = "../anchor-gen/crates/anchor-generate-cpi-crate", package = "anchor-generate-cpi-crate" }
-solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "c591cb50eb080a8aa31c4f137fdfa85931e7e64c" }
+solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "4b507e1dde101f1b2236f6647259b28f4d813b9d" }
 
 [patch.crates-io]
 solana-cost-model = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
