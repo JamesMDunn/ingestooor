@@ -39,6 +39,7 @@ impl<T: BorshDeserialize + BorshSerialize> FromRedisValue for RedisValueBorshWra
     }
 }
 
+#[allow(clippy::unwrap_used)]
 impl<T: BorshDeserialize + BorshSerialize> ToRedisArgs for RedisValueBorshWrapper<T> {
     #[inline]
     fn write_redis_args<W>(&self, out: &mut W)

@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
 
 use rust_decimal::Decimal;
@@ -160,10 +160,14 @@ impl TransactionParserTrait for RaydiumV6 {
         }
 
         let ix_tree = txn.get_ix_tree()?;
-        let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
+        let ix_iter = ix_tree
+            .root()
+            .context("UNREACHABLE - No root node")?
+            .traverse_level_order()
+            .skip(1);
 
         for node in ix_iter {
-            let ix = node.data().unwrap();
+            let ix = node.data().context("UNREACHABLE - Node should be Some")?;
             let Some(ix) = get_partially_decoded_variant(ix) else {
                 continue;
             };
@@ -279,10 +283,9 @@ impl StateSource for RaydiumV6 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
-        let raydium_pk = RAYDIUM_V6.parse::<Pubkey>().unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+        let raydium_pk = RAYDIUM_V6.parse::<Pubkey>()?;
         let raydium_accts_iter = acct_provider.program_accounts(raydium_pk, None);
 
         let mut raydium_accounts_lookup = HashMap::new();
@@ -298,7 +301,7 @@ impl StateSource for RaydiumV6 {
                 continue;
             }
 
-            let pool_info = PoolState::from_bytes(&data[8..]).unwrap();
+            let pool_info = PoolState::from_bytes(&data[8..]).map_err(|e| anyhow!(e))?;
             let a_vault_pk = pool_info.token0_vault;
             let b_vault_pk = pool_info.token1_vault;
             let lp_mint_pk = pool_info.lp_mint;
@@ -323,7 +326,7 @@ impl StateSource for RaydiumV6 {
                 ],
             });
 
-            tx.send(lp_info_dooot).unwrap();
+            tx.send(lp_info_dooot)?;
 
             raydium_accounts_lookup.insert(pk, *pool_info);
         }
@@ -334,13 +337,13 @@ impl StateSource for RaydiumV6 {
             let pk = acct.pubkey;
             if vault_accounts.contains(&pk) {
                 let data = acct.account.data();
-                let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                let amount = u64::from_le_bytes(data[64..72].try_into()?);
                 balances.insert(pk, amount);
             }
 
             if lp_mints.contains(&pk) {
                 let data = acct.account.data();
-                let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                let supply = u64::from_le_bytes(data[36..44].try_into()?);
                 supply_amts.insert(pk, supply);
             }
         }
@@ -350,9 +353,9 @@ impl StateSource for RaydiumV6 {
             let b_reserve_pk = pool_info.token1_vault;
             let lp_mint_pk = pool_info.lp_mint;
 
-            let a_reserve_amt = balances.get(&a_reserve_pk).unwrap();
-            let b_reserve_amt = balances.get(&b_reserve_pk).unwrap();
-            let supply = supply_amts.get(&lp_mint_pk).unwrap();
+            let a_reserve_amt = balances.get(&a_reserve_pk).context("Missing a reserve")?;
+            let b_reserve_amt = balances.get(&b_reserve_pk).context("Missing b reserve")?;
+            let supply = supply_amts.get(&lp_mint_pk).context("Missing supply")?;
 
             let (a_per_parent, b_per_parent) = if *supply == 0 {
                 (0.0, 0.0)
@@ -374,7 +377,9 @@ impl StateSource for RaydiumV6 {
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
 
-            tx.send(mint_underlying_dooot).unwrap();
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 }

@@ -26,7 +26,7 @@ impl StepUtils {
         } else if let Some(index) = metadata_uri.find("/ipfs/") {
             format!("{}{}", ipfs_gateway, &metadata_uri[index + 1..])
         } else if let Some(cid) = Regex::new(r"https?://([\d\w]+)\.ipfs\.nftstorage\.link")
-            .unwrap()
+            .ok()?
             .captures(metadata_uri)
             .and_then(|caps| caps.get(1).map(|m| m.as_str().to_string()))
         {

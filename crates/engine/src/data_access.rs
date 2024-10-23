@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use deadpool_postgres::{Config, GenericClient, Object, Pool, Runtime, Transaction};
 use itertools::Itertools;
 use metrics_cloudwatch::metrics;
@@ -33,7 +33,11 @@ impl DataWriter {
         &self,
         dooots: &Vec<impl DoootTrait + ToSql + Sync>,
     ) -> Result<()> {
-        let proc_name = dooots[0].get_proc_name().unwrap();
+        let proc_name = dooots
+            .first()
+            .context("No dooot found??")?
+            .get_proc_name()
+            .context("dooots cannot be empty")?;
         let client = self.connection_pool.get().await?;
         let stmt_string = format!("call {}($1)", proc_name);
         let statement = client.prepare_cached(&stmt_string).await?;

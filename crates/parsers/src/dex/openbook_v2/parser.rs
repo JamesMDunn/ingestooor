@@ -305,18 +305,18 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             // we only want to check the invalids on the pre books
             let pre_one: Vec<BookSideIterItem> = pre_books[0]
                 .1
-                .iter_all_including_invalid(now_ts, None)
+                .iter_all_including_invalid(now_ts, None)?
                 .collect();
             let post_one: Vec<BookSideIterItem> =
-                post_books[0].1.iter_valid(now_ts, None).collect();
+                post_books[0].1.iter_valid(now_ts, None)?.collect();
 
             // we only want to check the invalids on the pre books
             let pre_two: Vec<BookSideIterItem> = pre_books[1]
                 .1
-                .iter_all_including_invalid(now_ts, None)
+                .iter_all_including_invalid(now_ts, None)?
                 .collect();
             let post_two: Vec<BookSideIterItem> =
-                post_books[1].1.iter_valid(now_ts, None).collect();
+                post_books[1].1.iter_valid(now_ts, None)?.collect();
 
             let mut order_side_one: Vec<OrderBookDoootEntry> = vec![];
             let mut order_side_two: Vec<OrderBookDoootEntry> = vec![];
@@ -352,16 +352,20 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let asks: Vec<OrderBookDoootEntry>;
 
             if is_buy {
-                order_side_one.sort_by(|a, b| b.price.partial_cmp(&a.price).unwrap());
+                order_side_one
+                    .sort_by(|a, b| b.price.partial_cmp(&a.price).expect("should be comparable"));
                 bids = self.merge_orders(order_side_one);
 
-                order_side_two.sort_by(|a, b| a.price.partial_cmp(&b.price).unwrap());
+                order_side_two
+                    .sort_by(|a, b| a.price.partial_cmp(&b.price).expect("should be comparable"));
                 asks = self.merge_orders(order_side_two);
             } else {
-                order_side_two.sort_by(|a, b| b.price.partial_cmp(&a.price).unwrap());
+                order_side_two
+                    .sort_by(|a, b| b.price.partial_cmp(&a.price).expect("should be comparable"));
                 bids = self.merge_orders(order_side_two);
 
-                order_side_one.sort_by(|a, b| a.price.partial_cmp(&b.price).unwrap());
+                order_side_one
+                    .sort_by(|a, b| a.price.partial_cmp(&b.price).expect("should be comparable"));
                 asks = self.merge_orders(order_side_one);
             }
 
@@ -671,14 +675,14 @@ impl StateSource for OpenbookV2 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) {
+    ) -> Result<()> {
         info!("begin get state for Openbook v2");
 
-        let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM).unwrap();
+        let program_id = Pubkey::from_str(OPENBOOK_V2_PROGRAM)?;
 
         let all_accounts = acct_provider.program_accounts(program_id, None);
         let block_time = acct_provider.get_block_time();
-        let time = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
+        let time = convert_blocktime_to_micros(block_time, Some(0), None)?;
         let now_ts = time.and_utc().timestamp() as u64;
 
         let mut markets: HashMap<String, Market> = HashMap::new();
@@ -694,17 +698,15 @@ impl StateSource for OpenbookV2 {
             let (acc_disc, mut data) = account_data.split_at(8);
             if acc_disc == DISC_MARKET {
                 debug!("found openbook market account {}", acc.pubkey.to_string());
-                let market: Market = Market::deserialize(&mut data).unwrap();
+                let market: Market = Market::deserialize(&mut data)?;
                 markets.insert(acc.pubkey.to_string(), market);
             } else if acc_disc == DISC_BOOKSIDE {
                 debug!("found openbook BookSide account");
-                let book_side: Box<BookSide> =
-                    zerocopy_data::<BookSide>(data.to_vec(), Some(0)).unwrap();
+                let book_side: Box<BookSide> = zerocopy_data::<BookSide>(data.to_vec(), Some(0))?;
                 book_sides.insert(acc.pubkey.to_string(), book_side);
             } else if acc_disc == DISC_OPEN_ORDERS {
                 debug!("found openbook OpenOrdersAccount account");
-                let open_order: OpenOrdersAccount =
-                    OpenOrdersAccount::deserialize(&mut data).unwrap();
+                let open_order: OpenOrdersAccount = OpenOrdersAccount::deserialize(&mut data)?;
                 let market = open_order.market.to_string();
                 debug!("OpenOrdersAccount market: {}", market);
                 open_orders
@@ -769,12 +771,10 @@ impl StateSource for OpenbookV2 {
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                 };
 
-                tx.send(Dooot::WalletClaimableBalance(claimable_base))
-                    .unwrap();
-                tx.send(Dooot::WalletClaimableBalance(claimable_quote))
-                    .unwrap();
+                tx.send(Dooot::WalletClaimableBalance(claimable_base))?;
+                tx.send(Dooot::WalletClaimableBalance(claimable_quote))?;
 
-                for bid in bids.iter_valid(now_ts, None) {
+                for bid in bids.iter_valid(now_ts, None)? {
                     let leaf = bid.node;
                     let (price, quantity) = self
                         .calculate_price_and_quantity(leaf, market)
@@ -794,14 +794,14 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                         };
-                        tx.send(Dooot::OpenOrder(oo)).unwrap();
+                        tx.send(Dooot::OpenOrder(oo))?;
                     }
                     if !submitted_g_state {
                         g_bids.push(OrderBookDoootEntry { price, quantity });
                     }
                 }
 
-                for ask in asks.iter_valid(now_ts, None) {
+                for ask in asks.iter_valid(now_ts, None)? {
                     let leaf = ask.node;
                     let (price, quantity) = self
                         .calculate_price_and_quantity(leaf, market)
@@ -821,7 +821,7 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                         };
-                        tx.send(Dooot::OpenOrder(oo)).unwrap();
+                        tx.send(Dooot::OpenOrder(oo))?;
                     }
                     if !submitted_g_state {
                         g_asks.push(OrderBookDoootEntry { price, quantity });
@@ -837,11 +837,13 @@ impl StateSource for OpenbookV2 {
                         bids: g_bids.clone(), // only cloned once, should be fine
                         asks: g_asks.clone(),
                     };
-                    tx.send(Dooot::OrderBook(global)).unwrap();
+                    tx.send(Dooot::OrderBook(global))?;
                     submitted_g_state = true;
                 }
             }
         }
+
+        Ok(())
     }
     async fn get_cache(
         &self,

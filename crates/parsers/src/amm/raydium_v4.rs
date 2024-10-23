@@ -7,7 +7,7 @@ use std::{
     sync::{mpsc::SyncSender, Arc},
 };
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use async_trait::async_trait;
 
 use borsh::BorshDeserialize;
@@ -142,10 +142,15 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         let mut ray_ixs = vec![];
 
         //iterate the ixs and build our 2 lists
-        let root = ixs.root().unwrap();
-        //skip 1 to skip the root
+        let root = ixs
+            .root()
+            .context("UNREACHABLE - Tree should have a root")?;
+
         for a in root.traverse_level_order().skip(1) {
-            match a.data().unwrap() {
+            match a
+                .data()
+                .context("UNREACHABLE - Node data should be Some(..)")?
+            {
                 UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) => {
                     //raydium ixs aren't parsed
                     if parsed.program_id == RAYDIUM_AMM_V4_PROGRAM {
@@ -239,7 +244,10 @@ fn get_token_swap(
     decoded_transaction: &impl TransactionLike,
     node: &NodeRef<Option<&UiInstruction>>,
 ) -> Result<Option<SwapDooot>> {
-    let ix = match node.data().unwrap() {
+    let ix = match node
+        .data()
+        .context("UNREACHABLE - Node data should be Some(..)")?
+    {
         UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(a)) => a,
         _ => {
             return Err(anyhow::anyhow!(
@@ -263,7 +271,7 @@ fn get_token_swap(
             let child_ixs: Vec<_> = node
                 .children()
                 .filter_map(|i| {
-                    let ix = i.data().unwrap();
+                    let ix = i.data().as_deref()?;
                     match ix {
                         UiInstruction::Parsed(UiParsedInstruction::Parsed(a)) => {
                             if a.program_id == TOKEN_PROGRAM_ID
@@ -480,14 +488,11 @@ async fn get_underlying_info(
             //return our tuple of base and quote token totals
             (
                 u64::from_le_bytes(
-                    open_orders_bytes[header_byte_count + 80..header_byte_count + 88]
-                        .try_into()
-                        .unwrap(),
+                    open_orders_bytes[header_byte_count + 80..header_byte_count + 88].try_into()?,
                 ),
                 u64::from_le_bytes(
                     open_orders_bytes[header_byte_count + 96..header_byte_count + 104]
-                        .try_into()
-                        .unwrap(),
+                        .try_into()?,
                 ),
             )
         }
@@ -558,10 +563,9 @@ impl StateSource for RaydiumAmmV4 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
-        let raydium_pk = RAYDIUM_AMM_V4_PROGRAM.parse::<Pubkey>().unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+        let raydium_pk = RAYDIUM_AMM_V4_PROGRAM.parse::<Pubkey>()?;
         let raydium_accts_iter = acct_provider.program_accounts(raydium_pk, None);
 
         let mut raydium_accounts_lookup = HashMap::new();
@@ -610,7 +614,7 @@ impl StateSource for RaydiumAmmV4 {
                 ],
                 curve_type: CurveType::ConstantProduct,
             });
-            let _ = tx.send(lp_info_dooot);
+            tx.send(lp_info_dooot)?;
 
             raydium_accounts_lookup.insert(pool_pk, pool);
         }
@@ -625,7 +629,7 @@ impl StateSource for RaydiumAmmV4 {
 
             if vault_accounts.contains(&pk) {
                 if data.len() >= 165 {
-                    let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                    let amount = u64::from_le_bytes(data[64..72].try_into()?);
                     balances.insert(pk, amount);
                 } else {
                     error!("Vault account data too short: {}", data.len());
@@ -634,7 +638,7 @@ impl StateSource for RaydiumAmmV4 {
 
             if lp_mints.contains(&pk) {
                 if data.len() >= 82 {
-                    let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                    let supply = u64::from_le_bytes(data[36..44].try_into()?);
                     supply_amts.insert(pk, supply);
                 } else {
                     error!("Mint account data too short: {}", data.len());
@@ -700,8 +704,10 @@ impl StateSource for RaydiumAmmV4 {
                 total_underlying_amounts: vec![coin_vault_balance.into(), pc_vault_balance.into()],
                 mints_qty_per_one_parent: vec![coin_per_parent, pc_per_parent],
             });
-            let _ = tx.send(mint_underlying_dooot);
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 
     fn get_name(&self) -> &'static str {

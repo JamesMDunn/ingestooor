@@ -83,6 +83,8 @@ impl Reserve {
         (supply_apr, borrow_apr)
     }
 
+    // Guarnteed by program
+    #[allow(clippy::unwrap_used)]
     pub fn get_borrow_rate(&self, utilization_rate: U68F60) -> U68F60 {
         let utilization_rate = utilization_rate.min(U68F60::ONE);
 

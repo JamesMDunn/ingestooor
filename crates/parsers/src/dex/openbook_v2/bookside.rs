@@ -1,3 +1,4 @@
+use anyhow::Result;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use step_ingestooor_idl_gens::openbook_v2_gen::NodeHandle;
 
@@ -23,8 +24,8 @@ impl BookSide {
         &self,
         now_ts: u64,
         oracle_price_lots: Option<i64>,
-    ) -> impl Iterator<Item = BookSideIterItem> {
-        BookSideIter::new(self, now_ts, oracle_price_lots).filter(|it| it.is_valid())
+    ) -> Result<impl Iterator<Item = BookSideIterItem>> {
+        Ok(BookSideIter::new(self, now_ts, oracle_price_lots)?.filter(|it| it.is_valid()))
     }
     pub fn root(&self, component: BookSideOrderTree) -> &OrderTreeRoot {
         &self.roots[component as usize]
@@ -34,7 +35,7 @@ impl BookSide {
         &self,
         now_ts: u64,
         oracle_price_lots: Option<i64>,
-    ) -> BookSideIter {
+    ) -> Result<BookSideIter> {
         BookSideIter::new(self, now_ts, oracle_price_lots)
     }
 }
@@ -90,17 +91,21 @@ pub struct BookSideIter<'a> {
 }
 
 impl<'a> BookSideIter<'a> {
-    pub fn new(book_side: &'a BookSide, now_ts: u64, oracle_price_lots: Option<i64>) -> Self {
-        Self {
+    pub fn new(
+        book_side: &'a BookSide,
+        now_ts: u64,
+        oracle_price_lots: Option<i64>,
+    ) -> Result<Self> {
+        Ok(Self {
             fixed_iter: book_side
                 .nodes
-                .iter(book_side.root(BookSideOrderTree::Fixed)),
+                .iter(book_side.root(BookSideOrderTree::Fixed))?,
             oracle_pegged_iter: book_side
                 .nodes
-                .iter(book_side.root(BookSideOrderTree::OraclePegged)),
+                .iter(book_side.root(BookSideOrderTree::OraclePegged))?,
             now_ts,
             oracle_price_lots,
-        }
+        })
     }
 }
 
@@ -141,7 +146,7 @@ pub fn oracle_pegged_price(
 fn key_for_fixed_price(key: u128, price_lots: i64) -> u128 {
     // We know this can never fail, because oracle pegged price will always be >= 1
     assert!(price_lots >= 1);
-    let price_data = fixed_price_data(price_lots).unwrap();
+    let price_data = fixed_price_data(price_lots);
     let upper = (price_data as u128) << 64;
     let lower = (key as u64) as u128;
     upper | lower

@@ -461,7 +461,7 @@ fn amount_by_pubkey_match() {
     let alice_txfer_amounts = txn
         .get_total_transfer_amounts_for_pubkey_flattened_ixs(
             ixs.iter(),
-            &[&ALICE_PUBKEY],
+            &[ALICE_PUBKEY],
             &[TOKEN_A_MINT],
             &[TOKEN_B_MINT],
         )
@@ -470,7 +470,7 @@ fn amount_by_pubkey_match() {
     let bob_txfer_amounts = txn
         .get_total_transfer_amounts_for_pubkey_flattened_ixs(
             ixs.iter(),
-            &[&BOB_PUBKEY],
+            &[BOB_PUBKEY],
             &[TOKEN_A_MINT],
             &[TOKEN_B_MINT],
         )

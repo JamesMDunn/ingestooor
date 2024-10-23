@@ -211,7 +211,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(dooots.len(), 1);
-        let dooot = dooots.get(0).unwrap();
+        let dooot = dooots.first().unwrap();
         match dooot {
             Dooot::ClobFill(fill) => {
                 assert_eq!(
@@ -238,7 +238,7 @@ mod tests {
                     fill.maker_pubkey,
                     "CDY3cxDRUrcJp8DNhPS8X6CR3FGDjrErYv1PcgsEeNMV"
                 );
-                assert_eq!(fill.buy_side, true);
+                assert!(fill.buy_side);
                 assert_eq!(fill.base_qty, 3.0);
                 assert_eq!(fill.price, 0.010248081);
                 assert_eq!(fill.taker_fee, 0.0);
@@ -269,7 +269,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(dooots.len(), 1);
-        let dooot = dooots.get(0).unwrap();
+        let dooot = dooots.first().unwrap();
         match dooot {
             Dooot::ClobFill(fill) => {
                 assert_eq!(
@@ -296,7 +296,7 @@ mod tests {
                     fill.maker_pubkey,
                     "CVxGkSTTkmKCf1RvSw1S72HYe6P8SnWrdiSufoT65gBz"
                 );
-                assert_eq!(fill.buy_side, true);
+                assert!(fill.buy_side);
                 assert_eq!(fill.base_qty, 0.004472347);
                 assert_eq!(fill.price, 223.59622000000002);
                 assert_eq!(fill.taker_fee, 0.0);

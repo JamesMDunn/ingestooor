@@ -130,13 +130,12 @@ impl StateSource for StakePool {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) {
+    ) -> Result<()> {
         let program_ids: Vec<String> = vec![
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),
             STAKE_POOL_PROGRAM_ID.into(),
         ];
-        let timestamp =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+        let timestamp = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         for program_id in program_ids {
             let accts = acct_provider.program_accounts(
                 Pubkey::from_str(&program_id).expect("failed to parse program_id to pubkey"),
@@ -150,9 +149,9 @@ impl StateSource for StakePool {
                     log::info!("account wrong size {}", acct.pubkey);
                     continue;
                 }
-                let mint = Pubkey::new_from_array(data[162..194].try_into().expect("mint fail"));
-                let vault = u64::from_le_bytes(data[258..266].try_into().expect("vault fail"));
-                let supply = u64::from_le_bytes(data[266..274].try_into().expect("supply fail"));
+                let mint = Pubkey::new_from_array(data[162..194].try_into()?);
+                let vault = u64::from_le_bytes(data[258..266].try_into()?);
+                let supply = u64::from_le_bytes(data[266..274].try_into()?);
 
                 let price_per_sol = vault as f64 / supply as f64;
 
@@ -168,9 +167,10 @@ impl StateSource for StakePool {
                     mints: vec!["So11111111111111111111111111111111111111112".to_string()],
                     mints_qty_per_one_parent: vec![price_per_sol],
                     total_underlying_amounts: vec![vault.into()],
-                }))
-                .expect("send fail");
+                }))?;
             }
         }
+
+        Ok(())
     }
 }
