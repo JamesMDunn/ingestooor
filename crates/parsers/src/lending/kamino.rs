@@ -110,6 +110,8 @@ impl TransactionParserTrait for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_block_time(),
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
                 dooots.push(deposit_dooot);
@@ -133,6 +135,8 @@ impl TransactionParserTrait for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_block_time(),
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
                 dooots.push(borrow_dooot);
@@ -163,6 +167,8 @@ impl TransactionParserTrait for KaminoLend {
                 total_borrows,
                 time: txn.get_block_time(),
                 pool_pubkey: Some(market),
+                borrow_value_ratio: None,
+                supply_value_ratio: None,
             });
 
             dooots.push(g_dooot);
@@ -243,6 +249,8 @@ impl StateSource for KaminoLend {
                 total_borrows,
                 time: blocktime,
                 pool_pubkey: Some(market),
+                borrow_value_ratio: None,
+                supply_value_ratio: None,
             });
 
             tx.send(g_dooot)?;
@@ -274,6 +282,8 @@ impl StateSource for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
                 tx.send(deposit_dooot)?;
@@ -298,6 +308,8 @@ impl StateSource for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
                 tx.send(borrow_dooot)?;

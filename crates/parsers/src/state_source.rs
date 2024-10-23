@@ -13,6 +13,8 @@ use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
 use crate::amm::raydium_v4::RaydiumAmmV4;
+use crate::amm::raydium_v5::RaydiumV5;
+use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 use crate::dex::openbook_v2::parser::OpenbookV2;
@@ -23,7 +25,7 @@ use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, MeteoraAMM};
+use crate::{AtrixAmmV1, MeteoraAMM, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -34,11 +36,14 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(MetaplexTokenMetadata),
             StateSourcingParser::from(OpenbookV2),
+            StateSourcingParser::from(RaydiumV5),
+            StateSourcingParser::from(RaydiumV6),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
             StateSourcingParser::from(MeteoraAMM),
+            StateSourcingParser::from(MeteoraVaults),
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
@@ -46,6 +51,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
+            StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(RaydiumAmmV4),
         ]
@@ -90,9 +96,12 @@ pub enum StateSourcingParser {
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     Marginfi,
+    RaydiumV5,
+    RaydiumV6,
     StakePool,
     SolBalance,
     MeteoraAMM,
+    MeteoraVaults,
     OrcaWhirlies,
     KaminoLend,
     TokenTransfer,
@@ -101,8 +110,8 @@ pub enum StateSourcingParser {
     MeteoraDLMM,
     SaberPools,
     AtrixAmmV1,
-    Saros,
     RaydiumAmmV4,
+    Saros,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

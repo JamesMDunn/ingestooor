@@ -34,6 +34,8 @@ pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::dlmm::meteora::MeteoraDLMM;
 pub use amm::meteora_amm::MeteoraAMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
+pub use amm::raydium_v5::RaydiumV5;
+pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
@@ -90,6 +92,9 @@ pub enum TransactionParser {
     Openbook,
     RaydiumAmmV4,
     MeteoraAMM,
+    RaydiumV5,
+    RaydiumV6,
+    MeteoraVaults,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -127,6 +132,8 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::RaydiumV5(_) => TransactionParser::RaydiumV5(RaydiumV5 {}),
+            TransactionParser::RaydiumV6(_) => TransactionParser::RaydiumV6(RaydiumV6 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
                 TransactionParser::MetaplexTokenMetadata(MetaplexTokenMetadata {})
             }
@@ -138,6 +145,9 @@ impl Clone for TransactionParser {
             }
             TransactionParser::KaminoVaults(_) => TransactionParser::KaminoVaults(KaminoVaults {}),
             TransactionParser::MeteoraAMM(_) => TransactionParser::MeteoraAMM(MeteoraAMM {}),
+            TransactionParser::MeteoraVaults(_) => {
+                TransactionParser::MeteoraVaults(MeteoraVaults {})
+            }
             TransactionParser::OpenbookV2(_) => TransactionParser::OpenbookV2(OpenbookV2 {}),
             TransactionParser::Marginfi(_) => TransactionParser::Marginfi(Marginfi {}),
             TransactionParser::SolBalance(_) => TransactionParser::SolBalance(SolBalance {}),
@@ -165,12 +175,15 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MeteoraAMM),
+        TransactionParser::from(RaydiumV5),
+        TransactionParser::from(RaydiumV6),
+        TransactionParser::from(MeteoraVaults),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
         TransactionParser::from(KaminoVaults),
-        // TransactionParser::from(OpenbookV2),
+        TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
