@@ -1,5 +1,7 @@
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 
+use crate::cache::CacheLike;
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -10,15 +12,13 @@ use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, Ma
 use step_ingestooor_sdk::{
     dooot::{lending::LendingGStateDooot, Dooot, LendingUStateDooot},
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         step_utils::StepUtils,
         util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
     },
 };
 use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const MARGINFI_PROGRAM: &str = "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA";
 

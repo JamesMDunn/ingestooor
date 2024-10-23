@@ -11,13 +11,15 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
+use crate::cache::CacheLike;
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
+    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
         util_fns::{
@@ -26,8 +28,6 @@ use step_ingestooor_sdk::{
     },
 };
 use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const SABER_PROGRAM_ID: &str = "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ";
 pub const TOKEN_INFO_OFFSET: usize = 107;
@@ -57,6 +57,7 @@ impl TransactionParserTrait for SaberPools {
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
             .collect();
+        let mut cache = cache.lock().await;
 
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
@@ -106,8 +107,8 @@ impl TransactionParserTrait for SaberPools {
             }
 
             let cache_key = SaberPools::get_supply_cache_key(&pool_mint);
-            let lp_mint_data = txn
-                .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool_mint)
+            let lp_mint_data = cache
+                .get_post_lp_mint_supply_with_cache(txn, &cache_key, &pool_mint)
                 .await;
 
             if let Some(supply) = lp_mint_data {

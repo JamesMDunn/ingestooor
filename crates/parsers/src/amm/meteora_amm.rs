@@ -17,10 +17,7 @@ use step_ingestooor_sdk::{
         MintUnderlyingDooot, SwapDooot,
     },
     rpc::RpcInstance,
-    trait_defs::{
-        cache::CacheLike,
-        transaction::{TransactionLike, TransferDirection},
-    },
+    trait_defs::transaction::{TransactionLike, TransferDirection},
     utils::{
         step_account_reader::StepAccountReader,
         step_utils::StepUtils,
@@ -30,6 +27,7 @@ use step_ingestooor_sdk::{
 use tokio::sync::Mutex;
 
 use crate::{
+    cache::CacheLike,
     state_source::StateSource,
     vaults::meteora_vaults::{METEORA_VAULTS_PROGRAM_ID, VAULT_ACCOUNT_DISCRIMINATOR},
     MeteoraVaults, TransactionParserFilter, TransactionParserTrait,
@@ -68,6 +66,8 @@ impl TransactionParserTrait for MeteoraAMM {
 
         let mut pools = HashMap::new();
         let mut vault_ata_infos = HashMap::new();
+
+        let mut cache = cache.lock().await;
 
         for acct in accts {
             let post_pool_data = acct
@@ -185,8 +185,8 @@ impl TransactionParserTrait for MeteoraAMM {
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
             let cache_key = Self::get_supply_cache_key(&pool.lp_mint);
-            let Some(lp_supply) = txn
-                .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool.lp_mint)
+            let Some(lp_supply) = cache
+                .get_post_lp_mint_supply_with_cache(txn, &cache_key, &pool.lp_mint)
                 .await
             else {
                 continue;

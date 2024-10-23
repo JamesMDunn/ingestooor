@@ -7,10 +7,8 @@ use anyhow::Result;
 use clap::Parser;
 use log::info;
 use solana_client::nonblocking::rpc_client::RpcClient;
-use step_ingestooor_sdk::{
-    rpc::RpcInstance, structs::cache_manager::CacheManager, trait_defs::cache::CacheLike,
-    utils::step_utils::StepUtils,
-};
+use step_ingestooor_parsers::{cache::CacheLike, cache_manager::CacheManager};
+use step_ingestooor_sdk::{rpc::RpcInstance, utils::step_utils::StepUtils};
 use tokio::sync::Mutex;
 
 mod data_access;

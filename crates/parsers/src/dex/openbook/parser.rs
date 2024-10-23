@@ -8,10 +8,12 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{step_utils::StepUtils, types::RedisValueBorshWrapper, util_fns::get_mint},
+    trait_defs::transaction::TransactionLike,
+    utils::{step_utils::StepUtils, types::RedisValueBorshWrapper},
 };
 use tokio::sync::Mutex;
+
+use crate::cache::CacheLike;
 
 pub struct Openbook;
 
@@ -126,12 +128,8 @@ impl crate::TransactionParserTrait for Openbook {
 
             let base_mint = market.base_mint;
             let quote_mint = market.quote_mint;
-            let base_decimals = get_mint(&base_mint, &mut cache, &connection)
-                .await?
-                .decimals;
-            let quote_decimals = get_mint(&quote_mint, &mut cache, &connection)
-                .await?
-                .decimals;
+            let base_decimals = cache.get_mint(&base_mint, &connection).await?.decimals;
+            let quote_decimals = cache.get_mint(&quote_mint, &connection).await?.decimals;
 
             let base_divisor = 10u64.pow(base_decimals as u32) as f64;
             let quote_divisor = 10u64.pow(quote_decimals as u32) as f64;
@@ -289,8 +287,9 @@ impl Openbook {
 mod tests {
     use std::sync::Arc;
 
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
     use tokio::sync::Mutex;
+
+    use crate::simple_mem_cache::SimpleMemCache;
 
     use super::*;
 

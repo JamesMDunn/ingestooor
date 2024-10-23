@@ -16,13 +16,13 @@ use step_ingestooor_sdk::dooot::{DoootTrait, MintMetadataDooot};
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
+use crate::cache::CacheLike;
 use step_ingestooor_sdk::utils::util_fns::{
     check_token_account_type, convert_blocktime_to_micros, TokenAccountType,
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, SplTokenBalanceDooot, SplTransferDooot, SupplyDooot, TokenMissingOwnerDooot},
     rpc::RpcInstance,
-    trait_defs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},

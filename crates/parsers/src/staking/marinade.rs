@@ -1,3 +1,4 @@
+use crate::cache::CacheLike;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use anyhow::Context;
@@ -9,7 +10,6 @@ use std::sync::Arc;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use tokio::sync::Mutex;

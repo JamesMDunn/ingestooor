@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use crate::cache::CacheLike;
+use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
 use log::debug;
@@ -7,12 +9,10 @@ use solana_account_decoder::parse_stake::{parse_stake, StakeAccountType};
 use step_ingestooor_sdk::{
     dooot::{Dooot, NativeStakeEventDooot, NativeStakeEventType},
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };
 use tokio::sync::Mutex;
-
-use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub struct NativeStaking;
 

@@ -7,15 +7,12 @@ use rust_decimal::Decimal;
 
 use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
 
+use crate::cache::CacheLike;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
-
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
     rpc::RpcInstance,
-    trait_defs::{
-        cache::CacheLike,
-        transaction::{FlattenedIxWithIndex, TransactionLike},
-    },
+    trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 use tokio::sync::Mutex;

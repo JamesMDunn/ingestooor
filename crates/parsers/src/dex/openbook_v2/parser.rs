@@ -7,6 +7,7 @@ use std::{
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
+use crate::cache::CacheLike;
 use borsh::BorshDeserialize;
 use deadpool_postgres::{tokio_postgres::types::ToSql, GenericClient, Object};
 use log::{debug, info};
@@ -21,10 +22,7 @@ use step_ingestooor_sdk::{
         WalletClaimableBalance,
     },
     rpc::RpcInstance,
-    trait_defs::{
-        cache::CacheLike,
-        transaction::{TransactionLike, TxAccountInfoStage},
-    },
+    trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
     utils::{
         step_utils::StepUtils,
         util_fns::{

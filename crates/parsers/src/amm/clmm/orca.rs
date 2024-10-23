@@ -1,4 +1,5 @@
 use super::utils::mul_rsh;
+use crate::cache::CacheLike;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
@@ -18,7 +19,6 @@ use step_ingestooor_sdk::dooot::{
     SwapDooot,
 };
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,

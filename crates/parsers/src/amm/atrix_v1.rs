@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::{state_source::StateSource, TransactionParserFilter};
+use crate::{cache::CacheLike, state_source::StateSource, TransactionParserFilter};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -17,7 +17,7 @@ use step_ingestooor_sdk::{
         MintUnderlyingDooot,
     },
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
@@ -52,7 +52,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == ATRIX_AMM_V1_PROGRAM))
             .collect();
-
+        let mut cache = cache.lock().await;
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
                 log::warn!("Failed to unpack post datum for Atrix AMM V1. Closed account?");
@@ -91,8 +91,8 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let token_a = post_pool_acc.coin_mint.to_string();
             let token_b = post_pool_acc.pc_mint.to_string();
             let cache_key = AtrixAmmV1::get_supply_cache_key(&pool_mint);
-            let lp_mint_data = decoded_transaction
-                .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool_mint)
+            let lp_mint_data = cache
+                .get_post_lp_mint_supply_with_cache(decoded_transaction, &cache_key, &pool_mint)
                 .await;
 
             if !was_created && acct.datum_changed {

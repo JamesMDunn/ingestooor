@@ -11,6 +11,7 @@ use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
+use crate::cache::CacheLike;
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
 };
@@ -19,7 +20,6 @@ use step_ingestooor_sdk::dooot::{
     SwapDooot,
 };
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};

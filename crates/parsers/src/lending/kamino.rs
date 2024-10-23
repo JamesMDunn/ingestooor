@@ -7,6 +7,8 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 use step_ingestooor_idl_gens::kamino_lend_gen::{Obligation, Reserve};
 
+use crate::cache::CacheLike;
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use step_ingestooor_sdk::{
     dooot::{
@@ -14,12 +16,10 @@ use step_ingestooor_sdk::{
         Dooot,
     },
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub struct KaminoLend;
 

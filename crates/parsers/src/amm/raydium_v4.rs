@@ -10,6 +10,8 @@ use std::{
 use anyhow::Result;
 use async_trait::async_trait;
 
+use crate::cache::CacheLike;
+use crate::state_source::{AccountProvider, StateSource};
 use borsh::BorshDeserialize;
 use log::{debug, error, trace};
 use rust_decimal::Decimal;
@@ -24,7 +26,7 @@ use step_ingestooor_sdk::{
         SwapDooot,
     },
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -32,8 +34,6 @@ use step_ingestooor_sdk::{
     },
 };
 use tokio::sync::Mutex;
-
-use crate::state_source::{AccountProvider, StateSource};
 
 #[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {
@@ -714,11 +714,9 @@ mod tests {
     use std::{fs, rc::Rc};
 
     use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
-    use crate::TransactionParserTrait;
+    use crate::{simple_mem_cache::SimpleMemCache, TransactionParserTrait};
 
     use super::*;
 

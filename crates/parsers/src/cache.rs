@@ -1,8 +1,15 @@
-use std::future::Future;
+use std::{
+    future::Future,
+    sync::{Arc, Mutex},
+};
 
+use anyhow::Result;
 use async_trait::async_trait;
 
 use redis::{FromRedisValue, RedisError, ToRedisArgs};
+use solana_sdk::pubkey::Pubkey;
+use spl_token::state::Mint;
+use step_ingestooor_sdk::{rpc::RpcInstance, trait_defs::transaction::TransactionLike};
 
 #[async_trait]
 pub trait CacheLike: Send {
@@ -75,4 +82,13 @@ pub trait CacheLike: Send {
 
     /// If your cache type does not use a redis connection, return None
     fn get_inner_cache(&mut self) -> Option<&mut redis::aio::Connection>;
+
+    async fn get_mint(&mut self, mint: &Pubkey, rpc_client: &RpcInstance) -> Result<Mint>;
+
+    async fn get_post_lp_mint_supply_with_cache(
+        &mut self,
+        decoded_transaction: &impl TransactionLike,
+        supply_cache_key: &str,
+        mint: &str,
+    ) -> Option<u64>;
 }

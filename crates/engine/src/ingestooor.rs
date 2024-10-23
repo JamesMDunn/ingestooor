@@ -20,9 +20,9 @@ use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
+use step_ingestooor_parsers::cache_manager::CacheInstance;
 use step_ingestooor_sdk::dooot::DoootTrait;
 use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::structs::cache_manager::CacheInstance;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{

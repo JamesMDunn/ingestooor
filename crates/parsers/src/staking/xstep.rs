@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
+use crate::cache::CacheLike;
 use anyhow::{anyhow, Result};
-
 use async_trait::async_trait;
 use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{
             STEP_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, XSTEP_MINT, XSTEP_PROGRAM_ID,

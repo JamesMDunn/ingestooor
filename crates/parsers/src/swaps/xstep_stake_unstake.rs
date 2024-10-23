@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::cache::CacheLike;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -12,7 +13,6 @@ use step_ingestooor_sdk::utils::spl_ixs::{
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
     rpc::RpcInstance,
-    trait_defs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
 };
 use tokio::sync::Mutex;

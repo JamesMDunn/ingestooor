@@ -1,9 +1,15 @@
 use std::collections::HashMap;
 
+use crate::cache::CacheLike;
+use anyhow::Result;
 use async_trait::async_trait;
 use redis::{FromRedisValue, ToRedisArgs};
-
-use crate::trait_defs::cache::CacheLike;
+use solana_sdk::pubkey::Pubkey;
+use spl_token::state::Mint;
+use step_ingestooor_sdk::{
+    rpc::RpcInstance, trait_defs::transaction::TransactionLike,
+    utils::util_fns::unpack_mint_any_size,
+};
 
 type SerializedRedisValue = Vec<Vec<u8>>;
 
@@ -118,6 +124,66 @@ impl CacheLike for SimpleMemCache {
     fn get_inner_cache(&mut self) -> Option<&mut redis::aio::Connection> {
         None
     }
+
+    async fn get_mint(&mut self, mint: &Pubkey, rpc_client: &RpcInstance) -> Result<Mint> {
+        let cache_key = format!("common:mint:{mint}:object");
+        let ttl = None;
+        let mint_data: Vec<u8> = self
+            .get_or_set_basic(&cache_key, ttl, || async {
+                let mint_data = rpc_client.get_account_data(mint).await?;
+                Ok(mint_data)
+            })
+            .await?;
+        let mint_acct = unpack_mint_any_size(&mint_data)?;
+        Ok(mint_acct)
+    }
+
+    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
+    async fn get_post_lp_mint_supply_with_cache(
+        &mut self,
+        decoded_transaction: &impl TransactionLike,
+        supply_cache_key: &str,
+        mint: &str,
+    ) -> Option<u64> {
+        // let supply_from_accts = decoded_transaction
+        //     .get_account_data_after(mint)
+        //     .ok()
+        //     .flatten()
+        //     .and_then(|bytes| {
+        //         bytes
+        //             .get(36..44)
+        //             .map(|b| b.try_into())
+        //             .transpose()
+        //             .ok()
+        //             .flatten()
+        //             .map(u64::from_le_bytes)
+        //     });
+
+        // let mut cache = self.lock();
+
+        // match supply_from_accts {
+        //     Some(supply) => {
+        //         // Cache the supply since we've found it in this txn
+        //         cache
+        //             .set(
+        //                 supply_cache_key,
+        //                 supply,
+        //                 self.get_block_time().and_utc().timestamp(),
+        //                 None,
+        //             )
+        //             .await
+        //             .ok();
+        //         Some(supply)
+        //     }
+        //     None => cache
+        //         .get::<Option<u64>, &str>(supply_cache_key)
+        //         .await
+        //         .inspect_err(|e| log::error!("{e}"))
+        //         .ok()
+        //         .flatten(),
+        // }
+        Some(0)
+    }
 }
 
 // Serialize to put into cache
@@ -151,8 +217,7 @@ fn deserialize_redis_value<V: FromRedisValue>(ser: Vec<Vec<u8>>) -> Result<V, re
 mod tests {
     use borsh::{BorshDeserialize, BorshSerialize};
     use solana_sdk::pubkey::Pubkey;
-
-    use crate::utils::types::RedisValueBorshWrapper;
+    use step_ingestooor_sdk::utils::types::RedisValueBorshWrapper;
 
     use super::*;
 
