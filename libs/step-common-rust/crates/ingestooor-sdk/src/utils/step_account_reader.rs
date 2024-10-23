@@ -77,7 +77,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_le_u64(&self) -> Result<u64> {
         let bytes = self.read_bytes(8)?;
-        Ok(u64::from_le_bytes(bytes.try_into().unwrap()))
+        Ok(u64::from_le_bytes(bytes.try_into()?))
     }
 
     /// Reads a little-endian u64 from the data and advances the index.

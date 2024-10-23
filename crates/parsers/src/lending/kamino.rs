@@ -188,9 +188,8 @@ impl StateSource for KaminoLend {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
         // Hold on to datums for bytemuck refs
         let mut reserve_datums = HashMap::new();
@@ -199,7 +198,7 @@ impl StateSource for KaminoLend {
         let mut reserves_de = HashMap::new();
         // let mut obligations_de = HashMap::new();
 
-        let kamino_pubkey = Pubkey::from_str(KAMINO_LEND_PROGRAM).unwrap();
+        let kamino_pubkey = Pubkey::from_str(KAMINO_LEND_PROGRAM)?;
         let acct_iter = acct_provider.program_accounts(kamino_pubkey, None);
 
         for acct in acct_iter {
@@ -246,7 +245,7 @@ impl StateSource for KaminoLend {
                 pool_pubkey: Some(market),
             });
 
-            tx.send(g_dooot).unwrap();
+            tx.send(g_dooot)?;
         }
 
         for (pubkey, datum) in obligation_datums.iter() {
@@ -277,7 +276,7 @@ impl StateSource for KaminoLend {
                     pool_pubkey: Some(market.clone()),
                 });
 
-                tx.send(deposit_dooot).unwrap();
+                tx.send(deposit_dooot)?;
             }
 
             // User borrows
@@ -301,8 +300,10 @@ impl StateSource for KaminoLend {
                     pool_pubkey: Some(market.clone()),
                 });
 
-                tx.send(borrow_dooot).unwrap();
+                tx.send(borrow_dooot)?;
             }
         }
+
+        Ok(())
     }
 }
