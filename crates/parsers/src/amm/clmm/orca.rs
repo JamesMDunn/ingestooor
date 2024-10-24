@@ -1,7 +1,7 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::anyhow;
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use log::error;
@@ -526,10 +526,14 @@ impl TransactionParserTrait for OrcaWhirlies {
 
                     //now do the routed swap
                     dooot.push(Dooot::Swap(SwapDooot {
-                        in_mint_pubkey: routed_in_mint.unwrap(),
-                        out_mint_pubkey: routed_out_mint.unwrap(),
-                        in_amount: Decimal::from(routed_in_amount.unwrap()),
-                        out_amount: Decimal::from(routed_out_amount.unwrap()),
+                        in_mint_pubkey: routed_in_mint.context("missing routed in mint")?,
+                        out_mint_pubkey: routed_out_mint.context("missing routed out mint")?,
+                        in_amount: Decimal::from(
+                            routed_in_amount.context("missing routed in amount")?,
+                        ),
+                        out_amount: Decimal::from(
+                            routed_out_amount.context("missing routed out amount")?,
+                        ),
                         swap_auth_pubkey: swapper,
                         time: decoded_transaction.get_block_time(),
                         //a routed swap isnt over an individual market, by nature
@@ -935,9 +939,8 @@ impl StateSource for OrcaWhirlies {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) {
-        let all_accs =
-            acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into().unwrap(), None);
+    ) -> Result<()> {
+        let all_accs = acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into()?, None);
         for acct in all_accs {
             let data = acct.account.data();
             if data.len() == 653 {
@@ -960,10 +963,12 @@ impl StateSource for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    tx.send(dooot).unwrap();
+                    tx.send(dooot)?;
                 }
             }
         }
+
+        Ok(())
     }
 
     fn get_name(&self) -> &'static str {

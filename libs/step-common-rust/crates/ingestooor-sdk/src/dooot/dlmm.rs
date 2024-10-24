@@ -27,6 +27,7 @@ pub struct DLMMPart {
     pub fee_amounts: Vec<Decimal>,
 }
 
+#[allow(clippy::unwrap_used)]
 impl From<DLMMPart> for ValueWrapper {
     fn from(value: DLMMPart) -> Self {
         // This is only called when ref'd in an expression in broadcaster

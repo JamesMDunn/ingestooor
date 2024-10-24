@@ -133,9 +133,9 @@ impl StateSource for MeteoraVaults {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
+    ) -> Result<()> {
         let blocktime = acct_provider.get_block_time();
-        let time = convert_blocktime_to_micros(blocktime, Some(0), None).unwrap();
+        let time = convert_blocktime_to_micros(blocktime, Some(0), None)?;
 
         let mut lp_supplies = HashMap::new();
         let mut vaults = HashMap::new();
@@ -148,7 +148,7 @@ impl StateSource for MeteoraVaults {
         for vault_acct in vaults_iter {
             let data = vault_acct.account.data();
             let pk = vault_acct.pubkey;
-            let vault = Vault::deserialize(&mut &data[8..]).unwrap();
+            let vault = Vault::deserialize(&mut &data[8..])?;
             let lp_mint = vault.lp_mint;
             lp_supplies.insert(lp_mint, 0);
             vaults.insert(pk, vault);
@@ -163,7 +163,7 @@ impl StateSource for MeteoraVaults {
             }
 
             let data = acct.account.data();
-            let supply_bytes = data[36..44].try_into().unwrap();
+            let supply_bytes = data[36..44].try_into()?;
             let supply = u64::from_le_bytes(supply_bytes);
             lp_supplies.insert(pk, supply);
         }
@@ -197,8 +197,10 @@ impl StateSource for MeteoraVaults {
                 total_underlying_amounts: vec![withdrawable.into()],
             });
 
-            tx.send(mint_underlying_dooot).unwrap();
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 }
 

@@ -52,11 +52,10 @@ impl crate::TransactionParserTrait for XStepStaking {
         let mut supply: Option<u64> = None;
         let mut vault_balance: Option<u64> = None;
         for ix in decoded_transaction.get_flattened_ixs() {
-            let parsed = get_parsed_variant(ix.instruction);
-            if parsed.is_none() {
+            let Some(parsed_ix) = get_parsed_variant(ix.instruction) else {
                 continue;
-            }
-            let parsed_ix = parsed.unwrap();
+            };
+
             if parsed_ix.program_id != TOKEN_PROGRAM_ID
                 && parsed_ix.program_id != TOKEN_2022_PROGRAM_ID
             {
