@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     str::FromStr,
     sync::{mpsc::SyncSender, Arc},
 };
@@ -10,7 +11,7 @@ use tokio::sync::Mutex;
 
 use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
-use solana_sdk::{account::ReadableAccount, client::SyncClient, pubkey::Pubkey};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
@@ -184,79 +185,108 @@ impl StateSource for Solend {
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
     ) {
-        let accounts = acct_provider.all_accounts().filter_map(|a| {
-            if a.account.owner() == &Pubkey::from_str(SOLEND_PROTOCOL_ID).unwrap() {
-                let data = a.account.data();
-                // Attempt to deserialize the account data as a Reserve
-                let reserve = match Reserve::deserialize(&mut &data[..]) {
-                    Ok(reserve) => reserve,
-                    Err(e) => {
-                        println!(
-                            "Failed to deserialize Reserve for account {}: {}",
-                            a.pubkey, e
-                        );
-                        return None;
-                    }
-                };
+        let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID).unwrap();
+        let mut reserve_map = HashMap::new();
+        println!("Starting Solend get_state function.");
+        // First loop: Filter over Solend accounts, check reserve accounts, and store what you need in the HashMap
+        for account in acct_provider.all_accounts() {
+            if account.account.owner() != &solend_protocol_pubkey {
+                continue;
+            }
+            println!("Processing account: {}", account.pubkey);
+        
+            let data = account.account.data();
+
+            if data.len() != 619 {
+                continue;
+            }
+            println!("Data length matched");
+            let reserve = match Reserve::deserialize(&mut &data[..]) {
+                Ok(reserve) => {
+                    println!("reserve from first loop: {:#?}", reserve);
+                    reserve
+                },
+                Err(e) => {
+                    println!(
+                        "Failed to deserialize Reserve for account {}: {}",
+                        account.pubkey, e
+                    );
+                    continue;
+                }
+            };
+
+            let mint_pubkey = reserve.liquidity.supply_pubkey;
+            println!("mint pubkey inserted successfully {:?}", mint_pubkey);
+            reserve_map.insert(mint_pubkey, reserve); // Store reserves using mint pubkey as the key
+            println!("reserve map: {:#?}", reserve_map);
+        }
+
+        // Second loop: Iterate over all accounts to match against reserve data
+        for account in acct_provider.all_accounts() {
+            // println!("we're in the second loop lfg!!!!!!!!!");
+            if let Some(reserve) = reserve_map.get(&account.pubkey) {
+                // println!("reserve from sec loop: {:#?}", reserve);
+                // Check if this account's pubkey matches a reserve
                 let mint_pubkey = reserve.liquidity.supply_pubkey;
-                if let Ok(Some(mint_account)) = acct_provider.get_account(&mint_pubkey) {
-                    if let Some(token_account_type) =
-                        check_token_account_type(&mint_account.account.owner().to_string(), mint_account.account.data())
-                    {
+                // println!("mint pk from sec loop: {:?}", mint_pubkey);
+                if let Some(mint_account) = acct_provider
+                    .all_accounts()
+                    .find(|ma| ma.pubkey == mint_pubkey)
+                {
+                    if let Some(token_account_type) = check_token_account_type(
+                        &mint_account.account.owner().to_string(),
+                        mint_account.account.data(),
+                    ) {
+                        // println!("starting to match");
+                        println!("account type: {:?}", token_account_type);
                         if matches!(
                             token_account_type,
                             TokenAccountType::TokenKegMint
                                 | TokenAccountType::TokenT22Mint
                                 | TokenAccountType::TokenT22MintWithExtensions
                         ) {
-                            return Some((reserve, a, token_account_type));
+                            // println!("Token account type matched");
+                            let supply = reserve.collateral.mint_total_supply;
+                            let ctoken_mint_pubkey = reserve.collateral.mint_pubkey;
+                            let total_underlying_amount: u128 =
+                                reserve.liquidity.available_amount as u128;
+                            let total_underlying_amount_decimal =
+                                Decimal::from(total_underlying_amount);
+                            let mint_total_supply_decimal = Decimal::from(supply);
+                            let mints_qty_per_one_parent_decimal = if supply > 0 {
+                                total_underlying_amount_decimal / mint_total_supply_decimal
+                            } else {
+                                Decimal::ZERO
+                            };
+                            let mints_qty_per_one_parent =
+                                mints_qty_per_one_parent_decimal.to_f64().unwrap_or(0.0);
+
+                            let mint_underlying_dooot =
+                                Dooot::MintUnderlyings(MintUnderlyingDooot {
+                                    time: convert_blocktime_to_micros(
+                                        acct_provider.get_block_time(),
+                                        Some(0),
+                                        None,
+                                    )
+                                    .unwrap(),
+                                    mint_pubkey: ctoken_mint_pubkey.to_string(),
+                                    platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                                    mints: vec![mint_pubkey.to_string()],
+                                    mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
+                                    total_underlying_amounts: vec![Decimal::from(
+                                        total_underlying_amount,
+                                    )],
+                                });
+
+                            println!(
+                                "Constructed MintUnderlyingDooot: {:?}",
+                                mint_underlying_dooot
+                            );
+                            tx.send(mint_underlying_dooot).unwrap();
                         }
                     }
-                } else {
-                    println!("Mint pubkey {} not found in accounts", mint_pubkey);
                 }
-                None
-            } else {
-                None
             }
-        });
-
-        for (reserve, account, _acct_type) in accounts {
-            println!("Processing account pubkey: {}", account.pubkey);
-
-            let supply = reserve.collateral.mint_total_supply;
-            let ctoken_mint_pubkey = reserve.collateral.mint_pubkey;
-            let mint_pubkey = reserve.liquidity.supply_pubkey;
-            let total_underlying_amount: u128 = reserve.liquidity.available_amount as u128;
-            let total_underlying_amount_decimal = Decimal::from(total_underlying_amount);
-            let mint_total_supply_decimal = Decimal::from(supply);
-            let mints_qty_per_one_parent_decimal = if supply > 0 {
-                total_underlying_amount_decimal / mint_total_supply_decimal
-            } else {
-                Decimal::ZERO
-            };
-            let mints_qty_per_one_parent =
-                mints_qty_per_one_parent_decimal.to_f64().unwrap_or(0.0);
-
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                time: convert_blocktime_to_micros(
-                    acct_provider.get_block_time(),
-                    Some(0),
-                    None,
-                )
-                .unwrap(),
-                mint_pubkey: ctoken_mint_pubkey.to_string(),
-                platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
-                mints: vec![mint_pubkey.to_string()],
-                mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
-                total_underlying_amounts: vec![Decimal::from(total_underlying_amount)],
-            });
-
-            println!(
-                "Constructed MintUnderlyingDooot: {:?}",
-                mint_underlying_dooot
-            );
-            tx.send(mint_underlying_dooot).unwrap();
         }
     }
 }
