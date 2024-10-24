@@ -1,4 +1,7 @@
+use std::str::FromStr;
+
 use fixed::types::I80F48;
+use rust_decimal::Decimal;
 
 declare_id!("MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA");
 anchor_gen::generate_cpi_crate!(
@@ -41,6 +44,14 @@ anchor_gen::generate_cpi_crate!(
 impl From<WrappedI80F48> for I80F48 {
     fn from(wrapped: WrappedI80F48) -> I80F48 {
         I80F48::from_bits(wrapped.value)
+    }
+}
+
+impl TryFrom<WrappedI80F48> for Decimal {
+    type Error = rust_decimal::Error;
+
+    fn try_from(wrapped: WrappedI80F48) -> Result<Decimal, Self::Error> {
+        Decimal::from_str(&I80F48::from_bits(wrapped.value).to_string())
     }
 }
 
