@@ -284,8 +284,8 @@ impl StateSource for Marginfi {
                     borrow_apr,
                     supply_apr,
                     pool_pubkey: Some(market),
-                    supply_value_ratio: Some(bank.asset_share_value.try_into().unwrap()),
-                    borrow_value_ratio: Some(bank.liability_share_value.try_into().unwrap()),
+                    supply_value_ratio: Some(bank.asset_share_value.try_into()?),
+                    borrow_value_ratio: Some(bank.liability_share_value.try_into()?),
                 });
 
                 tx.send(global_lending_state)?;
