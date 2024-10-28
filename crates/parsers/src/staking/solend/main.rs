@@ -38,11 +38,13 @@ use crate::{
     TransactionParserFilter, TransactionParserTrait,
 };
 
+/// structure, impl functions and the other files that exist in solend has taken from this repo -> https://github.com/solendprotocol/solana-program-library/tree/mainnet/token-lending/sdk/src
+
 pub struct Solend;
 pub const SOLEND_PROTOCOL_ID: &str = "So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo";
-pub const RESERVE_LEN: usize = 619; // Set this to the correct length of the Reserve data
-pub const PROGRAM_VERSION: u8 = 1; // Adjust this as needed
-pub const MAX_PROTOCOL_LIQUIDATION_FEE_DECA_BPS: u8 = 100; // Adjust this as needed
+pub const RESERVE_LEN: usize = 619;
+pub const PROGRAM_VERSION: u8 = 1;
+pub const MAX_PROTOCOL_LIQUIDATION_FEE_DECA_BPS: u8 = 100;
 
 #[derive(Debug, Clone)]
 pub struct Reserve {

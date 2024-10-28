@@ -13,8 +13,8 @@ pub use rate_limiter::*;
 
 use solana_sdk::msg;
 use solana_sdk::program_error::ProgramError;
-//helpers
 
+//helpers
 fn pack_decimal(decimal: Decimal, dst: &mut [u8; 16]) {
     *dst = decimal
         .to_scaled_val()
