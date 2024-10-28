@@ -472,10 +472,24 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) -> Result<()> {
-        let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID)?;
+    ) {
+        let solend_protocol_pubkey = match Pubkey::from_str(SOLEND_PROTOCOL_ID) {
+            Ok(pubkey) => pubkey,
+            Err(e) => {
+                log::error!("Invalid Solend protocol pubkey: {}", e);
+                return;
+            }
+        };
+
         let solend_main_pool_vault_pk =
-            Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby")?;
+            match Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby") {
+                Ok(pubkey) => pubkey,
+                Err(e) => {
+                    log::error!("Invalid Solend main pool vault pubkey: {}", e);
+                    return;
+                }
+            };
+
         let mut reserve_map = HashMap::new();
 
         for account in acct_provider.all_accounts() {
@@ -505,26 +519,65 @@ impl StateSource for Solend {
             reserve_map.insert(mint_pubkey, reserve);
         }
 
+        let token_program_pubkey = match Pubkey::from_str(TOKEN_PROGRAM_ID) {
+            Ok(pubkey) => pubkey,
+            Err(e) => {
+                log::error!("Invalid token program pubkey: {}", e);
+                return;
+            }
+        };
+
+        let token_2022_program_pubkey = match Pubkey::from_str(TOKEN_2022_PROGRAM_ID) {
+            Ok(pubkey) => pubkey,
+            Err(e) => {
+                log::error!("Invalid token 2022 program pubkey: {}", e);
+                return;
+            }
+        };
+
         for acct in acct_provider.all_accounts() {
-            if (acct.account.owner() == &Pubkey::from_str(TOKEN_PROGRAM_ID)?
-                || acct.account.owner() == &Pubkey::from_str(TOKEN_2022_PROGRAM_ID)?)
+            if (acct.account.owner() == &token_program_pubkey
+                || acct.account.owner() == &token_2022_program_pubkey)
                 && reserve_map.contains_key(&acct.pubkey)
             {
                 let data = acct.account.data();
-                let token_account_type = check_token_account_type(TOKEN_PROGRAM_ID, data);
-                let token_account_type = match token_account_type {
+
+                // Determine the correct token program ID based on the account owner
+                let token_program_id = if acct.account.owner() == &token_program_pubkey {
+                    TOKEN_PROGRAM_ID
+                } else {
+                    TOKEN_2022_PROGRAM_ID
+                };
+
+                let token_account_type = match check_token_account_type(token_program_id, data) {
                     Some(t) => t,
                     None => continue,
                 };
+
                 match token_account_type {
                     TokenAccountType::TokenKegTokenAccount
                     | TokenAccountType::TokenT22TokenAccount
                     | TokenAccountType::TokenT22TokenAccountWithExtensions => {
-                        let owner_pubkey = Pubkey::try_from(&data[32..64])?.to_string();
-                        if owner_pubkey != solend_main_pool_vault_pk.to_string() {
+                        let owner_pubkey = match Pubkey::try_from(&data[32..64]) {
+                            Ok(pubkey) => pubkey,
+                            Err(e) => {
+                                log::error!("Failed to parse owner pubkey: {}", e);
+                                continue;
+                            }
+                        };
+
+                        if owner_pubkey != solend_main_pool_vault_pk {
                             continue;
                         }
-                        let reserve = reserve_map.get(&acct.pubkey).context("Reserve not found")?;
+
+                        let reserve = match reserve_map.get(&acct.pubkey) {
+                            Some(reserve) => reserve,
+                            None => {
+                                log::error!("Reserve not found for account {}", acct.pubkey);
+                                continue;
+                            }
+                        };
+
                         let supply = reserve.collateral.mint_total_supply;
                         let ctoken_mint_pubkey = reserve.liquidity.mint_pubkey;
                         let mint_pubkey = reserve.liquidity.supply_pubkey;
@@ -540,12 +593,19 @@ impl StateSource for Solend {
                         };
                         let mints_qty_per_one_parent =
                             mints_qty_per_one_parent_decimal.to_f64().unwrap_or(0.0);
+                        let time = match convert_blocktime_to_micros(
+                            acct_provider.get_block_time(),
+                            Some(0),
+                            None,
+                        ) {
+                            Ok(time) => time,
+                            Err(e) => {
+                                log::error!("Failed to convert block time: {}", e);
+                                continue;
+                            }
+                        };
                         let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                            time: convert_blocktime_to_micros(
-                                acct_provider.get_block_time(),
-                                Some(0),
-                                None,
-                            )?,
+                            time,
                             mint_pubkey: mint_pubkey.to_string(),
                             platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                             mints: vec![ctoken_mint_pubkey.to_string()],
@@ -560,7 +620,6 @@ impl StateSource for Solend {
                 }
             }
         }
-        Ok(())
     }
 }
 
