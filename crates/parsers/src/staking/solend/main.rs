@@ -155,6 +155,7 @@ pub struct RateLimiterConfig {
 }
 
 impl Reserve {
+    #![allow(clippy::unwrap_used)]
     fn unpack_from_slice(input: &[u8]) -> Result<Self, ProgramError> {
         let input = array_ref![input, 0, RESERVE_LEN];
         #[allow(clippy::ptr_offset_with_cast)]
@@ -471,10 +472,10 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) {
-        let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID).unwrap();
+    )-> Result<()>{
+        let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID)?;
         let solend_main_pool_vault_pk =
-            Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby").unwrap();
+            Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby")?;
         let mut reserve_map = HashMap::new();
 
         for account in acct_provider.all_accounts() {
@@ -505,8 +506,8 @@ impl StateSource for Solend {
         }
 
         for acct in acct_provider.all_accounts() {
-            if (acct.account.owner() == &Pubkey::from_str(TOKEN_PROGRAM_ID).unwrap()
-                || acct.account.owner() == &Pubkey::from_str(TOKEN_2022_PROGRAM_ID).unwrap())
+            if (acct.account.owner() == &Pubkey::from_str(TOKEN_PROGRAM_ID)?
+                || acct.account.owner() == &Pubkey::from_str(TOKEN_2022_PROGRAM_ID)?)
                 && reserve_map.contains_key(&acct.pubkey)
             {
                 let data = acct.account.data();
@@ -519,11 +520,11 @@ impl StateSource for Solend {
                     TokenAccountType::TokenKegTokenAccount
                     | TokenAccountType::TokenT22TokenAccount
                     | TokenAccountType::TokenT22TokenAccountWithExtensions => {
-                        let owner_pubkey = Pubkey::try_from(&data[32..64]).unwrap().to_string();
+                        let owner_pubkey = Pubkey::try_from(&data[32..64])?.to_string();
                         if owner_pubkey != solend_main_pool_vault_pk.to_string() {
                             continue;
                         }
-                        let reserve = reserve_map.get(&acct.pubkey).unwrap();
+                        let reserve = reserve_map.get(&acct.pubkey).context("Reserve not found")?;
                         let supply = reserve.collateral.mint_total_supply;
                         let ctoken_mint_pubkey = reserve.liquidity.mint_pubkey;
                         let mint_pubkey = reserve.liquidity.supply_pubkey;
@@ -544,8 +545,7 @@ impl StateSource for Solend {
                                 acct_provider.get_block_time(),
                                 Some(0),
                                 None,
-                            )
-                            .unwrap(),
+                            )?,
                             mint_pubkey: mint_pubkey.to_string(),
                             platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                             mints: vec![ctoken_mint_pubkey.to_string()],
@@ -560,6 +560,7 @@ impl StateSource for Solend {
                 }
             }
         }
+        Ok(())
     }
 }
 
