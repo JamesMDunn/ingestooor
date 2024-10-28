@@ -472,21 +472,19 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) {
+    ) -> Result<()> {
         let solend_protocol_pubkey = match Pubkey::from_str(SOLEND_PROTOCOL_ID) {
             Ok(pubkey) => pubkey,
-            Err(e) => {
-                log::error!("Invalid Solend protocol pubkey: {}", e);
-                return;
+            Err(_e) => {
+                return Err(anyhow::anyhow!("Invalid Solend protocol pubkey"));
             }
         };
 
         let solend_main_pool_vault_pk =
             match Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby") {
                 Ok(pubkey) => pubkey,
-                Err(e) => {
-                    log::error!("Invalid Solend main pool vault pubkey: {}", e);
-                    return;
+                Err(_e) => {
+                    return Err(anyhow::anyhow!("Invalid Solend main pool vault pubkey"));
                 }
             };
 
@@ -521,17 +519,15 @@ impl StateSource for Solend {
 
         let token_program_pubkey = match Pubkey::from_str(TOKEN_PROGRAM_ID) {
             Ok(pubkey) => pubkey,
-            Err(e) => {
-                log::error!("Invalid token program pubkey: {}", e);
-                return;
+            Err(_e) => {
+                return Err(anyhow::anyhow!("Invalid token program pubkey"));
             }
         };
 
         let token_2022_program_pubkey = match Pubkey::from_str(TOKEN_2022_PROGRAM_ID) {
             Ok(pubkey) => pubkey,
-            Err(e) => {
-                log::error!("Invalid token 2022 program pubkey: {}", e);
-                return;
+            Err(_e) => {
+                return Err(anyhow::anyhow!("Invalid token 2022 program pubkey"));
             }
         };
 
@@ -542,7 +538,6 @@ impl StateSource for Solend {
             {
                 let data = acct.account.data();
 
-                // Determine the correct token program ID based on the account owner
                 let token_program_id = if acct.account.owner() == &token_program_pubkey {
                     TOKEN_PROGRAM_ID
                 } else {
@@ -620,6 +615,7 @@ impl StateSource for Solend {
                 }
             }
         }
+        Ok(())
     }
 }
 
