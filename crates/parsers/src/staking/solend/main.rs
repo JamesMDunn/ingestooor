@@ -472,7 +472,7 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    )-> Result<()>{
+    ) -> Result<()> {
         let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID)?;
         let solend_main_pool_vault_pk =
             Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby")?;
