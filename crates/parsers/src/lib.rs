@@ -39,6 +39,7 @@ pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::marinade::MarinadeFinance;
+pub use staking::solayer::SolayerStaking;
 pub use staking::xstep::XStepStaking;
 pub use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
@@ -86,6 +87,7 @@ pub enum TransactionParser {
     SolTransfer,
     Manifest,
     XStepStaking,
+    SolayerStaking,
     StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
@@ -123,6 +125,9 @@ impl Clone for TransactionParser {
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
+            TransactionParser::SolayerStaking(_) => {
+                TransactionParser::SolayerStaking(SolayerStaking {})
+            }
             TransactionParser::StepStakingSwap(_) => {
                 TransactionParser::StepStakingSwap(StepStakingSwap {})
             }
@@ -166,6 +171,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SolTransfer),
         TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
+        TransactionParser::from(SolayerStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MeteoraAMM),
