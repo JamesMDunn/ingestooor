@@ -381,30 +381,26 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     /// Use get_account_data_after or get_account_data_before
     #[doc(hidden)]
-    fn get_acct_data(
-        &self,
-        account: &str,
-        pre_post: TxAccountInfoStage,
-    ) -> Result<Option<Vec<u8>>> {
+    fn get_acct_data(&self, account: &str, pre_post: TxAccountInfoStage) -> Result<Vec<u8>> {
         let sig = self.get_signature();
         let acct_idx = self
             .get_account_keys()
             .iter()
             .position(|a| a.pubkey == *account)
-            .ok_or(anyhow!(
-                "Account {account} not found in account keys for txn {sig}"
-            ))?;
+            .ok_or_else(|| anyhow!("Account {account} not found in account keys for txn {sig}"))?;
 
         let datums = match pre_post {
             TxAccountInfoStage::Pre => self.get_pre_datums(),
             TxAccountInfoStage::Post => self.get_post_datums(),
         };
+
         let datum = datums
             .as_ref()
             .and_then(|datums| datums.get(acct_idx))
             .and_then(|o| o.as_deref())
             .map(decode_base64_compressed_data)
-            .transpose()?;
+            .transpose()?
+            .unwrap_or_default();
 
         Ok(datum)
     }
@@ -511,12 +507,14 @@ pub trait TransactionLike: Send + Sync + Serialize {
     #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Post)
+            .map(Some)
     }
 
     /// Returns the uncompressed `pre_datum` account bytes for a given account key.
     #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
+            .map(Some)
     }
 
     fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(

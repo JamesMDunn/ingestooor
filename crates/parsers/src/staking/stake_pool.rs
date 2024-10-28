@@ -63,7 +63,7 @@ impl crate::TransactionParserTrait for StakePool {
             }
             let pool_acct_data_before = decoded_transaction
                 .get_account_data_before(stake_account)?
-                .unwrap_or_default();
+                .context("didn't find account data for stake account")?;
             let pool_acct_data_after = decoded_transaction
                 .get_account_data_after(stake_account)?
                 .context("didn't find account data for stake account")?;
