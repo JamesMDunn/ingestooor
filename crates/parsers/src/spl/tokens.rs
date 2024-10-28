@@ -4,7 +4,6 @@ use std::collections::HashSet;
 use std::sync::{mpsc::SyncSender, Arc};
 
 use async_trait::async_trait;
-
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -15,7 +14,6 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::dooot::{DoootTrait, MintMetadataDooot};
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-
 use step_ingestooor_sdk::utils::util_fns::{
     check_token_account_type, convert_blocktime_to_micros, TokenAccountType,
 };
