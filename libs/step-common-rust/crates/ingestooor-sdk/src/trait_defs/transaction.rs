@@ -503,16 +503,20 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_token_account_balance(account, TxAccountInfoStage::Post)
     }
 
-    /// Returns the uncompressed `post_datum` account bytes for a given account key.
+    /// Returns the uncompressed `post_datum` account bytes for a given account key
+    /// Never returns `None`; empty array represents no data (left `Option` for backward compatibility)
     #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
+        // Left as Option for backward compatibility; empty accounts return empty array now
         self.get_acct_data(account, TxAccountInfoStage::Post)
             .map(Some)
     }
 
-    /// Returns the uncompressed `pre_datum` account bytes for a given account key.
+    /// Returns the uncompressed `pre_datum` account bytes for a given account key
+    /// Never returns `None`; empty array represents no data (left `Option` for backward compatibility)
     #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
+        // Left as Option for backward compatibility; empty accounts return empty array now
         self.get_acct_data(account, TxAccountInfoStage::Pre)
             .map(Some)
     }
