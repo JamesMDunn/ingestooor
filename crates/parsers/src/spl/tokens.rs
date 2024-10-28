@@ -127,6 +127,45 @@ impl TransactionParserTrait for TokenTransfer {
                     });
                     dooot.push(metadata_row);
                 }
+                if let TokenParsedInstruction::TokenUpdateField(update_ix) = &des_ix {
+                    let field = update_ix.field.clone();
+                    let mut description = None;
+                    let mut name = None;
+                    let mut symbol = None;
+                    let mut uri = None;
+                    // dont know why mint is marked a metadata??
+                    let mint = update_ix.metadata.clone();
+                    // can be more keys but for now we only care about these
+                    match field.as_str() {
+                        "description" => {
+                            description = Some(update_ix.value.clone());
+                        }
+                        "name" => {
+                            name = Some(update_ix.value.clone());
+                        }
+                        "uri" => {
+                            uri = Some(update_ix.value.clone());
+                        }
+                        "symbol" => {
+                            symbol = Some(update_ix.value.clone());
+                        }
+                        _ => {}
+                    };
+
+                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                        mint,
+                        symbol,
+                        name,
+                        description,
+                        logouri: None,
+                        token_standard: None,
+                        decimals: None,
+                        spl_version: None,
+                        mint_authority: None,
+                        metadata_uri: uri,
+                    });
+                    dooot.push(metadata_row);
+                }
 
                 match &des_ix {
                     TokenParsedInstruction::TokenTransfer(transfer_ix) => {
@@ -443,7 +482,7 @@ mod tests {
         ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
 
-        let message_json = fs::read_to_string("../../excludes/update-field.json").unwrap();
+        let message_json = fs::read_to_string("./tests/spl/update-field.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
 
@@ -457,8 +496,7 @@ mod tests {
             .await
             .unwrap();
 
-        println!("{:#?}", dooot);
-
-        assert_eq!(dooot.len(), 1);
+        // 3 mint metadata rows, 1 initalize mint for dec, next for metadata, third for update description
+        assert_eq!(dooot.len(), 3);
     }
 }
