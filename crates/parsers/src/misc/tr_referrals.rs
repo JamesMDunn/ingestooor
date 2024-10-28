@@ -9,7 +9,8 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
 use log::{debug, info, warn};
-use solana_sdk::{account::ReadableAccount, program_pack::Pack, pubkey::Pubkey};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
+use spl_token::solana_program::program_pack::Pack;
 use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
 use step_ingestooor_sdk::{
     dooot::{AccountMetadata, Dooot},

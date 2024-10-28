@@ -116,7 +116,7 @@ async fn main() -> anyhow::Result<()> {
     config.port = args.pg_port;
     config.user = args.pg_user;
     config.password = args.pg_password;
-    config.dbname = args.pg_database.clone();
+    config.dbname.clone_from(&args.pg_database);
     config.pool = Some(deadpool_postgres::PoolConfig {
         max_size: pg_pool_size,
         ..Default::default()

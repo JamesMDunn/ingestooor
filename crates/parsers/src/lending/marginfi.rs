@@ -420,11 +420,11 @@ mod tests {
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, cache, rpc, &utils)
             .await
             .unwrap();
     }
