@@ -213,16 +213,40 @@ impl TransactionParserTrait for Saros {
             let (supply_before, supply_after) =
                 Self::get_lp_mint_supply(decoded_transaction, cache.clone(), &pool_mint).await;
 
-            let vault_a_pre = decoded_transaction
-                .get_pre_token_account_balance(&token_a.to_string())?
-                .ok_or_else(|| anyhow!("saros - pre token a balance not found"))?;
+            let vault_a_pre =
+                match decoded_transaction.get_pre_token_account_balance(&token_a.to_string())? {
+                    Some(balance) => balance,
+                    None => {
+                        if decoded_transaction
+                            .get_post_token_account_balance(&token_a.to_string())?
+                            .is_some()
+                        {
+                            0
+                        } else {
+                            return Err(anyhow!("saros - pre token a balance not found"));
+                        }
+                    }
+                };
+
             let vault_a_post = decoded_transaction
                 .get_post_token_account_balance(&token_a.to_string())?
                 .ok_or_else(|| anyhow!("saros - post token a balance not found"))?;
 
-            let vault_b_pre = decoded_transaction
-                .get_pre_token_account_balance(&token_b.to_string())?
-                .ok_or_else(|| anyhow!("saros - pre token b balance not found"))?;
+            let vault_b_pre =
+                match decoded_transaction.get_pre_token_account_balance(&token_b.to_string())? {
+                    Some(balance) => balance,
+                    None => {
+                        if decoded_transaction
+                            .get_post_token_account_balance(&token_b.to_string())?
+                            .is_some()
+                        {
+                            0
+                        } else {
+                            return Err(anyhow!("saros - pre token b balance not found"));
+                        }
+                    }
+                };
+
             let vault_b_post = decoded_transaction
                 .get_post_token_account_balance(&token_b.to_string())?
                 .ok_or_else(|| anyhow!("saros - post token b balance not found"))?;
@@ -771,5 +795,66 @@ mod tests {
         assert_eq!(actual_out_amount, &expected_out_amount);
         assert_eq!(*actual_parent_amm_program, expected_parent_amm_program);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn invoke_failed_test() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let txn_json = fs::read_to_string("tests/saros/saros_failed.json").unwrap();
+
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Saros;
+
+        parser
+            .invoke(
+                &decoded_txn,
+                &mut dooot,
+                cache.clone(),
+                rpc,
+                &Default::default(),
+            )
+            .await
+            .unwrap();
+        println!("dooot {:#?}", dooot);
+        assert_eq!(dooot.len(), 2);
+
+        let expected_mint_pubkey = "7jXM4b6sp7wpSBbaPVJo5QZRB432qYn83ghqe4MqYh6a";
+        let expected_platform_program_pubkey = "SSwapUtytfBdBn1b9NUGG6foMVPtcWgpRU32HToDUZr";
+        let expected_mints = vec![
+            "7dS2EfjggAHcVWe3phzrStmSWS5LPvyYBzfQNJdyNGfw".to_string(),
+            "FV7JL7ndXyxCL2QGDzLrPnfd9o3nGh1iHAuKwdaZSGFQ".to_string(),
+        ];
+        let expected_mints_qty_per_one_parent = vec![0.1, 100000.0];
+        let expected_total_underlying_amounts = vec![
+            Decimal::from(100000000u64),
+            Decimal::from(100000000000000u64),
+        ];
+        let Dooot::MintUnderlyings(mint_underlying) = &dooot[1] else {
+            panic!("Expected a MintUnderlyings schema");
+        };
+        let actual_mint_pubkey = &mint_underlying.mint_pubkey;
+        let actual_platform_program_pubkey = &mint_underlying.platform_program_pubkey;
+        let actual_mints = &mint_underlying.mints;
+        let actual_mints_qty_per_one_parent = &mint_underlying.mints_qty_per_one_parent;
+        let actual_total_underlying_amounts = &mint_underlying.total_underlying_amounts;
+        assert_eq!(actual_mint_pubkey, expected_mint_pubkey);
+        assert_eq!(
+            actual_platform_program_pubkey,
+            expected_platform_program_pubkey
+        );
+        assert_eq!(actual_mints, &expected_mints);
+        assert_eq!(
+            actual_mints_qty_per_one_parent,
+            &expected_mints_qty_per_one_parent
+        );
+        assert_eq!(
+            actual_total_underlying_amounts,
+            &expected_total_underlying_amounts
+        );
     }
 }
