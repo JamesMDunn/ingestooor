@@ -138,12 +138,13 @@ async fn main() -> Result<()> {
         config.user = args.pg_user;
         config.password = args.pg_password;
         config.dbname = args.pg_database;
+        let max_pool_size = args.pg_pool_size.unwrap_or(5);
         config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: args.pg_pool_size.unwrap_or(5),
+            max_size: max_pool_size,
             ..Default::default()
         });
         info!("PG deadlock retries: {}", args.pg_deadlock_retries);
-        info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
+        info!("PG pool size: {}", max_pool_size);
         let data_writer = data_access::DataWriter::new(config, args.pg_deadlock_retries).await?;
         Some(data_writer)
     } else {

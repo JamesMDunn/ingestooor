@@ -1,4 +1,4 @@
-use num_enum::{IntoPrimitive, TryFromPrimitive};
+use num_enum::{IntoPrimitive, TryFromPrimitive, TryFromPrimitiveError};
 use step_ingestooor_idl_gens::openbook_v2_gen::NodeHandle;
 
 use super::{
@@ -50,8 +50,8 @@ pub struct OrderTreeIter<'a> {
 }
 
 impl<'a> OrderTreeIter<'a> {
-    pub fn new(order_tree: &'a OrderTreeNodes, root: &OrderTreeRoot) -> Self {
-        let (left, right) = if order_tree.order_tree_type() == OrderTreeType::Bids {
+    pub fn new(order_tree: &'a OrderTreeNodes, root: &OrderTreeRoot) -> anyhow::Result<Self> {
+        let (left, right) = if order_tree.order_tree_type()? == OrderTreeType::Bids {
             (1, 0)
         } else {
             (0, 1)
@@ -68,13 +68,19 @@ impl<'a> OrderTreeIter<'a> {
         if let Some(r) = root.node() {
             iter.next_leaf = iter.find_leftmost_leaf(r);
         }
-        iter
+        Ok(iter)
     }
 
     fn find_leftmost_leaf(&mut self, start: NodeHandle) -> Option<(NodeHandle, &'a LeafNode)> {
         let mut current = start;
         loop {
-            match self.order_tree.node(current).unwrap().case().unwrap() {
+            match self
+                .order_tree
+                .node(current)
+                .expect("Node should exist")
+                .case()
+                .expect("Node should exist")
+            {
                 NodeRef::Inner(inner) => {
                     self.stack.push(inner);
                     current = inner.children[self.left];
@@ -137,15 +143,15 @@ pub struct OrderTreeNodes {
 }
 
 impl OrderTreeNodes {
-    pub fn order_tree_type(&self) -> OrderTreeType {
-        OrderTreeType::try_from(self.order_tree_type).unwrap()
+    pub fn order_tree_type(&self) -> Result<OrderTreeType, TryFromPrimitiveError<OrderTreeType>> {
+        OrderTreeType::try_from(self.order_tree_type)
     }
 
     /// Iterate over all entries, including invalid orders
     ///
     /// smallest to highest for asks
     /// highest to smallest for bids
-    pub fn iter(&self, root: &OrderTreeRoot) -> OrderTreeIter {
+    pub fn iter(&self, root: &OrderTreeRoot) -> anyhow::Result<OrderTreeIter> {
         OrderTreeIter::new(self, root)
     }
 

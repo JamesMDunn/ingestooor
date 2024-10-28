@@ -16,8 +16,11 @@ pub struct CacheManager {
 impl CacheLike for CacheManager {
     #[inline]
     async fn new(redis_url: String) -> Self {
-        let client = Client::open(redis_url).unwrap();
-        let cache = client.get_tokio_connection().await.unwrap();
+        let client = Client::open(redis_url).expect("Invalid Redis URL");
+        let cache = client
+            .get_tokio_connection()
+            .await
+            .expect("Failed to connect to Redis");
         Self { cache }
     }
 

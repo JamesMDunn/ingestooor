@@ -214,7 +214,8 @@ where
     D: Deserializer<'de>,
 {
     let block_time = i64::deserialize(deserializer)?;
-    let convert_bt_micros = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
+    let convert_bt_micros = convert_blocktime_to_micros(block_time, Some(0), None)
+        .map_err(|e| serde::de::Error::custom(format!("Failed to convert block time: {}", e)))?;
     Ok(convert_bt_micros)
 }
 

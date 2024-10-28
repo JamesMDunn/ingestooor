@@ -29,30 +29,33 @@ impl AccountProvider for ArchiveSnapshotAccountProvider {
             let tx = tx.clone();
             let path = path.clone();
 
-            std::thread::spawn(move || {
-                let mut extractor = ArchiveSnapshotExtractor::open(Path::new(&path)).unwrap();
-                // for multithreading, we need to skip the first i elements, then step by the number of threads
-                let av_iters = extractor
-                    .iter()
-                    .filter_map(|a| a.ok())
-                    .skip(i)
-                    .step_by(threads);
+            std::thread::spawn(
+                #[allow(clippy::unwrap_used)]
+                move || {
+                    let mut extractor = ArchiveSnapshotExtractor::open(Path::new(&path)).unwrap();
+                    // for multithreading, we need to skip the first i elements, then step by the number of threads
+                    let av_iters = extractor
+                        .iter()
+                        .filter_map(|a| a.ok())
+                        .skip(i)
+                        .step_by(threads);
 
-                for av_iter in av_iters {
-                    let accts = append_vec_iter(&av_iter).par_bridge();
-                    accts
-                        .filter_map(|a| {
-                            a.access().map(|b| AccountProviderAccount {
-                                pubkey: b.meta.pubkey,
-                                account: b.clone_account(),
+                    for av_iter in av_iters {
+                        let accts = append_vec_iter(&av_iter).par_bridge();
+                        accts
+                            .filter_map(|a| {
+                                a.access().map(|b| AccountProviderAccount {
+                                    pubkey: b.meta.pubkey,
+                                    account: b.clone_account(),
+                                })
                             })
-                        })
-                        .for_each_with(tx.clone(), |tx, acct| {
-                            // if all consumers have been dropped, this will err
-                            tx.send(acct).unwrap();
-                        });
-                }
-            });
+                            .for_each_with(tx.clone(), |tx, acct| {
+                                // if all consumers have been dropped, this will err
+                                tx.send(acct).unwrap();
+                            });
+                    }
+                },
+            );
         }
 
         rx.into_iter()

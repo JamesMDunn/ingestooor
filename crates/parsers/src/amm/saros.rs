@@ -425,24 +425,10 @@ impl StateSource for Saros {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
-        let blocktime_result =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None);
-        let blocktime = match blocktime_result {
-            Ok(time) => time,
-            Err(err) => {
-                log::error!("Failed to convert blocktime: {:?}", err);
-                return;
-            }
-        };
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
-        let saros_pubkey = match SAROS_SWAP_PROGRAM.parse::<Pubkey>() {
-            Ok(pubkey) => pubkey,
-            Err(err) => {
-                log::error!("Failed to parse SAROS_SWAP_PROGRAM: {:?}", err);
-                return;
-            }
-        };
+        let saros_pubkey = SAROS_SWAP_PROGRAM.parse::<Pubkey>()?;
 
         let saros_acct = acct_provider.program_accounts(saros_pubkey, None);
         let mut saros_accounts_lookup = HashMap::new();
@@ -515,7 +501,7 @@ impl StateSource for Saros {
                     },
                 ],
             });
-            let _ = tx.send(lp_info_schema);
+            tx.send(lp_info_schema)?;
 
             saros_accounts_lookup.insert(pk, pool_info);
         }
@@ -627,6 +613,8 @@ impl StateSource for Saros {
                 log::error!("Failed to send mint underlying schema: {:?}", e);
             }
         }
+
+        Ok(())
     }
 
     async fn get_cache(

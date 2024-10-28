@@ -390,9 +390,9 @@ impl StateSource for MetaplexTokenMetadata {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
+    ) -> Result<()> {
         let block_time = acct_provider.get_block_time();
-        let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
+        let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None)?;
 
         for acc in acct_provider.all_accounts() {
             let owner = acc.account.owner().to_string();
@@ -416,9 +416,9 @@ impl StateSource for MetaplexTokenMetadata {
                     || token_account == TokenAccountType::TokenT22MintWithExtensions
                 {
                     let mint = acc.pubkey.to_string();
-                    let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                    let supply = u64::from_le_bytes(data[36..44].try_into()?);
                     let mint_authority =
-                        Pubkey::new_from_array(data[4..36].try_into().unwrap()).to_string();
+                        Pubkey::new_from_array(data[4..36].try_into()?).to_string();
                     let decimals = data[44] as i16;
                     let spl_version = get_spl_version_from_program_id(&owner);
 
@@ -440,14 +440,14 @@ impl StateSource for MetaplexTokenMetadata {
                         ..Default::default()
                     };
 
-                    tx.send(Dooot::SupplyChange(supply)).unwrap();
-                    tx.send(Dooot::MintMetadata(mint_metadata)).unwrap();
+                    tx.send(Dooot::SupplyChange(supply))?;
+                    tx.send(Dooot::MintMetadata(mint_metadata))?;
                 }
             } else if owner == MPL_TOKEN_METADATA_PROGRAM || owner == TOKEN_2022_METADATA_PROGRAM {
                 let mut data = acc.account.data();
                 //04 is MetadataV1
                 if data[0] == 0x04 {
-                    let mint = Pubkey::new_from_array(data[33..65].try_into().unwrap()).to_string();
+                    let mint = Pubkey::new_from_array(data[33..65].try_into()?).to_string();
                     let Ok(data) = MetaplexTokenMetadata::meta_deser_unchecked(&mut data) else {
                         // Corrupted metadata. Even fails meta_deser_unchecked. so skipping this
                         log::warn!("Corrupted metadata for mint: {}", mint);
@@ -471,10 +471,12 @@ impl StateSource for MetaplexTokenMetadata {
                         metadata_uri: Some(metadata_uri),
                     };
 
-                    tx.send(Dooot::MintMetadata(metadata)).unwrap();
+                    tx.send(Dooot::MintMetadata(metadata))?;
                 }
             }
         }
+
+        Ok(())
     }
 }
 

@@ -130,16 +130,25 @@ impl TransactionParserTrait for Marginfi {
                 total_deposits,
                 borrow_apr,
                 supply_apr,
+                supply_value_ratio: Some(bank_acct.asset_share_value.try_into()?),
+                borrow_value_ratio: Some(bank_acct.liability_share_value.try_into()?),
                 pool_pubkey: Some(market.clone()),
             });
 
             dooot.push(global_lending_state);
 
-            let (user_deposits, user_borrows) =
-                Self::get_user_balance_for_bank(&lending_acct, bank_addr)
-                    .map(|balance| Self::get_user_balance_token_amounts(balance, &bank_acct))
-                    // No balance found, so user must have withdrew all/repaid all, etc. Record 0s
-                    .unwrap_or((Decimal::zero(), Decimal::zero()));
+            let user_balance = Self::get_user_balance_for_bank(&lending_acct, bank_addr);
+            let (user_deposits, user_borrows) = user_balance
+                .map(|balance| Self::get_user_balance_token_amounts(balance, &bank_acct))
+                // No balance found, so user must have withdrew all/repaid all, etc. Record 0s
+                .unwrap_or((Decimal::zero(), Decimal::zero()));
+
+            let borrow_shares = user_balance
+                .map(|bal| bal.liability_shares.try_into())
+                .transpose()?;
+            let deposit_shares = user_balance
+                .map(|bal| bal.asset_shares.try_into())
+                .transpose()?;
 
             let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                 borrows: user_borrows,
@@ -149,6 +158,8 @@ impl TransactionParserTrait for Marginfi {
                 mint,
                 user_pubkey: lending_acct.authority.to_string(),
                 pool_pubkey: Some(market.clone()),
+                borrow_shares,
+                deposit_shares,
             });
 
             dooot.push(user_lending_state);
@@ -226,15 +237,14 @@ impl StateSource for Marginfi {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
+    ) -> Result<()> {
         let bt = acct_provider.get_block_time();
-        let blocktime = convert_blocktime_to_micros(bt, Some(0), None).unwrap();
+        let blocktime = convert_blocktime_to_micros(bt, Some(0), None)?;
 
         let bank_disc = [0x8e, 0x31, 0xa6, 0xf2, 0x32, 0x42, 0x61, 0xbc];
         let user_acct_disc = [0x43, 0xb2, 0x82, 0x6d, 0x7e, 0x72, 0x1c, 0x2a];
 
-        let all_accts =
-            acct_provider.program_accounts(Pubkey::from_str(MARGINFI_PROGRAM).unwrap(), None);
+        let all_accts = acct_provider.program_accounts(Pubkey::from_str(MARGINFI_PROGRAM)?, None);
         let mut banks: HashMap<Pubkey, Bank> = HashMap::new();
         let mut user_accts_missing_banks: HashMap<Pubkey, (MarginfiAccount, Vec<Balance>)> =
             HashMap::new();
@@ -274,9 +284,11 @@ impl StateSource for Marginfi {
                     borrow_apr,
                     supply_apr,
                     pool_pubkey: Some(market),
+                    supply_value_ratio: Some(bank.asset_share_value.try_into()?),
+                    borrow_value_ratio: Some(bank.liability_share_value.try_into()?),
                 });
 
-                tx.send(global_lending_state).unwrap();
+                tx.send(global_lending_state)?;
             } else if disc_slice == user_acct_disc {
                 // MarginfiAccount acct.
                 let Ok(user_acct) = MarginfiAccount::deserialize(&mut &data[8..]) else {
@@ -302,6 +314,9 @@ impl StateSource for Marginfi {
                     let (user_deposits, user_borrows) =
                         Self::get_user_balance_token_amounts(balance, bank);
 
+                    let deposit_shares = balance.asset_shares.try_into().ok();
+                    let borrow_shares = balance.liability_shares.try_into().ok();
+
                     let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                         borrows: user_borrows,
                         deposits: user_deposits,
@@ -310,9 +325,11 @@ impl StateSource for Marginfi {
                         mint: bank.mint.to_string(),
                         user_pubkey: user_acct.authority.to_string(),
                         pool_pubkey: Some(market),
+                        borrow_shares,
+                        deposit_shares,
                     });
 
-                    tx.send(user_lending_state).unwrap();
+                    tx.send(user_lending_state)?;
                 }
             }
         }
@@ -332,6 +349,9 @@ impl StateSource for Marginfi {
                 let (user_deposits, user_borrows) =
                     Self::get_user_balance_token_amounts(&balance, bank);
 
+                let deposit_shares = balance.asset_shares.try_into().ok();
+                let borrow_shares = balance.liability_shares.try_into().ok();
+
                 let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                     borrows: user_borrows,
                     deposits: user_deposits,
@@ -340,11 +360,15 @@ impl StateSource for Marginfi {
                     mint: bank.mint.to_string(),
                     user_pubkey: acct.authority.to_string(),
                     pool_pubkey: Some(market),
+                    borrow_shares,
+                    deposit_shares,
                 });
 
-                tx.send(user_lending_state).unwrap();
+                tx.send(user_lending_state)?;
             }
         }
+
+        Ok(())
     }
 }
 
