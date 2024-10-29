@@ -381,7 +381,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     /// Use get_account_data_after or get_account_data_before
     #[doc(hidden)]
-    fn get_acct_data(&self, account: &str, pre_post: TxAccountInfoStage) -> Result<Vec<u8>> {
+    fn get_acct_data(&self, account: &str, pre_post: TxAccountInfoStage) -> Result<Option<Vec<u8>>> {
         let sig = self.get_signature();
         let acct_idx = self
             .get_account_keys()
@@ -399,10 +399,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
             .and_then(|datums| datums.get(acct_idx))
             .and_then(|o| o.as_deref())
             .map(decode_base64_compressed_data)
-            .transpose()?
-            .unwrap_or_default();
+            .transpose();
 
-        Ok(datum)
+        datum
     }
 
     fn get_first_signer(&self) -> Option<String> {
@@ -515,21 +514,15 @@ pub trait TransactionLike: Send + Sync + Serialize {
     }
 
     /// Returns the uncompressed `post_datum` account bytes for a given account key
-    /// Never returns `None`; empty array represents no data (left `Option` for backward compatibility)
     #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
-        // Left as Option for backward compatibility; empty accounts return empty array now
         self.get_acct_data(account, TxAccountInfoStage::Post)
-            .map(Some)
     }
 
     /// Returns the uncompressed `pre_datum` account bytes for a given account key
-    /// Never returns `None`; empty array represents no data (left `Option` for backward compatibility)
     #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
-        // Left as Option for backward compatibility; empty accounts return empty array now
         self.get_acct_data(account, TxAccountInfoStage::Pre)
-            .map(Some)
     }
 
     fn get_account_data_parsed_zerocopy<T: Pod + Zeroable>(
