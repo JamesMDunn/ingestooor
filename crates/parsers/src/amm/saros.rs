@@ -213,40 +213,16 @@ impl TransactionParserTrait for Saros {
             let (supply_before, supply_after) =
                 Self::get_lp_mint_supply(decoded_transaction, cache.clone(), &pool_mint).await;
 
-            let vault_a_pre =
-                match decoded_transaction.get_pre_token_account_balance(&token_a.to_string())? {
-                    Some(balance) => balance,
-                    None => {
-                        if decoded_transaction
-                            .get_post_token_account_balance(&token_a.to_string())?
-                            .is_some()
-                        {
-                            0
-                        } else {
-                            return Err(anyhow!("saros - pre token a balance not found"));
-                        }
-                    }
-                };
-
+            let vault_a_pre = decoded_transaction
+                .get_pre_token_account_balance(&token_a.to_string())?
+                .ok_or_else(|| anyhow!("saros - pre token a balance not found"))?;
             let vault_a_post = decoded_transaction
                 .get_post_token_account_balance(&token_a.to_string())?
                 .ok_or_else(|| anyhow!("saros - post token a balance not found"))?;
 
-            let vault_b_pre =
-                match decoded_transaction.get_pre_token_account_balance(&token_b.to_string())? {
-                    Some(balance) => balance,
-                    None => {
-                        if decoded_transaction
-                            .get_post_token_account_balance(&token_b.to_string())?
-                            .is_some()
-                        {
-                            0
-                        } else {
-                            return Err(anyhow!("saros - pre token b balance not found"));
-                        }
-                    }
-                };
-
+            let vault_b_pre = decoded_transaction
+                .get_pre_token_account_balance(&token_b.to_string())?
+                .ok_or_else(|| anyhow!("saros - pre token b balance not found"))?;
             let vault_b_post = decoded_transaction
                 .get_post_token_account_balance(&token_b.to_string())?
                 .ok_or_else(|| anyhow!("saros - post token b balance not found"))?;
@@ -688,6 +664,7 @@ impl StateSource for Saros {
         Ok(())
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
