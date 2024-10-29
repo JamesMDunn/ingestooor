@@ -182,6 +182,7 @@ impl StateSource for StakePool {
 mod tests {
     use super::*;
     use crate::TransactionParserTrait;
+    use rust_decimal::Decimal;
     use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
@@ -217,7 +218,6 @@ mod tests {
         let expected_platform_program_pubkey = "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY";
         let expected_mints = vec!["So11111111111111111111111111111111111111112"];
         let expected_mints_qty_per_one_parent = vec![1.0];
-        use rust_decimal::Decimal;
         let expected_total_underlying_amounts = vec![Decimal::from(3282880)];
         let mint_underlying = &dooot[0];
         let mint_underlying = match mint_underlying {

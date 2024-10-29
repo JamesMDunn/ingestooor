@@ -493,9 +493,20 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(token_account_balance)
     }
 
+    /// Retrieves the pre-token balance for the specified account.
+    /// If the balance is None, checks for a post-token balance; if found, returns 0, otherwise returns None.
     #[inline]
     fn get_pre_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
-        self.get_token_account_balance(account, TxAccountInfoStage::Pre)
+        match self.get_token_account_balance(account, TxAccountInfoStage::Pre)? {
+            Some(balance) => Ok(Some(balance)),
+            None => {
+                if self.get_post_token_account_balance(account)?.is_some() {
+                    Ok(Some(0))
+                } else {
+                    Ok(None)
+                }
+            }
+        }
     }
 
     #[inline]
