@@ -133,7 +133,7 @@ impl TransactionParserTrait for TokenTransfer {
                     let mut name = None;
                     let mut symbol = None;
                     let mut uri = None;
-                    // dont know why mint is marked a metadata??
+                    // confirm mint is the same as the one in the metadata https://github.com/solana-labs/solana-program-library/blob/master/token/program-2022/src/extension/token_metadata/processor.rs#L61
                     let mint = update_ix.metadata.clone();
                     // can be more keys but for now we only care about these
                     match field.as_str() {
