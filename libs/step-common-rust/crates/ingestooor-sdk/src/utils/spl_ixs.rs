@@ -1250,14 +1250,14 @@ impl HasAuthority for TokenRemoveKeyIx {
 pub struct TokenUpdateAuthorityIx {
     pub metadata: String,
     pub update_authority: Option<String>,
-    pub new_authority: String,
+    pub new_authority: Option<String>,
 }
 
 impl HasAuthority for TokenUpdateAuthorityIx {
     fn get_authority(&self) -> Result<&String> {
-        self.update_authority
+        self.new_authority
             .as_ref()
-            .or(self.update_authority.as_ref())
+            .or(self.new_authority.as_ref())
             .ok_or_else(|| anyhow!("Cannot find authority in TokenUpdateAuthorityIx instruction!"))
     }
 }
