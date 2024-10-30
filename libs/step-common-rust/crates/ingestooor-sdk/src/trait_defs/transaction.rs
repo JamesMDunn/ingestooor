@@ -381,7 +381,11 @@ pub trait TransactionLike: Send + Sync + Serialize {
 
     /// Use get_account_data_after or get_account_data_before
     #[doc(hidden)]
-    fn get_acct_data(&self, account: &str, pre_post: TxAccountInfoStage) -> Result<Option<Vec<u8>>> {
+    fn get_acct_data(
+        &self,
+        account: &str,
+        pre_post: TxAccountInfoStage,
+    ) -> Result<Option<Vec<u8>>> {
         let sig = self.get_signature();
         let acct_idx = self
             .get_account_keys()
