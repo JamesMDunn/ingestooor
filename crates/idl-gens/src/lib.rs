@@ -18,6 +18,11 @@ pub mod step_staking_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./step_staking.json");
 }
 
+pub mod solayer_staking_gen {
+    declare_id!("endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT");
+    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_staking.json");
+}
+
 pub mod tr_referrals_gen {
     declare_id!("REFER4ZgmyYx9c6He5XfaTMiGfdLwRnkV4RPp9t9iF3");
     anchor_gen::generate_cpi_crate!(idl_path = "./tr_referrals.json");
