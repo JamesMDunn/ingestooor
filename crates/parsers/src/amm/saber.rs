@@ -30,6 +30,7 @@ use tokio::sync::Mutex;
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const SABER_PROGRAM_ID: &str = "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ";
+pub const COMMIT_NEW_ADMIN_IX_PID: &str = "GokivDYuQXPZCWRkwMhdH2h91KpDQXBEmpgBgs55bnpH";
 pub const TOKEN_INFO_OFFSET: usize = 107;
 
 pub struct SaberPools;
@@ -52,12 +53,19 @@ impl TransactionParserTrait for SaberPools {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let time = txn.get_block_time();
+        if txn.iter_accounts().any(|a| {
+            a.owner_program
+                .is_some_and(|p| p == COMMIT_NEW_ADMIN_IX_PID)
+        }) {
+            return Ok(());
+        }
+
         let accts: Vec<_> = txn
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
             .collect();
 
+        let time = txn.get_block_time();
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
                 log::warn!("Saber post datum is empty. Most likely closed acct");
@@ -465,5 +473,42 @@ impl StateSource for SaberPools {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TransactionParserTrait;
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use std::{fs, rc::Rc};
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+        trait_defs::cache::CacheLike,
+    };
+
+    #[tokio::test]
+    async fn invoke_test() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let path = "./tests/saber/saber_failed.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser: SaberPools = SaberPools;
+        parser
+            .invoke(
+                &decoded_txn,
+                &mut dooot,
+                cache.clone(),
+                rpc.clone(),
+                &step_utils,
+            )
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 0);
     }
 }
