@@ -1,7 +1,7 @@
 mod common;
 mod decimal;
 mod error;
-pub mod main;
+pub mod parser;
 mod rate;
 mod rate_limiter;
 
