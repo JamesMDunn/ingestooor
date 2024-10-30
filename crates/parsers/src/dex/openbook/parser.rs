@@ -188,7 +188,7 @@ impl Openbook {
     // Not taking a MutexGuard here because it is possible to not even need the cache
     pub async fn get_buy_sell_pairs(
         events: Vec<OBFillEvent>,
-        cache: Arc<Mutex<impl CacheLike + Send>>,
+        cache: Arc<Mutex<impl CacheLike>>,
     ) -> Result<OBFillEventPairs> {
         let mut events = events;
         let mut curr_len = events.len();

@@ -11,7 +11,8 @@ use mpl_token_metadata::{
 use reqwest::Client;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
+use solana_sdk::account::ReadableAccount;
+use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintMetadataDooot, SupplyDooot},
     rpc::RpcInstance,
