@@ -115,15 +115,15 @@ impl TransactionParserTrait for TokenTransfer {
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
                     let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
                         mint: new_mint.clone(),
-                        symbol: Some(symbol),
-                        name: Some(name),
+                        symbol: Some(symbol.replace('\0', "")),
+                        name: Some(name.replace('\0', "")),
                         description: None,
                         logouri: None,
                         token_standard: None,
                         decimals: None,
                         spl_version: Some(spl_version),
                         mint_authority,
-                        metadata_uri: Some(uri),
+                        metadata_uri: Some(uri.replace('\0', "")),
                     });
                     dooot.push(metadata_row);
                 }
@@ -138,16 +138,16 @@ impl TransactionParserTrait for TokenTransfer {
                     // can be more keys but for now we only care about these
                     match field.as_str() {
                         "description" => {
-                            description = Some(update_ix.value.clone());
+                            description = Some(update_ix.value.clone().replace('\0', ""));
                         }
                         "name" => {
-                            name = Some(update_ix.value.clone());
+                            name = Some(update_ix.value.clone().replace('\0', ""));
                         }
                         "uri" => {
-                            uri = Some(update_ix.value.clone());
+                            uri = Some(update_ix.value.clone().replace('\0', ""));
                         }
                         "symbol" => {
-                            symbol = Some(update_ix.value.clone());
+                            symbol = Some(update_ix.value.clone().replace('\0', ""));
                         }
                         _ => {}
                     };
