@@ -81,13 +81,13 @@ impl TransactionParserTrait for SolayerStaking {
                 .get_pre_token_account_balance(underlying_vault)
                 .ok()
                 .flatten()
-                .unwrap();
+                .context("Underlying vault not found")?;
 
             let post_vault_balance = txn
                 .get_post_token_account_balance(underlying_vault)
                 .ok()
                 .flatten()
-                .unwrap();
+                .context("Underlying vault not found")?;
 
             let post_underlying_supply = txn
                 .get_account_data_after(underlying_mint)
@@ -96,7 +96,7 @@ impl TransactionParserTrait for SolayerStaking {
                 .map(|bytes| Mint::unpack(&bytes))
                 .transpose()?
                 .map(|mint| mint.supply)
-                .unwrap();
+                .context("Underlying mint not found")?;
 
             let amt_per_parent = if post_underlying_supply == 0 {
                 0.0
