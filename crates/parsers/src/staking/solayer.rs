@@ -45,18 +45,13 @@ impl TransactionParserTrait for SolayerStaking {
         let instructions: Vec<UiPartiallyDecodedInstruction> = ix_iter
             .filter_map(|node| {
                 let instruction = node.data();
-                let Some(instruction) = instruction.and_then(get_partially_decoded_variant) else {
-                    return None;
-                };
+                let instruction = instruction.and_then(get_partially_decoded_variant)?;
 
                 if instruction.program_id != SOLAYER_PROGRAM_ID {
                     return None;
                 }
 
-                let bytes = match bs58::decode(&instruction.data).into_vec() {
-                    Ok(bytes) => bytes,
-                    Err(_) => return None, // Skip if decoding fails
-                };
+                let bytes = bs58::decode(&instruction.data).into_vec().ok()?;
 
                 if let Ok(possible_ix) = InstructionUnion::try_from_slice(&bytes) {
                     if matches!(
