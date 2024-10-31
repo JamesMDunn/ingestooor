@@ -74,17 +74,21 @@ impl TransactionParserTrait for SolayerStaking {
             println!("data_after: {:?}", data_after);
 
             // get these from endo_avs account once Triton deploys the new version
-            let underlying_mint = &instruction.accounts[2];
-            let underlying_vault = &instruction.accounts[3];
+
+            let underlying_mint = &instruction.accounts[2]; // avs token mint (sonic, bitget, hashkey, bonk ...)
+            let delegated_token_vault = &instruction.accounts[3]; // sSOL vault, each underying mint has own sSOL vault
+            let delegated_token_mint = &instruction.accounts[4]; // sSOL mint (sSo14...ywEh)
+            // let signer_delegated_token_account = &instruction.accounts[5]; // signer's sSOL account
+            // let signer_underlying_token_account = &instruction.accounts[6]; // signer's underlying token account
 
             let pre_vault_balance = txn
-                .get_pre_token_account_balance(underlying_vault)
+                .get_pre_token_account_balance(delegated_token_vault)
                 .ok()
                 .flatten()
                 .context("Underlying vault not found")?;
 
             let post_vault_balance = txn
-                .get_post_token_account_balance(underlying_vault)
+                .get_post_token_account_balance(delegated_token_vault)
                 .ok()
                 .flatten()
                 .context("Underlying vault not found")?;
@@ -106,15 +110,29 @@ impl TransactionParserTrait for SolayerStaking {
 
             let mint_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: underlying_mint.to_string(),
-                mints: vec![underlying_vault.to_string()],
+                mints: vec![delegated_token_mint.to_string()],
                 mints_qty_per_one_parent: vec![amt_per_parent],
                 platform_program_pubkey: SOLAYER_PROGRAM_ID.to_string(),
                 time: txn.get_block_time(),
                 total_underlying_amounts: vec![post_vault_balance.into()],
             });
 
+            // let swap_dooot = Dooot::Swap(SwapDooot {
+            //     in_amount,
+            //     in_mint_pubkey: in_mint,
+            //     out_amount,
+            //     out_mint_pubkey: out_mint,
+            //     parent_amm_program_pubkey: parent_amm_program,
+            //     program_pubkey: JUP_V6_PROGRAM.to_string(),
+            //     platform_referral_fee: referral_fee,
+            //     referring_platform_account_pubkey: Some(referring_platform),
+            //     swap_auth_pubkey: swapper,
+            //     time: decoded_transaction.get_block_time(),
+            //     market_pubkey: None,
+            // });
+
             println!("underlying_mint: {:?}", underlying_mint);
-            println!("underlying_vault: {:?}", underlying_vault);
+            println!("delegated_token_vault: {:?}", delegated_token_vault);
             println!("pre_vault_balance: {:?}", pre_vault_balance);
             println!("post_vault_balance: {:?}", post_vault_balance);
             println!("post_underlying_supply: {:?}", post_underlying_supply);
