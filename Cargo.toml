@@ -84,6 +84,7 @@ async-stream = "0.3.5"
 bytemuck = { version = "1.16.1", features = ["derive", "min_const_generics"] }
 rayon = "1.10.0"
 crossbeam = "0.8.4"
+serde_repr = "0.1.19"
 
 solana-client = "=2.0.13"
 solana-sdk = "=2.0.13"
