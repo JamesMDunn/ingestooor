@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Context, Result};
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -10,7 +10,6 @@ use step_ingestooor_sdk::dooot::{
     LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingDooot,
     SwapDooot,
 };
-use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{
     convert_blocktime_to_micros, get_partially_decoded_variant, get_program_id_of_ix,
@@ -66,72 +65,6 @@ impl Saros {
             token_b_mint,
         })
     }
-
-    pub async fn get_lp_mint_supply<'a>(
-        txn: &'a impl TransactionLike,
-        cache: Arc<Mutex<impl CacheLike + 'a>>,
-        mint: &'a str,
-    ) -> (Option<u64>, Option<u64>) {
-        let supply_from_accts_after = txn
-            .get_account_data_after(mint)
-            .ok()
-            .and_then(|bytes| bytes)
-            .and_then(|bytes| {
-                bytes
-                    .get(36..44)
-                    .map(|b| b.try_into())
-                    .transpose()
-                    .ok()
-                    .and_then(|b| b)
-                    .map(u64::from_le_bytes)
-            });
-
-        let supply_from_accts_before = txn
-            .get_account_data_before(mint)
-            .ok()
-            .and_then(|bytes| bytes)
-            .and_then(|bytes| {
-                bytes
-                    .get(36..44)
-                    .map(|b| b.try_into())
-                    .transpose()
-                    .ok()
-                    .and_then(|b| b)
-                    .map(u64::from_le_bytes)
-            });
-
-        let mut cache = cache.lock().await;
-        let supply_cache_key = Self::get_supply_cache_key(mint);
-
-        if let Some(supply_after) = supply_from_accts_after {
-            cache
-                .set(
-                    &supply_cache_key,
-                    supply_after,
-                    txn.get_block_time().and_utc().timestamp(),
-                    None,
-                )
-                .await
-                .ok();
-        }
-
-        let supply_after_cached = if supply_from_accts_after.is_none() {
-            cache
-                .get::<Option<u64>, String>(supply_cache_key)
-                .await
-                .inspect_err(|e| log::error!("{e}"))
-                .ok()
-                .flatten()
-        } else {
-            supply_from_accts_after
-        };
-
-        (supply_from_accts_before, supply_after_cached)
-    }
-
-    pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("saros_lp_supply_{}", mint)
-    }
 }
 
 #[async_trait]
@@ -151,11 +84,10 @@ impl TransactionParserTrait for Saros {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
-
+        let mut cache = cache.lock().await;
         let accts: Vec<_> = decoded_transaction
             .iter_accounts()
             .filter(|a| {
@@ -206,9 +138,7 @@ impl TransactionParserTrait for Saros {
                 });
                 dooot.push(lp_info);
             }
-
-            let (supply_before, supply_after) =
-                Self::get_lp_mint_supply(decoded_transaction, cache.clone(), &pool_mint).await;
+            let supply_after = cache.get_supply(&pool_mint, time).await?;
 
             let vault_a_pre = decoded_transaction
                 .get_pre_token_account_balance(&token_a.to_string())?
@@ -224,11 +154,10 @@ impl TransactionParserTrait for Saros {
                 .get_post_token_account_balance(&token_b.to_string())?
                 .ok_or_else(|| anyhow!("saros - post token b balance not found"))?;
 
-            let lp_supply_changed = supply_before != supply_after;
             let vault_a_changed = vault_a_pre != vault_a_post;
             let vault_b_changed = vault_b_pre != vault_b_post;
 
-            if lp_supply_changed || vault_a_changed || vault_b_changed {
+            if vault_a_changed || vault_b_changed {
                 if let Some(supply) = supply_after {
                     // MintUnderlying
                     let (a_per_parent, b_per_parent) = if supply == 0 {
@@ -252,156 +181,148 @@ impl TransactionParserTrait for Saros {
                     dooot.push(mint_underlying_dooot);
                 }
 
-                if lp_supply_changed {
-                    let tree = decoded_transaction.get_ix_tree()?;
-                    let root = tree.root().context("No root node found in ix tree")?;
-                    let ix_iter = root.traverse_level_order().skip(1);
+                let tree = decoded_transaction.get_ix_tree()?;
+                let root = tree.root().context("No root node found in ix tree")?;
+                let ix_iter = root.traverse_level_order().skip(1);
 
-                    for node in ix_iter {
-                        let ix = node.data();
-                        let Some(ix) = ix.and_then(get_partially_decoded_variant) else {
-                            continue;
-                        };
+                for node in ix_iter {
+                    let ix = node.data();
+                    let Some(ix) = ix.and_then(get_partially_decoded_variant) else {
+                        continue;
+                    };
 
-                        if ix.program_id != SAROS_SWAP_PROGRAM {
-                            continue;
+                    if ix.program_id != SAROS_SWAP_PROGRAM {
+                        continue;
+                    }
+
+                    let ix_data = bs58::decode(&ix.data).into_vec()?;
+
+                    let Some(tag) = ix_data.first() else {
+                        continue;
+                    };
+
+                    if *tag == 0 || *tag > 4 {
+                        continue;
+                    }
+
+                    let user = &ix.accounts[2];
+                    let pool = &ix.accounts[0];
+                    let ixs_scan = node.children().filter_map(|kid| *kid.data());
+                    match tag {
+                        1 => {
+                            // Swap ix
+                            let parent_id = node
+                                .parent()
+                                .and_then(|p| *p.data())
+                                .and_then(get_program_id_of_ix);
+
+                            let ata_in = &ix.accounts[3];
+                            let ata_out = &ix.accounts[6];
+
+                            let ata_in_data =
+                                decoded_transaction.get_token_account_data_by_key(ata_in)?;
+                            let ata_out_data =
+                                decoded_transaction.get_token_account_data_by_key(ata_out)?;
+
+                            let mint_in = ata_in_data.mint;
+                            let mint_out = ata_out_data.mint;
+
+                            let txfer_amounts = decoded_transaction
+                                .get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                    ixs_scan,
+                                    &[user],
+                                    &[&mint_in],
+                                    &[&mint_out],
+                                )?;
+
+                            let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
+                            let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
+
+                            let swap_row = Dooot::Swap(SwapDooot {
+                                time,
+                                in_amount: amount_in.into(),
+                                out_amount: amount_out.into(),
+                                in_mint_pubkey: mint_in.to_string(),
+                                out_mint_pubkey: mint_out.to_string(),
+                                program_pubkey: SAROS_SWAP_PROGRAM.to_string(),
+                                swap_auth_pubkey: user.to_string(),
+                                market_pubkey: Some(pool.to_string()),
+                                parent_amm_program_pubkey: parent_id,
+                                referring_platform_account_pubkey: None,
+                                platform_referral_fee: None,
+                            });
+                            dooot.push(swap_row);
                         }
+                        2..=4 => {
+                            // Liq change
+                            let mint_a = &ix.accounts[5];
+                            let mint_b = &ix.accounts[6];
+                            let liq_row = match tag {
+                                2 => {
+                                    // Deposit
+                                    let txfer_amounts = decoded_transaction
+                                        .get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                            ixs_scan,
+                                            &[user],
+                                            &[mint_a, mint_b],
+                                            &[],
+                                        )?;
 
-                        let ix_data = bs58::decode(&ix.data).into_vec()?;
+                                    let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
+                                    let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
 
-                        let Some(tag) = ix_data.first() else {
-                            continue;
-                        };
+                                    let mint_a_acc = decoded_transaction
+                                        .get_token_account_data_by_key(mint_a)?
+                                        .mint;
+                                    let mint_b_acc = decoded_transaction
+                                        .get_token_account_data_by_key(mint_b)?
+                                        .mint;
 
-                        if *tag == 0 || *tag > 4 {
-                            continue;
+                                    Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                        time,
+                                        mints: vec![mint_a_acc.to_string(), mint_b_acc.to_string()],
+                                        amounts: vec![a_in.into(), b_in.into()],
+                                        owner: user.to_string(),
+                                        pool: pool.to_string(),
+                                    })
+                                }
+                                3 | 4 => {
+                                    // Withdraw
+                                    let txfer_amounts = decoded_transaction
+                                        .get_total_transfer_amounts_for_pubkey_ui_ixs(
+                                            ixs_scan,
+                                            &[user],
+                                            &[],
+                                            &[mint_a, mint_b],
+                                        )?;
+
+                                    let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
+                                    let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
+
+                                    let mint_a_acc = decoded_transaction
+                                        .get_token_account_data_by_key(mint_a)?
+                                        .mint;
+                                    let mint_b_acc = decoded_transaction
+                                        .get_token_account_data_by_key(mint_b)?
+                                        .mint;
+
+                                    Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                        time,
+                                        mints: vec![mint_a_acc.to_string(), mint_b_acc.to_string()],
+                                        amounts: vec![
+                                            Decimal::from(a_out) * Decimal::NEGATIVE_ONE,
+                                            Decimal::from(b_out) * Decimal::NEGATIVE_ONE,
+                                        ],
+                                        owner: user.to_string(),
+                                        pool: pool.to_string(),
+                                    })
+                                }
+                                _ => continue,
+                            };
+                            dooot.push(liq_row);
                         }
-
-                        let user = &ix.accounts[2];
-                        let pool = &ix.accounts[0];
-                        let ixs_scan = node.children().filter_map(|kid| *kid.data());
-                        match tag {
-                            1 => {
-                                // Swap ix
-                                let parent_id = node
-                                    .parent()
-                                    .and_then(|p| *p.data())
-                                    .and_then(get_program_id_of_ix);
-
-                                let ata_in = &ix.accounts[3];
-                                let ata_out = &ix.accounts[6];
-
-                                let ata_in_data =
-                                    decoded_transaction.get_token_account_data_by_key(ata_in)?;
-                                let ata_out_data =
-                                    decoded_transaction.get_token_account_data_by_key(ata_out)?;
-
-                                let mint_in = ata_in_data.mint;
-                                let mint_out = ata_out_data.mint;
-
-                                let txfer_amounts = decoded_transaction
-                                    .get_total_transfer_amounts_for_pubkey_ui_ixs(
-                                        ixs_scan,
-                                        &[user],
-                                        &[&mint_in],
-                                        &[&mint_out],
-                                    )?;
-
-                                let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
-                                let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
-
-                                let swap_row = Dooot::Swap(SwapDooot {
-                                    time,
-                                    in_amount: amount_in.into(),
-                                    out_amount: amount_out.into(),
-                                    in_mint_pubkey: mint_in.to_string(),
-                                    out_mint_pubkey: mint_out.to_string(),
-                                    program_pubkey: SAROS_SWAP_PROGRAM.to_string(),
-                                    swap_auth_pubkey: user.to_string(),
-                                    market_pubkey: Some(pool.to_string()),
-                                    parent_amm_program_pubkey: parent_id,
-                                    referring_platform_account_pubkey: None,
-                                    platform_referral_fee: None,
-                                });
-                                dooot.push(swap_row);
-                            }
-                            2..=4 => {
-                                // Liq change
-                                let mint_a = &ix.accounts[5];
-                                let mint_b = &ix.accounts[6];
-                                let liq_row = match tag {
-                                    2 => {
-                                        // Deposit
-                                        let txfer_amounts = decoded_transaction
-                                            .get_total_transfer_amounts_for_pubkey_ui_ixs(
-                                                ixs_scan,
-                                                &[user],
-                                                &[mint_a, mint_b],
-                                                &[],
-                                            )?;
-
-                                        let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
-                                        let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
-
-                                        let mint_a_acc = decoded_transaction
-                                            .get_token_account_data_by_key(mint_a)?
-                                            .mint;
-                                        let mint_b_acc = decoded_transaction
-                                            .get_token_account_data_by_key(mint_b)?
-                                            .mint;
-
-                                        Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-                                            time,
-                                            mints: vec![
-                                                mint_a_acc.to_string(),
-                                                mint_b_acc.to_string(),
-                                            ],
-                                            amounts: vec![a_in.into(), b_in.into()],
-                                            owner: user.to_string(),
-                                            pool: pool.to_string(),
-                                        })
-                                    }
-                                    3 | 4 => {
-                                        // Withdraw
-                                        let txfer_amounts = decoded_transaction
-                                            .get_total_transfer_amounts_for_pubkey_ui_ixs(
-                                                ixs_scan,
-                                                &[user],
-                                                &[],
-                                                &[mint_a, mint_b],
-                                            )?;
-
-                                        let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
-                                        let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
-
-                                        let mint_a_acc = decoded_transaction
-                                            .get_token_account_data_by_key(mint_a)?
-                                            .mint;
-                                        let mint_b_acc = decoded_transaction
-                                            .get_token_account_data_by_key(mint_b)?
-                                            .mint;
-
-                                        Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-                                            time,
-                                            mints: vec![
-                                                mint_a_acc.to_string(),
-                                                mint_b_acc.to_string(),
-                                            ],
-                                            amounts: vec![
-                                                Decimal::from(a_out) * Decimal::NEGATIVE_ONE,
-                                                Decimal::from(b_out) * Decimal::NEGATIVE_ONE,
-                                            ],
-                                            owner: user.to_string(),
-                                            pool: pool.to_string(),
-                                        })
-                                    }
-                                    _ => continue,
-                                };
-                                dooot.push(liq_row);
-                            }
-                            _ => {
-                                continue;
-                            }
+                        _ => {
+                            continue;
                         }
                     }
                 }
@@ -626,87 +547,74 @@ impl StateSource for Saros {
         }
     }
 
-    async fn get_cache(
-        &self,
-        _config: Option<String>,
-        client: deadpool_postgres::Object,
-        mut cache: impl CacheLike,
-        _dry_run: bool,
-    ) -> Result<()> {
-        // Should be ran after the state source is ran
+    // async fn get_cache(
+    //     &self,
+    //     _config: Option<String>,
+    //     client: deadpool_postgres::Object,
+    //     mut cache: impl CacheLike,
+    //     _dry_run: bool,
+    // ) -> Result<()> {
+    //     // Should be ran after the state source is ran
 
-        let query = "
-            select
-                time,
-                mint,
-                last(total_supply, time)::text as supply
-            from indexer.time_mint_supply tms
-            join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
-            join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
-            join indexer.lookup_program lp on lp.program_id = llp.program_id
-            where lp.program_pubkey = $1
-            group by time, mint;
-        ";
+    //     let query = "
+    //         select
+    //             time,
+    //             mint,
+    //             last(total_supply, time)::text as supply
+    //         from indexer.time_mint_supply tms
+    //         join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
+    //         join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
+    //         join indexer.lookup_program lp on lp.program_id = llp.program_id
+    //         where lp.program_pubkey = $1
+    //         group by time, mint;
+    //     ";
 
-        let result = client.query(query, &[&SAROS_SWAP_PROGRAM]).await?;
+    //     let result = client.query(query, &[&SAROS_SWAP_PROGRAM]).await?;
 
-        let rows_iter = result.into_iter().map(|row| {
-            let time = row.get::<_, DateTime<Utc>>("time");
-            let mint: String = row.get("mint");
-            let supply: String = row.get("supply");
-            let supply_parsed = u64::from_str(&supply);
-            let time_i64 = time.timestamp();
+    //     let rows_iter = result.into_iter().map(|row| {
+    //         let time = row.get::<_, DateTime<Utc>>("time");
+    //         let mint: String = row.get("mint");
+    //         let supply: String = row.get("supply");
+    //         let supply_parsed = u64::from_str(&supply);
+    //         let time_i64 = time.timestamp();
 
-            (time_i64, mint, supply_parsed)
-        });
+    //         (time_i64, mint, supply_parsed)
+    //     });
 
-        for (time, mint, supply) in rows_iter {
-            let key = Saros::get_supply_cache_key(&mint);
-            // Using `time` so that newer cache entries are not overwritten
-            if let Ok(supply_value) = supply {
-                cache.set(&key, supply_value, time, None).await?;
-            } else {
-                log::error!("Failed to parse supply for mint: {}", mint);
-            }
-        }
+    //     for (time, mint, supply) in rows_iter {
+    //         let key = Saros::get_supply_cache_key(&mint);
+    //         // Using `time` so that newer cache entries are not overwritten
+    //         if let Ok(supply_value) = supply {
+    //             cache.set(&key, supply_value, time, None).await?;
+    //         } else {
+    //             log::error!("Failed to parse supply for mint: {}", mint);
+    //         }
+    //     }
 
-        Ok(())
-    }
+    //     Ok(())
+    // }
 }
 #[cfg(test)]
 mod tests {
+    use crate::simple_mem_cache::SimpleMemCache;
+
     use super::*;
     use rust_decimal::Decimal;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::fs;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use TransactionParserTrait;
 
     #[tokio::test]
     async fn invoke_swap_test() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let txn_json = fs::read_to_string("tests/saros/txn_saros_4yXrAHKr9GP4VdQbdLxkAAGiqu98hjFkq1anDF3GqEUkRXCDryo9uyWMHKamSz1s57B4GLtEiQz1rgMa1EVMhAa9.json").unwrap();
-
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
         let mut dooot = vec![];
         let parser = Saros;
 
         parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc,
-                &Default::default(),
-            )
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), &Default::default())
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);

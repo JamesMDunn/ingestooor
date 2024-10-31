@@ -41,7 +41,6 @@ impl crate::TransactionParserTrait for StakePool {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //hold onto the accounts for later use

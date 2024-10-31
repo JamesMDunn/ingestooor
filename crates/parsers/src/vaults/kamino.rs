@@ -44,7 +44,6 @@ impl TransactionParserTrait for KaminoVaults {
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {

@@ -1,124 +1,217 @@
+use std::time::Duration;
 use std::{future::Future, sync::Arc};
 
 use crate::cache::CacheLike;
-use anyhow::Result;
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
-use log::{debug, warn};
-use redis::{AsyncCommands, Client, FromRedisValue, RedisError, ToRedisArgs};
-use solana_sdk::pubkey::Pubkey;
-use spl_token::state::Mint;
-use step_ingestooor_sdk::rpc::RpcInstance;
+use chrono::NaiveDateTime;
+use deadpool_postgres::tokio_postgres::types::ToSql;
+use deadpool_postgres::tokio_postgres::NoTls;
+use deadpool_postgres::Runtime;
+use deadpool_postgres::{Config, GenericClient};
+use log::debug;
+use serde::de::DeserializeOwned;
+use serde::Serialize;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
-use step_ingestooor_sdk::{decoded_transaction, utils::util_fns::unpack_mint_any_size};
+use tokio::time;
 
 pub type CacheInstance = Arc<tokio::sync::Mutex<CacheManager>>;
 
+const MAX_QUERY_SECONDS: Duration = Duration::from_secs(2);
+
 pub struct CacheManager {
-    cache: redis::aio::Connection,
+    pg: deadpool_postgres::Pool,
 }
 
 #[async_trait]
 impl CacheLike for CacheManager {
     #[inline]
-    async fn new(redis_url: String) -> Self {
-        let client = Client::open(redis_url).unwrap();
-        let cache = client.get_tokio_connection().await.unwrap();
-        Self { cache }
-    }
-
-    #[inline]
-    async fn get<V: FromRedisValue, K: ToRedisArgs + Send + Sync>(
-        &mut self,
-        key: K,
-    ) -> Result<V, RedisError> {
-        self.cache.get(key).await
-    }
-
-    #[inline]
-    async fn basic_set<
-        V: ToRedisArgs + Send + Sync,
-        K: ToRedisArgs + Into<String> + Send + Sync,
-    >(
-        &mut self,
-        key: K,
-        value: V,
-        ttl: Option<u64>,
-    ) -> Result<(), RedisError> {
-        let mut cmd_pipe = redis::pipe();
-        cmd_pipe.atomic().set(&key, value).ignore();
-        if let Some(ttl) = ttl {
-            let ttl_converted = ttl
-                .try_into()
-                .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
-
-            cmd_pipe.expire(&key, ttl_converted).ignore();
+    async fn new(config: Option<Config>) -> Self {
+        match config {
+            Some(config) => {
+                let pg = config.create_pool(Some(Runtime::Tokio1), NoTls).unwrap();
+                Self { pg }
+            }
+            None => panic!("No config provided to CacheManager"),
         }
-
-        cmd_pipe.query_async(&mut self.cache).await
     }
 
-    #[inline]
-    async fn set<V: ToRedisArgs + Send + Sync>(
+    /// Get a value from the cache with optional time constraints
+    ///
+    /// Use cases:
+    /// - Permanent mappings (e.g. open orders -> owner):
+    ///     max_age = None, reference_time = None
+    /// - Time-series lookups (e.g. token supply):
+    ///     max_age = None, reference_time = Some(block_time)
+    /// - Temporary matches (e.g. OpenBook fills):
+    ///     max_age = Some(5), reference_time = Some(current_time)
+    async fn get<'a, V, K>(
+        &'a mut self,
+        key: K,
+        reference_time: Option<NaiveDateTime>,
+        max_age_seconds: Option<u64>,
+    ) -> Result<V>
+    where
+        V: serde::de::DeserializeOwned + Send,
+        K: ToSql + Into<String> + Send + Sync,
+    {
+        let key_str = key.into();
+        debug!(
+            "Cache lookup for key: {}, max_age: {:?}, ref_time: {:?}",
+            key_str, max_age_seconds, reference_time
+        );
+
+        // Construct query based on the presence of `max_age_seconds` and `reference_time`
+        let query = match (max_age_seconds, reference_time) {
+            (Some(max_age), Some(ref_time)) => {
+                format!(
+                    "SELECT cache_value FROM indexer.timeseries_cache
+                     WHERE cache_key = $1 AND $2 - as_of < interval '{} seconds'
+                     ORDER BY as_of DESC
+                     LIMIT 1",
+                    max_age
+                )
+            }
+            (None, Some(ref_time)) => "SELECT cache_value FROM indexer.timeseries_cache
+                 WHERE cache_key = $1 and as_of <= $2
+                 ORDER BY as_of DESC
+                 LIMIT 1"
+                .to_string(),
+            (None, None) => "SELECT cache_value FROM indexer.timeseries_cache
+                 WHERE cache_key = $1
+                 ORDER BY as_of DESC
+                 LIMIT 1"
+                .to_string(),
+            _ => unreachable!(),
+        };
+
+        let connection = self.pg.get().await.context("Failed to get pg connection")?;
+        // Execute the query with appropriate parameters
+        let row = match reference_time {
+            Some(ref_time) if max_age_seconds.is_some() => {
+                time::timeout(
+                    MAX_QUERY_SECONDS,
+                    connection.query_opt(&query, &[&key_str, &ref_time]),
+                )
+                .await??
+            }
+            Some(ref_time) => {
+                time::timeout(
+                    MAX_QUERY_SECONDS,
+                    connection.query_opt(&query, &[&key_str, &ref_time]),
+                )
+                .await??
+            }
+            None => {
+                time::timeout(MAX_QUERY_SECONDS, connection.query_opt(&query, &[&key_str]))
+                    .await??
+            }
+        };
+
+        let row = row.ok_or_else(|| anyhow!("No value found for key: {}", key_str))?;
+        let value_str: String = row.get(0);
+        let value: V = serde_json::from_str(&value_str)
+            .with_context(|| format!("Failed to deserialize value for key: {}", key_str))?;
+
+        debug!("Cache hit for key: {}", key_str);
+        Ok(value)
+    }
+
+    /// Set a value in the cache
+    ///
+    /// Set ttl to None to disable expiration (for permanent mappings)
+    async fn basic_set<V: Serialize + Send + Sync>(
+        &mut self,
+        key: String,
+        value: V,
+        reference_time: NaiveDateTime,
+    ) -> Result<()> {
+        let value_str = serde_json::to_string(&value).context("Failed to serialize value")?;
+        let connection = self.pg.get().await.context("Failed to get pg connection")?;
+        let query = "INSERT INTO indexer.timeseries_cache (cache_key, cache_value, as_of)
+                     VALUES ($1, $2, $3)
+                     ON CONFLICT (cache_key) 
+                     DO UPDATE SET cache_value = EXCLUDED.cache_value, as_of = NOW()";
+        time::timeout(
+            MAX_QUERY_SECONDS,
+            connection.execute(query, &[&key, &value_str, &reference_time]),
+        )
+        .await??;
+
+        debug!("Cache set for key: {}", key);
+        Ok(())
+    }
+
+    /// Set a value in the cache with a timestamp
+    ///
+    /// Will not overwrite values with newer timestamps
+    async fn set<V: Serialize + Send + Sync>(
         &mut self,
         key: &str,
         value: V,
-        associated_blocktime: i64,
-        ttl: Option<u64>,
-    ) -> Result<(), RedisError> {
-        let time_key = key.to_owned() + ":time";
-        let time_val: Option<i64> = self.cache.get(&time_key).await?;
-        if let Some(time_val) = time_val {
-            if time_val > associated_blocktime {
-                // Don't insert, the cache is newer
-                warn!("Cache entry for {key} is newer than the blocktime, not inserting");
-                return Ok(());
-            }
-        }
-        debug!("Inserting into cache");
+        as_of: NaiveDateTime,
+        max_age: Option<u64>, // Ignored for Postgres implementation
+    ) -> Result<()> {
+        let value_str = serde_json::to_string(&value).context("Failed to serialize value")?;
+        let connection = self.pg.get().await.context("Failed to get pg connection")?;
 
-        let mut cmd_pipe = redis::pipe();
+        let query = "INSERT INTO indexer.timeseries_cache (cache_key, cache_value, as_of)
+                     VALUES ($1, $2, $3)
+                     ON CONFLICT (cache_key) 
+                     DO UPDATE SET 
+                       cache_value = EXCLUDED.cache_value,
+                       as_of = EXCLUDED.as_of
+                     WHERE timeseries_cache.as_of < EXCLUDED.as_of";
 
-        // Do normal sets, then check ttl to set expiry
-        cmd_pipe
-            .atomic()
-            .set(key, value)
-            .ignore()
-            .set(&time_key, associated_blocktime)
-            .ignore();
+        time::timeout(
+            MAX_QUERY_SECONDS,
+            connection.execute(query, &[&key, &value_str, &as_of]),
+        )
+        .await??;
 
-        if let Some(ttl) = ttl {
-            // Set expirations for both the value and the time if ttl is set
-            let ttl_converted = ttl
-                .try_into()
-                .unwrap_or_else(|_| panic!("TTL is wayyy to high: {ttl} seconds"));
-            cmd_pipe.expire(key, ttl_converted).ignore();
-            cmd_pipe.expire(&time_key, ttl_converted).ignore();
-        }
-
-        cmd_pipe.query_async(&mut self.cache).await
+        debug!("Cache set for key: {} at time: {}", key, as_of);
+        Ok(())
     }
 
+    /// Get or set a value in the cache with a timestamp
+    /// Used for caching on-chain state at specific times (like OpenBook market state)
     #[inline]
     async fn get_or_set<V, F, Fut>(
         &mut self,
         key: &str,
-        associated_blocktime: i64,
-        ttl: Option<u64>,
+        reference_time: NaiveDateTime,
+        max_age_seconds: Option<u64>,
         get_value_callback: F,
-    ) -> anyhow::Result<V>
+    ) -> Result<V>
     where
-        V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
+        V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
-        Fut: Future<Output = anyhow::Result<V>> + Send,
+        Fut: Future<Output = Result<V>> + Send,
     {
-        let value: Option<V> = self.cache.get(key).await?;
-        if let Some(value) = value {
-            Ok(value)
-        } else {
-            let value = get_value_callback().await?;
-            self.set(key, value.clone(), associated_blocktime, ttl)
-                .await?;
-            Ok(value)
+        // Try to get the value first
+        match self
+            .get::<V, &str>(key, Some(reference_time), max_age_seconds)
+            .await
+        {
+            Ok(value) => {
+                debug!("Cache hit for key: {} at time {}", key, reference_time);
+                Ok(value)
+            }
+            Err(_) => {
+                // If not found, call the callback to get the value
+                debug!(
+                    "Cache miss for key: {} at time {}, fetching value",
+                    key, reference_time
+                );
+                let value = get_value_callback().await?;
+                // Store the value with the timestamp
+                self.set(key, &value, reference_time, None).await?;
+                debug!(
+                    "Cached new value for key: {} at time {}",
+                    key, reference_time
+                );
+                Ok(value)
+            }
         }
     }
 
@@ -126,49 +219,130 @@ impl CacheLike for CacheManager {
     async fn get_or_set_basic<V, F, Fut>(
         &mut self,
         key: &str,
-        ttl: Option<u64>,
+        reference_time: NaiveDateTime,
         get_value_callback: F,
-    ) -> anyhow::Result<V>
+    ) -> Result<V>
     where
-        V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
+        V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
-        Fut: Future<Output = anyhow::Result<V>> + Send,
+        Fut: Future<Output = Result<V>> + Send,
     {
-        let value: Option<V> = self.cache.get(key).await?;
-        if let Some(value) = value {
-            Ok(value)
-        } else {
-            let value = get_value_callback().await?;
-            self.basic_set(key, value.clone(), ttl).await?;
-            Ok(value)
+        // Try to get the value first (no time constraints for basic)
+        match self.get::<V, &str>(key, None, None).await {
+            Ok(value) => {
+                debug!("Cache hit for key: {}", key);
+                Ok(value)
+            }
+            Err(_) => {
+                // If not found, call the callback to get the value
+                debug!("Cache miss for key: {}, fetching value", key);
+                let value = get_value_callback().await?;
+                // Store the value in cache as a permanent mapping
+                self.basic_set(key.to_string(), &value, reference_time)
+                    .await?;
+                debug!("Cached new value for key: {}", key);
+                Ok(value)
+            }
         }
     }
 
     #[inline]
-    async fn del<K: ToRedisArgs + Send + Sync>(&mut self, key: K) -> Result<(), RedisError> {
-        self.cache.del(key).await
+    async fn del<K: Into<String> + Send + Sync>(&mut self, key: K) -> Result<()> {
+        let key_str = key.into();
+        debug!("Deleting cache entry for key: {}", key_str);
+        let connection = self.pg.get().await.context("Failed to get pg connection")?;
+        let query = "DELETE FROM indexer.timeseries_cache WHERE cache_key = $1";
+        time::timeout(MAX_QUERY_SECONDS, connection.execute(query, &[&key_str])).await??;
+        debug!("Deleted cache entry for key: {}", key_str);
+        Ok(())
     }
 
     #[inline]
-    fn get_inner_cache(&mut self) -> Option<&mut redis::aio::Connection> {
-        Some(&mut self.cache)
+    async fn get_mint_decimals(&mut self, mint: &String) -> Result<u64> {
+        let query = "SELECT decimals FROM indexer.lookup_mint WHERE mint = $1";
+        let connection = self.pg.get().await.context("Failed to get pg connection")?;
+        let row = time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, &[&mint])).await??;
+        if let Some(row) = row {
+            let decimals: i64 = row.get(0);
+            Ok(decimals as u64)
+        } else {
+            Err(anyhow!("No decimals found for mint: {}", mint))
+        }
     }
 
     #[inline]
-    async fn get_mint(&mut self, mint: &Pubkey, rpc_client: &RpcInstance) -> Result<Mint> {
-        let cache_key = format!("common:mint:{mint}:object");
-        let ttl = None;
-        let mint_data: Vec<u8> = self
-            .get_or_set_basic(&cache_key, ttl, || async {
-                let mint_data = rpc_client.get_account_data(mint).await?;
-                Ok(mint_data)
-            })
-            .await?;
-        let mint_acct = unpack_mint_any_size(&mint_data)?;
-        Ok(mint_acct)
+    async fn get_supply(
+        &mut self,
+        mint: &String,
+        reference_time: NaiveDateTime,
+    ) -> Result<Option<u64>> {
+        debug!(
+            "Looking up supply for mint: {} at time: {}",
+            mint, reference_time
+        );
+
+        let query = "SELECT tsm.total_supply 
+            FROM indexer.time_mint_supply tsm
+            INNER JOIN indexer.lookup_mint lm ON tsm.mint_id = lm.mint_id
+            WHERE lm.mint = $1 AND tsm.as_of <= $2 
+            ORDER BY tsm.as_of DESC 
+            LIMIT 1";
+
+        let connection = self.pg.get().await.context("Failed to get pg connection")?;
+        let row = time::timeout(
+            MAX_QUERY_SECONDS,
+            connection.query_opt(query, &[&mint.to_string(), &reference_time]),
+        )
+        .await
+        .with_context(|| format!("Query timeout for mint supply: {}", mint))??;
+
+        if let Some(row) = row {
+            let supply: i64 = row.get(0);
+            debug!("Found supply {} for mint: {}", supply, mint);
+            Ok(Some(supply as u64))
+        } else {
+            debug!("No supply found for mint: {}", mint);
+            Ok(None)
+        }
     }
 
-    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
+    #[inline]
+    async fn get_token_account_balance(
+        &mut self,
+        token_account: &String,
+        reference_time: NaiveDateTime,
+    ) -> Result<Option<u64>> {
+        debug!(
+            "Looking up balance for account: {} at time: {}",
+            token_account, reference_time
+        );
+
+        let query = "SELECT ttb.balance 
+            FROM indexer.time_token_balances ttb 
+            INNER JOIN indexer.lookup_account la ON la.account_id = ttb.token_account_id
+            WHERE la.account_pubkey = $1 and ttb.time <= $2
+            ORDER BY ttb.time desc 
+            LIMIT 1";
+
+        let connection = self.pg.get().await.context("Failed to get pg connection")?;
+        let row = time::timeout(
+            MAX_QUERY_SECONDS,
+            connection.query_opt(query, &[&token_account.to_string(), &reference_time]),
+        )
+        .await
+        .with_context(|| format!("Query timeout for token account: {}", token_account))??;
+
+        if let Some(row) = row {
+            let balance: i64 = row.get(0);
+            debug!("Found balance {} for account: {}", balance, token_account);
+            Ok(Some(balance as u64))
+        } else {
+            debug!("No balance found for account: {}", token_account);
+            Ok(None)
+        }
+    }
+
+    // /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
     #[inline]
     async fn get_post_lp_mint_supply_with_cache(
         &mut self,

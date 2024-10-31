@@ -49,7 +49,6 @@ impl TransactionParserTrait for SaberPools {
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -432,36 +431,36 @@ impl StateSource for SaberPools {
     ) -> Result<()> {
         // Should be ran after the state source is ran
 
-        let query = "
-            select
-                time,
-                mint,
-                last(total_supply, time)::text as supply
-            from indexer.time_mint_supply tms
-            join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
-            join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
-            join indexer.lookup_program lp on lp.program_id = llp.program_id
-            where lp.program_pubkey = $1
-            group by time, mint;
-        ";
+        // let query = "
+        //     select
+        //         time,
+        //         mint,
+        //         last(total_supply, time)::text as supply
+        //     from indexer.time_mint_supply tms
+        //     join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
+        //     join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
+        //     join indexer.lookup_program lp on lp.program_id = llp.program_id
+        //     where lp.program_pubkey = $1
+        //     group by time, mint;
+        // ";
 
-        let result = client.query(query, &[&SABER_PROGRAM_ID]).await?;
+        // let result = client.query(query, &[&SABER_PROGRAM_ID]).await?;
 
-        let rows_iter = result.into_iter().map(|row| {
-            let time = row.get::<_, DateTime<Utc>>("time");
-            let mint: String = row.get("mint");
-            let supply: String = row.get("supply");
-            let supply_parsed = u64::from_str(&supply).unwrap();
-            let time_i64 = time.timestamp();
+        // let rows_iter = result.into_iter().map(|row| {
+        //     let time = row.get::<_, DateTime<Utc>>("time");
+        //     let mint: String = row.get("mint");
+        //     let supply: String = row.get("supply");
+        //     let supply_parsed = u64::from_str(&supply).unwrap();
+        //     let time_i64 = time.timestamp();
 
-            (time_i64, mint, supply_parsed)
-        });
+        //     (time_i64, mint, supply_parsed)
+        // });
 
-        for (time, mint, supply) in rows_iter {
-            let key = SaberPools::get_supply_cache_key(&mint);
-            // Using `time` so that newer cache entries are not overwritten
-            cache.set(&key, supply, time, None).await?
-        }
+        // for (time, mint, supply) in rows_iter {
+        //     let key = SaberPools::get_supply_cache_key(&mint);
+        //     // Using `time` so that newer cache entries are not overwritten
+        //     cache.set(&key, supply, time, None).await?
+        // }
 
         Ok(())
     }

@@ -16,7 +16,6 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot,
     },
-    rpc::RpcInstance,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -44,7 +43,6 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();

@@ -43,7 +43,6 @@ impl crate::TransactionParserTrait for PhoenixV1 {
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;

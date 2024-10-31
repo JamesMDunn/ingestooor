@@ -56,7 +56,6 @@ impl TransactionParserTrait for MeteoraAMM {
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
-        _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();

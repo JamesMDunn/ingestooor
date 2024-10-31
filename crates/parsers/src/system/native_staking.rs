@@ -33,7 +33,6 @@ impl TransactionParserTrait for NativeStaking {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let tx_id = decoded_transaction.get_signature();
@@ -162,21 +161,15 @@ impl NativeStaking {
 mod tests {
     use std::{fs, rc::Rc};
 
+    use crate::simple_mem_cache::SimpleMemCache;
+
     use super::*;
     use serde_json::Value;
-    use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
     async fn parser_invoke() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let message_json =
             fs::read_to_string("./tests/native_staking/native_staking_1.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -185,7 +178,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = NativeStaking;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
             .await
             .unwrap();
 

@@ -47,7 +47,6 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let mut redis_pipe = redis::pipe();

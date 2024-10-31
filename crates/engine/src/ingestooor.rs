@@ -20,7 +20,7 @@ use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
-use step_ingestooor_parsers::cache_manager::CacheInstance;
+use step_ingestooor_parsers::cache_manager::{self, CacheInstance};
 use step_ingestooor_sdk::dooot::DoootTrait;
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -43,7 +43,6 @@ const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 
 pub struct Ingestooor {
     rabbit: lapin::Connection,
-    rpc_client: RpcInstance,
     cache_manager: CacheInstance,
     queue_info: UserRabbitQueueInfo,
     data_writer: Option<DataWriter>,
@@ -58,7 +57,6 @@ impl Ingestooor {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         rabbit: lapin::Connection,
-        rpc_client: RpcInstance,
         cache_manager: CacheInstance,
         queue_info: UserRabbitQueueInfo,
         data_writer: Option<DataWriter>,
@@ -70,7 +68,6 @@ impl Ingestooor {
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
-            rpc_client,
             cache_manager,
             queue_info,
             data_writer,
@@ -222,7 +219,6 @@ impl Ingestooor {
                     dooot_sender.clone(),
                     parser_manager.clone(), //create another reference to the parser manager
                     self.cache_manager.clone(),
-                    self.rpc_client.clone(),
                     self.step_utils.clone(),
                     self.term_signal_incoming.clone(),
                 )
@@ -241,8 +237,7 @@ impl Ingestooor {
                     delivery,
                     dooot_sender,
                     parser_manager,
-                    redis_conn,
-                    rpc_client,
+                    cache_manager,
                     step_utils,
                     ..,
                 )| async move {
@@ -260,8 +255,7 @@ impl Ingestooor {
                         delivery,
                         dooot_sender,
                         parser_manager,
-                        redis_conn,
-                        rpc_client,
+                        cache_manager,
                         step_utils,
                     )
                     .await;
@@ -283,7 +277,6 @@ impl Ingestooor {
         dooot_sender: tokio::sync::mpsc::Sender<(Acker, Vec<Dooot>)>,
         parser_manager: Rc<ParserManager>,
         cache: CacheInstance,
-        rpc_client: RpcInstance,
         step_utils: Rc<StepUtils>,
     ) {
         match delivery {
@@ -291,14 +284,9 @@ impl Ingestooor {
                 let message = serde_json::from_slice(delivery.data.as_slice());
                 match message {
                     Ok(message) => {
-                        let dooot = Self::parser_entrypoint(
-                            &parser_manager,
-                            message,
-                            cache,
-                            rpc_client,
-                            &step_utils,
-                        )
-                        .await;
+                        let dooot =
+                            Self::parser_entrypoint(&parser_manager, message, cache, &step_utils)
+                                .await;
                         match dooot {
                             Ok(dooot) => {
                                 if !dooot.is_empty() {
@@ -480,8 +468,7 @@ impl Ingestooor {
     async fn parser_entrypoint(
         parser_manager: &ParserManager,
         message: Message,
-        redis_conn: CacheInstance,
-        rpc_client: RpcInstance,
+        cache_manager: CacheInstance,
         step_utils: &StepUtils,
     ) -> Result<Vec<Dooot>> {
         // Initialize return value
@@ -533,18 +520,11 @@ impl Ingestooor {
                     decoded_transaction.get_signature()
                 );
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
-                    let redis_conn_copy = redis_conn.clone();
-                    let rpc_copy = rpc_client.clone();
                     let parser_name = parser.get_name();
+                    let cache = cache_manager.clone();
 
                     let parser_result = parser
-                        .invoke(
-                            &decoded_transaction,
-                            &mut dooot,
-                            redis_conn_copy,
-                            rpc_copy,
-                            step_utils,
-                        )
+                        .invoke(&decoded_transaction, &mut dooot, cache, step_utils)
                         .await;
                     match parser_result {
                         Ok(_) => {

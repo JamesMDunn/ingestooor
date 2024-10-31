@@ -6,6 +6,7 @@ use std::{
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
+use chrono::NaiveDateTime;
 
 use crate::cache::CacheLike;
 use borsh::BorshDeserialize;
@@ -75,11 +76,11 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Using a tx wide cache to store specific accounts so we don't process more than once
         let mut processed_cache: HashMap<String, bool> = HashMap::new();
+        let time = decoded_transaction.get_block_time();
 
         let fills = decoded_transaction
             .get_program_events_from_logs(OPENBOOK_V2_PROGRAM)
@@ -134,7 +135,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 market_pubkey,
                 quote_mint_pubkey: market.quote_mint.to_string(),
                 taker_pubkey: fill.taker.to_string(),
-                time: decoded_transaction.get_block_time(),
+                time,
                 referrer_pubkey: None,
             };
             dooot.push(Dooot::ClobFill(clob));
@@ -264,7 +265,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 let owner = oo.1.owner.to_string();
                 // setting into redis. Could exist already. Is just only writing better than checking
                 // existance and writing?
-                cache.basic_set(key, &owner, None).await?;
+                cache.basic_set(key, &owner, time).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
                 let wc_base = WalletClaimableBalance {
                     time: decoded_transaction.get_block_time(),
@@ -414,9 +415,10 @@ impl OpenbookV2 {
         &self,
         cache: &mut MutexGuard<'_, impl CacheLike>,
         oo_acc: &String,
+        time: NaiveDateTime,
     ) -> Result<String> {
         let key = self.get_cache_key(oo_acc);
-        let oo_acc: Option<String> = cache.get(&key).await?;
+        let oo_acc: Option<String> = cache.get(&key, Some(time), None).await?;
         let Some(oo_acc) = oo_acc else {
             return Err(anyhow!(format!(
                 "Expected open order account to already be cached {}",
@@ -481,7 +483,7 @@ impl OpenbookV2 {
                         // After order was modified.
                         // read owner from redis it should already exist
                         let oo_acc = after_order.owner.to_string();
-                        let owner = self.read_from_cache(cache, &oo_acc).await?;
+                        let owner = self.read_from_cache(cache, &oo_acc, time).await?;
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
                         global_order.push(OrderBookDoootEntry { price, quantity });
@@ -506,7 +508,7 @@ impl OpenbookV2 {
                 (Some(before_order), None) => {
                     // TODO maybe not delete this from redis unless the account is closed
                     let oo_acc = before_order.owner.to_string();
-                    let owner = self.read_from_cache(cache, &oo_acc).await?;
+                    let owner = self.read_from_cache(cache, &oo_acc, time).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
                     let key = before_order.key;
                     let oo = OpenOrderUStateDooot {
@@ -529,7 +531,7 @@ impl OpenbookV2 {
                     let oo_acc = after_order.owner.to_string();
                     // its fine to read here. Should already be added from above
                     // may be a redudant read but its prob fine
-                    let owner = self.read_from_cache(cache, &oo_acc).await?;
+                    let owner = self.read_from_cache(cache, &oo_acc, time).await?;
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
                     global_order.push(OrderBookDoootEntry { price, quantity });
@@ -832,33 +834,33 @@ impl StateSource for OpenbookV2 {
             }
         }
     }
-    async fn get_cache(
-        &self,
-        _config: Option<String>,
-        client: Object,
-        mut cache: impl CacheLike,
-        _dry_run: bool,
-    ) -> Result<()> {
-        let query = "SELECT DISTINCT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
-        INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.owner_id
-        INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.open_order_account_id
-        INNER join indexer.lookup_program lp ON lp.program_id = cuoo.program_id
-        WHERE lp.program_pubkey = $1;";
+    // async fn get_cache(
+    //     &self,
+    //     _config: Option<String>,
+    //     client: Object,
+    //     mut cache: impl CacheLike,
+    //     _dry_run: bool,
+    // ) -> Result<()> {
+    //     let query = "SELECT DISTINCT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
+    //     INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.owner_id
+    //     INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.open_order_account_id
+    //     INNER join indexer.lookup_program lp ON lp.program_id = cuoo.program_id
+    //     WHERE lp.program_pubkey = $1;";
 
-        let params: &[&(dyn ToSql + Sync)] = &[&OPENBOOK_V2_PROGRAM];
-        let data = client.query(query, params).await?;
+    //     let params: &[&(dyn ToSql + Sync)] = &[&OPENBOOK_V2_PROGRAM];
+    //     let data = client.query(query, params).await?;
 
-        for row in data {
-            let owner: String = row.get("user_pubkey");
-            let oo_acc: String = row.get("oo_acc");
+    //     for row in data {
+    //         let owner: String = row.get("user_pubkey");
+    //         let oo_acc: String = row.get("oo_acc");
 
-            let key = self.get_cache_key(&oo_acc);
+    //         let key = self.get_cache_key(&oo_acc);
 
-            cache.basic_set(key, owner, None).await?;
-        }
+    //         cache.basic_set(key, owner, time).await?;
+    //     }
 
-        Ok(())
-    }
+    //     Ok(())
+    // }
 }
 
 #[cfg(test)]
@@ -867,21 +869,15 @@ mod tests {
 
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, dooot::Dooot,
-        structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, dooot::Dooot};
 
-    use crate::TransactionParserTrait;
+    use crate::{simple_mem_cache::SimpleMemCache, TransactionParserTrait};
 
     use super::*;
 
     #[tokio::test]
     async fn openbook_v2_consume_events() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let message_json = fs::read_to_string("./tests/openbook_v2/consume_events.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -893,7 +889,7 @@ mod tests {
         let parser = OpenbookV2;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
             .await
             .unwrap();
 
@@ -934,14 +930,12 @@ mod tests {
 
     #[tokio::test]
     async fn openbook_v2_place_order() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let mut simple_cache = SimpleMemCache::new("".into()).await;
+        let mut simple_cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/openbook_v2/place_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let time = decoded_txn.get_block_time();
         let mut dooot = vec![];
         let parser = OpenbookV2;
 
@@ -959,7 +953,7 @@ mod tests {
         for (oo, owner) in oo_accounts_to_owner {
             let key = parser.get_cache_key(&oo);
             simple_cache
-                .basic_set(key, owner, None)
+                .basic_set(key, owner, time)
                 .await
                 .expect("expected to seed cache");
         }
@@ -968,7 +962,7 @@ mod tests {
 
         let cache = Arc::new(Mutex::new(simple_cache));
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
             .await
             .unwrap();
 
@@ -989,28 +983,24 @@ mod tests {
 
     #[tokio::test]
     async fn openbook_v2_cancel_order() -> Result<()> {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
-
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let message_json = fs::read_to_string("./tests/openbook_v2/cancel_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-
+        let time = decoded_txn.get_block_time();
         let step_utils = Rc::new(StepUtils::new(None));
 
         let mut dooot = vec![];
         let parser = OpenbookV2;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
             .await
             .unwrap();
         let mut cache = cache.lock().await;
         let oo_account = "CdzdkiAbadKkVhcT1rnRb2JYCsps6vUci6eWQUggoBkH".to_string();
         let key = parser.get_cache_key(&oo_account);
-        let data: Option<String> = cache.get(key).await?;
+        let data: Option<String> = cache.get(key, Some(time), None).await?;
 
         // make sure it has cached correctly
         if let Some(key) = data {

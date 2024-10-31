@@ -22,9 +22,6 @@ use tokio::sync::Mutex;
 
 pub struct XStepStaking;
 
-const VAULT_BALANCE_CACHE_KEY: &str = "xstep_vault_amount";
-const XSTEP_SUPPLY_CACHE_KEY: &str = "xstep_supply";
-
 #[async_trait]
 impl crate::TransactionParserTrait for XStepStaking {
     fn get_name(&self) -> &'static str {
@@ -41,7 +38,6 @@ impl crate::TransactionParserTrait for XStepStaking {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
@@ -51,6 +47,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         // Otherwise we'd get the same ratio values over and over again for unrelated txns
         let mut supply: Option<u64> = None;
         let mut vault_balance: Option<u64> = None;
+        let block_time = decoded_transaction.get_block_time();
         for ix in decoded_transaction.get_flattened_ixs() {
             let parsed = get_parsed_variant(ix.instruction);
             if parsed.is_none() {
@@ -143,33 +140,15 @@ impl crate::TransactionParserTrait for XStepStaking {
             let mut cache = cache.lock().await;
             if supply.is_none() || vault_balance.is_none() {
                 if supply.is_none() {
-                    supply = cache.get(XSTEP_SUPPLY_CACHE_KEY).await?;
+                    supply = cache
+                        .get_supply(&XSTEP_MINT.to_string(), block_time)
+                        .await?;
                 }
                 if vault_balance.is_none() {
-                    vault_balance = cache.get(VAULT_BALANCE_CACHE_KEY).await?;
+                    vault_balance = cache
+                        .get_token_account_balance(&XSTEP_VAULT.to_string(), block_time)
+                        .await?;
                 }
-            }
-
-            // Write what we have to cache
-            if let Some(supply) = supply {
-                cache
-                    .set(
-                        XSTEP_SUPPLY_CACHE_KEY,
-                        supply,
-                        decoded_transaction.get_block_time().and_utc().timestamp(),
-                        None,
-                    )
-                    .await?;
-            }
-            if let Some(vault_balance) = vault_balance {
-                cache
-                    .set(
-                        VAULT_BALANCE_CACHE_KEY,
-                        vault_balance,
-                        decoded_transaction.get_block_time().and_utc().timestamp(),
-                        None,
-                    )
-                    .await?;
             }
         }
 
@@ -202,20 +181,15 @@ mod tests {
     use std::{fs, rc::Rc};
 
     use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
-    use crate::TransactionParserTrait;
+    use crate::{simple_mem_cache::SimpleMemCache, TransactionParserTrait};
 
     use super::*;
 
     #[tokio::test]
     async fn check_ratio_values() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -223,7 +197,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = XStepStaking;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
             .await
             .unwrap();
 

@@ -45,7 +45,6 @@ impl TransactionParserTrait for MeteoraDLMM {
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let (pools, pos) = txn.get_accounts_typed_2::<LbPair, PositionV2>()?;

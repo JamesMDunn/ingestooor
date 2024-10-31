@@ -121,7 +121,6 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
@@ -725,7 +724,7 @@ mod tests {
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
@@ -735,7 +734,7 @@ mod tests {
         let parser = RaydiumAmmV4;
 
         parser
-            .invoke(&txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .invoke(&txn, &mut dooot, cache.clone(), &step_utils)
             .await
             .unwrap();
 

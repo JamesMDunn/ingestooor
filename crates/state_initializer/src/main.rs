@@ -262,14 +262,14 @@ async fn init_redis(
     let data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
         .await
         .unwrap();
-    let cache = CacheManager::new(redis.redis_url).await;
-    log::info!("setting up parser manager");
-    let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
-        .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
-    let client = data_reader.get().await?;
-    parser
-        .get_cache(precursor_data, client, cache, dry_run)
-        .await?;
+    // let cache = CacheManager::new().await;
+    // log::info!("setting up parser manager");
+    // let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
+    //     .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
+    // let client = data_reader.get().await?;
+    // parser
+    //     .get_cache(precursor_data, client, cache, dry_run)
+    //     .await?;
 
     Ok(())
 }

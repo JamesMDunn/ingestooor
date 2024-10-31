@@ -75,7 +75,6 @@ pub trait TransactionParserTrait {
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         cache: Arc<Mutex<impl CacheLike>>,
-        rpc_client: RpcInstance,
         step_utils: &StepUtils,
     ) -> Result<()>;
 }

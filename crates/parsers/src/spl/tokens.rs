@@ -51,7 +51,6 @@ impl TransactionParserTrait for TokenTransfer {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //put account keys in a map to check for missing owners

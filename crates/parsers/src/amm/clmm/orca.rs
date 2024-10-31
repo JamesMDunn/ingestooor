@@ -278,7 +278,6 @@ impl TransactionParserTrait for OrcaWhirlies {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         //get all orca swap ixs
@@ -975,21 +974,20 @@ impl StateSource for OrcaWhirlies {
 mod tests {
     use std::{fs, rc::Rc};
 
+    use crate::simple_mem_cache::SimpleMemCache;
+
     use super::*;
     use rust_decimal::Decimal;
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
     async fn one_standalone_swap_and_two_2_hop_swaps() {
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let message_json = fs::read_to_string("./tests/orca/sol_orca_swap_tx.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -998,7 +996,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
             .await
             .unwrap();
 
@@ -1247,7 +1245,7 @@ mod tests {
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let message_json = fs::read_to_string("./tests/orca/orca_add_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -1256,7 +1254,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
             .await
             .unwrap();
 
@@ -1288,10 +1286,7 @@ mod tests {
     #[tokio::test]
 
     async fn remove_liquidity_parser_invoke() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let message_json = fs::read_to_string("./tests/orca/orca_remove_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -1300,7 +1295,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
             .await
             .unwrap();
 
@@ -1335,7 +1330,7 @@ mod tests {
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         // Load test txn json
         let message_json = fs::read_to_string("./tests/orca/orca_initialize_pool_v2.json").unwrap();
@@ -1345,7 +1340,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
             .await
             .unwrap();
         let Dooot::LPInfoGState(lp_info) = &dooot[0] else {
@@ -1381,7 +1376,7 @@ mod tests {
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         // Load test txn json
         let message_json = fs::read_to_string("./tests/orca/orca_swap_v2.json").unwrap();
@@ -1391,7 +1386,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
             .await
             .unwrap();
 

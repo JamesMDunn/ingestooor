@@ -68,7 +68,6 @@ impl TransactionParserTrait for MarinadeFinance {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let mut accounts = decoded_transaction
@@ -112,21 +111,16 @@ impl TransactionParserTrait for MarinadeFinance {
 
 #[cfg(test)]
 mod tests {
+    use crate::simple_mem_cache::SimpleMemCache;
+
     use super::*;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use TransactionParserTrait;
 
     #[tokio::test]
     async fn invoke_test() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let path = "./tests/marinade/txn_marinade_2LUunymVvw83ZvPtFjxnoyECaR8SEj8M6zoRus2mYVDNvSBSSRMHpBybYU5xVSd5AkNrnPBBGq7PhehZSSPNqH7Y.json";
         let message_json = fs::read_to_string(path).unwrap();
         let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
@@ -134,13 +128,7 @@ mod tests {
         let mut dooot = vec![];
         let parser: MarinadeFinance = MarinadeFinance;
         parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc.clone(),
-                &step_utils,
-            )
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);

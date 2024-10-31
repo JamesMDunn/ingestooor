@@ -38,7 +38,6 @@ impl TransactionParserTrait for JupV6 {
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
@@ -327,19 +326,15 @@ mod tests {
 
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+
+    use crate::simple_mem_cache::SimpleMemCache;
 
     use super::*;
 
     #[tokio::test]
     async fn parser_invoke() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         // Load test txn json
         let message_json = fs::read_to_string("./tests/jupiter/missing_ata.json").unwrap();
@@ -349,7 +344,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = JupV6;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
             .await
             .unwrap();
 

@@ -42,7 +42,6 @@ impl TransactionParserTrait for KaminoLend {
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
         _cache: Arc<Mutex<impl CacheLike>>,
-        _rpc_client: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accounts = txn

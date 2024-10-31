@@ -1,262 +1,183 @@
-use std::collections::HashMap;
-
 use crate::cache::CacheLike;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use async_trait::async_trait;
-use redis::{FromRedisValue, ToRedisArgs};
-use solana_sdk::pubkey::Pubkey;
-use spl_token::state::Mint;
-use step_ingestooor_sdk::{
-    rpc::RpcInstance, trait_defs::transaction::TransactionLike,
-    utils::util_fns::unpack_mint_any_size,
-};
+use chrono::NaiveDateTime;
+use deadpool_postgres::tokio_postgres::types::ToSql;
+use deadpool_postgres::Config;
+use serde::{de::DeserializeOwned, Serialize};
+use std::collections::HashMap;
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 
-type SerializedRedisValue = Vec<Vec<u8>>;
-
-/// This is a simple in-memory cache that should be used for testing
+/// Simple in-memory cache for testing
 ///
-/// ### This does **NOT** respect TTLs and blocktimes, do not use this functionality in production!!!*
+/// Note: This implementation does NOT respect time constraints and should only be used for testing
 pub struct SimpleMemCache {
-    cache: HashMap<String, SerializedRedisValue>,
+    cache: HashMap<String, String>,
 }
 
 #[async_trait]
 impl CacheLike for SimpleMemCache {
-    async fn new(_: String) -> Self {
+    async fn new(_: Option<Config>) -> Self {
         Self {
             cache: HashMap::new(),
         }
     }
 
-    async fn get<V: FromRedisValue, K: ToRedisArgs + Into<String> + Send + Sync>(
-        &mut self,
+    async fn get<'a, V, K>(
+        &'a mut self,
         key: K,
-    ) -> Result<V, redis::RedisError> {
+        reference_time: Option<NaiveDateTime>,
+        max_age_seconds: Option<u64>,
+    ) -> Result<V>
+    where
+        V: DeserializeOwned + Send,
+        K: ToSql + Into<String> + Send + Sync,
+    {
         let key = key.into();
-        let value = self.cache.get(&key).cloned().unwrap_or_default();
-        deserialize_redis_value(value)
+        let value = self
+            .cache
+            .get(&key)
+            .ok_or_else(|| anyhow::anyhow!("No value found for key: {}", key))?;
+
+        serde_json::from_str(value).context("Failed to deserialize value")
     }
 
-    async fn basic_set<
-        V: ToRedisArgs + Send + Sync,
-        K: ToRedisArgs + Into<String> + Send + Sync,
-    >(
+    async fn basic_set<V: Serialize + Send + Sync>(
         &mut self,
-        key: K,
+        key: String,
         value: V,
-        _: Option<u64>,
-    ) -> Result<(), redis::RedisError> {
-        let key = key.into();
-        let value = serialize_redis_value(value);
+        reference_time: NaiveDateTime,
+    ) -> Result<()> {
+        let value = serde_json::to_string(&value)?;
         self.cache.insert(key, value);
         Ok(())
     }
 
-    async fn set<V: ToRedisArgs + Send + Sync>(
+    async fn set<V: Serialize + Send + Sync>(
         &mut self,
         key: &str,
         value: V,
-        _: i64,
-        _: Option<u64>,
-    ) -> Result<(), redis::RedisError> {
-        let key = key.to_owned();
-        let value = serialize_redis_value(value);
-        self.cache.insert(key, value);
+        as_of: NaiveDateTime,
+        max_age: Option<u64>,
+    ) -> Result<()> {
+        let value = serde_json::to_string(&value)?;
+        self.cache.insert(key.to_string(), value);
         Ok(())
     }
 
     async fn get_or_set<V, F, Fut>(
         &mut self,
         key: &str,
-        _: i64,
-        _: Option<u64>,
+        reference_time: NaiveDateTime,
+        max_age_seconds: Option<u64>,
         get_value_callback: F,
-    ) -> anyhow::Result<V>
+    ) -> Result<V>
     where
-        V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
+        V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
-        Fut: std::future::Future<Output = anyhow::Result<V>> + Send,
+        Fut: std::future::Future<Output = Result<V>> + Send,
     {
-        let key = key.to_owned();
-        let value = self.cache.get(&key).cloned().unwrap_or_default();
-        if value.is_empty() {
-            let value = get_value_callback().await?;
-            let value = serialize_redis_value(value);
-            self.cache.insert(key, value.clone());
-            return Ok(deserialize_redis_value(value)?);
-        } else {
-            return Ok(deserialize_redis_value(value)?);
+        match self
+            .get::<V, &str>(key, Some(reference_time), max_age_seconds)
+            .await
+        {
+            Ok(value) => Ok(value),
+            Err(_) => {
+                let value = get_value_callback().await?;
+                self.set(key, &value, reference_time, max_age_seconds)
+                    .await?;
+                Ok(value)
+            }
         }
     }
 
     async fn get_or_set_basic<V, F, Fut>(
         &mut self,
         key: &str,
-        _: Option<u64>,
+        reference_time: NaiveDateTime,
         get_value_callback: F,
-    ) -> anyhow::Result<V>
+    ) -> Result<V>
     where
-        V: Clone + ToRedisArgs + FromRedisValue + Send + Sync,
+        V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
-        Fut: std::future::Future<Output = anyhow::Result<V>> + Send,
+        Fut: std::future::Future<Output = Result<V>> + Send,
     {
-        let key = key.to_owned();
-        let value = self.cache.get(&key).cloned().unwrap_or_default();
-        if value.is_empty() {
-            let value = get_value_callback().await?;
-            let value = serialize_redis_value(value);
-            self.cache.insert(key, value.clone());
-            return Ok(deserialize_redis_value(value)?);
-        } else {
-            return Ok(deserialize_redis_value(value)?);
+        match self.get::<V, &str>(key, None, None).await {
+            Ok(value) => Ok(value),
+            Err(_) => {
+                let value = get_value_callback().await?;
+                self.basic_set(key.to_string(), &value, reference_time)
+                    .await?;
+                Ok(value)
+            }
         }
     }
 
-    async fn del<K: ToRedisArgs + Into<String> + Send + Sync>(
-        &mut self,
-        key: K,
-    ) -> Result<(), redis::RedisError> {
-        let key = key.into();
-        self.cache.remove(&key);
+    async fn del<K: Into<String> + Send + Sync>(&mut self, key: K) -> Result<()> {
+        self.cache.remove(&key.into());
         Ok(())
     }
 
-    fn get_inner_cache(&mut self) -> Option<&mut redis::aio::Connection> {
-        None
+    async fn get_mint_decimals(&mut self, mint: &String) -> Result<u64> {
+        // For testing, return a default value
+        Ok(9)
     }
 
-    async fn get_mint(&mut self, mint: &Pubkey, rpc_client: &RpcInstance) -> Result<Mint> {
-        let cache_key = format!("common:mint:{mint}:object");
-        let ttl = None;
-        let mint_data: Vec<u8> = self
-            .get_or_set_basic(&cache_key, ttl, || async {
-                let mint_data = rpc_client.get_account_data(mint).await?;
-                Ok(mint_data)
-            })
-            .await?;
-        let mint_acct = unpack_mint_any_size(&mint_data)?;
-        Ok(mint_acct)
+    async fn get_supply(
+        &mut self,
+        mint: &String,
+        reference_time: NaiveDateTime,
+    ) -> Result<Option<u64>> {
+        // For testing, return a default value
+        Ok(Some(1_000_000))
     }
 
-    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
+    async fn get_token_account_balance(
+        &mut self,
+        token_account: &String,
+        reference_time: NaiveDateTime,
+    ) -> Result<Option<u64>> {
+        // For testing, return a default value
+        Ok(Some(100_000))
+    }
+
     async fn get_post_lp_mint_supply_with_cache(
         &mut self,
         decoded_transaction: &impl TransactionLike,
         supply_cache_key: &str,
         mint: &str,
     ) -> Option<u64> {
-        // let supply_from_accts = decoded_transaction
-        //     .get_account_data_after(mint)
-        //     .ok()
-        //     .flatten()
-        //     .and_then(|bytes| {
-        //         bytes
-        //             .get(36..44)
-        //             .map(|b| b.try_into())
-        //             .transpose()
-        //             .ok()
-        //             .flatten()
-        //             .map(u64::from_le_bytes)
-        //     });
-
-        // let mut cache = self.lock();
-
-        // match supply_from_accts {
-        //     Some(supply) => {
-        //         // Cache the supply since we've found it in this txn
-        //         cache
-        //             .set(
-        //                 supply_cache_key,
-        //                 supply,
-        //                 self.get_block_time().and_utc().timestamp(),
-        //                 None,
-        //             )
-        //             .await
-        //             .ok();
-        //         Some(supply)
-        //     }
-        //     None => cache
-        //         .get::<Option<u64>, &str>(supply_cache_key)
-        //         .await
-        //         .inspect_err(|e| log::error!("{e}"))
-        //         .ok()
-        //         .flatten(),
-        // }
-        Some(0)
+        // For testing, return a default value
+        Some(500_000)
     }
-}
-
-// Serialize to put into cache
-fn serialize_redis_value<V: ToRedisArgs>(v: V) -> Vec<Vec<u8>> {
-    v.to_redis_args()
-}
-
-/// Deserialize from cache
-///
-/// This is most likely enough to at least use for testing, but it's not a full implementation
-fn deserialize_redis_value<V: FromRedisValue>(ser: Vec<Vec<u8>>) -> Result<V, redis::RedisError> {
-    let redis_lib_value: redis::Value = match ser.len() {
-        0 => {
-            // No byte arrays, should be a non-existant entry
-            redis::Value::Nil
-        }
-        1 => {
-            // 1, should be a single value
-            redis::Value::Data(ser[0].clone())
-        }
-        _ => {
-            // > 1, should be a Vec<T>
-            redis::Value::Bulk(ser.iter().map(|v| redis::Value::Data(v.clone())).collect())
-        }
-    };
-
-    V::from_redis_value(&redis_lib_value)
 }
 
 #[cfg(test)]
 mod tests {
-    use borsh::{BorshDeserialize, BorshSerialize};
-    use solana_sdk::pubkey::Pubkey;
-    use step_ingestooor_sdk::utils::types::RedisValueBorshWrapper;
+    use std::sync::Arc;
 
     use super::*;
+    use chrono::Utc;
+    use tokio::sync::Mutex;
 
-    /// Checks if this SimpleMemCache can serialize and deserialize primitives, as well as our Borsh wrapper
-    #[test]
-    fn check_redis_ser_deser() {
-        #[derive(BorshSerialize, BorshDeserialize, Debug, PartialEq, Eq, Clone)]
-        struct TestBorsh {
-            mint: Pubkey,
-            amount: u64,
-        }
+    #[tokio::test]
+    async fn test_basic_operations() {
+        let config = Config::new();
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
+        let now = Utc::now().naive_utc();
 
-        let value_num: u64 = 5;
-        let value_option: Option<i32> = Some(5);
-        let value_borsh = RedisValueBorshWrapper(TestBorsh {
-            amount: 3,
-            mint: Pubkey::new_unique(),
-        });
+        // Test basic set and get
+        cache
+            .basic_set("test_key".to_string(), "test_value", now)
+            .await
+            .unwrap();
+        let value: String = cache.get("test_key", None, None).await.unwrap();
+        assert_eq!(value, "test_value");
 
-        // Serialize all
-        let ser_num = serialize_redis_value(value_num);
-        let ser_option = serialize_redis_value(value_option);
-        let ser_borsh = serialize_redis_value(value_borsh.clone());
-
-        // Deserialize all
-        let deser_num: u64 = deserialize_redis_value(ser_num).unwrap();
-        let deser_option: Option<i32> = deserialize_redis_value(ser_option).unwrap();
-        let deser_borsh: RedisValueBorshWrapper<TestBorsh> =
-            deserialize_redis_value(ser_borsh).unwrap();
-
-        // Check
-        assert_eq!(value_num, deser_num, "Could not deserialize u64");
-        assert_eq!(
-            value_option, deser_option,
-            "Could not deserialize Option<i32>"
-        );
-        assert_eq!(
-            value_borsh, deser_borsh,
-            "Could not deserialize Borsh wrapper"
-        );
+        // Test deletion
+        cache.del("test_key").await.unwrap();
+        let result: Result<String> = cache.get("test_key", None, None).await;
+        assert!(result.is_err());
     }
 }
