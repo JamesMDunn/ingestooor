@@ -53,13 +53,6 @@ impl TransactionParserTrait for SaberPools {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        if txn.iter_accounts().any(|a| {
-            a.owner_program
-                .is_some_and(|p| p == COMMIT_NEW_ADMIN_IX_PID)
-        }) {
-            return Ok(());
-        }
-
         let accts: Vec<_> = txn
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
@@ -114,39 +107,42 @@ impl TransactionParserTrait for SaberPools {
             }
 
             let cache_key = SaberPools::get_supply_cache_key(&pool_mint);
-            let lp_mint_data = txn
+
+            match txn
                 .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool_mint)
-                .await;
+                .await
+            {
+                Some(supply) => {
+                    let post_token_a_balance = txn
+                        .get_post_token_account_balance(&token_a_reserve.to_string())?
+                        .ok_or_else(|| anyhow!("Saber - Token A balance not found"))?;
+                    let post_token_b_balance = txn
+                        .get_post_token_account_balance(&token_b_reserve.to_string())?
+                        .ok_or_else(|| anyhow!("Saber - Token B balance not found"))?;
 
-            if let Some(supply) = lp_mint_data {
-                let post_token_a_balance = txn
-                    .get_post_token_account_balance(&token_a_reserve.to_string())?
-                    .ok_or_else(|| anyhow!("Saber - Token A balance not found"))?;
-                let post_token_b_balance = txn
-                    .get_post_token_account_balance(&token_b_reserve.to_string())?
-                    .ok_or_else(|| anyhow!("Saber - Token B balance not found"))?;
+                    let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
+                    let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
 
-                let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
-                let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
+                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                        mint_pubkey: pool_mint,
+                        platform_program_pubkey: SABER_PROGRAM_ID.into(),
+                        mints: vec![token_a_mint, token_b_mint],
+                        time,
+                        total_underlying_amounts: vec![
+                            post_token_a_balance.into(),
+                            post_token_b_balance.into(),
+                        ],
+                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                    });
 
-                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    mint_pubkey: pool_mint,
-                    platform_program_pubkey: SABER_PROGRAM_ID.into(),
-                    mints: vec![token_a_mint, token_b_mint],
-                    time,
-                    total_underlying_amounts: vec![
-                        post_token_a_balance.into(),
-                        post_token_b_balance.into(),
-                    ],
-                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                });
-
-                dooots.push(mint_underlying_dooot);
-            } else {
-                log::warn!(
-                    "Saber - LP mint supply not found in both this txn or cache {}",
-                    txn.get_signature()
-                );
+                    dooots.push(mint_underlying_dooot);
+                }
+                None => {
+                    log::warn!(
+                        "Saber - LP mint supply not found in both this txn or cache {}",
+                        txn.get_signature()
+                    );
+                }
             }
         }
 
