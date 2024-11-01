@@ -496,7 +496,8 @@ mod tests {
         let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
         let path = "./tests/saber/saber_failed.json";
         let message_json = fs::read_to_string(path).unwrap();
-        let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
+        let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn: DecodedTransaction = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
         let mut dooot = vec![];
         let parser: SaberPools = SaberPools;
