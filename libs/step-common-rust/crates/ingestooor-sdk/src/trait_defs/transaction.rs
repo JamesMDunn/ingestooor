@@ -391,7 +391,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
             .get_account_keys()
             .iter()
             .position(|a| a.pubkey == *account)
-            .ok_or_else(|| anyhow!("get_acct_data: Account {account} not found in account keys for txn {sig}"))?;
+            .ok_or_else(|| {
+                anyhow!("get_acct_data: Account {account} not found in account keys for txn {sig}")
+            })?;
 
         let datums = match pre_post {
             TxAccountInfoStage::Pre => self.get_pre_datums(),
