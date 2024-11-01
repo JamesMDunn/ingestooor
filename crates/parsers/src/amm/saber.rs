@@ -113,12 +113,21 @@ impl TransactionParserTrait for SaberPools {
                 .await
             {
                 Some(supply) => {
-                    let post_token_a_balance = txn
-                        .get_post_token_account_balance(&token_a_reserve.to_string())?
-                        .ok_or_else(|| anyhow!("Saber - Token A balance not found"))?;
-                    let post_token_b_balance = txn
-                        .get_post_token_account_balance(&token_b_reserve.to_string())?
-                        .ok_or_else(|| anyhow!("Saber - Token B balance not found"))?;
+                    let post_token_a_balance =
+                        match txn.get_post_token_account_balance(&token_a_reserve.to_string())? {
+                            Some(balance) => balance,
+                            None => {
+                                continue;
+                            }
+                        };
+
+                    let post_token_b_balance =
+                        match txn.get_post_token_account_balance(&token_b_reserve.to_string())? {
+                            Some(balance) => balance,
+                            None => {
+                                continue;
+                            }
+                        };
 
                     let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
                     let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
@@ -138,10 +147,7 @@ impl TransactionParserTrait for SaberPools {
                     dooots.push(mint_underlying_dooot);
                 }
                 None => {
-                    log::warn!(
-                        "Saber - LP mint supply not found in both this txn or cache {}",
-                        txn.get_signature()
-                    );
+                    continue;
                 }
             }
         }
