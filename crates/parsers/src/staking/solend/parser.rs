@@ -91,9 +91,7 @@ impl TransactionParserTrait for Solend {
                     platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                     mints: vec![ctoken_mint_pubkey.to_string()],
                     mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
-                    total_underlying_amounts: vec![rust_decimal::Decimal::from(
-                        total_underlying_amount,
-                    )],
+                    total_underlying_amounts: vec![total_underlying_amount],
                 });
                 dooot.push(mint_underlying_dooot);
             }
