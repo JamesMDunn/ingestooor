@@ -30,7 +30,6 @@ use tokio::sync::Mutex;
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const SABER_PROGRAM_ID: &str = "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ";
-pub const COMMIT_NEW_ADMIN_IX_PID: &str = "GokivDYuQXPZCWRkwMhdH2h91KpDQXBEmpgBgs55bnpH";
 pub const TOKEN_INFO_OFFSET: usize = 107;
 
 pub struct SaberPools;
