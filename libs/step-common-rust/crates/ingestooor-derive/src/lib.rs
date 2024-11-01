@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use proc_macro::TokenStream;
 use quote::{quote, quote_spanned, ToTokens};
 use syn::{parse_macro_input, spanned::Spanned, DeriveInput, LitStr};

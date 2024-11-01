@@ -6,6 +6,9 @@ repository.workspace = true
 homepage.workspace = true
 edition.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 step-ingestooor-idl-gens = { path = "../idl-gens" }
 step-ingestooor-sdk = { workspace = true }

@@ -12,6 +12,7 @@ use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
@@ -24,7 +25,7 @@ use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::AtrixAmmV1;
+use crate::{AtrixAmmV1, MeteoraAMM, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -41,6 +42,8 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(SolBalance),
+            StateSourcingParser::from(MeteoraAMM),
+            StateSourcingParser::from(MeteoraVaults),
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(KaminoLend),
@@ -49,6 +52,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
             StateSourcingParser::from(Saros),
+            StateSourcingParser::from(RaydiumAmmV4),
         ]
     }
 
@@ -66,7 +70,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    );
+    ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
 
@@ -95,6 +99,8 @@ pub enum StateSourcingParser {
     RaydiumV6,
     StakePool,
     SolBalance,
+    MeteoraAMM,
+    MeteoraVaults,
     OrcaWhirlies,
     KaminoLend,
     TokenTransfer,
@@ -104,6 +110,7 @@ pub enum StateSourcingParser {
     SaberPools,
     AtrixAmmV1,
     Saros,
+    RaydiumAmmV4,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
@@ -134,9 +141,11 @@ pub trait AccountProvider {
     ) -> impl Iterator<Item = AccountProviderAccount> {
         let disc_len = discriminator.map_or(0, |a| a.len());
         self.all_accounts().filter(move |a| {
-            a.account.owner() == &program_id
-                && (discriminator.is_none()
-                    || &a.account.data()[0..disc_len] == discriminator.unwrap())
+            let owner_matches = a.account.owner() == &program_id;
+            let discrim_matches = discriminator.is_none()
+                || discriminator.is_some_and(|disc| &a.account.data()[0..disc_len] == disc);
+
+            owner_matches && discrim_matches
         })
     }
 }

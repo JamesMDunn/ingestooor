@@ -134,38 +134,82 @@ impl DirectionalTransferAmounts {
 
 #[derive(Debug)]
 pub struct AggregatedTransferAmounts {
-    inner_map: HashMap<String, DirectionalTransferAmounts>,
+    inner_map: HashMap<String, HashMap<String, DirectionalTransferAmounts>>,
 }
 
 impl AggregatedTransferAmounts {
-    pub fn new(inner_map: HashMap<String, DirectionalTransferAmounts>) -> Self {
+    pub fn new(inner_map: HashMap<String, HashMap<String, DirectionalTransferAmounts>>) -> Self {
         Self { inner_map }
     }
 
-    pub fn get_is_zero(&self, mint: &str) -> bool {
-        self.inner_map.get(mint).map_or(true, |v| v.is_zero())
+    pub fn get_is_zero(&self, mint: &str, auth_pk: &str) -> bool {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(true, |v| v.is_zero())
     }
 
-    pub fn get_direction(&self, mint: &str) -> TransferDirection {
+    pub fn get_direction(&self, mint: &str, auth_pk: &str) -> TransferDirection {
         self.inner_map
-            .get(mint)
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
             .map_or(TransferDirection::Zero, |v| v.direction())
     }
 
-    pub fn get_amount_in_u64(&self, mint: &str) -> u64 {
-        self.inner_map.get(mint).map_or(0, |v| v.in_amount_u64())
+    pub fn get_in_amount_u64(&self, mint: &str, auth_pk: &str) -> u64 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.in_amount_u64())
     }
 
-    pub fn get_amount_out_u64(&self, mint: &str) -> u64 {
-        self.inner_map.get(mint).map_or(0, |v| v.out_amount_u64())
+    pub fn get_out_amount_u64(&self, mint: &str, auth_pk: &str) -> u64 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.out_amount_u64())
     }
 
-    pub fn get_amount_in_i128(&self, mint: &str) -> i128 {
-        self.inner_map.get(mint).map_or(0, |v| v.in_amount_i128())
+    pub fn get_in_amount_i128(&self, mint: &str, auth_pk: &str) -> i128 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.in_amount_i128())
     }
 
-    pub fn get_amount_out_i128(&self, mint: &str) -> i128 {
-        self.inner_map.get(mint).map_or(0, |v| v.out_amount_i128())
+    pub fn get_out_amount_i128(&self, mint: &str, auth_pk: &str) -> i128 {
+        self.inner_map
+            .get(auth_pk)
+            .and_then(|txfers| txfers.get(mint))
+            .map_or(0, |v| v.out_amount_i128())
+    }
+
+    pub fn get_total_in_amount_u64(&self, mint: &str) -> u64 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.in_amount_u64()))
+            .sum()
+    }
+
+    pub fn get_total_out_amount_u64(&self, mint: &str) -> u64 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.out_amount_u64()))
+            .sum()
+    }
+
+    pub fn get_total_in_amount_i128(&self, mint: &str) -> i128 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.in_amount_i128()))
+            .sum()
+    }
+
+    pub fn get_total_out_amount_i128(&self, mint: &str) -> i128 {
+        self.inner_map
+            .values()
+            .map(|txfers| txfers.get(mint).map_or(0, |v| v.out_amount_i128()))
+            .sum()
     }
 }
 
@@ -261,7 +305,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
     /// The root node is None, and the children are all Some(_). Thus, you can safely unwrap any node that has a parent.
     fn get_ix_tree(&self) -> Result<Tree<Option<&UiInstruction>>> {
         let mut tree = TreeBuilder::new().with_root(None).build();
-        let mut root = tree.root_mut().unwrap();
+        let mut root = tree
+            .root_mut()
+            .context("UNREACHABLE - root was just inserted above")?;
 
         let outer_ixs = self.get_outer_instructions().iter().enumerate();
 
@@ -284,8 +330,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
                     _ = inner_ixs.next();
                     break;
                 }
+                let curr_ix_inner = curr_ix.context("UNREACHABLE - curr_ix should exist")?;
                 let curr_ix_stack_depth =
-                    *get_stack_height_of_ix(curr_ix.unwrap()).ok_or_else(|| {
+                    *get_stack_height_of_ix(curr_ix_inner).ok_or_else(|| {
                         anyhow!("Raydium process_inner - No stack height present on inner ix?")
                     })?;
                 match curr_ix_stack_depth.cmp(&stack_depth_to_process) {
@@ -298,7 +345,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
                     //this is a grandchild, so we recurse
                     std::cmp::Ordering::Greater => {
                         //unwrap is safe because we know we have a child
-                        let mut last_node = node.last_child().unwrap();
+                        let mut last_node = node
+                            .last_child()
+                            .context("UNREACHABLE - last child should exist")?;
                         //recurse
                         process_inner(&mut last_node, stack_depth_to_process, inner_ixs)?;
                     }
@@ -317,11 +366,12 @@ pub trait TransactionLike: Send + Sync + Serialize {
         for (idx, ix) in outer_ixs {
             let mut node = root.append(Some(ix));
             if curr_inners.is_some_and(|a| a.index == idx as u8) {
-                process_inner(
-                    &mut node,
-                    1,
-                    &mut curr_inners.unwrap().instructions.iter().peekable(),
-                )?;
+                let mut inners_iter = curr_inners
+                    .context("UNREACHABLE- curr_inners should be Some here")?
+                    .instructions
+                    .iter()
+                    .peekable();
+                process_inner(&mut node, 1, &mut inners_iter)?;
                 //inner processed, iterate to next one
                 curr_inners = inner_ixs.next();
             }
@@ -341,27 +391,21 @@ pub trait TransactionLike: Send + Sync + Serialize {
             .get_account_keys()
             .iter()
             .position(|a| a.pubkey == *account)
-            .ok_or(anyhow!(
-                "Account {account} not found in account keys for txn {sig}"
-            ))?;
+            .ok_or_else(|| anyhow!("Account {account} not found in account keys for txn {sig}"))?;
 
         let datums = match pre_post {
             TxAccountInfoStage::Pre => self.get_pre_datums(),
             TxAccountInfoStage::Post => self.get_post_datums(),
         };
+
         let datum = datums
             .as_ref()
             .and_then(|datums| datums.get(acct_idx))
-            .ok_or(anyhow!(
-                "Index {acct_idx} not found in requested datums for txn {sig}"
-            ))?;
-        if datum.is_none() {
-            return Ok(None);
-        }
+            .and_then(|o| o.as_deref())
+            .map(decode_base64_compressed_data)
+            .transpose();
 
-        let datum_string = datum.as_ref().unwrap();
-
-        Ok(Some(decode_base64_compressed_data(datum_string)?))
+        datum
     }
 
     fn get_first_signer(&self) -> Option<String> {
@@ -452,9 +496,20 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(token_account_balance)
     }
 
+    /// Retrieves the pre-token balance for the specified account.
+    /// If the balance is None, checks for a post-token balance; if found, returns 0, otherwise returns None.
     #[inline]
     fn get_pre_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
-        self.get_token_account_balance(account, TxAccountInfoStage::Pre)
+        match self.get_token_account_balance(account, TxAccountInfoStage::Pre)? {
+            Some(balance) => Ok(Some(balance)),
+            None => {
+                if self.get_post_token_account_balance(account)?.is_some() {
+                    Ok(Some(0))
+                } else {
+                    Ok(None)
+                }
+            }
+        }
     }
 
     #[inline]
@@ -462,13 +517,13 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_token_account_balance(account, TxAccountInfoStage::Post)
     }
 
-    /// Returns the uncompressed `post_datum` account bytes for a given account key.
+    /// Returns the uncompressed `post_datum` account bytes for a given account key
     #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Post)
     }
 
-    /// Returns the uncompressed `pre_datum` account bytes for a given account key.
+    /// Returns the uncompressed `pre_datum` account bytes for a given account key
     #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
@@ -666,14 +721,14 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_total_transfer_amounts_for_pubkey_flattened_ixs<'a>(
         &'a self,
         ixs: impl Iterator<Item = &'a FlattenedIxWithIndex<'a>>,
-        authority_key: &str,
+        authority_keys: &'a [&'a str],
         in_mints: &[&str],
         out_mints: &[&str],
     ) -> Result<AggregatedTransferAmounts> {
         let ixs_iter = ixs.map(|f| f.instruction);
         self.get_total_transfer_amounts_for_pubkey_ui_ixs(
             ixs_iter,
-            authority_key,
+            authority_keys,
             in_mints,
             out_mints,
         )
@@ -682,7 +737,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_total_transfer_amounts_for_pubkey_ui_ixs<'a>(
         &'a self,
         ixs: impl Iterator<Item = &'a UiInstruction>,
-        authority_key: &str,
+        authority_keys: &'a [&'a str],
         in_mints: &'a [&'a str],
         out_mints: &'a [&'a str],
     ) -> Result<AggregatedTransferAmounts> {
@@ -754,22 +809,22 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 cmp_mint = Some(mint);
             }
 
-            if source_authority == *authority_key {
-                if let Some(cmp_mint) = cmp_mint {
-                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
+            if authority_keys.contains(&source_authority.as_str()) {
+                if let Some(ref cmp_mint) = cmp_mint.clone() {
+                    let auth_entry = result.entry(source_authority).or_insert_with(HashMap::new);
+                    let txfer_entry = auth_entry.entry(cmp_mint.clone()).or_insert_with(|| {
                         DirectionalTransferAmounts {
                             in_amount: 0,
                             out_amount: 0,
                         }
                     });
                     if in_mints.contains(&cmp_mint.as_str()) {
-                        entry.in_amount += transfer_amount as i128;
+                        txfer_entry.in_amount += transfer_amount as i128;
                     }
                     if out_mints.contains(&cmp_mint.as_str()) {
-                        entry.out_amount -= transfer_amount as i128;
+                        txfer_entry.out_amount -= transfer_amount as i128;
                     }
                 }
-                continue;
             }
 
             if let Some((auth, mint)) = self.get_missing_ata_info(
@@ -781,22 +836,24 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 cmp_mint = Some(mint);
             }
 
-            if destination_authority == Some(authority_key.to_string()) {
-                if let Some(cmp_mint) = cmp_mint {
-                    let entry = result.entry(cmp_mint.clone()).or_insert_with(|| {
-                        DirectionalTransferAmounts {
-                            in_amount: 0,
-                            out_amount: 0,
+            if let Some(authority) = destination_authority {
+                if authority_keys.contains(&authority.as_str()) {
+                    if let Some(cmp_mint) = cmp_mint {
+                        let auth_entry = result.entry(authority).or_insert_with(HashMap::new);
+                        let txfer_entry = auth_entry.entry(cmp_mint.clone()).or_insert_with(|| {
+                            DirectionalTransferAmounts {
+                                in_amount: 0,
+                                out_amount: 0,
+                            }
+                        });
+                        if in_mints.contains(&cmp_mint.as_str()) {
+                            txfer_entry.in_amount -= transfer_amount as i128;
                         }
-                    });
-                    if in_mints.contains(&cmp_mint.as_str()) {
-                        entry.in_amount -= transfer_amount as i128;
-                    }
-                    if out_mints.contains(&cmp_mint.as_str()) {
-                        entry.out_amount += transfer_amount as i128;
+                        if out_mints.contains(&cmp_mint.as_str()) {
+                            txfer_entry.out_amount += transfer_amount as i128;
+                        }
                     }
                 }
-                continue;
             }
         }
 
@@ -973,6 +1030,7 @@ struct HandleLogData<'a> {
     did_pop: bool,
 }
 
+#[allow(clippy::unwrap_used)]
 fn handle_log<'a>(stack: &SimpleStack<&str>, log: &str, program_id: &'a str) -> HandleLogData<'a> {
     if stack.length() > 0 && stack.current().unwrap() == &program_id {
         return handle_program_log(log, program_id);
@@ -1000,6 +1058,7 @@ fn handle_program_log<'a>(log: &str, program_id: &'a str) -> HandleLogData<'a> {
     }
 }
 
+#[allow(clippy::unwrap_used)]
 fn handle_system_log<'a>(log: &str, program_id: &'a str) -> HandleLogData<'a> {
     let log_start = log.split(':').next().unwrap();
     let success_regex = Regex::new(r"Program (.*) success").unwrap();

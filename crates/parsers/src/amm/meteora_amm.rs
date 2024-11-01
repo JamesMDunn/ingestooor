@@ -276,16 +276,16 @@ impl TransactionParserTrait for MeteoraAMM {
             // Allowing us to determine if something was a swap or liq change, without looking directly at instructions
             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                 ixs_scan,
-                user,
+                &[user],
                 &[lp_mint, token_a_mint, token_b_mint],
                 &[lp_mint, token_a_mint, token_b_mint],
             )?;
 
             log::debug!("Transfer amounts: {:?}", txfer_amounts);
 
-            let lp_mint_direction = txfer_amounts.get_direction(lp_mint);
-            let token_a_direction = txfer_amounts.get_direction(token_a_mint);
-            let token_b_direction = txfer_amounts.get_direction(token_b_mint);
+            let lp_mint_direction = txfer_amounts.get_direction(lp_mint, user);
+            let token_a_direction = txfer_amounts.get_direction(token_a_mint, user);
+            let token_b_direction = txfer_amounts.get_direction(token_b_mint, user);
 
             match (lp_mint_direction, token_a_direction, token_b_direction) {
                 (_, TransferDirection::Zero, TransferDirection::Zero) => {
@@ -298,8 +298,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     // get_in_amount will be either positive or negative depending on the direction
                     // This is relative to the `user`, but can also be flipped to be relative to the pool
                     // Deposit => positive change, Withdraw => negative change
-                    let change_amt_a = txfer_amounts.get_amount_in_i128(token_a_mint);
-                    let change_amt_b = txfer_amounts.get_amount_in_i128(token_b_mint);
+                    let change_amt_a = txfer_amounts.get_in_amount_i128(token_a_mint, user);
+                    let change_amt_b = txfer_amounts.get_in_amount_i128(token_b_mint, user);
                     if change_amt_a == 0 && change_amt_b == 0 {
                         continue;
                     }
@@ -319,8 +319,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     let mut in_mint = token_a_mint;
                     let mut out_mint = token_b_mint;
 
-                    let mut in_amount = txfer_amounts.get_amount_in_i128(in_mint);
-                    let mut out_amount = txfer_amounts.get_amount_out_i128(out_mint);
+                    let mut in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
+                    let mut out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
 
                     // Either `in` or `out` can be negative, but we only need to check one
                     // to see if the swap is in the opposite direction
@@ -379,7 +379,7 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
+    ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {
             pub lp_mint: Pubkey,
@@ -392,8 +392,7 @@ impl StateSource for MeteoraAMM {
             pub curve_type: dooot::CurveType,
         }
 
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let mut pools = HashMap::new();
         let mut vault_mints = HashMap::new();
         let mut lp_supplies = HashMap::new();
@@ -414,15 +413,15 @@ impl StateSource for MeteoraAMM {
                 }
                 let mut reader = StepAccountReader::new(data);
                 reader.advance(8);
-                let lp_mint_pk = reader.read_next_pubkey().unwrap();
-                let token_a_mint_pk = reader.read_next_pubkey().unwrap();
-                let token_b_mint_pk = reader.read_next_pubkey().unwrap();
-                let vault_a_pk = reader.read_next_pubkey().unwrap();
-                let vault_b_pk = reader.read_next_pubkey().unwrap();
-                let vault_a_lp_pk = reader.read_next_pubkey().unwrap();
-                let vault_b_lp_pk = reader.read_next_pubkey().unwrap();
+                let lp_mint_pk = reader.read_next_pubkey()?;
+                let token_a_mint_pk = reader.read_next_pubkey()?;
+                let token_b_mint_pk = reader.read_next_pubkey()?;
+                let vault_a_pk = reader.read_next_pubkey()?;
+                let vault_b_pk = reader.read_next_pubkey()?;
+                let vault_a_lp_pk = reader.read_next_pubkey()?;
+                let vault_b_lp_pk = reader.read_next_pubkey()?;
 
-                let curve_type = Self::get_pool_curve_type(data).unwrap();
+                let curve_type = Self::get_pool_curve_type(data)?;
 
                 let info = MeteoraAMMPoolInfoPK {
                     lp_mint: *lp_mint_pk,
@@ -448,7 +447,7 @@ impl StateSource for MeteoraAMM {
                 if disc != VAULT_ACCOUNT_DISCRIMINATOR {
                     continue;
                 }
-                let vault = Vault::try_from_slice(&data[8..]).unwrap();
+                let vault = Vault::try_from_slice(&data[8..])?;
 
                 vault_mints.insert(acct.pubkey, vault.lp_mint);
             }
@@ -463,13 +462,13 @@ impl StateSource for MeteoraAMM {
                 token_account_balances.entry(pk)
             {
                 let data = acct.account.data();
-                let balance_bytes = &data[64..72].try_into().unwrap();
+                let balance_bytes = &data[64..72].try_into()?;
                 let balance = u64::from_le_bytes(*balance_bytes);
                 e.insert(balance);
             } else if let std::collections::hash_map::Entry::Occupied(mut e) = lp_supplies.entry(pk)
             {
                 let data = acct.account.data();
-                let supply_bytes = &data[36..44].try_into().unwrap();
+                let supply_bytes = &data[36..44].try_into()?;
                 let supply = u64::from_le_bytes(*supply_bytes);
                 e.insert(supply);
             }
@@ -495,12 +494,18 @@ impl StateSource for MeteoraAMM {
                 ],
             });
 
-            tx.send(lp_info_dooot).unwrap();
+            tx.send(lp_info_dooot)?;
 
             // MintUnderlyings
-            let lp_supply = lp_supplies.get(&pool.lp_mint).unwrap();
-            let vault_a_balance = token_account_balances.get(&pool.vault_a_lp).unwrap();
-            let vault_b_balance = token_account_balances.get(&pool.vault_b_lp).unwrap();
+            let lp_supply = lp_supplies
+                .get(&pool.lp_mint)
+                .context("Missing lp supply")?;
+            let vault_a_balance = token_account_balances
+                .get(&pool.vault_a_lp)
+                .context("Missing vault a balance")?;
+            let vault_b_balance = token_account_balances
+                .get(&pool.vault_b_lp)
+                .context("Missing vault b balance")?;
 
             let (amt_a_per_parent, amt_b_per_parent) = if *lp_supply == 0 {
                 (0.0, 0.0)
@@ -510,8 +515,14 @@ impl StateSource for MeteoraAMM {
                 (amt_a_per_parent, amt_b_per_parent)
             };
 
-            let vault_vtoken_mint_a = vault_mints.get(&pool.vault_a).unwrap().to_string();
-            let vault_vtoken_mint_b = vault_mints.get(&pool.vault_b).unwrap().to_string();
+            let vault_vtoken_mint_a = vault_mints
+                .get(&pool.vault_a)
+                .context("Missing vToken vault mint a")?
+                .to_string();
+            let vault_vtoken_mint_b = vault_mints
+                .get(&pool.vault_b)
+                .context("Missing vToken vault mint b")?
+                .to_string();
 
             let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: pool.lp_mint.to_string(),
@@ -525,8 +536,10 @@ impl StateSource for MeteoraAMM {
                 ],
             });
 
-            tx.send(mint_underlying_dooot).unwrap();
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 }
 
@@ -571,7 +584,7 @@ mod tests {
         let amts = txn
             .get_total_transfer_amounts_for_pubkey_flattened_ixs(
                 ixs_iter,
-                user,
+                &[user],
                 &[lp_mint, in_mint, out_mint],
                 &[lp_mint, in_mint, out_mint],
             )
@@ -579,10 +592,10 @@ mod tests {
 
         // println!("{:?}", amts);
 
-        let amt_in_pos = amts.get_amount_in_i128(in_mint) > 0;
-        let amt_out_pos = amts.get_amount_out_i128(out_mint) > 0;
-        let amt_lp_zero =
-            amts.get_amount_in_i128(lp_mint) == 0 && amts.get_amount_out_i128(lp_mint) == 0;
+        let amt_in_pos = amts.get_in_amount_i128(in_mint, user) > 0;
+        let amt_out_pos = amts.get_out_amount_i128(out_mint, user) > 0;
+        let amt_lp_zero = amts.get_in_amount_i128(lp_mint, user) == 0
+            && amts.get_out_amount_i128(lp_mint, user) == 0;
 
         assert!(amt_in_pos);
         assert!(amt_out_pos);

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 
 use rust_decimal::Decimal;
@@ -109,7 +109,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = auth_ata_data.owner.unwrap();
+                    swapper = auth_ata_data.owner.context("Missing owner")?;
                     in_mint = in_ata_data.mint;
                     out_mint = swap_decoded_ix.accounts[5].clone();
                     referring_platform = swap_decoded_ix.accounts[6].clone();
@@ -137,7 +137,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = auth_ata_data.owner.unwrap();
+                    swapper = auth_ata_data.owner.context("Missing owner")?;
                     in_mint = in_ata_data.mint;
                     out_mint = swap_decoded_ix.accounts[5].clone();
                     referring_platform = swap_decoded_ix.accounts[6].clone();
@@ -163,7 +163,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
                     referring_platform = swap_decoded_ix.accounts[9].clone();
@@ -189,7 +189,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
                     referring_platform = swap_decoded_ix.accounts[9].clone();
@@ -215,7 +215,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[5].clone();
                     out_mint = swap_decoded_ix.accounts[6].clone();
                     referring_platform = swap_decoded_ix.accounts[7].clone();
@@ -241,7 +241,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
                     referring_platform = swap_decoded_ix.accounts[9].clone();
@@ -263,13 +263,17 @@ impl TransactionParserTrait for JupV6 {
             let txfer_amounts = decoded_transaction
                 .get_total_transfer_amounts_for_pubkey_flattened_ixs(
                     grouped_ix.involved_instructions.iter(),
-                    transfer_signer,
+                    &[transfer_signer.as_str()],
                     &[&in_mint],
                     &[&out_mint],
                 )?;
 
-            let in_amount = txfer_amounts.get_amount_in_u64(&in_mint).into();
-            let out_amount = txfer_amounts.get_amount_out_u64(&out_mint).into();
+            let in_amount = txfer_amounts
+                .get_in_amount_u64(&in_mint, transfer_signer)
+                .into();
+            let out_amount = txfer_amounts
+                .get_out_amount_u64(&out_mint, transfer_signer)
+                .into();
 
             let swap_dooot = Dooot::Swap(SwapDooot {
                 in_amount,

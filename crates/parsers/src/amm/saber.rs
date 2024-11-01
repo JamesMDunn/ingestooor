@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
@@ -143,10 +143,16 @@ impl TransactionParserTrait for SaberPools {
         }
 
         let ix_tree = txn.get_ix_tree()?;
-        let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
+        let ix_iter = ix_tree
+            .root()
+            .context("UNREACHABLE - Tree should have a root")?
+            .traverse_level_order()
+            .skip(1);
 
         for node in ix_iter {
-            let ix = node.data().unwrap();
+            let ix = node
+                .data()
+                .context("UNREACHABLE - Tree node should have data")?;
             let Some(ix) = get_partially_decoded_variant(ix) else {
                 continue;
             };
@@ -188,13 +194,13 @@ impl TransactionParserTrait for SaberPools {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        user,
+                        &[&user.as_str()],
                         &[&mint_in],
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_amount_in_u64(&mint_in);
-                    let amount_out = txfer_amounts.get_amount_out_u64(&mint_out);
+                    let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
+                    let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
                     let swap_row = Dooot::Swap(SwapDooot {
                         time,
@@ -221,13 +227,13 @@ impl TransactionParserTrait for SaberPools {
                             // Deposit
                             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                                 ixs_scan,
-                                user,
+                                &[&user.as_str()],
                                 &[mint_a, mint_b],
                                 &[],
                             )?;
 
-                            let a_in = txfer_amounts.get_amount_in_u64(mint_a);
-                            let b_in = txfer_amounts.get_amount_in_u64(mint_b);
+                            let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
+                            let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,
@@ -241,13 +247,13 @@ impl TransactionParserTrait for SaberPools {
                             // Withdraw
                             let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                                 ixs_scan,
-                                user,
+                                &[&user.as_str()],
                                 &[],
                                 &[mint_a, mint_b],
                             )?;
 
-                            let a_out = txfer_amounts.get_amount_out_u64(mint_a);
-                            let b_out = txfer_amounts.get_amount_out_u64(mint_b);
+                            let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
+                            let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
 
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                                 time,
@@ -327,10 +333,9 @@ impl StateSource for SaberPools {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
-        let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>().unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+        let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>()?;
         let saber_accts_iter = acct_provider.program_accounts(saber_pk, None);
 
         let mut saber_accounts_lookup = HashMap::new();
@@ -347,10 +352,10 @@ impl StateSource for SaberPools {
                 continue;
             }
 
-            let pool_info = SaberPools::get_info_from_account_data(data).unwrap();
-            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve).unwrap();
-            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve).unwrap();
-            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint).unwrap();
+            let pool_info = SaberPools::get_info_from_account_data(data)?;
+            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve)?;
+            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve)?;
+            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint)?;
             vault_accounts.insert(a_reserve_pk);
             vault_accounts.insert(b_reserve_pk);
             lp_mints.insert(lp_mint_pk);
@@ -372,7 +377,7 @@ impl StateSource for SaberPools {
                 ],
             });
 
-            tx.send(lp_info_dooot).unwrap();
+            tx.send(lp_info_dooot)?;
 
             saber_accounts_lookup.insert(pk, pool_info);
         }
@@ -383,25 +388,25 @@ impl StateSource for SaberPools {
             let pk = acct.pubkey;
             if vault_accounts.contains(&pk) {
                 let data = acct.account.data();
-                let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                let amount = u64::from_le_bytes(data[64..72].try_into()?);
                 balances.insert(pk, amount);
             }
 
             if lp_mints.contains(&pk) {
                 let data = acct.account.data();
-                let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                let supply = u64::from_le_bytes(data[36..44].try_into()?);
                 supply_amts.insert(pk, supply);
             }
         }
 
         for pool_info in saber_accounts_lookup.into_values() {
-            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve).unwrap();
-            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve).unwrap();
-            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint).unwrap();
+            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve)?;
+            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve)?;
+            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint)?;
 
-            let a_reserve_amt = balances.get(&a_reserve_pk).unwrap();
-            let b_reserve_amt = balances.get(&b_reserve_pk).unwrap();
-            let supply = supply_amts.get(&lp_mint_pk).unwrap();
+            let a_reserve_amt = balances.get(&a_reserve_pk).context("missing a reserve")?;
+            let b_reserve_amt = balances.get(&b_reserve_pk).context("missing b reserve")?;
+            let supply = supply_amts.get(&lp_mint_pk).context("missing supply")?;
 
             let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
@@ -418,8 +423,10 @@ impl StateSource for SaberPools {
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
 
-            tx.send(mint_underlying_dooot).unwrap();
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 
     async fn get_cache(
@@ -446,20 +453,15 @@ impl StateSource for SaberPools {
 
         let result = client.query(query, &[&SABER_PROGRAM_ID]).await?;
 
-        let rows_iter = result.into_iter().map(|row| {
+        for row in result.into_iter() {
             let time = row.get::<_, DateTime<Utc>>("time");
             let mint: String = row.get("mint");
             let supply: String = row.get("supply");
-            let supply_parsed = u64::from_str(&supply).unwrap();
+            let supply_parsed = u64::from_str(&supply)?;
             let time_i64 = time.timestamp();
-
-            (time_i64, mint, supply_parsed)
-        });
-
-        for (time, mint, supply) in rows_iter {
             let key = SaberPools::get_supply_cache_key(&mint);
             // Using `time` so that newer cache entries are not overwritten
-            cache.set(&key, supply, time, None).await?
+            cache.set(&key, supply_parsed, time_i64, None).await?
         }
 
         Ok(())

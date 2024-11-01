@@ -232,19 +232,28 @@ impl TransactionParserTrait for Saros {
             let vault_b_changed = vault_b_pre != vault_b_post;
 
             if lp_supply_changed || vault_a_changed || vault_b_changed {
-                let a_per_parent = (vault_a_post as f64) / (supply_after.unwrap_or(1) as f64);
-                let b_per_parent = (vault_b_post as f64) / (supply_after.unwrap_or(1) as f64);
+                if let Some(supply) = supply_after {
+                    // MintUnderlying
+                    let (a_per_parent, b_per_parent) = if supply == 0 {
+                        (0.0, 0.0)
+                    } else {
+                        let a_per_parent = (vault_a_post as f64) / (supply as f64);
+                        let b_per_parent = (vault_b_post as f64) / (supply as f64);
 
-                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    mint_pubkey: pool_mint.clone(),
-                    platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
-                    mints: vec![token_a_mint.clone(), token_b_mint.clone()],
-                    total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
-                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                    time,
-                });
+                        (a_per_parent, b_per_parent)
+                    };
 
-                dooot.push(mint_underlying_dooot);
+                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                        mint_pubkey: pool_mint.clone(),
+                        platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
+                        mints: vec![token_a_mint.clone(), token_b_mint.clone()],
+                        total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
+                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                        time,
+                    });
+
+                    dooot.push(mint_underlying_dooot);
+                }
 
                 if lp_supply_changed {
                     let tree = decoded_transaction.get_ix_tree()?;
@@ -296,13 +305,13 @@ impl TransactionParserTrait for Saros {
                                 let txfer_amounts = decoded_transaction
                                     .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                         ixs_scan,
-                                        user,
+                                        &[user],
                                         &[&mint_in],
                                         &[&mint_out],
                                     )?;
 
-                                let amount_in = txfer_amounts.get_amount_in_u64(&mint_in);
-                                let amount_out = txfer_amounts.get_amount_out_u64(&mint_out);
+                                let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
+                                let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
                                 let swap_row = Dooot::Swap(SwapDooot {
                                     time,
@@ -329,13 +338,13 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[mint_a, mint_b],
                                                 &[],
                                             )?;
 
-                                        let a_in = txfer_amounts.get_amount_in_u64(mint_a);
-                                        let b_in = txfer_amounts.get_amount_in_u64(mint_b);
+                                        let a_in = txfer_amounts.get_in_amount_u64(mint_a, user);
+                                        let b_in = txfer_amounts.get_in_amount_u64(mint_b, user);
 
                                         let mint_a_acc = decoded_transaction
                                             .get_token_account_data_by_key(mint_a)?
@@ -360,13 +369,13 @@ impl TransactionParserTrait for Saros {
                                         let txfer_amounts = decoded_transaction
                                             .get_total_transfer_amounts_for_pubkey_ui_ixs(
                                                 ixs_scan,
-                                                user,
+                                                &[user],
                                                 &[],
                                                 &[mint_a, mint_b],
                                             )?;
 
-                                        let a_out = txfer_amounts.get_amount_out_u64(mint_a);
-                                        let b_out = txfer_amounts.get_amount_out_u64(mint_b);
+                                        let a_out = txfer_amounts.get_out_amount_u64(mint_a, user);
+                                        let b_out = txfer_amounts.get_out_amount_u64(mint_b, user);
 
                                         let mint_a_acc = decoded_transaction
                                             .get_token_account_data_by_key(mint_a)?
@@ -416,24 +425,10 @@ impl StateSource for Saros {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
-        let blocktime_result =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None);
-        let blocktime = match blocktime_result {
-            Ok(time) => time,
-            Err(err) => {
-                log::error!("Failed to convert blocktime: {:?}", err);
-                return;
-            }
-        };
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
-        let saros_pubkey = match SAROS_SWAP_PROGRAM.parse::<Pubkey>() {
-            Ok(pubkey) => pubkey,
-            Err(err) => {
-                log::error!("Failed to parse SAROS_SWAP_PROGRAM: {:?}", err);
-                return;
-            }
-        };
+        let saros_pubkey = SAROS_SWAP_PROGRAM.parse::<Pubkey>()?;
 
         let saros_acct = acct_provider.program_accounts(saros_pubkey, None);
         let mut saros_accounts_lookup = HashMap::new();
@@ -506,7 +501,7 @@ impl StateSource for Saros {
                     },
                 ],
             });
-            let _ = tx.send(lp_info_schema);
+            tx.send(lp_info_schema)?;
 
             saros_accounts_lookup.insert(pk, pool_info);
         }
@@ -594,8 +589,14 @@ impl StateSource for Saros {
                 }
             };
 
-            let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
-            let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
+            let (a_per_parent, b_per_parent) = if *supply == 0 {
+                (0.0, 0.0)
+            } else {
+                let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
+                let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
+
+                (a_per_parent, b_per_parent)
+            };
 
             let mint_underlying_schema = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: pool_info.pool_mint.clone(),
@@ -612,6 +613,8 @@ impl StateSource for Saros {
                 log::error!("Failed to send mint underlying schema: {:?}", e);
             }
         }
+
+        Ok(())
     }
 
     async fn get_cache(
@@ -661,6 +664,7 @@ impl StateSource for Saros {
         Ok(())
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -768,5 +772,66 @@ mod tests {
         assert_eq!(actual_out_amount, &expected_out_amount);
         assert_eq!(*actual_parent_amm_program, expected_parent_amm_program);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn invoke_failed_test() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let txn_json = fs::read_to_string("tests/saros/saros_failed.json").unwrap();
+
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Saros;
+
+        parser
+            .invoke(
+                &decoded_txn,
+                &mut dooot,
+                cache.clone(),
+                rpc,
+                &Default::default(),
+            )
+            .await
+            .unwrap();
+        println!("dooot {:#?}", dooot);
+        assert_eq!(dooot.len(), 2);
+
+        let expected_mint_pubkey = "7jXM4b6sp7wpSBbaPVJo5QZRB432qYn83ghqe4MqYh6a";
+        let expected_platform_program_pubkey = "SSwapUtytfBdBn1b9NUGG6foMVPtcWgpRU32HToDUZr";
+        let expected_mints = vec![
+            "7dS2EfjggAHcVWe3phzrStmSWS5LPvyYBzfQNJdyNGfw".to_string(),
+            "FV7JL7ndXyxCL2QGDzLrPnfd9o3nGh1iHAuKwdaZSGFQ".to_string(),
+        ];
+        let expected_mints_qty_per_one_parent = vec![0.1, 100000.0];
+        let expected_total_underlying_amounts = vec![
+            Decimal::from(100000000u64),
+            Decimal::from(100000000000000u64),
+        ];
+        let Dooot::MintUnderlyings(mint_underlying) = &dooot[1] else {
+            panic!("Expected a MintUnderlyings schema");
+        };
+        let actual_mint_pubkey = &mint_underlying.mint_pubkey;
+        let actual_platform_program_pubkey = &mint_underlying.platform_program_pubkey;
+        let actual_mints = &mint_underlying.mints;
+        let actual_mints_qty_per_one_parent = &mint_underlying.mints_qty_per_one_parent;
+        let actual_total_underlying_amounts = &mint_underlying.total_underlying_amounts;
+        assert_eq!(actual_mint_pubkey, expected_mint_pubkey);
+        assert_eq!(
+            actual_platform_program_pubkey,
+            expected_platform_program_pubkey
+        );
+        assert_eq!(actual_mints, &expected_mints);
+        assert_eq!(
+            actual_mints_qty_per_one_parent,
+            &expected_mints_qty_per_one_parent
+        );
+        assert_eq!(
+            actual_total_underlying_amounts,
+            &expected_total_underlying_amounts
+        );
     }
 }

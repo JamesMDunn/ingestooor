@@ -1,4 +1,3 @@
-use anyhow::Result;
 use borsh::BorshDeserialize;
 use bytemuck::cast_ref;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
@@ -156,8 +155,8 @@ pub fn oracle_pegged_price_offset(price_data: u64) -> i64 {
 /// Creates price data for a fixed order's price
 ///
 /// Reverse of fixed_price_lots()
-pub fn fixed_price_data(price_lots: i64) -> Result<u64> {
-    Ok(price_lots as u64)
+pub fn fixed_price_data(price_lots: i64) -> u64 {
+    price_lots as u64
 }
 
 /// Retrieves the price (in lots) from a fixed order's price data

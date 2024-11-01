@@ -1,7 +1,7 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::anyhow;
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use log::error;
@@ -299,6 +299,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                     | InstructionUnion::TwoHopSwapV2(_)
                                     | InstructionUnion::IncreaseLiquidity(_)
                                     | InstructionUnion::IncreaseLiquidityV2(_)
+                                    | InstructionUnion::InitializePool(_)
                                     | InstructionUnion::InitializePoolV2(_)
                                     | InstructionUnion::OpenPosition(_)
                                     | InstructionUnion::OpenPositionWithMetadata(_)
@@ -525,10 +526,14 @@ impl TransactionParserTrait for OrcaWhirlies {
 
                     //now do the routed swap
                     dooot.push(Dooot::Swap(SwapDooot {
-                        in_mint_pubkey: routed_in_mint.unwrap(),
-                        out_mint_pubkey: routed_out_mint.unwrap(),
-                        in_amount: Decimal::from(routed_in_amount.unwrap()),
-                        out_amount: Decimal::from(routed_out_amount.unwrap()),
+                        in_mint_pubkey: routed_in_mint.context("missing routed in mint")?,
+                        out_mint_pubkey: routed_out_mint.context("missing routed out mint")?,
+                        in_amount: Decimal::from(
+                            routed_in_amount.context("missing routed in amount")?,
+                        ),
+                        out_amount: Decimal::from(
+                            routed_out_amount.context("missing routed out amount")?,
+                        ),
                         swap_auth_pubkey: swapper,
                         time: decoded_transaction.get_block_time(),
                         //a routed swap isnt over an individual market, by nature
@@ -630,6 +635,31 @@ impl TransactionParserTrait for OrcaWhirlies {
                     });
                     dooot.push(dooot_sec);
                 }
+                InstructionUnion::InitializePool(_) => {
+                    token_mint_a = &swap_decoded_ix.accounts[1];
+                    token_vault_a = &swap_decoded_ix.accounts[5];
+                    token_mint_b = &swap_decoded_ix.accounts[2];
+                    token_vault_b = &swap_decoded_ix.accounts[6];
+                    let pool_addr = &swap_decoded_ix.accounts[4];
+
+                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                        pool: pool_addr.to_string(),
+                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_a.to_string(),
+                                vault: token_vault_a.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: token_mint_b.to_string(),
+                                vault: token_vault_b.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    dooot.push(lp_info_dooot);
+                }
                 InstructionUnion::InitializePoolV2(_) => {
                     token_mint_a = &swap_decoded_ix.accounts[1];
                     token_vault_a = &swap_decoded_ix.accounts[7];
@@ -653,7 +683,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    dooot.push(lp_info_dooot.clone());
+                    dooot.push(lp_info_dooot);
                 }
 
                 InstructionUnion::IncreaseLiquidity(_) => {
@@ -909,9 +939,8 @@ impl StateSource for OrcaWhirlies {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-    ) {
-        let all_accs =
-            acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into().unwrap(), None);
+    ) -> Result<()> {
+        let all_accs = acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into()?, None);
         for acct in all_accs {
             let data = acct.account.data();
             if data.len() == 653 {
@@ -934,10 +963,12 @@ impl StateSource for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    tx.send(dooot).unwrap();
+                    tx.send(dooot)?;
                 }
             }
         }
+
+        Ok(())
     }
 
     fn get_name(&self) -> &'static str {
