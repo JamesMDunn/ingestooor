@@ -113,17 +113,17 @@ impl TransactionParserTrait for SaberPools {
             {
                 Some(supply) => {
                     let post_token_a_balance =
-                        match txn.get_post_token_account_balance(&token_a_reserve.to_string())? {
-                            Some(balance) => balance,
-                            None => {
+                        match txn.get_post_token_account_balance(&token_a_reserve.to_string()) {
+                            Ok(Some(balance)) => balance,
+                            _ => {
                                 continue;
                             }
                         };
 
                     let post_token_b_balance =
-                        match txn.get_post_token_account_balance(&token_b_reserve.to_string())? {
-                            Some(balance) => balance,
-                            None => {
+                        match txn.get_post_token_account_balance(&token_b_reserve.to_string()) {
+                            Ok(Some(balance)) => balance,
+                            _ => {
                                 continue;
                             }
                         };
