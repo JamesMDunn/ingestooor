@@ -7,7 +7,7 @@
 //!   - Percentages <= 1.0
 //!
 //! Rates are internally scaled by a WAD (10^18) to preserve
-//! precision up to 18 decimal places. Rates are sized to support
+//! precision up to 18 SolendDecimal places. Rates are sized to support
 //! both serialization and precise math for the full range of
 //! unsigned 8-bit integers. The underlying representation is a
 //! u128 rather than u192 to reduce compute cost while losing
@@ -18,7 +18,7 @@
 #![allow(clippy::reversed_empty_ranges)]
 #![allow(clippy::manual_range_contains)]
 
-use crate::staking::solend::decimal::Decimal;
+use crate::staking::solend::solend_decimal::SolendDecimal;
 use crate::staking::solend::{common::*, error::LendingError};
 use solana_sdk::program_error::ProgramError;
 use std::{convert::TryFrom, fmt};
@@ -29,7 +29,7 @@ construct_uint! {
     pub struct U128(2);
 }
 
-/// Small decimal values, precise to 18 digits
+/// Small SolendDecimal values, precise to 18 digits
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd, Eq, Ord)]
 pub struct Rate(pub U128);
 
@@ -49,12 +49,12 @@ impl Rate {
         U128::from(WAD)
     }
 
-    /// Create scaled decimal from percent value
+    /// Create scaled SolendDecimal from percent value
     pub fn from_percent(percent: u8) -> Self {
         Self(U128::from(percent as u64 * PERCENT_SCALER))
     }
 
-    /// Create scaled decimal from percent value
+    /// Create scaled SolendDecimal from percent value
     pub fn from_percent_u64(percent: u64) -> Self {
         Self(U128::from(percent) * PERCENT_SCALER)
     }
@@ -65,7 +65,7 @@ impl Rate {
         self.0.as_u128()
     }
 
-    /// Create decimal from scaled value
+    /// Create SolendDecimal from scaled value
     pub fn from_scaled_val(scaled_val: u64) -> Self {
         Self(U128::from(scaled_val))
     }
@@ -105,10 +105,10 @@ impl fmt::Display for Rate {
     }
 }
 
-impl TryFrom<Decimal> for Rate {
+impl TryFrom<SolendDecimal> for Rate {
     type Error = ProgramError;
-    fn try_from(decimal: Decimal) -> Result<Self, Self::Error> {
-        Ok(Self(U128::from(decimal.to_scaled_val()?)))
+    fn try_from(solend_decimal: SolendDecimal) -> Result<Self, ProgramError> {
+        Ok(Self(U128::from(solend_decimal.to_scaled_val()?)))
     }
 }
 
@@ -191,7 +191,7 @@ mod test {
         assert_eq!(Rate::one(), Rate::one().try_pow(u64::MAX).unwrap());
         assert_eq!(
             Rate::from_percent(200).try_pow(7).unwrap(),
-            Decimal::from(128u64).try_into().unwrap()
+            SolendDecimal::from(128u64).try_into().unwrap()
         );
     }
 
@@ -220,7 +220,7 @@ mod test {
         );
         assert_eq!(
             Rate::from_percent(240).try_mul(10).unwrap(),
-            Decimal::from(24u64).try_into().unwrap()
+            SolendDecimal::from(24u64).try_into().unwrap()
         );
 
         assert_eq!(

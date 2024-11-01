@@ -1,4 +1,4 @@
-//! Common module for Decimal and Rate
+//! Common module for SolendDecimal and Rate
 
 use solana_sdk::program_error::ProgramError;
 
