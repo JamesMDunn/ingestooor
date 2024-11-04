@@ -391,22 +391,23 @@ pub trait TransactionLike: Send + Sync + Serialize {
             .get_account_keys()
             .iter()
             .position(|a| a.pubkey == *account)
-            .ok_or(anyhow!(
-                "Account {account} not found in account keys for txn {sig}"
-            ))?;
+            .ok_or_else(|| {
+                anyhow!("get_acct_data: Account {account} not found in account keys for txn {sig}")
+            })?;
 
         let datums = match pre_post {
             TxAccountInfoStage::Pre => self.get_pre_datums(),
             TxAccountInfoStage::Post => self.get_post_datums(),
         };
+
         let datum = datums
             .as_ref()
             .and_then(|datums| datums.get(acct_idx))
             .and_then(|o| o.as_deref())
             .map(decode_base64_compressed_data)
-            .transpose()?;
+            .transpose();
 
-        Ok(datum)
+        datum
     }
 
     fn get_first_signer(&self) -> Option<String> {
@@ -476,7 +477,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             .iter()
             .position(|a| a.pubkey == *account)
             .ok_or(anyhow!(
-                "Account {account} not found in account keys for txn {}",
+                "get_token_account_balance: Account {account} not found in account keys for txn {}",
                 self.get_signature()
             ))?;
         let balances = match pre_post {
@@ -497,9 +498,20 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(token_account_balance)
     }
 
+    /// Retrieves the pre-token balance for the specified account.
+    /// If the balance is None, checks for a post-token balance; if found, returns 0, otherwise returns None.
     #[inline]
     fn get_pre_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
-        self.get_token_account_balance(account, TxAccountInfoStage::Pre)
+        match self.get_token_account_balance(account, TxAccountInfoStage::Pre)? {
+            Some(balance) => Ok(Some(balance)),
+            None => {
+                if self.get_post_token_account_balance(account)?.is_some() {
+                    Ok(Some(0))
+                } else {
+                    Ok(None)
+                }
+            }
+        }
     }
 
     #[inline]
@@ -507,13 +519,13 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_token_account_balance(account, TxAccountInfoStage::Post)
     }
 
-    /// Returns the uncompressed `post_datum` account bytes for a given account key.
+    /// Returns the uncompressed `post_datum` account bytes for a given account key
     #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Post)
     }
 
-    /// Returns the uncompressed `pre_datum` account bytes for a given account key.
+    /// Returns the uncompressed `pre_datum` account bytes for a given account key
     #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
