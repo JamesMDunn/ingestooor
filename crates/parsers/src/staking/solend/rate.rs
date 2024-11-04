@@ -18,9 +18,9 @@
 #![allow(clippy::reversed_empty_ranges)]
 #![allow(clippy::manual_range_contains)]
 
+use crate::staking::solend::common::{TryDiv, TryMul};
 use crate::staking::solend::solend_decimal::SolendDecimal;
 use crate::staking::solend::{common::*, error::LendingError};
-use solana_sdk::program_error::ProgramError;
 use std::{convert::TryFrom, fmt};
 use uint::construct_uint;
 
@@ -71,7 +71,7 @@ impl Rate {
     }
 
     /// Calculates base^exp
-    pub fn try_pow(&self, mut exp: u64) -> Result<Rate, ProgramError> {
+    pub fn try_pow(&self, mut exp: u64) -> anyhow::Result<Rate> {
         let mut base = *self;
         let mut ret = if exp % 2 != 0 {
             base
@@ -106,14 +106,14 @@ impl fmt::Display for Rate {
 }
 
 impl TryFrom<SolendDecimal> for Rate {
-    type Error = ProgramError;
-    fn try_from(solend_decimal: SolendDecimal) -> Result<Self, ProgramError> {
+    type Error = anyhow::Error;
+    fn try_from(solend_decimal: SolendDecimal) -> anyhow::Result<Self> {
         Ok(Self(U128::from(solend_decimal.to_scaled_val()?)))
     }
 }
 
 impl TryAdd for Rate {
-    fn try_add(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_add(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_add(rhs.0)
@@ -123,7 +123,7 @@ impl TryAdd for Rate {
 }
 
 impl TrySub for Rate {
-    fn try_sub(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_sub(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_sub(rhs.0)
@@ -133,7 +133,7 @@ impl TrySub for Rate {
 }
 
 impl TryDiv<u64> for Rate {
-    fn try_div(self, rhs: u64) -> Result<Self, ProgramError> {
+    fn try_div(self, rhs: u64) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_div(U128::from(rhs))
@@ -143,7 +143,7 @@ impl TryDiv<u64> for Rate {
 }
 
 impl TryDiv<Rate> for Rate {
-    fn try_div(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_div(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_mul(Self::wad())
@@ -155,7 +155,7 @@ impl TryDiv<Rate> for Rate {
 }
 
 impl TryMul<u64> for Rate {
-    fn try_mul(self, rhs: u64) -> Result<Self, ProgramError> {
+    fn try_mul(self, rhs: u64) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_mul(U128::from(rhs))
@@ -165,7 +165,7 @@ impl TryMul<u64> for Rate {
 }
 
 impl TryMul<Rate> for Rate {
-    fn try_mul(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_mul(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_mul(rhs.0)

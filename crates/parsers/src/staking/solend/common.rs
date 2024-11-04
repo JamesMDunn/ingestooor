@@ -1,7 +1,5 @@
 //! Common module for SolendDecimal and Rate
 
-use solana_sdk::program_error::ProgramError;
-
 /// Scale of precision
 pub const SCALE: usize = 18;
 /// Identity
@@ -16,7 +14,7 @@ pub const BPS_SCALER: u64 = 100_000_000_000_000;
 /// Try to subtract, return an error on underflow
 pub trait TrySub: Sized {
     /// Subtract
-    fn try_sub(self, rhs: Self) -> Result<Self, ProgramError>;
+    fn try_sub(self, rhs: Self) -> anyhow::Result<Self>;
 }
 
 /// Subtract and set to zero on underflow
@@ -28,17 +26,17 @@ pub trait SaturatingSub: Sized {
 /// Try to subtract, return an error on overflow
 pub trait TryAdd: Sized {
     /// Add
-    fn try_add(self, rhs: Self) -> Result<Self, ProgramError>;
+    fn try_add(self, rhs: Self) -> anyhow::Result<Self>;
 }
 
 /// Try to divide, return an error on overflow or divide by zero
 pub trait TryDiv<RHS>: Sized {
     /// Divide
-    fn try_div(self, rhs: RHS) -> Result<Self, ProgramError>;
+    fn try_div(self, rhs: RHS) -> anyhow::Result<Self>;
 }
 
 /// Try to multiply, return an error on overflow
 pub trait TryMul<RHS>: Sized {
     /// Multiply
-    fn try_mul(self, rhs: RHS) -> Result<Self, ProgramError>;
+    fn try_mul(self, rhs: RHS) -> anyhow::Result<Self>;
 }

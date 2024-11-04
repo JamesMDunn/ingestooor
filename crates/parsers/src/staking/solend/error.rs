@@ -2,8 +2,8 @@
 
 use num_derive::FromPrimitive;
 use num_traits::FromPrimitive;
+use solana_sdk::program_error::PrintProgramError;
 use solana_sdk::{decode_error::DecodeError, program_error::ProgramError};
-use solana_sdk::{msg, program_error::PrintProgramError};
 use thiserror::Error;
 
 /// Errors that may be returned by the TokenLending program.
@@ -228,6 +228,6 @@ impl PrintProgramError for LendingError {
     where
         E: 'static + std::error::Error + DecodeError<E> + PrintProgramError + FromPrimitive,
     {
-        msg!(&self.to_string());
+        eprintln!("{}", self);
     }
 }

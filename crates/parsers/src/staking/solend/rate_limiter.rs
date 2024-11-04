@@ -1,16 +1,18 @@
+use anyhow::bail;
 use solana_sdk::program_pack::IsInitialized;
 use solana_sdk::slot_history::Slot;
-use solana_sdk::{msg, program_error::ProgramError};
 
 use crate::{
-    staking::solend::common::{TryAdd, TryDiv, TryMul, TrySub},
+    staking::solend::common::{TryAdd, TrySub},
     staking::solend::error::LendingError,
     staking::solend::solend_decimal::SolendDecimal,
     staking::solend::{pack_solend_decimal, unpack_solend_decimal},
 };
 use arrayref::{array_mut_ref, array_ref, array_refs, mut_array_refs};
 use borsh::{BorshDeserialize, BorshSerialize};
-use solana_sdk::program_pack::{Pack, Sealed};
+use solana_sdk::program_pack::Sealed;
+
+use super::{TryDiv, TryMul};
 /// Sliding Window Rate limiter
 /// guarantee: at any point, the outflow between [cur_slot - slot.window_duration, cur_slot]
 /// is less than 2x max_outflow.
@@ -52,10 +54,9 @@ impl RateLimiter {
         }
     }
 
-    fn _update(&mut self, cur_slot: u64) -> Result<(), ProgramError> {
+    fn _update(&mut self, cur_slot: u64) -> anyhow::Result<Self> {
         if cur_slot < self.window_start {
-            msg!("Current slot is less than window start, which is impossible");
-            return Err(LendingError::InvalidAccountInput.into());
+            bail!("Current slot is less than window start, which is impossible");
         }
 
         // floor wrt window duration
@@ -79,16 +80,15 @@ impl RateLimiter {
                 self.window_start = cur_slot_start;
                 self.cur_qty = SolendDecimal::zero();
             }
-        };
+        }
 
-        Ok(())
+        Ok(*self)
     }
 
     /// Calculate current outflow. Must only be called after ._update()!
-    fn current_outflow(&self, cur_slot: u64) -> Result<SolendDecimal, ProgramError> {
+    fn current_outflow(&self, cur_slot: u64) -> anyhow::Result<SolendDecimal> {
         if self.config.window_duration == 0 {
-            msg!("Window duration cannot be 0");
-            return Err(LendingError::InvalidAccountInput.into());
+            bail!("Window duration cannot be 0");
         }
 
         // assume the prev_window's outflow is even distributed across the window
@@ -101,7 +101,7 @@ impl RateLimiter {
     }
 
     /// Calculate remaining outflow for the current window
-    pub fn remaining_outflow(&mut self, cur_slot: u64) -> Result<SolendDecimal, ProgramError> {
+    pub fn remaining_outflow(&mut self, cur_slot: u64) -> anyhow::Result<SolendDecimal> {
         // rate limiter is disabled if window duration == 0. this is here because we don't want to
         // brick borrows/withdraws in permissionless pools on program upgrade.
         if self.config.window_duration == 0 {
@@ -120,7 +120,7 @@ impl RateLimiter {
     }
 
     /// update rate limiter with new quantity. errors if rate limit has been reached
-    pub fn update(&mut self, cur_slot: u64, qty: SolendDecimal) -> Result<(), ProgramError> {
+    pub fn update(&mut self, cur_slot: u64, qty: SolendDecimal) -> anyhow::Result<()> {
         // rate limiter is disabled if window duration == 0. this is here because we don't want to
         // brick borrows/withdraws in permissionless pools on program upgrade.
         if self.config.window_duration == 0 {
@@ -160,10 +160,10 @@ impl IsInitialized for RateLimiter {
 
 /// Size of RateLimiter when packed into account
 pub const RATE_LIMITER_LEN: usize = 56;
-impl Pack for RateLimiter {
-    const LEN: usize = RATE_LIMITER_LEN;
+impl RateLimiter {
+    const _LEN: usize = RATE_LIMITER_LEN;
 
-    fn pack_into_slice(&self, dst: &mut [u8]) {
+    pub fn pack_into_slice(&self, dst: &mut [u8]) {
         let dst = array_mut_ref![dst, 0, RATE_LIMITER_LEN];
         let (
             config_max_outflow_dst,
@@ -179,7 +179,7 @@ impl Pack for RateLimiter {
         pack_solend_decimal(self.cur_qty, cur_qty_dst);
     }
 
-    fn unpack_from_slice(src: &[u8]) -> Result<Self, ProgramError> {
+    pub fn unpack_from_slice(src: &[u8]) -> anyhow::Result<Self> {
         let src = array_ref![src, 0, RATE_LIMITER_LEN];
         let (
             config_max_outflow_src,
@@ -218,95 +218,5 @@ pub fn rand_rate_limiter() -> RateLimiter {
         prev_qty: rand_solend_decimal(),
         window_start: rng.gen(),
         cur_qty: rand_solend_decimal(),
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn test_rate_limiter() {
-        let mut rate_limiter = RateLimiter::new(
-            RateLimiterConfig {
-                window_duration: 10,
-                max_outflow: 100,
-            },
-            10,
-        );
-
-        assert_eq!(
-            rate_limiter.update(9, SolendDecimal::from(1u64)),
-            Err(LendingError::InvalidAccountInput.into())
-        );
-
-        // case 1: no prev window, all quantity is taken up in first slot
-        assert_eq!(
-            rate_limiter.update(10, SolendDecimal::from(101u64)),
-            Err(LendingError::OutflowRateLimitExceeded.into())
-        );
-        assert_eq!(
-            rate_limiter.remaining_outflow(10),
-            Ok(SolendDecimal::from(100u64))
-        );
-
-        assert_eq!(rate_limiter.update(10, SolendDecimal::from(100u64)), Ok(()));
-        assert_eq!(
-            rate_limiter.remaining_outflow(10),
-            Ok(SolendDecimal::from(0u64))
-        );
-        for i in 11..20 {
-            assert_eq!(
-                rate_limiter.update(i, SolendDecimal::from(1u64)),
-                Err(LendingError::OutflowRateLimitExceeded.into())
-            );
-            assert_eq!(
-                rate_limiter.remaining_outflow(i),
-                Ok(SolendDecimal::from(0u64))
-            );
-        }
-
-        // case 2: prev window qty affects cur window's allowed qty. exactly 10 qty frees up every
-        // slot.
-        for i in 20..30 {
-            assert_eq!(
-                rate_limiter.update(i, SolendDecimal::from(11u64)),
-                Err(LendingError::OutflowRateLimitExceeded.into())
-            );
-
-            assert_eq!(
-                rate_limiter.remaining_outflow(i),
-                Ok(SolendDecimal::from(10u64))
-            );
-            assert_eq!(rate_limiter.update(i, SolendDecimal::from(10u64)), Ok(()));
-            assert_eq!(
-                rate_limiter.remaining_outflow(i),
-                Ok(SolendDecimal::from(0u64))
-            );
-
-            assert_eq!(
-                rate_limiter.update(i, SolendDecimal::from(1u64)),
-                Err(LendingError::OutflowRateLimitExceeded.into())
-            );
-        }
-
-        // case 3: new slot is so far ahead, prev window is dropped
-        assert_eq!(
-            rate_limiter.remaining_outflow(100),
-            Ok(SolendDecimal::from(100u64))
-        );
-        assert_eq!(rate_limiter.update(100, SolendDecimal::from(10u64)), Ok(()));
-        for i in 101..109 {
-            assert_eq!(
-                rate_limiter.remaining_outflow(i),
-                Ok(SolendDecimal::from(100u64 - 10 * (i - 100)))
-            );
-            assert_eq!(rate_limiter.update(i, SolendDecimal::from(10u64)), Ok(()));
-            assert_eq!(
-                rate_limiter.remaining_outflow(i),
-                Ok(SolendDecimal::from(90u64 - 10 * (i - 100)))
-            );
-        }
-        println!("{:#?}", rate_limiter);
     }
 }

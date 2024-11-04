@@ -13,9 +13,9 @@
 #![allow(clippy::manual_range_contains)]
 #![allow(clippy::unwrap_used)]
 
+use crate::staking::solend::common::TryDiv;
 use crate::staking::solend::{common::*, error::LendingError, Rate};
 use borsh::{BorshDeserialize, BorshSerialize};
-use solana_sdk::program_error::ProgramError;
 use std::{convert::TryFrom, fmt};
 use uint::construct_uint;
 
@@ -114,7 +114,7 @@ impl SolendDecimal {
 
     /// Return raw scaled value if it fits within u128
     #[allow(clippy::wrong_self_convention)]
-    pub fn to_scaled_val(&self) -> Result<u128, ProgramError> {
+    pub fn to_scaled_val(&self) -> anyhow::Result<u128> {
         Ok(u128::try_from(self.0).map_err(|_| LendingError::MathOverflow)?)
     }
 
@@ -124,7 +124,7 @@ impl SolendDecimal {
     }
 
     /// Round scaled SolendDecimal to u64
-    pub fn try_round_u64(&self) -> Result<u64, ProgramError> {
+    pub fn try_round_u64(&self) -> anyhow::Result<u64> {
         let rounded_val = Self::half_wad()
             .checked_add(self.0)
             .ok_or(LendingError::MathOverflow)?
@@ -134,7 +134,7 @@ impl SolendDecimal {
     }
 
     /// Ceiling scaled SolendDecimal to u64
-    pub fn try_ceil_u64(&self) -> Result<u64, ProgramError> {
+    pub fn try_ceil_u64(&self) -> anyhow::Result<u64> {
         let ceil_val = Self::wad()
             .checked_sub(U192::from(1u64))
             .ok_or(LendingError::MathOverflow)?
@@ -146,7 +146,7 @@ impl SolendDecimal {
     }
 
     /// Floor scaled SolendDecimal to u64
-    pub fn try_floor_u64(&self) -> Result<u64, ProgramError> {
+    pub fn try_floor_u64(&self) -> anyhow::Result<u64> {
         let ceil_val = self
             .0
             .checked_div(Self::wad())
@@ -193,7 +193,7 @@ impl From<Rate> for SolendDecimal {
 }
 
 impl TryAdd for SolendDecimal {
-    fn try_add(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_add(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_add(rhs.0)
@@ -203,7 +203,7 @@ impl TryAdd for SolendDecimal {
 }
 
 impl TrySub for SolendDecimal {
-    fn try_sub(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_sub(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_sub(rhs.0)
@@ -219,7 +219,7 @@ impl SaturatingSub for SolendDecimal {
 }
 
 impl TryDiv<u64> for SolendDecimal {
-    fn try_div(self, rhs: u64) -> Result<Self, ProgramError> {
+    fn try_div(self, rhs: u64) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_div(U192::from(rhs))
@@ -229,13 +229,13 @@ impl TryDiv<u64> for SolendDecimal {
 }
 
 impl TryDiv<Rate> for SolendDecimal {
-    fn try_div(self, rhs: Rate) -> Result<Self, ProgramError> {
+    fn try_div(self, rhs: Rate) -> anyhow::Result<Self> {
         self.try_div(Self::from(rhs))
     }
 }
 
 impl TryDiv<SolendDecimal> for SolendDecimal {
-    fn try_div(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_div(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_mul(Self::wad())
@@ -247,7 +247,7 @@ impl TryDiv<SolendDecimal> for SolendDecimal {
 }
 
 impl TryMul<u64> for SolendDecimal {
-    fn try_mul(self, rhs: u64) -> Result<Self, ProgramError> {
+    fn try_mul(self, rhs: u64) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_mul(U192::from(rhs))
@@ -257,13 +257,13 @@ impl TryMul<u64> for SolendDecimal {
 }
 
 impl TryMul<Rate> for SolendDecimal {
-    fn try_mul(self, rhs: Rate) -> Result<Self, ProgramError> {
+    fn try_mul(self, rhs: Rate) -> anyhow::Result<Self> {
         self.try_mul(Self::from(rhs))
     }
 }
 
 impl TryMul<SolendDecimal> for SolendDecimal {
-    fn try_mul(self, rhs: Self) -> Result<Self, ProgramError> {
+    fn try_mul(self, rhs: Self) -> anyhow::Result<Self> {
         Ok(Self(
             self.0
                 .checked_mul(rhs.0)
