@@ -101,7 +101,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                     log::warn!("QUELLEN DEBUG - Pool {pool_key} has been initialized to [empty: {empty_bytes}] in {sig}. `pre_exists` is {pre_exists}. `is_changed` is {is_changed}");
                 }
                 _ => {
-                    // Ignore all others. Just looking at specific creations
+                    log::warn!("QUELLEN DEBUG - Got a pool {pool_key} in {sig}. `pre_exists` is {pre_exists}. `post_exists` is {post_exists}. `is_changed` is {is_changed}");
                 }
             }
             // END DEBUG LOGGING SECTION
