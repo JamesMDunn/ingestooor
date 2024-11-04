@@ -10,6 +10,8 @@ use deadpool_postgres::tokio_postgres::NoTls;
 use deadpool_postgres::Runtime;
 use deadpool_postgres::{Config, GenericClient};
 use log::debug;
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -263,8 +265,12 @@ impl CacheLike for CacheManager {
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
         let row = time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, &[&mint])).await??;
         if let Some(row) = row {
-            let decimals: i64 = row.get(0);
-            Ok(decimals as u64)
+            let decimals: Decimal = row.get(0);
+            let decimals = decimals
+                .to_u64()
+                .context("Decimals exceeds u64 max value")?;
+            debug!("Found decimals {} for mint: {}", decimals, mint);
+            Ok(decimals)
         } else {
             Err(anyhow!("No decimals found for mint: {}", mint))
         }
@@ -284,8 +290,8 @@ impl CacheLike for CacheManager {
         let query = "SELECT tsm.total_supply 
             FROM indexer.time_mint_supply tsm
             INNER JOIN indexer.lookup_mint lm ON tsm.mint_id = lm.mint_id
-            WHERE lm.mint = $1 AND tsm.as_of <= $2 
-            ORDER BY tsm.as_of DESC 
+            WHERE lm.mint = $1 AND tsm.time <= $2 
+            ORDER BY tsm.time DESC 
             LIMIT 1";
 
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
@@ -297,9 +303,10 @@ impl CacheLike for CacheManager {
         .with_context(|| format!("Query timeout for mint supply: {}", mint))??;
 
         if let Some(row) = row {
-            let supply: i64 = row.get(0);
+            let supply: Decimal = row.get(0);
+            let supply = supply.to_u64().context("Supply exceeds u64 max value")?;
             debug!("Found supply {} for mint: {}", supply, mint);
-            Ok(Some(supply as u64))
+            Ok(Some(supply))
         } else {
             debug!("No supply found for mint: {}", mint);
             Ok(None)
@@ -333,60 +340,53 @@ impl CacheLike for CacheManager {
         .with_context(|| format!("Query timeout for token account: {}", token_account))??;
 
         if let Some(row) = row {
-            let balance: i64 = row.get(0);
+            let balance: Decimal = row.get(0);
+            let balance = balance.to_u64().context("Balance exceeds u64 max value")?;
             debug!("Found balance {} for account: {}", balance, token_account);
-            Ok(Some(balance as u64))
+            Ok(Some(balance))
         } else {
             debug!("No balance found for account: {}", token_account);
             Ok(None)
         }
     }
 
-    // /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
+    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
     #[inline]
     async fn get_post_lp_mint_supply_with_cache(
         &mut self,
         decoded_transaction: &impl TransactionLike,
-        supply_cache_key: &str,
         mint: &str,
     ) -> Option<u64> {
-        // let supply_from_accts = decoded_transaction
-        //     .get_account_data_after(mint)
-        //     .ok()
-        //     .flatten()
-        //     .and_then(|bytes| {
-        //         bytes
-        //             .get(36..44)
-        //             .map(|b| b.try_into())
-        //             .transpose()
-        //             .ok()
-        //             .flatten()
-        //             .map(u64::from_le_bytes)
-        //     });
+        // First try to get supply from transaction accounts
+        let supply_from_accts = decoded_transaction
+            .get_account_data_after(mint)
+            .ok()
+            .flatten()
+            .and_then(|bytes| {
+                bytes
+                    .get(36..44)
+                    .map(|b| b.try_into())
+                    .transpose()
+                    .ok()
+                    .flatten()
+                    .map(u64::from_le_bytes)
+            });
 
-        // let mut cache = self.lock();
+        match supply_from_accts {
+            Some(supply) => {
+                debug!("Found LP mint supply in transaction: {}", supply);
+                Some(supply)
+            }
+            None => {
+                debug!("LP mint not in transaction, checking cache/TSDB");
+                // If not in transaction, try to get from timeseries DB
+                let reference_time = decoded_transaction.get_block_time();
 
-        // match supply_from_accts {
-        //     Some(supply) => {
-        //         // Cache the supply since we've found it in this txn
-        //         cache
-        //             .set(
-        //                 supply_cache_key,
-        //                 supply,
-        //                 self.get_block_time().and_utc().timestamp(),
-        //                 None,
-        //             )
-        //             .await
-        //             .ok();
-        //         Some(supply)
-        //     }
-        //     None => cache
-        //         .get::<Option<u64>, &str>(supply_cache_key)
-        //         .await
-        //         .inspect_err(|e| log::error!("{e}"))
-        //         .ok()
-        //         .flatten(),
-        // }
-        Some(0)
+                match self.get_supply(&mint.to_string(), reference_time).await {
+                    Ok(supply) => supply,
+                    Err(_) => None,
+                }
+            }
+        }
     }
 }

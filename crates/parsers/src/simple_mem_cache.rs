@@ -144,7 +144,6 @@ impl CacheLike for SimpleMemCache {
     async fn get_post_lp_mint_supply_with_cache(
         &mut self,
         decoded_transaction: &impl TransactionLike,
-        supply_cache_key: &str,
         mint: &str,
     ) -> Option<u64> {
         // For testing, return a default value

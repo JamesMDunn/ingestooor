@@ -88,9 +88,8 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let pool_mint = post_pool_acc.lp_mint.to_string();
             let token_a = post_pool_acc.coin_mint.to_string();
             let token_b = post_pool_acc.pc_mint.to_string();
-            let cache_key = AtrixAmmV1::get_supply_cache_key(&pool_mint);
             let lp_mint_data = cache
-                .get_post_lp_mint_supply_with_cache(decoded_transaction, &cache_key, &pool_mint)
+                .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
                 .await;
 
             if !was_created && acct.datum_changed {
@@ -144,12 +143,6 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             }
         }
         Ok(())
-    }
-}
-
-impl AtrixAmmV1 {
-    pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("atrix:v1_lp_supply_{}", mint)
     }
 }
 

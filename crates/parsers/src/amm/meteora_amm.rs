@@ -183,9 +183,8 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
-            let cache_key = Self::get_supply_cache_key(&pool.lp_mint);
             let Some(lp_supply) = cache
-                .get_post_lp_mint_supply_with_cache(txn, &cache_key, &pool.lp_mint)
+                .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
                 .await
             else {
                 continue;
@@ -357,10 +356,6 @@ impl TransactionParserTrait for MeteoraAMM {
 }
 
 impl MeteoraAMM {
-    pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("meteora_amm:lp_supply:{}", mint)
-    }
-
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
         let curve_type_byte = &data[CURVE_TYPE_OFFSET];
         let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;

@@ -105,9 +105,8 @@ impl TransactionParserTrait for SaberPools {
                 dooots.push(lp_info);
             }
 
-            let cache_key = SaberPools::get_supply_cache_key(&pool_mint);
             let lp_mint_data = cache
-                .get_post_lp_mint_supply_with_cache(txn, &cache_key, &pool_mint)
+                .get_post_lp_mint_supply_with_cache(txn, &pool_mint)
                 .await;
 
             if let Some(supply) = lp_mint_data {
@@ -310,10 +309,6 @@ impl SaberPools {
             token_a_mint,
             token_b_mint,
         })
-    }
-
-    pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("saber_lp_supply_{}", mint)
     }
 }
 
