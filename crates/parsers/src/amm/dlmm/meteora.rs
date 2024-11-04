@@ -78,6 +78,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             let post_exists = entry.post_bytes_exist();
             let pre_bytes = txn.get_account_data_before(&pool_key.to_string())?;
             let post_bytes = txn.get_account_data_after(&pool_key.to_string())?;
+            let is_changed = entry.is_changed;
             match (pre_exists, post_exists, pre_bytes, post_bytes) {
                 // Some sanity checks
                 (false, _, Some(_), _) => {
@@ -97,7 +98,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 // Now look at creations
                 (false, true, None, Some(post_inner_bytes)) => {
                     let empty_bytes = post_inner_bytes.is_empty();
-                    log::warn!("QUELLEN DEBUG - Pool {pool_key} has been initialized to [empty: {empty_bytes}] in {sig}. `pre_exists` is {pre_exists}");
+                    log::warn!("QUELLEN DEBUG - Pool {pool_key} has been initialized to [empty: {empty_bytes}] in {sig}. `pre_exists` is {pre_exists}. `is_changed` is {is_changed}");
                 }
                 _ => {
                     // Ignore all others. Just looking at specific creations
