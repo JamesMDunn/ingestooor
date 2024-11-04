@@ -1,4 +1,4 @@
-use crate::staking::solend::state::Reserve;
+use crate::lending::solend::state::Reserve;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use rust_decimal::prelude::ToPrimitive;

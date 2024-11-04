@@ -13,8 +13,8 @@
 #![allow(clippy::manual_range_contains)]
 #![allow(clippy::unwrap_used)]
 
-use crate::staking::solend::common::TryDiv;
-use crate::staking::solend::{common::*, error::LendingError, Rate};
+use crate::lending::solend::common::TryDiv;
+use crate::lending::solend::{common::*, Rate};
 use borsh::{BorshDeserialize, BorshSerialize};
 use std::{convert::TryFrom, fmt};
 use uint::construct_uint;
@@ -115,7 +115,7 @@ impl SolendDecimal {
     /// Return raw scaled value if it fits within u128
     #[allow(clippy::wrong_self_convention)]
     pub fn to_scaled_val(&self) -> anyhow::Result<u128> {
-        Ok(u128::try_from(self.0).map_err(|_| LendingError::MathOverflow)?)
+        u128::try_from(self.0).map_err(|_| anyhow::anyhow!("ConversionError"))
     }
 
     /// Create SolendDecimal from scaled value
@@ -127,22 +127,22 @@ impl SolendDecimal {
     pub fn try_round_u64(&self) -> anyhow::Result<u64> {
         let rounded_val = Self::half_wad()
             .checked_add(self.0)
-            .ok_or(LendingError::MathOverflow)?
+            .ok_or(anyhow::anyhow!("MathOverflow"))?
             .checked_div(Self::wad())
-            .ok_or(LendingError::MathOverflow)?;
-        Ok(u64::try_from(rounded_val).map_err(|_| LendingError::MathOverflow)?)
+            .ok_or(anyhow::anyhow!("MathOverflow"))?;
+        u64::try_from(rounded_val).map_err(|_| anyhow::anyhow!("ConversionError"))
     }
 
     /// Ceiling scaled SolendDecimal to u64
     pub fn try_ceil_u64(&self) -> anyhow::Result<u64> {
         let ceil_val = Self::wad()
             .checked_sub(U192::from(1u64))
-            .ok_or(LendingError::MathOverflow)?
+            .ok_or(anyhow::anyhow!("MathOverflow"))?
             .checked_add(self.0)
-            .ok_or(LendingError::MathOverflow)?
+            .ok_or(anyhow::anyhow!("MathOverflow"))?
             .checked_div(Self::wad())
-            .ok_or(LendingError::MathOverflow)?;
-        Ok(u64::try_from(ceil_val).map_err(|_| LendingError::MathOverflow)?)
+            .ok_or(anyhow::anyhow!("MathOverflow"))?;
+        u64::try_from(ceil_val).map_err(|_| anyhow::anyhow!("ConversionError"))
     }
 
     /// Floor scaled SolendDecimal to u64
@@ -150,8 +150,8 @@ impl SolendDecimal {
         let ceil_val = self
             .0
             .checked_div(Self::wad())
-            .ok_or(LendingError::MathOverflow)?;
-        Ok(u64::try_from(ceil_val).map_err(|_| LendingError::MathOverflow)?)
+            .ok_or(anyhow::anyhow!("MathOverflow"))?;
+        u64::try_from(ceil_val).map_err(|_| anyhow::anyhow!("ConversionError"))
     }
 }
 
@@ -197,7 +197,7 @@ impl TryAdd for SolendDecimal {
         Ok(Self(
             self.0
                 .checked_add(rhs.0)
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -207,7 +207,7 @@ impl TrySub for SolendDecimal {
         Ok(Self(
             self.0
                 .checked_sub(rhs.0)
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -223,7 +223,7 @@ impl TryDiv<u64> for SolendDecimal {
         Ok(Self(
             self.0
                 .checked_div(U192::from(rhs))
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -239,9 +239,9 @@ impl TryDiv<SolendDecimal> for SolendDecimal {
         Ok(Self(
             self.0
                 .checked_mul(Self::wad())
-                .ok_or(LendingError::MathOverflow)?
+                .ok_or(anyhow::anyhow!("MathOverflow"))?
                 .checked_div(rhs.0)
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -251,7 +251,7 @@ impl TryMul<u64> for SolendDecimal {
         Ok(Self(
             self.0
                 .checked_mul(U192::from(rhs))
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -267,9 +267,9 @@ impl TryMul<SolendDecimal> for SolendDecimal {
         Ok(Self(
             self.0
                 .checked_mul(rhs.0)
-                .ok_or(LendingError::MathOverflow)?
+                .ok_or(anyhow::anyhow!("MathOverflow"))?
                 .checked_div(Self::wad())
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
