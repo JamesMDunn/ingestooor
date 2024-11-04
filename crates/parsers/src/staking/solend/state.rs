@@ -3,12 +3,11 @@ use crate::staking::solend::LendingError;
 use crate::staking::solend::RateLimiter;
 use crate::staking::solend::RATE_LIMITER_LEN;
 use crate::staking::solend::{unpack_bool, unpack_solend_decimal};
-use anyhow::Result;
+
+use anyhow::{anyhow, Result};
 use arrayref::array_ref;
 use arrayref::array_refs;
 use borsh::{BorshDeserialize, BorshSerialize};
-use solana_sdk::msg;
-use solana_sdk::program_error::ProgramError;
 use solana_sdk::pubkey::Pubkey;
 use solana_sdk::{program_pack::Pack, pubkey::PUBKEY_BYTES};
 use std::cmp::{max, min};
@@ -93,7 +92,7 @@ pub enum ReserveType {
     Isolated = 1,
 }
 impl FromStr for ReserveType {
-    type Err = ProgramError;
+    type Err = anyhow::Error;
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         match input {
             "Regular" => Ok(ReserveType::Regular),
@@ -104,7 +103,7 @@ impl FromStr for ReserveType {
 }
 
 impl ReserveType {
-    pub fn from_u8(value: u8) -> Result<Self, ProgramError> {
+    pub fn from_u8(value: u8) -> anyhow::Result<Self> {
         match value {
             0 => Ok(ReserveType::Regular),
             1 => Ok(ReserveType::Isolated),
@@ -128,7 +127,7 @@ pub struct RateLimiterConfig {
 
 impl Reserve {
     #![allow(clippy::unwrap_used)]
-    pub fn unpack_from_slice(input: &[u8]) -> Result<Self, ProgramError> {
+    pub fn unpack_from_slice(input: &[u8]) -> anyhow::Result<Self> {
         let input = array_ref![input, 0, RESERVE_LEN];
         #[allow(clippy::ptr_offset_with_cast)]
         let (
@@ -234,8 +233,9 @@ impl Reserve {
 
         let version = u8::from_le_bytes(*version);
         if version > PROGRAM_VERSION {
-            msg!("Reserve version does not match lending program version");
-            return Err(ProgramError::InvalidAccountData);
+            return Err(anyhow!(
+                "Reserve version does not match lending program version"
+            ));
         }
 
         let optimal_utilization_rate = u8::from_le_bytes(*config_optimal_utilization_rate);
@@ -281,10 +281,7 @@ impl Reserve {
                 extra_market_price: match liquidity_extra_market_price_flag[0] {
                     0 => None,
                     1 => Some(unpack_solend_decimal(liquidity_extra_market_price)),
-                    _ => {
-                        msg!("Invalid extra market price flag");
-                        return Err(ProgramError::InvalidAccountData);
-                    }
+                    _ => return Err(anyhow::anyhow!("Invalid extra market price flag")),
                 },
             },
             collateral: ReserveCollateral {
