@@ -9,7 +9,7 @@ use arrayref::array_ref;
 use arrayref::array_refs;
 use borsh::{BorshDeserialize, BorshSerialize};
 use solana_sdk::pubkey::Pubkey;
-use solana_sdk::{program_pack::Pack, pubkey::PUBKEY_BYTES};
+use solana_sdk::pubkey::PUBKEY_BYTES;
 use std::cmp::{max, min};
 use std::str::FromStr;
 

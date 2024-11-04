@@ -1,7 +1,6 @@
 use anyhow::bail;
 use solana_sdk::program_pack::IsInitialized;
 use solana_sdk::slot_history::Slot;
-use solana_sdk::sysvar::slot_history::ProgramError;
 
 use crate::{
     staking::solend::common::{TryAdd, TrySub},
@@ -11,7 +10,7 @@ use crate::{
 };
 use arrayref::{array_mut_ref, array_ref, array_refs, mut_array_refs};
 use borsh::{BorshDeserialize, BorshSerialize};
-use solana_sdk::program_pack::{Pack, Sealed};
+use solana_sdk::program_pack::Sealed;
 
 use super::{TryDiv, TryMul};
 /// Sliding Window Rate limiter
@@ -161,10 +160,10 @@ impl IsInitialized for RateLimiter {
 
 /// Size of RateLimiter when packed into account
 pub const RATE_LIMITER_LEN: usize = 56;
-impl Pack for RateLimiter {
-    const LEN: usize = RATE_LIMITER_LEN;
+impl RateLimiter {
+    const _LEN: usize = RATE_LIMITER_LEN;
 
-    fn pack_into_slice(&self, dst: &mut [u8]) {
+    pub fn pack_into_slice(&self, dst: &mut [u8]) {
         let dst = array_mut_ref![dst, 0, RATE_LIMITER_LEN];
         let (
             config_max_outflow_dst,
@@ -180,7 +179,7 @@ impl Pack for RateLimiter {
         pack_solend_decimal(self.cur_qty, cur_qty_dst);
     }
 
-    fn unpack_from_slice(src: &[u8]) -> Result<Self, ProgramError> {
+    pub fn unpack_from_slice(src: &[u8]) -> anyhow::Result<Self> {
         let src = array_ref![src, 0, RATE_LIMITER_LEN];
         let (
             config_max_outflow_src,
@@ -199,7 +198,6 @@ impl Pack for RateLimiter {
             window_start: u64::from_le_bytes(*window_start_src),
             cur_qty: unpack_solend_decimal(cur_qty_src),
         })
-        // .map_err(Into::into)
     }
 }
 
