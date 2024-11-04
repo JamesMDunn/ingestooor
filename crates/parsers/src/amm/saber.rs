@@ -6,19 +6,17 @@ use std::{
 
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
-use crate::cache::CacheLike;
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,

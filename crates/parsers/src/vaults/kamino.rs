@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::cache::CacheLike;
 use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -15,6 +14,7 @@ use step_ingestooor_idl_gens::{
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
     rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,

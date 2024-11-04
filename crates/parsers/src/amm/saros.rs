@@ -1,7 +1,6 @@
 use anyhow::{anyhow, Context, Result};
 
 use async_trait::async_trait;
-use chrono::Utc;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -10,6 +9,7 @@ use step_ingestooor_sdk::dooot::{
     LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingDooot,
     SwapDooot,
 };
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{
     convert_blocktime_to_micros, get_partially_decoded_variant, get_program_id_of_ix,
@@ -21,7 +21,6 @@ use std::sync::Arc;
 
 use step_ingestooor_sdk::trait_defs::pod_types::RefFromByteRef;
 
-use crate::cache::CacheLike;
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::{dooot::Dooot, trait_defs::transaction::TransactionLike};
@@ -596,7 +595,7 @@ impl StateSource for Saros {
 }
 #[cfg(test)]
 mod tests {
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use rust_decimal::Decimal;

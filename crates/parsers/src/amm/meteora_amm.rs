@@ -16,7 +16,7 @@ use step_ingestooor_sdk::{
         self, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::{TransactionLike, TransferDirection},
     utils::{
         step_account_reader::StepAccountReader,
@@ -27,7 +27,6 @@ use step_ingestooor_sdk::{
 use tokio::sync::Mutex;
 
 use crate::{
-    cache::CacheLike,
     state_source::StateSource,
     vaults::meteora_vaults::{METEORA_VAULTS_PROGRAM_ID, VAULT_ACCOUNT_DISCRIMINATOR},
     MeteoraVaults, TransactionParserFilter, TransactionParserTrait,

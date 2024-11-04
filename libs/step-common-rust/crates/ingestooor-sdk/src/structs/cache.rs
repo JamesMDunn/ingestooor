@@ -2,12 +2,11 @@ use anyhow::Result;
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
 use deadpool_postgres::tokio_postgres::types::ToSql;
-use deadpool_postgres::{Config, GenericClient};
+use deadpool_postgres::Config;
 use serde::{de::DeserializeOwned, Serialize};
-use solana_sdk::pubkey::Pubkey;
-use spl_token::state::Mint;
 use std::future::Future;
-use step_ingestooor_sdk::{rpc::RpcInstance, trait_defs::transaction::TransactionLike};
+
+use crate::trait_defs::transaction::TransactionLike;
 
 #[async_trait]
 pub trait CacheLike: Send {

@@ -9,13 +9,11 @@ use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
 use tokio::sync::Mutex;
-
-use crate::cache::CacheLike;
 
 pub struct Openbook;
 
@@ -293,7 +291,7 @@ mod tests {
     use chrono::Utc;
     use tokio::sync::Mutex;
 
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
 

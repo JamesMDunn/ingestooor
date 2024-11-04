@@ -8,7 +8,6 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
-use crate::cache::CacheLike;
 use crate::{
     state_source::{AccountProvider, StateSource},
     TransactionParserFilter, TransactionParserTrait,
@@ -19,6 +18,7 @@ use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, Refe
 use step_ingestooor_sdk::{
     dooot::{AccountMetadata, Dooot},
     rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,

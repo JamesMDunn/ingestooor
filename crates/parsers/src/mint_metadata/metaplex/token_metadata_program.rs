@@ -3,7 +3,6 @@ use std::{collections::HashSet, sync::Arc, time::Duration};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
-use crate::cache::CacheLike;
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
 use mpl_token_metadata::{
     accounts::Metadata,
@@ -16,6 +15,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintMetadataDooot, SupplyDooot},
     rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},

@@ -1,7 +1,6 @@
 use std::time::Duration;
 use std::{future::Future, sync::Arc};
 
-use crate::cache::CacheLike;
 use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
@@ -14,6 +13,7 @@ use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use tokio::time;
 

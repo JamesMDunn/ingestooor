@@ -1,4 +1,3 @@
-use crate::cache::CacheLike;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use bytemuck::{Pod, Zeroable};
@@ -9,6 +8,7 @@ use std::sync::Arc;
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
     rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
@@ -183,7 +183,7 @@ fn u64_slice_to_u128(a: [u64; 2]) -> u128 {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use serde_json::Value;

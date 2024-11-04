@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
-use crate::cache::CacheLike;
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{
@@ -180,12 +179,10 @@ impl crate::TransactionParserTrait for XStepStaking {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
-
-    use crate::{simple_mem_cache::SimpleMemCache, TransactionParserTrait};
-
     use super::*;
+    use crate::TransactionParserTrait;
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     #[tokio::test]
     async fn check_ratio_values() {

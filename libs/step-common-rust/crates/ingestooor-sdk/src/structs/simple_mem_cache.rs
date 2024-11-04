@@ -1,4 +1,4 @@
-use crate::cache::CacheLike;
+use crate::{structs::cache::CacheLike, trait_defs::transaction::TransactionLike};
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
@@ -6,7 +6,6 @@ use deadpool_postgres::tokio_postgres::types::ToSql;
 use deadpool_postgres::Config;
 use serde::{de::DeserializeOwned, Serialize};
 use std::collections::HashMap;
-use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 
 /// Simple in-memory cache for testing
 ///

@@ -7,11 +7,10 @@ use rust_decimal::Decimal;
 
 use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
 
-use crate::cache::CacheLike;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
@@ -325,10 +324,9 @@ mod tests {
     use std::{fs, rc::Rc};
 
     use serde_json::Value;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
 

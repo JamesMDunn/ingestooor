@@ -7,13 +7,13 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
-use crate::cache::CacheLike;
 use crate::dex::phoenix::events::PhoenixMarketEvent;
 use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
     rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };

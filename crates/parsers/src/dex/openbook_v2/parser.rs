@@ -8,7 +8,6 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
 
-use crate::cache::CacheLike;
 use borsh::BorshDeserialize;
 use deadpool_postgres::{tokio_postgres::types::ToSql, GenericClient, Object};
 use log::{debug, info};
@@ -22,7 +21,7 @@ use step_ingestooor_sdk::{
         ClobFillDooot, Dooot, OpenOrderUStateDooot, OrderBookDoootEntry, OrderBookGStateDooot,
         WalletClaimableBalance,
     },
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
     utils::{
         step_utils::StepUtils,
@@ -868,10 +867,10 @@ mod tests {
     use std::{fs, rc::Rc};
 
     use serde_json::Value;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, dooot::Dooot};
 
-    use crate::{simple_mem_cache::SimpleMemCache, TransactionParserTrait};
+    use crate::TransactionParserTrait;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
 

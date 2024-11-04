@@ -1,4 +1,3 @@
-use crate::cache::CacheLike;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
@@ -8,6 +7,7 @@ use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use step_ingestooor_sdk::dooot::SolBalanceDooot;
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
@@ -91,9 +91,9 @@ mod tests {
     use std::{fs, rc::Rc};
 
     use super::*;
-    use crate::simple_mem_cache::SimpleMemCache;
     use serde_json::Value;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     #[tokio::test]
     async fn parser_invoke() {

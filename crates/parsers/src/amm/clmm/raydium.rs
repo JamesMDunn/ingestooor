@@ -11,7 +11,6 @@ use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
-use crate::cache::CacheLike;
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
 };
@@ -19,7 +18,7 @@ use step_ingestooor_sdk::dooot::{
     CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
     SwapDooot,
 };
-use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};
@@ -541,7 +540,7 @@ impl StateSource for RaydiumCLMM {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use solana_client::nonblocking::rpc_client::RpcClient;
@@ -549,9 +548,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_increase_liq() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let txn_json = fs::read_to_string("tests/raydium/txn_increase_liquidity_3z7WC7PfXcCLaQP3eLMSLZjd5WmpkGcWVnrK6UDXr7AGgkH36zmaxV5Dp97UFwY4zV8rzAwv8TDZP9pMSiHZFGuv.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -588,9 +584,6 @@ mod tests {
     }
     #[tokio::test]
     async fn invoke_decrease_liq() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let txn_json = fs::read_to_string("tests/raydium/txn_decrease_liquidity_3oZutjeSzMMUZpJ7YsPC8Dyfjr4JjEcuHABDpZgijbwAHZ7SboEDzDKphv1wwmWfRt4atJDLqmdrg1TTFKodcQ8y.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -625,9 +618,6 @@ mod tests {
     }
     #[tokio::test]
     async fn invoke_swap() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_nMno3Sw1M9NPvcwCPc7aawnQr1A9DY9heHB1fotbTEWRgToePawcR3NLtdWGJyoCABraBW4dXU6KuJquDxzSZb3.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -674,9 +664,6 @@ mod tests {
     }
     #[tokio::test]
     async fn invoke_swap_v2() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_4nycrrYq3T5QyzBmdBCaR8DhSGTCsqATiRKjdA7x5wBrNV9RZuwbiNnckQTvDp1LHPA9VZRJ9UbtwsrwDG92mTS3.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -722,9 +709,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_swap_v2_zero_amount() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_3btmrMCFSbzkxNe525ZBeFjwLKPNqZFti2ZUYCsRVKZwLJisPKKhEVkyChVLAMTcaNc7nqcQq7a4eW262ZuLeyUD.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();

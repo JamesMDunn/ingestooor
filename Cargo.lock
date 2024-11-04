@@ -7801,6 +7801,7 @@ dependencies = [
  "bytemuck",
  "bytes",
  "chrono",
+ "deadpool-postgres",
  "enum_dispatch",
  "evalexpr",
  "holaplex-indexer-rabbitmq",

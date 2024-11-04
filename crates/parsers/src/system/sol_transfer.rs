@@ -4,11 +4,10 @@ use anyhow::Result;
 
 use async_trait::async_trait;
 
-use crate::cache::CacheLike;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SolTransferDooot},
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::SYSTEM_PROGRAM_ID, step_utils::StepUtils,

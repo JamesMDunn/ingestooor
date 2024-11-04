@@ -1,11 +1,9 @@
 pub mod amm;
-pub mod cache;
 pub mod cache_manager;
 pub mod dex;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
-pub mod simple_mem_cache;
 pub mod spl;
 pub mod staking;
 pub mod state_source;
@@ -18,7 +16,6 @@ use std::sync::Arc;
 use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
-use cache::CacheLike;
 use dex::manifest::Manifest;
 use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
@@ -28,7 +25,7 @@ use lending::marginfi::Marginfi;
 use staking::stake_pool::StakePool;
 
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub use amm::atrix_v1::AtrixAmmV1;
@@ -172,7 +169,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
         TransactionParser::from(KaminoVaults),
-        // TransactionParser::from(OpenbookV2),
+        TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),

@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::{cache::CacheLike, state_source::StateSource, TransactionParserFilter};
+use crate::{state_source::StateSource, TransactionParserFilter};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -16,6 +16,7 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot,
     },
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };

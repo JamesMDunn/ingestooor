@@ -1,5 +1,5 @@
 use super::utils::mul_rsh;
-use crate::cache::CacheLike;
+
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
@@ -18,7 +18,7 @@ use step_ingestooor_sdk::dooot::{
     CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
     SwapDooot,
 };
-use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
@@ -974,19 +974,15 @@ impl StateSource for OrcaWhirlies {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use rust_decimal::Decimal;
     use serde_json::Value;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
     async fn one_standalone_swap_and_two_2_hop_swaps() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let message_json = fs::read_to_string("./tests/orca/sol_orca_swap_tx.json").unwrap();
@@ -1242,9 +1238,6 @@ mod tests {
     }
     #[tokio::test]
     async fn add_liquidity_parser_invoke() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let message_json = fs::read_to_string("./tests/orca/orca_add_liq.json").unwrap();
@@ -1327,9 +1320,6 @@ mod tests {
     }
     #[tokio::test]
     async fn initialize_pool_parser_invoke() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         // Load test txn json
@@ -1373,9 +1363,6 @@ mod tests {
 
     #[tokio::test]
     async fn swap_v2_parser() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         // Load test txn json

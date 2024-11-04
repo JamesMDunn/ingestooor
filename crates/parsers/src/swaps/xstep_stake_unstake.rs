@@ -1,18 +1,17 @@
 use std::sync::Arc;
 
-use crate::cache::CacheLike;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::utils::constants::{STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID};
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, TokenParsedInstruction,
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
-    rpc::RpcInstance,
     trait_defs::transaction::TransactionLike,
 };
 use tokio::sync::Mutex;
@@ -126,7 +125,7 @@ impl TransactionParserTrait for StepStakingSwap {
 
 #[cfg(test)]
 mod test {
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use rust_decimal::Decimal;

@@ -1,4 +1,3 @@
-use crate::cache::CacheLike;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use anyhow::Context;
@@ -9,7 +8,7 @@ use rust_decimal::Decimal;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
-use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use tokio::sync::Mutex;
@@ -111,7 +110,7 @@ impl TransactionParserTrait for MarinadeFinance {
 
 #[cfg(test)]
 mod tests {
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use std::{fs, rc::Rc};

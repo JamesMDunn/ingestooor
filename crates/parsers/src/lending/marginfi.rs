@@ -1,6 +1,5 @@
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 
-use crate::cache::CacheLike;
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
@@ -12,6 +11,7 @@ use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, Ma
 use step_ingestooor_sdk::{
     dooot::{lending::LendingGStateDooot, Dooot, LendingUStateDooot},
     rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         step_utils::StepUtils,
@@ -349,7 +349,11 @@ impl StateSource for Marginfi {
 
 #[cfg(test)]
 mod tests {
-    use crate::simple_mem_cache::SimpleMemCache;
+    use std::sync::Arc;
+
+    use tokio::sync::Mutex;
+
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use std::fs;

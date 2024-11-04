@@ -7,6 +7,7 @@ use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::dooot::Dooot;
+use step_ingestooor_sdk::structs::cache::CacheLike;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
@@ -14,7 +15,7 @@ use crate::amm::dlmm::meteora::MeteoraDLMM;
 use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
-use crate::cache::CacheLike;
+
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;

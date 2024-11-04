@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::cache::CacheLike;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
@@ -8,7 +7,7 @@ use log::debug;
 use solana_account_decoder::parse_stake::{parse_stake, StakeAccountType};
 use step_ingestooor_sdk::{
     dooot::{Dooot, NativeStakeEventDooot, NativeStakeEventType},
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };
@@ -161,7 +160,7 @@ impl NativeStaking {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use crate::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use serde_json::Value;

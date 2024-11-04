@@ -10,7 +10,6 @@ use std::{
 use anyhow::Result;
 use async_trait::async_trait;
 
-use crate::cache::CacheLike;
 use crate::state_source::{AccountProvider, StateSource};
 use borsh::BorshDeserialize;
 use log::{debug, error, trace};
@@ -25,7 +24,7 @@ use step_ingestooor_sdk::{
         CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, MintUnderlyingDooot,
         SwapDooot,
     },
-    rpc::RpcInstance,
+    structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -712,18 +711,16 @@ impl StateSource for RaydiumAmmV4 {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
-    use crate::{simple_mem_cache::SimpleMemCache, TransactionParserTrait};
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
+
+    use crate::TransactionParserTrait;
 
     use super::*;
 
     #[tokio::test]
     async fn raydium_swaps() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
         let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
 
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
