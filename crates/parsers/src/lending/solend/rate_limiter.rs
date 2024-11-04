@@ -3,10 +3,9 @@ use solana_sdk::program_pack::IsInitialized;
 use solana_sdk::slot_history::Slot;
 
 use crate::{
-    staking::solend::common::{TryAdd, TrySub},
-    staking::solend::error::LendingError,
-    staking::solend::solend_decimal::SolendDecimal,
-    staking::solend::{pack_solend_decimal, unpack_solend_decimal},
+    lending::solend::common::{TryAdd, TrySub},
+    lending::solend::solend_decimal::SolendDecimal,
+    lending::solend::{pack_solend_decimal, unpack_solend_decimal},
 };
 use arrayref::{array_mut_ref, array_ref, array_refs, mut_array_refs};
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -131,7 +130,7 @@ impl RateLimiter {
 
         let cur_outflow = self.current_outflow(cur_slot)?;
         if cur_outflow.try_add(qty)? > SolendDecimal::from(self.config.max_outflow) {
-            Err(LendingError::OutflowRateLimitExceeded.into())
+            Err(anyhow::anyhow!("OutflowRateLimitExceeded"))
         } else {
             self.cur_qty = self.cur_qty.try_add(qty)?;
             Ok(())

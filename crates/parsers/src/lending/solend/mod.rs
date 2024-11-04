@@ -1,5 +1,4 @@
 mod common;
-mod error;
 pub mod parser;
 mod rate;
 mod rate_limiter;
@@ -7,7 +6,6 @@ mod solend_decimal;
 mod state;
 
 pub use common::*;
-pub use error::*;
 pub use rate::*;
 pub use rate_limiter::*;
 pub use solend_decimal::*;

@@ -1,8 +1,7 @@
-use crate::staking::solend::solend_decimal::SolendDecimal;
-use crate::staking::solend::LendingError;
-use crate::staking::solend::RateLimiter;
-use crate::staking::solend::RATE_LIMITER_LEN;
-use crate::staking::solend::{unpack_bool, unpack_solend_decimal};
+use crate::lending::solend::solend_decimal::SolendDecimal;
+use crate::lending::solend::RateLimiter;
+use crate::lending::solend::RATE_LIMITER_LEN;
+use crate::lending::solend::{unpack_bool, unpack_solend_decimal};
 
 use anyhow::{anyhow, Result};
 use arrayref::array_ref;
@@ -97,7 +96,7 @@ impl FromStr for ReserveType {
         match input {
             "Regular" => Ok(ReserveType::Regular),
             "Isolated" => Ok(ReserveType::Isolated),
-            _ => Err(LendingError::InvalidConfig.into()),
+            _ => Err(anyhow::anyhow!("InvalidConfig")),
         }
     }
 }
@@ -107,7 +106,7 @@ impl ReserveType {
         match value {
             0 => Ok(ReserveType::Regular),
             1 => Ok(ReserveType::Isolated),
-            _ => Err(LendingError::InvalidConfig.into()),
+            _ => Err(anyhow::anyhow!("InvalidConfig")),
         }
     }
 }

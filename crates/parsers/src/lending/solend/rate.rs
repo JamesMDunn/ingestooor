@@ -18,9 +18,9 @@
 #![allow(clippy::reversed_empty_ranges)]
 #![allow(clippy::manual_range_contains)]
 
-use crate::staking::solend::common::{TryDiv, TryMul};
-use crate::staking::solend::solend_decimal::SolendDecimal;
-use crate::staking::solend::{common::*, error::LendingError};
+use crate::lending::solend::common::*;
+use crate::lending::solend::common::{TryDiv, TryMul};
+use crate::lending::solend::solend_decimal::SolendDecimal;
 use std::{convert::TryFrom, fmt};
 use uint::construct_uint;
 
@@ -117,7 +117,7 @@ impl TryAdd for Rate {
         Ok(Self(
             self.0
                 .checked_add(rhs.0)
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -127,7 +127,7 @@ impl TrySub for Rate {
         Ok(Self(
             self.0
                 .checked_sub(rhs.0)
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -137,7 +137,7 @@ impl TryDiv<u64> for Rate {
         Ok(Self(
             self.0
                 .checked_div(U128::from(rhs))
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -147,9 +147,9 @@ impl TryDiv<Rate> for Rate {
         Ok(Self(
             self.0
                 .checked_mul(Self::wad())
-                .ok_or(LendingError::MathOverflow)?
+                .ok_or(anyhow::anyhow!("MathOverflow"))?
                 .checked_div(rhs.0)
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -159,7 +159,7 @@ impl TryMul<u64> for Rate {
         Ok(Self(
             self.0
                 .checked_mul(U128::from(rhs))
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
@@ -169,9 +169,9 @@ impl TryMul<Rate> for Rate {
         Ok(Self(
             self.0
                 .checked_mul(rhs.0)
-                .ok_or(LendingError::MathOverflow)?
+                .ok_or(anyhow::anyhow!("MathOverflow"))?
                 .checked_div(Self::wad())
-                .ok_or(LendingError::MathOverflow)?,
+                .ok_or(anyhow::anyhow!("MathOverflow"))?,
         ))
     }
 }
