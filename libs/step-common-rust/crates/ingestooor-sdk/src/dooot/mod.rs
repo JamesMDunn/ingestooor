@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub mod account_metadata;
 pub mod clob_fill;
 pub mod dlmm;
+pub mod farms;
 pub mod lending;
 pub mod liquidity;
 pub mod mint_metadata;
@@ -26,6 +27,8 @@ pub use account_metadata::*;
 pub use clob_fill::*;
 #[doc(inline)]
 pub use dlmm::*;
+#[doc(inline)]
+pub use farms::*;
 #[doc(inline)]
 pub use lending::*;
 #[doc(inline)]
