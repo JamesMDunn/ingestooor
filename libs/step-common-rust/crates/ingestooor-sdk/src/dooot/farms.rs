@@ -49,7 +49,7 @@ pub struct UFarmStateDooot {
     #[ts(type = "number[]")]
     pub last_updated_slot: Option<Decimal>,
     pub farm_pubkey: String,
-    pub user: String,
+    pub user_pubkey: String,
     #[ts(type = "number[]")]
     pub token_deposits: Vec<Decimal>,
     #[ts(type = "number[]")]
