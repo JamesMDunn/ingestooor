@@ -86,6 +86,11 @@ bytemuck = { version = "1.16.1", features = ["derive", "min_const_generics"] }
 rayon = "1.10.0"
 crossbeam = "0.8.4"
 serde_repr = "0.1.19"
+uint = "0.10.0"
+thiserror = "1.0.64"
+num-traits = "0.2.19"
+num-derive = "0.4.2"
+arrayref = "0.3.9"
 
 solana-client = "=1.18.22"
 solana-sdk = "=1.18.22"

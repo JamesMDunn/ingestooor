@@ -18,6 +18,7 @@ use crate::amm::saros::Saros;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
+use crate::lending::solend::parser::Solend;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
@@ -49,6 +50,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(AtrixAmmV1),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(RaydiumAmmV4),
+            StateSourcingParser::from(Solend),
         ]
     }
 
@@ -105,6 +107,7 @@ pub enum StateSourcingParser {
     AtrixAmmV1,
     Saros,
     RaydiumAmmV4,
+    Solend,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
