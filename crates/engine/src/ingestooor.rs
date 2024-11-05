@@ -93,8 +93,8 @@ impl Ingestooor {
         //used to shutdown rabbit, which ends consumer stream processing
         let (rabbit_close_tx, rabbit_close_rx) = tokio::sync::oneshot::channel::<()>();
         let rabbit_closer = async move {
-            log::warn!("signal to close rabbit received");
             rabbit_close_rx.await.ok();
+            log::warn!("signal to close rabbit received");
             let _ = self.rabbit.close(200, "Goodbye!").await;
             log::warn!("rabbit closed");
             Ok(())

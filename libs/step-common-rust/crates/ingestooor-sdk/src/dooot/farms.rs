@@ -38,7 +38,8 @@ pub struct GFarmStateDooot {
     #[ts(type = "number[]")]
     pub last_updated_slot: Option<Decimal>,
     pub farm_pubkey: String,
-    pub reward_tokens_per_second_per_token_stored: Vec<f64>, // This is pretty much APY
+    pub reward_rates: Vec<f64>,
+    pub reward_tokens_per_token_stored: Vec<f64>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
@@ -55,5 +56,5 @@ pub struct UFarmStateDooot {
     #[ts(type = "number[]")]
     pub reward_tokens_pending: Vec<Decimal>,
     #[ts(type = "number[]")]
-    pub reward_tokens_claimed: Vec<Decimal>,
+    pub reward_tokens_complete: Vec<Decimal>,
 }
