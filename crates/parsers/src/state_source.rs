@@ -135,11 +135,13 @@ pub trait AccountProvider {
     ) -> impl Iterator<Item = AccountProviderAccount> {
         let disc_len = discriminator.map_or(0, |a| a.len());
         self.all_accounts().filter(move |a| {
+            let data = &a.account.data();
             let owner_matches = a.account.owner() == &program_id;
+            let len_enough = data.len() >= disc_len;
             let discrim_matches = discriminator.is_none()
-                || discriminator.is_some_and(|disc| &a.account.data()[0..disc_len] == disc);
+                || discriminator.is_some_and(|disc| &data[0..disc_len] == disc);
 
-            owner_matches && discrim_matches
+            owner_matches && discrim_matches && len_enough
         })
     }
 }
