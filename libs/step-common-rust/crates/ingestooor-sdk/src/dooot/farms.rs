@@ -21,8 +21,8 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
 
 /// lookup_farm_info
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
-#[postgres(name = "fn_insert_lookup_farm_info")]
-#[dooot(name = "FarmInfo", proc = "indexer.type_farm_info")]
+#[postgres(name = "type_farm_info")]
+#[dooot(name = "FarmInfo", proc = "indexer.fn_insert_lookup_farm_info")]
 pub struct FarmInfoDooot {
     pub farm_pubkey: String,
     pub program_pubkey: String,
@@ -35,11 +35,13 @@ pub struct FarmInfoDooot {
 #[dooot(name = "GFarmState", proc = "indexer.fn_insert_time_global_farm_state")]
 pub struct GFarmStateDooot {
     pub time: NaiveDateTime,
-    #[ts(type = "number[]")]
+    #[ts(type = "number")]
     pub last_updated_slot: Option<Decimal>,
     pub farm_pubkey: String,
-    pub reward_rates: Vec<f64>,
-    pub reward_tokens_per_token_stored: Vec<f64>,
+    #[ts(type = "number[]")]
+    pub reward_rates: Vec<Decimal>,
+    #[ts(type = "number[]")]
+    pub reward_tokens_per_token_stored: Vec<Decimal>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
@@ -47,7 +49,7 @@ pub struct GFarmStateDooot {
 #[dooot(name = "UFarmState", proc = "indexer.fn_insert_time_user_farm_state")]
 pub struct UFarmStateDooot {
     pub time: NaiveDateTime,
-    #[ts(type = "number[]")]
+    #[ts(type = "number")]
     pub last_updated_slot: Option<Decimal>,
     pub farm_pubkey: String,
     pub user_pubkey: String,

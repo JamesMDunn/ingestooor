@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use rust_decimal::Decimal;
+use rust_decimal::{prelude::FromPrimitive, Decimal};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, GFarmStateDooot, UFarmStateDooot},
@@ -63,8 +63,8 @@ impl TransactionParserTrait for TestFarms {
             farm_pubkey: farm_id.to_string(),
             last_updated_slot: None,
             time: txn.get_block_time(),
-            reward_rates: vec![0.123081203],
-            reward_tokens_per_token_stored: vec![0.123081203],
+            reward_rates: vec![Decimal::from_f64(0.123081203).unwrap()],
+            reward_tokens_per_token_stored: vec![Decimal::from_f32(0.123081203).unwrap()],
         });
 
         dooots.push(gstate_dooot);

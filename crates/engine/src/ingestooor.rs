@@ -348,7 +348,15 @@ impl Ingestooor {
         &self,
         mut dooot_receiver: Receiver<(Acker, Vec<Dooot>)>,
     ) -> Result<()> {
+        log::debug!("creating dooot writer");
+        if self.prefetch > 16000 {
+            log::warn!(
+                "Opening dooot channel... This might fail/hang if prefetch is too high, which it seems to be (current: {})",
+                self.prefetch
+            );
+        }
         let send_channel = self.rabbit.create_channel().await?;
+        log::debug!("Dooot channel opened");
         //enable transactions
         let dooot_exchange_name = self.queue_info.dooot_queue_name.clone();
 
@@ -356,7 +364,9 @@ impl Ingestooor {
 
         // Will be emptied on every loop, so use up to capacity
         let recv_without_realloc = recv_buffer.capacity();
+        log::debug!("Starting dooot writer loop");
         loop {
+            log::debug!("waiting for dooot vectors");
             dooot_receiver
                 .recv_many(&mut recv_buffer, recv_without_realloc)
                 .await;
