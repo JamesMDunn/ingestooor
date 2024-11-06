@@ -6,6 +6,9 @@ repository.workspace = true
 homepage.workspace = true
 edition.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 step-ingestooor-idl-gens = { path = "../idl-gens" }
 step-ingestooor-sdk = { workspace = true }
@@ -38,6 +41,12 @@ bytemuck = { workspace = true }
 num_enum = { workspace = true }
 zstd = { workspace = true }
 itertools = { workspace = true }
+uint = { workspace = true }
+thiserror = { workspace = true }
+num-traits = { workspace = true }
+num-derive = { workspace = true }
+arrayref = { workspace = true }
+rand = { workspace = true}
 
 solana-client = { workspace = true }
 solana-account-decoder = { workspace = true }

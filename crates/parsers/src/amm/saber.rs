@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
@@ -52,12 +52,12 @@ impl TransactionParserTrait for SaberPools {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let time = txn.get_block_time();
         let accts: Vec<_> = txn
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
             .collect();
 
+        let time = txn.get_block_time();
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
                 log::warn!("Saber post datum is empty. Most likely closed acct");
@@ -106,47 +106,62 @@ impl TransactionParserTrait for SaberPools {
             }
 
             let cache_key = SaberPools::get_supply_cache_key(&pool_mint);
-            let lp_mint_data = txn
+
+            match txn
                 .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool_mint)
-                .await;
+                .await
+            {
+                Some(supply) => {
+                    let post_token_a_balance =
+                        match txn.get_post_token_account_balance(&token_a_reserve.to_string()) {
+                            Ok(Some(balance)) => balance,
+                            _ => {
+                                continue;
+                            }
+                        };
 
-            if let Some(supply) = lp_mint_data {
-                let post_token_a_balance = txn
-                    .get_post_token_account_balance(&token_a_reserve.to_string())?
-                    .ok_or_else(|| anyhow!("Saber - Token A balance not found"))?;
-                let post_token_b_balance = txn
-                    .get_post_token_account_balance(&token_b_reserve.to_string())?
-                    .ok_or_else(|| anyhow!("Saber - Token B balance not found"))?;
+                    let post_token_b_balance =
+                        match txn.get_post_token_account_balance(&token_b_reserve.to_string()) {
+                            Ok(Some(balance)) => balance,
+                            _ => {
+                                continue;
+                            }
+                        };
 
-                let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
-                let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
+                    let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
+                    let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
 
-                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    mint_pubkey: pool_mint,
-                    platform_program_pubkey: SABER_PROGRAM_ID.into(),
-                    mints: vec![token_a_mint, token_b_mint],
-                    time,
-                    total_underlying_amounts: vec![
-                        post_token_a_balance.into(),
-                        post_token_b_balance.into(),
-                    ],
-                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                });
+                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                        mint_pubkey: pool_mint,
+                        platform_program_pubkey: SABER_PROGRAM_ID.into(),
+                        mints: vec![token_a_mint, token_b_mint],
+                        time,
+                        total_underlying_amounts: vec![
+                            post_token_a_balance.into(),
+                            post_token_b_balance.into(),
+                        ],
+                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                    });
 
-                dooots.push(mint_underlying_dooot);
-            } else {
-                log::warn!(
-                    "Saber - LP mint supply not found in both this txn or cache {}",
-                    txn.get_signature()
-                );
+                    dooots.push(mint_underlying_dooot);
+                }
+                None => {
+                    continue;
+                }
             }
         }
 
         let ix_tree = txn.get_ix_tree()?;
-        let ix_iter = ix_tree.root().unwrap().traverse_level_order().skip(1);
+        let ix_iter = ix_tree
+            .root()
+            .context("UNREACHABLE - Tree should have a root")?
+            .traverse_level_order()
+            .skip(1);
 
         for node in ix_iter {
-            let ix = node.data().unwrap();
+            let ix = node
+                .data()
+                .context("UNREACHABLE - Tree node should have data")?;
             let Some(ix) = get_partially_decoded_variant(ix) else {
                 continue;
             };
@@ -327,10 +342,9 @@ impl StateSource for SaberPools {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
-        let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>().unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+        let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>()?;
         let saber_accts_iter = acct_provider.program_accounts(saber_pk, None);
 
         let mut saber_accounts_lookup = HashMap::new();
@@ -347,10 +361,10 @@ impl StateSource for SaberPools {
                 continue;
             }
 
-            let pool_info = SaberPools::get_info_from_account_data(data).unwrap();
-            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve).unwrap();
-            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve).unwrap();
-            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint).unwrap();
+            let pool_info = SaberPools::get_info_from_account_data(data)?;
+            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve)?;
+            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve)?;
+            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint)?;
             vault_accounts.insert(a_reserve_pk);
             vault_accounts.insert(b_reserve_pk);
             lp_mints.insert(lp_mint_pk);
@@ -372,7 +386,7 @@ impl StateSource for SaberPools {
                 ],
             });
 
-            tx.send(lp_info_dooot).unwrap();
+            tx.send(lp_info_dooot)?;
 
             saber_accounts_lookup.insert(pk, pool_info);
         }
@@ -383,25 +397,25 @@ impl StateSource for SaberPools {
             let pk = acct.pubkey;
             if vault_accounts.contains(&pk) {
                 let data = acct.account.data();
-                let amount = u64::from_le_bytes(data[64..72].try_into().unwrap());
+                let amount = u64::from_le_bytes(data[64..72].try_into()?);
                 balances.insert(pk, amount);
             }
 
             if lp_mints.contains(&pk) {
                 let data = acct.account.data();
-                let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                let supply = u64::from_le_bytes(data[36..44].try_into()?);
                 supply_amts.insert(pk, supply);
             }
         }
 
         for pool_info in saber_accounts_lookup.into_values() {
-            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve).unwrap();
-            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve).unwrap();
-            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint).unwrap();
+            let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve)?;
+            let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve)?;
+            let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint)?;
 
-            let a_reserve_amt = balances.get(&a_reserve_pk).unwrap();
-            let b_reserve_amt = balances.get(&b_reserve_pk).unwrap();
-            let supply = supply_amts.get(&lp_mint_pk).unwrap();
+            let a_reserve_amt = balances.get(&a_reserve_pk).context("missing a reserve")?;
+            let b_reserve_amt = balances.get(&b_reserve_pk).context("missing b reserve")?;
+            let supply = supply_amts.get(&lp_mint_pk).context("missing supply")?;
 
             let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
@@ -418,8 +432,10 @@ impl StateSource for SaberPools {
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
 
-            tx.send(mint_underlying_dooot).unwrap();
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 
     async fn get_cache(
@@ -446,22 +462,56 @@ impl StateSource for SaberPools {
 
         let result = client.query(query, &[&SABER_PROGRAM_ID]).await?;
 
-        let rows_iter = result.into_iter().map(|row| {
+        for row in result.into_iter() {
             let time = row.get::<_, DateTime<Utc>>("time");
             let mint: String = row.get("mint");
             let supply: String = row.get("supply");
-            let supply_parsed = u64::from_str(&supply).unwrap();
+            let supply_parsed = u64::from_str(&supply)?;
             let time_i64 = time.timestamp();
-
-            (time_i64, mint, supply_parsed)
-        });
-
-        for (time, mint, supply) in rows_iter {
             let key = SaberPools::get_supply_cache_key(&mint);
             // Using `time` so that newer cache entries are not overwritten
-            cache.set(&key, supply, time, None).await?
+            cache.set(&key, supply_parsed, time_i64, None).await?
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TransactionParserTrait;
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use std::{fs, rc::Rc};
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+        trait_defs::cache::CacheLike,
+    };
+
+    #[tokio::test]
+    async fn invoke_test() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let path = "./tests/saber/saber_failed.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser: SaberPools = SaberPools;
+        parser
+            .invoke(
+                &decoded_txn,
+                &mut dooot,
+                cache.clone(),
+                rpc.clone(),
+                &step_utils,
+            )
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 0);
     }
 }

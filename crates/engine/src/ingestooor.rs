@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use super::parser_manager::ParserManager;
-use anyhow::{anyhow, Result};
+use anyhow::{Context, Result};
 use futures_util::{Future, FutureExt, StreamExt};
 use itertools::Itertools;
 use lapin::message::Delivery;
@@ -109,39 +109,42 @@ impl Ingestooor {
         //and close the rabbit connection
         let term_signal_incoming_setter = self.term_signal_incoming.clone();
         let term_signal_dooot_setter = self.term_signal_dooot.clone();
-        let signal_task = tokio::spawn(async move {
-            // Listen for SIGTERM and SIGINT
-            let mut term_signal = signal(SignalKind::terminate()).unwrap();
-            let mut int_signal = signal(SignalKind::interrupt()).unwrap();
+        let signal_task = tokio::spawn(
+            #[allow(clippy::unwrap_used)]
+            async move {
+                // Listen for SIGTERM and SIGINT
+                let mut term_signal = signal(SignalKind::terminate()).unwrap();
+                let mut int_signal = signal(SignalKind::interrupt()).unwrap();
 
-            //wait for either trigger
-            tokio::select! {
-                _ = term_signal.recv() => {
-                    log::info!("received SIGTERM");
+                //wait for either trigger
+                tokio::select! {
+                    _ = term_signal.recv() => {
+                        log::info!("received SIGTERM");
+                    }
+                    _ = int_signal.recv() => {
+                        log::info!("received SIGINT");
+                    }
                 }
-                _ = int_signal.recv() => {
-                    log::info!("received SIGINT");
-                }
-            }
 
-            log::info!("stopping incoming parsing...");
-            term_signal_incoming_setter.store(true, std::sync::atomic::Ordering::Relaxed);
-            log::info!(
-                "waiting {SCHEMAS_EXTRA_SECS_AFTER_STOP} seconds to allow dooots to write..."
-            );
-            tokio::time::sleep(std::time::Duration::from_secs(
-                SCHEMAS_EXTRA_SECS_AFTER_STOP,
-            ))
-            .await;
-            log::info!("stopping dooot writing...");
-            //for whatever reason, this wont stop our dooot consumer task
-            //leaving here to display intent
-            term_signal_dooot_setter.store(true, std::sync::atomic::Ordering::Relaxed);
-            //the dooot writer task will wait for the rabbit to close before stopping
-            //so its a bit wonky here but the point is that we need something to interrupt the
-            //dooot consumer task which is hanging on for_each_concurrent
-            rabbit_close_tx.send(()).unwrap();
-        });
+                log::info!("stopping incoming parsing...");
+                term_signal_incoming_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+                log::info!(
+                    "waiting {SCHEMAS_EXTRA_SECS_AFTER_STOP} seconds to allow dooots to write..."
+                );
+                tokio::time::sleep(std::time::Duration::from_secs(
+                    SCHEMAS_EXTRA_SECS_AFTER_STOP,
+                ))
+                .await;
+                log::info!("stopping dooot writing...");
+                //for whatever reason, this wont stop our dooot consumer task
+                //leaving here to display intent
+                term_signal_dooot_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+                //the dooot writer task will wait for the rabbit to close before stopping
+                //so its a bit wonky here but the point is that we need something to interrupt the
+                //dooot consumer task which is hanging on for_each_concurrent
+                rabbit_close_tx.send(()).unwrap();
+            },
+        );
 
         if consume_parse {
             let (consumer_task, dooot_receiver) = self.create_message_consumer().await?;
@@ -379,7 +382,7 @@ impl Ingestooor {
                     //we do a newline seperated json for clickhouse's JsonEachRow format
                     let bytes = dooot
                         .iter()
-                        .map(|a| serde_json::to_string(a).unwrap())
+                        .map(|a| serde_json::to_string(a).expect("failed to serialize dooot"))
                         .join("\n")
                         .into_bytes();
                     let send_result = send_channel
@@ -396,7 +399,7 @@ impl Ingestooor {
                         delivery
                             .nack(lapin::options::BasicNackOptions::default())
                             .await
-                            .unwrap();
+                            .expect("failed to nack message");
                         break 'outer;
                     }
                 }
@@ -404,7 +407,7 @@ impl Ingestooor {
                 delivery
                     .ack(lapin::options::BasicAckOptions::default())
                     .await
-                    .unwrap();
+                    .expect("failed to ack message");
             }
         }
         log::info!("dooot rabbit writer has ended");
@@ -418,7 +421,7 @@ impl Ingestooor {
                 self.queue_info.dooot_queue_name.clone(),
             )
             .await?;
-        let data_writer = self.data_writer.as_ref().unwrap();
+        let data_writer = self.data_writer.as_ref().context("no data writer")?;
 
         //note this is somehow blocked on an active rabbit connection, thus the closing of the
         //connection in the rabbit_closer in the main method is what breaks out of here
@@ -505,7 +508,7 @@ impl Ingestooor {
                         },
                 } = *tx;
 
-                let block_time = block_time.ok_or(anyhow!("tx has no block time"))?;
+                let block_time = block_time.context("tx has no block time")?;
                 let converted_bt_micros =
                     convert_blocktime_to_micros(block_time, slot_second_idx, Some(index_in_block))?;
                 // Decode transaction.
@@ -516,7 +519,7 @@ impl Ingestooor {
                 let decoded_transaction: DecodedTransaction = match standardized_decoded_transaction(
                     converted_bt_micros,
                     transaction,
-                    meta.unwrap(),
+                    meta.context("failed to get meta")?,
                     slot,
                 ) {
                     Ok(value) => value,

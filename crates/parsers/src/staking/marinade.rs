@@ -1,6 +1,7 @@
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::anyhow;
 use anyhow::Context;
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::prelude::*;
@@ -21,7 +22,7 @@ pub const MARINADE_PROGRAM_ID: &str = "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7
 pub const SOL_MINT: &str = "So11111111111111111111111111111111111111112";
 
 impl MarinadeFinance {
-    pub fn get_total_sol(data: &[u8]) -> Result<Decimal, anyhow::Error> {
+    pub fn get_total_sol(data: &[u8]) -> Result<Decimal> {
         let mut reader = &data[8..];
         let state = State::deserialize(&mut reader)
             .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))?;
@@ -33,13 +34,13 @@ impl MarinadeFinance {
 
         Ok(total_active_balance + total_cooling_down + reserve - circulating_ticket_balance)
     }
-    pub fn get_msol_supply(data: &[u8]) -> Result<Decimal, anyhow::Error> {
+    pub fn get_msol_supply(data: &[u8]) -> Result<Decimal> {
         let mut reader = &data[8..]; // Skip the discriminator
         let state = State::deserialize(&mut reader)
-            .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e));
-        Ok(Decimal::from(state.unwrap().msol_supply))
+            .map_err(|e| anyhow!("Error deserializing state_after: {:?}", e))?;
+        Ok(Decimal::from(state.msol_supply))
     }
-    pub fn get_total_active_balance(data: &[u8]) -> Result<Decimal, anyhow::Error> {
+    pub fn get_total_active_balance(data: &[u8]) -> Result<Decimal> {
         let mut reader = &data[8..]; // Skip the discriminator
         let state = State::deserialize(&mut reader).map_err(|e| {
             anyhow!(
