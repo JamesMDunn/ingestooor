@@ -435,7 +435,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                             .mint;
 
                         // //the orca market pubkey is the authority of the pool token accounts, so we grab from there
-                        market_pubkey = t_out.get_authority()?.clone();
+                        market_pubkey.clone_from(t_out.get_authority()?)
                     }
 
                     let swap_sec = Dooot::Swap(SwapDooot {
@@ -579,7 +579,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     {
                         amount_intermediate =
                             Decimal::from_str(&t_intermediate.token_amount.amount.to_string())?;
-                        market_pubkey_hop_swap = t_intermediate.get_authority()?.clone();
+                        market_pubkey_hop_swap.clone_from(t_intermediate.get_authority()?)
                     }
                     //first
                     let dooot_sec = Dooot::Swap(SwapDooot {
@@ -600,7 +600,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     if let TokenParsedInstruction::TokenTransferChecked(t_out) = &inner_transfers[2]
                     {
                         amount_output = Decimal::from_str(&t_out.token_amount.amount.to_string())?;
-                        market_pubkey_hop_swap = t_out.get_authority()?.clone();
+                        market_pubkey_hop_swap.clone_from(t_out.get_authority()?)
                     }
 
                     let dooot_sec = Dooot::Swap(SwapDooot {
