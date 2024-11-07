@@ -17,7 +17,8 @@ use tokio::sync::Mutex;
 
 pub struct SolayerStaking;
 
-const SOLAYER_PROGRAM_ID: &str = "endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT";
+pub const SOLAYER_PROGRAM_ID: &str = "endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT";
+pub const ENDOAVS_ACCOUNT_DISCRIMINATOR: [u8; 8] = [0x42, 0xa8, 0x29, 0xb1, 0xbb, 0x0b, 0xad, 0x7b];
 
 #[async_trait]
 impl TransactionParserTrait for SolayerStaking {
@@ -52,6 +53,11 @@ impl TransactionParserTrait for SolayerStaking {
                 .ok()
                 .flatten()
                 .context("No post data")?;
+
+            if &post_acct_data[0..8] != &ENDOAVS_ACCOUNT_DISCRIMINATOR {
+                continue;
+            }
+
             let avs_account = match EndoAvs::deserialize(&mut &post_acct_data[8..]).ok() {
                 Some(account) => account,
                 None => continue, // Skip if deserialization fails (invalid EndoAvs data, should we DLQ here?)
