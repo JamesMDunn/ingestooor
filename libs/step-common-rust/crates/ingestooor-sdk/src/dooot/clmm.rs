@@ -1,3 +1,4 @@
+use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -9,8 +10,9 @@ use ts_rs::TS;
 #[postgres(name = "type_global_clmm_state")]
 #[dooot(name = "GlobalCLMMState", proc = "indexer.fn_insert_global_clmm_state")]
 pub struct GlobalCLMMStateDooot {
+    pub time: NaiveDateTime,
     pub pool_pubkey: String,
-    pub total_liquidity_shares: String,
+    pub total_liquidity_shares: Option<String>,
     #[ts(type = "number")]
     pub current_price: Decimal,
 }
@@ -19,6 +21,7 @@ pub struct GlobalCLMMStateDooot {
 #[postgres(name = "type_user_clmm_state")]
 #[dooot(name = "UserCLMMState", proc = "indexer.fn_insert_user_clmm_state")]
 pub struct UserCLMMStateDooot {
+    pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub user_pubkey: String,
     pub position_mint: Option<String>,
