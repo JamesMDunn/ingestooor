@@ -65,7 +65,6 @@ impl TransactionParserTrait for SolayerStaking {
 
             avs_accounts.insert(acct.pubkey.to_string(), avs_account);
         }
-        println!("avs_accounts: {:?}", avs_accounts);
 
         let txn_signers = txn
             .get_account_keys()
@@ -118,8 +117,6 @@ impl TransactionParserTrait for SolayerStaking {
                     _ => None,
                 });
 
-            println!("data: {:?} {:?}", avs_pubkey, avs_data);
-
             let ixs_scan = node
                 .traverse_level_order()
                 .skip(1)
@@ -131,18 +128,10 @@ impl TransactionParserTrait for SolayerStaking {
                 &[&avs_data.delegated_token_mint, &avs_data.avs_token_mint],
                 &[&avs_data.delegated_token_mint, &avs_data.avs_token_mint],
             )?;
-            println!("txfer_amounts: {:?}", txfer_amounts);
 
             let avs_token_direction = txfer_amounts.get_direction(&avs_data.avs_token_mint, user);
             let delegated_token_direction =
                 txfer_amounts.get_direction(&avs_data.delegated_token_mint, user);
-            // println!("mint_direction: {:?}", avs_token_direction);
-
-            // print true if delegated_token_direction is Send
-            println!(
-                "delegated_token_direction: {:?}",
-                matches!(delegated_token_direction, TransferDirection::Send)
-            );
 
             let post_vault_balance = txn
                 .get_post_token_account_balance(&avs_data.delegated_token_vault)
@@ -173,25 +162,20 @@ impl TransactionParserTrait for SolayerStaking {
                 time: txn.get_block_time(),
                 total_underlying_amounts: vec![post_vault_balance.into()],
             });
-            println!("mint_underlying: {:?}", mint_underlying);
+
             dooots.push(mint_underlying);
 
             match (avs_token_direction, delegated_token_direction) {
                 (TransferDirection::Zero, TransferDirection::Zero) => {
                     // No transfer, neither delegate or undelegate
-                    println!("No transfer");
+                    continue;
                 }
                 (TransferDirection::Receive, TransferDirection::Send) => {
                     // Delegate
-                    println!("Delegate??");
                     let amount_in = txfer_amounts
                         .get_out_amount_i128(&avs_data.avs_token_mint, user);
-
                     let amount_out = txfer_amounts
                         .get_in_amount_i128(&avs_data.delegated_token_mint, user);
-
-                    println!("amount_in: {:?} {:?}", amount_in, &avs_data.avs_token_mint);
-                    println!("amount_out: {:?} {:?}", amount_out, &avs_data.delegated_token_mint);
 
                     let swap_doot = Dooot::Swap(SwapDooot {
                         in_amount: amount_in.into(),
@@ -206,21 +190,15 @@ impl TransactionParserTrait for SolayerStaking {
                         time: txn.get_block_time(),
                         market_pubkey: Some(avs_pubkey.to_string()),
                     });
-                    println!("swap_doot: {:?}", swap_doot);
 
                     dooots.push(swap_doot);
                 }
                 (TransferDirection::Send, TransferDirection::Receive) => {
                     // Undelegate
-                    println!("Undelegate??");
-
                     let amount_in = txfer_amounts
                         .get_out_amount_i128(&avs_data.delegated_token_mint, user);
                     let amount_out = txfer_amounts
                         .get_in_amount_i128(&avs_data.avs_token_mint, user);
-
-                    println!("amount_in: {:?} {:?}", amount_in, &avs_data.delegated_token_mint);
-                    println!("amount_out: {:?} {:?}", amount_out, &avs_data.avs_token_mint);
 
                     let swap_doot = Dooot::Swap(SwapDooot {
                         in_amount: amount_in.into(),
@@ -235,12 +213,12 @@ impl TransactionParserTrait for SolayerStaking {
                         time: txn.get_block_time(),
                         market_pubkey: Some(avs_pubkey.to_string()),
                     });
-                    println!("swap_doot: {:?}", swap_doot);
 
                     dooots.push(swap_doot);
                 }
                 _ => {
-                    println!("Wat");
+                    // Invalid transfer direction, shouldn't happen ever (one is ZERO, other one is SEND or RECEIVE)
+                    continue;
                 }
             }
         }
