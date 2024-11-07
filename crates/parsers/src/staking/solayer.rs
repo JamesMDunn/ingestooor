@@ -47,7 +47,11 @@ impl TransactionParserTrait for SolayerStaking {
 
         // Extract AVS accounts
         for acct in accts {
-            let post_acct_data = acct.unpack_post_datum().ok().flatten().context("No post data")?;
+            let post_acct_data = acct
+                .unpack_post_datum()
+                .ok()
+                .flatten()
+                .context("No post data")?;
             let avs_account = match EndoAvs::deserialize(&mut &post_acct_data[8..]).ok() {
                 Some(account) => account,
                 None => continue, // Skip if deserialization fails (invalid EndoAvs data, should we DLQ here?)
@@ -172,10 +176,10 @@ impl TransactionParserTrait for SolayerStaking {
                 }
                 (TransferDirection::Receive, TransferDirection::Send) => {
                     // Delegate
-                    let amount_in = txfer_amounts
-                        .get_out_amount_i128(&avs_data.avs_token_mint, user);
-                    let amount_out = txfer_amounts
-                        .get_in_amount_i128(&avs_data.delegated_token_mint, user);
+                    let amount_in =
+                        txfer_amounts.get_out_amount_i128(&avs_data.avs_token_mint, user);
+                    let amount_out =
+                        txfer_amounts.get_in_amount_i128(&avs_data.delegated_token_mint, user);
 
                     let swap_doot = Dooot::Swap(SwapDooot {
                         in_amount: amount_in.into(),
@@ -195,10 +199,10 @@ impl TransactionParserTrait for SolayerStaking {
                 }
                 (TransferDirection::Send, TransferDirection::Receive) => {
                     // Undelegate
-                    let amount_in = txfer_amounts
-                        .get_out_amount_i128(&avs_data.delegated_token_mint, user);
-                    let amount_out = txfer_amounts
-                        .get_in_amount_i128(&avs_data.avs_token_mint, user);
+                    let amount_in =
+                        txfer_amounts.get_out_amount_i128(&avs_data.delegated_token_mint, user);
+                    let amount_out =
+                        txfer_amounts.get_in_amount_i128(&avs_data.avs_token_mint, user);
 
                     let swap_doot = Dooot::Swap(SwapDooot {
                         in_amount: amount_in.into(),
