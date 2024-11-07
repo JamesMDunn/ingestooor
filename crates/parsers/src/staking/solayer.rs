@@ -54,14 +54,12 @@ impl TransactionParserTrait for SolayerStaking {
                 .flatten()
                 .context("No post data")?;
 
-            if &post_acct_data[0..8] != &ENDOAVS_ACCOUNT_DISCRIMINATOR {
+            if post_acct_data[0..8] != ENDOAVS_ACCOUNT_DISCRIMINATOR {
                 continue;
             }
 
-            let avs_account = match EndoAvs::deserialize(&mut &post_acct_data[8..]).ok() {
-                Some(account) => account,
-                None => continue, // Skip if deserialization fails (invalid EndoAvs data, should we DLQ here?)
-            };
+            let avs_account = EndoAvs::deserialize(&mut &post_acct_data[8..])
+                .context("Failed to deserialize EndAvs account")?;
 
             let avs_token_mint = &avs_account.avs_token_mint;
             let delegated_token_mint = &avs_account.delegated_token_mint;
