@@ -422,7 +422,7 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &[&auth],
+                        &[auth],
                         &[&in_mint.to_string()],
                         &[&out_mint.to_string()],
                     )?;
@@ -465,7 +465,7 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &[&auth_owner, &auth],
+                        &[&auth_owner, auth],
                         &[&in_mint.to_string()],
                         &[&out_mint.to_string()],
                     )?;

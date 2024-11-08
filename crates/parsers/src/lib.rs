@@ -37,6 +37,7 @@ pub use amm::raydium_v4::RaydiumAmmV4;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::SolayerStaking;
@@ -108,6 +109,7 @@ pub enum TransactionParser {
     SaberPools,
     AtrixAmmV1,
     Saros,
+    Solend,
 }
 
 impl Clone for TransactionParser {
@@ -157,6 +159,7 @@ impl Clone for TransactionParser {
             TransactionParser::SaberPools(_) => TransactionParser::SaberPools(SaberPools {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
+            TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
         }
     }
 }
@@ -191,5 +194,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(MeteoraDLMM),
         TransactionParser::from(SaberPools),
         TransactionParser::from(Saros),
+        TransactionParser::from(Solend),
     ]
 }

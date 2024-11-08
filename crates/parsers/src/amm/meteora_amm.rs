@@ -81,7 +81,7 @@ impl TransactionParserTrait for MeteoraAMM {
                 continue;
             }
 
-            let mut acct_reader = StepAccountReader::new(&post_pool_data);
+            let mut acct_reader: StepAccountReader<'_> = StepAccountReader::new(&post_pool_data);
             acct_reader.advance(8);
             let lp_mint_pk = acct_reader.read_next_pubkey()?;
             let token_a_mint_pk = acct_reader.read_next_pubkey()?;
