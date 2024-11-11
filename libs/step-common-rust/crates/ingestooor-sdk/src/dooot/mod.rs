@@ -4,6 +4,7 @@ use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
 pub mod account_metadata;
+pub mod clmm;
 pub mod clob_fill;
 pub mod dlmm;
 pub mod farms;
@@ -23,6 +24,8 @@ pub mod token_missing_owner;
 pub mod wallet_claimable_balance;
 
 pub use account_metadata::*;
+#[doc(inline)]
+pub use clmm::*;
 #[doc(inline)]
 pub use clob_fill::*;
 #[doc(inline)]
@@ -91,6 +94,8 @@ pub enum Dooot {
     LendingGState(LendingGStateDooot),
     LendingUState(LendingUStateDooot),
     WalletClaimableBalance(WalletClaimableBalance),
+    GlobalCLMMState(GlobalCLMMStateDooot),
+    UserCLMMState(UserCLMMStateDooot),
     SolBalance(SolBalanceDooot),
     LiquidityChangeEvent(LiquidityChangeEventDooot),
     LPInfoGState(LPInfoGStateDooot),
@@ -130,6 +135,8 @@ impl ToSql for Dooot {
             Dooot::LendingGState(s) => s.to_sql(ty, out),
             Dooot::LendingUState(s) => s.to_sql(ty, out),
             Dooot::WalletClaimableBalance(s) => s.to_sql(ty, out),
+            Dooot::GlobalCLMMState(s) => s.to_sql(ty, out),
+            Dooot::UserCLMMState(s) => s.to_sql(ty, out),
             Dooot::SolBalance(s) => s.to_sql(ty, out),
             Dooot::LiquidityChangeEvent(s) => s.to_sql(ty, out),
             Dooot::LPInfoGState(s) => s.to_sql(ty, out),
@@ -177,6 +184,8 @@ impl ToSql for Dooot {
             Dooot::LendingGState(s) => s.to_sql_checked(ty, out),
             Dooot::LendingUState(s) => s.to_sql_checked(ty, out),
             Dooot::WalletClaimableBalance(s) => s.to_sql(ty, out),
+            Dooot::GlobalCLMMState(s) => s.to_sql_checked(ty, out),
+            Dooot::UserCLMMState(s) => s.to_sql_checked(ty, out),
             Dooot::SolBalance(s) => s.to_sql_checked(ty, out),
             Dooot::LiquidityChangeEvent(s) => s.to_sql_checked(ty, out),
             Dooot::LPInfoGState(s) => s.to_sql_checked(ty, out),
