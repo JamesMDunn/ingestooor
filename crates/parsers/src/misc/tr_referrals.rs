@@ -1,7 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::{mpsc::SyncSender},
+    sync::mpsc::SyncSender,
 };
 
 use anyhow::{anyhow, Result};
@@ -23,7 +23,6 @@ use step_ingestooor_sdk::{
         constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,
     },
 };
-
 
 pub struct TeamRaccoonsReferrals;
 

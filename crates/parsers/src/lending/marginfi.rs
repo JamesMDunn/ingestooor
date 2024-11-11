@@ -347,9 +347,6 @@ impl StateSource for Marginfi {
 
 #[cfg(test)]
 mod tests {
-    
-
-    
 
     use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 

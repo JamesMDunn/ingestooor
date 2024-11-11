@@ -1,6 +1,4 @@
-use std::{
-    ops::{Div, Mul},
-};
+use std::ops::{Div, Mul};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -15,7 +13,6 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
-
 
 use super::{events::FillEvent, markets::PhoenixMarket};
 

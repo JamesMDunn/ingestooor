@@ -1,8 +1,5 @@
 use core::f64;
-use std::{
-    collections::HashMap,
-    sync::{mpsc::SyncSender},
-};
+use std::{collections::HashMap, sync::mpsc::SyncSender};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -31,7 +28,6 @@ use step_ingestooor_sdk::{
         },
     },
 };
-
 
 use crate::{
     state_source::{AccountProvider, StateSource},

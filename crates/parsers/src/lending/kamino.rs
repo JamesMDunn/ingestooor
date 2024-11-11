@@ -19,7 +19,6 @@ use step_ingestooor_sdk::{
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
-
 pub struct KaminoLend;
 
 pub const KAMINO_LEND_PROGRAM: &str = "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD";

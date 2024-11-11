@@ -1,5 +1,3 @@
-
-
 use anyhow::Result;
 
 use async_trait::async_trait;
@@ -14,7 +12,6 @@ use step_ingestooor_sdk::{
         sys_ixs::SystemProgramParsedInstruction, util_fns::get_program_id_of_ix,
     },
 };
-
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
 

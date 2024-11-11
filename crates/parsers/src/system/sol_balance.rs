@@ -9,9 +9,7 @@ use step_ingestooor_sdk::dooot::SolBalanceDooot;
 use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
-use step_ingestooor_sdk::{
-    dooot::Dooot, trait_defs::transaction::TransactionLike,
-};
+use step_ingestooor_sdk::{dooot::Dooot, trait_defs::transaction::TransactionLike};
 pub struct SolBalance;
 #[async_trait]
 impl TransactionParserTrait for SolBalance {

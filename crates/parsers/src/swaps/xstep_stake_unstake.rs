@@ -1,5 +1,3 @@
-
-
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -14,7 +12,6 @@ use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
     trait_defs::transaction::TransactionLike,
 };
-
 
 pub struct StepStakingSwap;
 

@@ -1,5 +1,3 @@
-
-
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
@@ -11,7 +9,6 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };
-
 
 pub struct NativeStaking;
 

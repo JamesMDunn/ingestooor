@@ -1,7 +1,4 @@
-use std::{
-    str::FromStr,
-    sync::{mpsc::SyncSender},
-};
+use std::{str::FromStr, sync::mpsc::SyncSender};
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
@@ -12,7 +9,6 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-
 
 use crate::state_source::{AccountProvider, StateSource};
 

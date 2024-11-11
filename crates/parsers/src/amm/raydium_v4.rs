@@ -4,7 +4,7 @@
  */
 use std::{
     collections::{HashMap, HashSet},
-    sync::{mpsc::SyncSender},
+    sync::mpsc::SyncSender,
 };
 
 use anyhow::Result;
@@ -32,7 +32,6 @@ use step_ingestooor_sdk::{
         util_fns::convert_blocktime_to_micros,
     },
 };
-
 
 #[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {

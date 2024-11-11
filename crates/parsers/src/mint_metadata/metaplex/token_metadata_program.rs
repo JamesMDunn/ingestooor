@@ -26,7 +26,6 @@ use step_ingestooor_sdk::{
     },
 };
 
-
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub struct MetaplexTokenMetadata;

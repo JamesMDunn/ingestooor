@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 use step_ingestooor_sdk::structs::cache::CacheLike;
 
 use std::collections::HashSet;
-use std::sync::{mpsc::SyncSender};
+use std::sync::mpsc::SyncSender;
 
 use async_trait::async_trait;
 
@@ -29,7 +29,6 @@ use step_ingestooor_sdk::{
         util_fns::{get_program_id_of_ix, get_spl_version_from_program_id, unpack_mint_any_size},
     },
 };
-
 
 pub struct TokenTransfer;
 
