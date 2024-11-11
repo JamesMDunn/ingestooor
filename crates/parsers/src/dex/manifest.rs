@@ -4,15 +4,14 @@ use bytemuck::{Pod, Zeroable};
 use itertools::Itertools;
 use rust_decimal::prelude::ToPrimitive;
 use solana_sdk::pubkey::Pubkey;
-use std::sync::Arc;
+
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
-use tokio::sync::Mutex;
+
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/logs.rs#L174
 const FILL_LOG_DISCRIMINANT: [u8; 8] = [58, 230, 242, 3, 75, 113, 4, 169];
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/constants.rs#22
@@ -62,7 +61,7 @@ impl TransactionParserTrait for Manifest {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         //can only fill if ix disc is 4 (swap) or 6 (batch update)

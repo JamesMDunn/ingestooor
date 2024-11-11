@@ -1,6 +1,5 @@
 use std::{
     ops::{Div, Mul},
-    sync::Arc,
 };
 
 use anyhow::{anyhow, Result};
@@ -12,12 +11,11 @@ use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
-use tokio::sync::Mutex;
+
 
 use super::{events::FillEvent, markets::PhoenixMarket};
 
@@ -42,7 +40,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;

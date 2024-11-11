@@ -4,7 +4,7 @@
  */
 use std::{
     collections::{HashMap, HashSet},
-    sync::{mpsc::SyncSender, Arc},
+    sync::{mpsc::SyncSender},
 };
 
 use anyhow::Result;
@@ -32,7 +32,7 @@ use step_ingestooor_sdk::{
         util_fns::convert_blocktime_to_micros,
     },
 };
-use tokio::sync::Mutex;
+
 
 #[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {
@@ -119,7 +119,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
@@ -721,7 +721,7 @@ mod tests {
 
     #[tokio::test]
     async fn raydium_swaps() {
-        let mut cache = SimpleMemCache::new(None).await;
+        let cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();

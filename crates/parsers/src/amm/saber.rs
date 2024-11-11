@@ -1,7 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::Arc,
 };
 
 use anyhow::{anyhow, bail, Result};
@@ -25,7 +24,7 @@ use step_ingestooor_sdk::{
         },
     },
 };
-use tokio::sync::Mutex;
+
 
 pub const SABER_PROGRAM_ID: &str = "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ";
 pub const TOKEN_INFO_OFFSET: usize = 107;
@@ -46,7 +45,7 @@ impl TransactionParserTrait for SaberPools {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -102,7 +101,7 @@ impl TransactionParserTrait for SaberPools {
                 dooots.push(lp_info);
             }
 
-            let lp_mint_data = cache
+            let lp_mint_data = pg_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool_mint)
                 .await;
 
@@ -417,8 +416,8 @@ impl StateSource for SaberPools {
     async fn get_cache(
         &self,
         _config: Option<String>,
-        client: deadpool_postgres::Object,
-        cache: &impl CacheLike,
+        _client: deadpool_postgres::Object,
+        _pg_cache: &impl CacheLike,
         _dry_run: bool,
     ) -> Result<()> {
         // Should be ran after the state source is ran

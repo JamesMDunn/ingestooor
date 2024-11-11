@@ -12,7 +12,6 @@ use solana_sdk::account::ReadableAccount;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
-use std::sync::Arc;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::dooot::{
     CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
@@ -25,7 +24,6 @@ use step_ingestooor_sdk::utils::spl_ixs::{
 };
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_parsed_variant, get_partially_decoded_variant};
-use tokio::sync::Mutex;
 
 pub struct OrcaWhirlies;
 
@@ -277,7 +275,7 @@ impl TransactionParserTrait for OrcaWhirlies {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         //get all orca swap ixs

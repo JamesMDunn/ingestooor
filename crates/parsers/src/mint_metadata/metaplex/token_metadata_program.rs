@@ -1,4 +1,4 @@
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{collections::HashSet, time::Duration};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintMetadataDooot, SupplyDooot},
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -26,7 +25,7 @@ use step_ingestooor_sdk::{
         },
     },
 };
-use tokio::sync::Mutex;
+
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
@@ -76,7 +75,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
         let metadata_addresses = txn

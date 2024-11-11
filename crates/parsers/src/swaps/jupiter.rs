@@ -33,7 +33,7 @@ impl TransactionParserTrait for JupV6 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
@@ -329,7 +329,7 @@ mod tests {
 
     #[tokio::test]
     async fn parser_invoke() {
-        let mut cache = SimpleMemCache::new(None).await;
+        let cache = SimpleMemCache::new(None).await;
 
         // Load test txn json
         let message_json = fs::read_to_string("./tests/jupiter/missing_ata.json").unwrap();

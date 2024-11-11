@@ -17,14 +17,14 @@ use step_ingestooor_sdk::utils::util_fns::{
 
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
-use std::sync::Arc;
+
 
 use step_ingestooor_sdk::trait_defs::pod_types::RefFromByteRef;
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::{dooot::Dooot, trait_defs::transaction::TransactionLike};
-use tokio::sync::Mutex;
+
 
 pub struct Saros;
 pub const SAROS_SWAP_PROGRAM: &str = "SSwapUtytfBdBn1b9NUGG6foMVPtcWgpRU32HToDUZr";
@@ -82,7 +82,7 @@ impl TransactionParserTrait for Saros {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -137,7 +137,7 @@ impl TransactionParserTrait for Saros {
                 });
                 dooot.push(lp_info);
             }
-            let supply_after = cache
+            let supply_after = pg_cache
                 .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
                 .await;
 

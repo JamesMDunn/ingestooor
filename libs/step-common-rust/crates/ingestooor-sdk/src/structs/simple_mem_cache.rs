@@ -137,18 +137,18 @@ impl CacheLike for SimpleMemCache {
         Ok(())
     }
 
-    async fn get_mint_decimals(&self, _mint: &String) -> Result<u64> {
+    async fn get_mint_decimals(&self, _mint: &str) -> Result<u64> {
         // For testing, return a default value
         Ok(9)
     }
 
-    async fn get_supply(&self, _mint: &String, _: NaiveDateTime) -> Result<Option<u64>> {
+    async fn get_supply(&self, _mint: &str, _: NaiveDateTime) -> Result<Option<u64>> {
         Ok(Some(100_000))
     }
 
     async fn get_token_account_balance(
         &self,
-        _mint: &String,
+        _mint: &str,
         _as_of: NaiveDateTime,
     ) -> Result<Option<u64>> {
         Ok(Some(100_000))
@@ -235,9 +235,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_basic_operations() {
-        let config = Config::new();
+        let _config = Config::new();
+        let _cache = SimpleMemCache::new(None).await;
         let cache = SimpleMemCache::new(None).await;
-        let mut cache = SimpleMemCache::new(None).await;
         let now = Utc::now().naive_utc();
 
         // Test basic set and get

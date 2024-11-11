@@ -17,16 +17,16 @@ use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use tokio::time;
 
-pub type CacheInstance = Arc<CacheManager>;
+pub type CacheInstance = Arc<PgCacheManager>;
 
 const MAX_QUERY_SECONDS: Duration = Duration::from_secs(2);
 
-pub struct CacheManager {
+pub struct PgCacheManager {
     pg: deadpool_postgres::Pool,
 }
 
 #[async_trait]
-impl CacheLike for CacheManager {
+impl CacheLike for PgCacheManager {
     #[inline]
     async fn new(config: Option<Config>) -> Self {
         match config {
@@ -34,7 +34,7 @@ impl CacheLike for CacheManager {
                 let pg = config.create_pool(Some(Runtime::Tokio1), NoTls).unwrap();
                 Self { pg }
             }
-            None => panic!("No config provided to CacheManager"),
+            None => panic!("No config provided to PgCacheManager"),
         }
     }
 
@@ -152,7 +152,7 @@ impl CacheLike for CacheManager {
         key: &str,
         value: V,
         as_of: NaiveDateTime,
-        max_age: Option<u64>, // Ignored for Postgres implementation
+        _max_age: Option<u64>, // Ignored for Postgres implementation
     ) -> Result<()> {
         let value_str = serde_json::to_string(&value).context("Failed to serialize value")?;
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
@@ -260,7 +260,7 @@ impl CacheLike for CacheManager {
     }
 
     #[inline]
-    async fn get_mint_decimals(&self, mint: &String) -> Result<u64> {
+    async fn get_mint_decimals(&self, mint: &str) -> Result<u64> {
         let query = "SELECT decimals FROM indexer.lookup_mint WHERE mint = $1";
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
         let row = time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, &[&mint])).await??;
@@ -277,11 +277,7 @@ impl CacheLike for CacheManager {
     }
 
     #[inline]
-    async fn get_supply(
-        &self,
-        mint: &String,
-        reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>> {
+    async fn get_supply(&self, mint: &str, reference_time: NaiveDateTime) -> Result<Option<u64>> {
         debug!(
             "Looking up supply for mint: {} at time: {}",
             mint, reference_time
@@ -316,7 +312,7 @@ impl CacheLike for CacheManager {
     #[inline]
     async fn get_token_account_balance(
         &self,
-        token_account: &String,
+        token_account: &str,
         reference_time: NaiveDateTime,
     ) -> Result<Option<u64>> {
         debug!(
@@ -382,7 +378,7 @@ impl CacheLike for CacheManager {
                 // If not in transaction, try to get from timeseries DB
                 let reference_time = decoded_transaction.get_block_time();
 
-                match self.get_supply(&mint.to_string(), reference_time).await {
+                match self.get_supply(mint, reference_time).await {
                     Ok(supply) => supply,
                     Err(_) => None,
                 }

@@ -1,7 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::{mpsc::SyncSender, Arc},
+    sync::{mpsc::SyncSender},
 };
 
 use anyhow::{anyhow, Result};
@@ -17,14 +17,13 @@ use solana_sdk::{account::ReadableAccount, program_pack::Pack, pubkey::Pubkey};
 use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
 use step_ingestooor_sdk::{
     dooot::{AccountMetadata, Dooot},
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,
     },
 };
-use tokio::sync::Mutex;
+
 
 pub struct TeamRaccoonsReferrals;
 
@@ -46,7 +45,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let mut redis_pipe = redis::pipe();

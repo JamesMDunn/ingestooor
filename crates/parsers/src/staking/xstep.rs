@@ -33,7 +33,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
@@ -136,13 +136,11 @@ impl crate::TransactionParserTrait for XStepStaking {
 
             if supply.is_none() || vault_balance.is_none() {
                 if supply.is_none() {
-                    supply = cache
-                        .get_supply(&XSTEP_MINT.to_string(), block_time)
-                        .await?;
+                    supply = pg_cache.get_supply(XSTEP_MINT, block_time).await?;
                 }
                 if vault_balance.is_none() {
-                    vault_balance = cache
-                        .get_token_account_balance(&XSTEP_VAULT.to_string(), block_time)
+                    vault_balance = pg_cache
+                        .get_token_account_balance(XSTEP_VAULT, block_time)
                         .await?;
                 }
             }
@@ -183,7 +181,7 @@ mod tests {
 
     #[tokio::test]
     async fn check_ratio_values() {
-        let mut cache = SimpleMemCache::new(None).await;
+        let cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();

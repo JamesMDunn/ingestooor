@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 use step_ingestooor_sdk::structs::cache::CacheLike;
 
 use std::collections::HashSet;
-use std::sync::{mpsc::SyncSender, Arc};
+use std::sync::{mpsc::SyncSender};
 
 use async_trait::async_trait;
 
@@ -22,7 +22,6 @@ use step_ingestooor_sdk::utils::util_fns::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, SplTokenBalanceDooot, SplTransferDooot, SupplyDooot, TokenMissingOwnerDooot},
-    rpc::RpcInstance,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -30,7 +29,7 @@ use step_ingestooor_sdk::{
         util_fns::{get_program_id_of_ix, get_spl_version_from_program_id, unpack_mint_any_size},
     },
 };
-use tokio::sync::Mutex;
+
 
 pub struct TokenTransfer;
 
@@ -50,7 +49,7 @@ impl TransactionParserTrait for TokenTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //put account keys in a map to check for missing owners

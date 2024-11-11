@@ -79,7 +79,7 @@ pub trait StateSource {
         &self,
         _config: Option<String>,
         _client: Object,
-        cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _dry_run: bool,
     ) -> Result<()> {
         Ok(())

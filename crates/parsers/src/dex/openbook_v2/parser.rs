@@ -1,7 +1,7 @@
 use core::f64;
 use std::{
     collections::HashMap,
-    sync::{mpsc::SyncSender, Arc},
+    sync::{mpsc::SyncSender},
 };
 
 use anyhow::{anyhow, Result};
@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use chrono::NaiveDateTime;
 
 use borsh::BorshDeserialize;
-use deadpool_postgres::{tokio_postgres::types::ToSql, GenericClient, Object};
+
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
@@ -31,7 +31,7 @@ use step_ingestooor_sdk::{
         },
     },
 };
-use tokio::sync::{Mutex, MutexGuard};
+
 
 use crate::{
     state_source::{AccountProvider, StateSource},
@@ -74,7 +74,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Using a tx wide cache to store specific accounts so we don't process more than once
@@ -166,7 +166,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 InstructionUnion::CloseOpenOrdersAccount(_) => {
                     let oo_account = &part_dec.accounts[2];
                     let key = self.get_cache_key(oo_account);
-                    self.delete_from_cache(cache, &key).await?;
+                    self.delete_from_cache(pg_cache, &key).await?;
                     continue;
                 }
                 InstructionUnion::CreateOpenOrdersIndexer(_) => continue,
@@ -263,7 +263,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 let owner = oo.1.owner.to_string();
                 // setting into redis. Could exist already. Is just only writing better than checking
                 // existance and writing?
-                cache.basic_set(key, &owner, time).await?;
+                pg_cache.basic_set(key, &owner, time).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
                 let wc_base = WalletClaimableBalance {
                     time: decoded_transaction.get_block_time(),
@@ -310,7 +310,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let mut order_side_two: Vec<OrderBookDoootEntry> = vec![];
 
             self.compare_order_books(
-                cache,
+                pg_cache,
                 &mut processed_cache,
                 decoded_transaction,
                 dooot,
@@ -323,7 +323,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             )
             .await?;
             self.compare_order_books(
-                cache,
+                pg_cache,
                 &mut processed_cache,
                 decoded_transaction,
                 dooot,
@@ -411,12 +411,12 @@ impl OpenbookV2 {
 
     pub async fn read_from_cache(
         &self,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         oo_acc: &String,
         time: NaiveDateTime,
     ) -> Result<String> {
         let key = self.get_cache_key(oo_acc);
-        let oo_acc: Option<String> = cache.get(&key, Some(time), None).await?;
+        let oo_acc: Option<String> = pg_cache.get(&key, Some(time), None).await?;
         let Some(oo_acc) = oo_acc else {
             return Err(anyhow!(format!(
                 "Expected open order account to already be cached {}",
@@ -426,9 +426,13 @@ impl OpenbookV2 {
         Ok(oo_acc)
     }
 
-    pub async fn delete_from_cache(&self, cache: &impl CacheLike, oo_acc: &String) -> Result<()> {
+    pub async fn delete_from_cache(
+        &self,
+        pg_cache: &impl CacheLike,
+        oo_acc: &String,
+    ) -> Result<()> {
         let key = self.get_cache_key(oo_acc);
-        cache.del(key).await?;
+        pg_cache.del(key).await?;
         Ok(())
     }
 
@@ -436,7 +440,7 @@ impl OpenbookV2 {
     #[allow(clippy::too_many_arguments)]
     pub async fn compare_order_books<'a>(
         &self,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         processed_cached: &mut HashMap<String, bool>,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
@@ -477,7 +481,7 @@ impl OpenbookV2 {
                         // After order was modified.
                         // read owner from redis it should already exist
                         let oo_acc = after_order.owner.to_string();
-                        let owner = self.read_from_cache(cache, &oo_acc, time).await?;
+                        let owner = self.read_from_cache(pg_cache, &oo_acc, time).await?;
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
                         global_order.push(OrderBookDoootEntry { price, quantity });
@@ -502,7 +506,7 @@ impl OpenbookV2 {
                 (Some(before_order), None) => {
                     // TODO maybe not delete this from redis unless the account is closed
                     let oo_acc = before_order.owner.to_string();
-                    let owner = self.read_from_cache(cache, &oo_acc, time).await?;
+                    let owner = self.read_from_cache(pg_cache, &oo_acc, time).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
                     let key = before_order.key;
                     let oo = OpenOrderUStateDooot {
@@ -525,7 +529,7 @@ impl OpenbookV2 {
                     let oo_acc = after_order.owner.to_string();
                     // its fine to read here. Should already be added from above
                     // may be a redudant read but its prob fine
-                    let owner = self.read_from_cache(cache, &oo_acc, time).await?;
+                    let owner = self.read_from_cache(pg_cache, &oo_acc, time).await?;
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
                     global_order.push(OrderBookDoootEntry { price, quantity });
@@ -976,7 +980,7 @@ mod tests {
 
     #[tokio::test]
     async fn openbook_v2_cancel_order() -> Result<()> {
-        let mut cache = SimpleMemCache::new(None).await;
+        let cache = SimpleMemCache::new(None).await;
         let message_json = fs::read_to_string("./tests/openbook_v2/cancel_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();

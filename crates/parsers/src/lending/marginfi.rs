@@ -38,7 +38,7 @@ impl TransactionParserTrait for Marginfi {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {
@@ -347,9 +347,9 @@ impl StateSource for Marginfi {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    
 
-    use tokio::sync::Mutex;
+    
 
     use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 

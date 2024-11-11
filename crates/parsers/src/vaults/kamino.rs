@@ -1,4 +1,4 @@
-use std::sync::Arc;
+
 
 use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
@@ -13,7 +13,6 @@ use step_ingestooor_idl_gens::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
@@ -21,7 +20,7 @@ use step_ingestooor_sdk::{
         util_fns::{get_partially_decoded_variant, unpack_mint_any_size},
     },
 };
-use tokio::sync::Mutex;
+
 
 pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
 
@@ -43,7 +42,7 @@ impl TransactionParserTrait for KaminoVaults {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {

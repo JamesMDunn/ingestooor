@@ -1,7 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::Arc,
 };
 
 use crate::{state_source::StateSource, TransactionParserFilter};
@@ -42,7 +41,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -88,7 +87,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let pool_mint = post_pool_acc.lp_mint.to_string();
             let token_a = post_pool_acc.coin_mint.to_string();
             let token_b = post_pool_acc.pc_mint.to_string();
-            let lp_mint_data = cache
+            let lp_mint_data = pg_cache
                 .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
                 .await;
 

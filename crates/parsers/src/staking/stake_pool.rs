@@ -1,6 +1,6 @@
 use std::{
     str::FromStr,
-    sync::{mpsc::SyncSender, Arc},
+    sync::{mpsc::SyncSender},
 };
 
 use anyhow::{Context, Result};
@@ -8,12 +8,11 @@ use async_trait::async_trait;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
+
 
 use crate::state_source::{AccountProvider, StateSource};
 
@@ -40,7 +39,7 @@ impl crate::TransactionParserTrait for StakePool {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //hold onto the accounts for later use

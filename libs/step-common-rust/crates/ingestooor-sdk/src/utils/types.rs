@@ -1,8 +1,5 @@
 use std::ops::Deref;
 
-use borsh::{BorshDeserialize, BorshSerialize};
-use redis::{FromRedisValue, ToRedisArgs};
-
 #[derive(Clone)]
 pub struct ImmutableVec<T>(Vec<T>);
 impl<T> ImmutableVec<T> {

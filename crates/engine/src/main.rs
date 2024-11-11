@@ -6,7 +6,7 @@ use std::{
 use anyhow::Result;
 use clap::Parser;
 use log::info;
-use step_ingestooor_parsers::cache_manager::CacheManager;
+use step_ingestooor_parsers::pg_cache_manager::PgCacheManager;
 use step_ingestooor_sdk::{structs::cache::CacheLike, utils::step_utils::StepUtils};
 
 mod data_access;
@@ -153,7 +153,7 @@ async fn main() -> Result<()> {
     };
 
     //setup redis
-    let cache_manager = Arc::new(CacheManager::new(cache_pg_client).await);
+    let cache_manager = Arc::new(PgCacheManager::new(cache_pg_client).await);
 
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));

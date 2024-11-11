@@ -1,17 +1,15 @@
 pub mod amm;
-pub mod cache_manager;
 pub mod dex;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
+pub mod pg_cache_manager;
 pub mod spl;
 pub mod staking;
 pub mod state_source;
 pub mod swaps;
 pub mod system;
 pub mod vaults;
-
-use std::sync::Arc;
 
 use amm::saber::SaberPools;
 use anyhow::Result;
@@ -70,7 +68,7 @@ pub trait TransactionParserTrait {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: &impl CacheLike,
+        pg_cache: &impl CacheLike,
         step_utils: &StepUtils,
     ) -> Result<()>;
 }

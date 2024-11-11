@@ -1,4 +1,4 @@
-use std::sync::Arc;
+
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
@@ -11,7 +11,7 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };
-use tokio::sync::Mutex;
+
 
 pub struct NativeStaking;
 
@@ -31,7 +31,7 @@ impl TransactionParserTrait for NativeStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let tx_id = decoded_transaction.get_signature();
@@ -168,7 +168,7 @@ mod tests {
 
     #[tokio::test]
     async fn parser_invoke() {
-        let mut cache = SimpleMemCache::new(None).await;
+        let cache = SimpleMemCache::new(None).await;
         let message_json =
             fs::read_to_string("./tests/native_staking/native_staking_1.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
@@ -14,7 +14,7 @@ use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
     trait_defs::transaction::TransactionLike,
 };
-use tokio::sync::Mutex;
+
 
 pub struct StepStakingSwap;
 
@@ -34,7 +34,7 @@ impl TransactionParserTrait for StepStakingSwap {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
@@ -135,7 +135,7 @@ mod test {
 
     #[tokio::test]
     async fn parser_invoke_a() {
-        let mut cache = SimpleMemCache::new(None).await;
+        let cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
 

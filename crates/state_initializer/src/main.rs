@@ -250,12 +250,12 @@ async fn init_database(
 
 async fn init_redis(
     config: deadpool_postgres::Config,
-    redis: RedisTarget,
-    parser_name: String,
-    precursor_data: Option<String>,
-    dry_run: bool,
+    _redis: RedisTarget,
+    _parser_name: String,
+    _precursor_data: Option<String>,
+    _dry_run: bool,
 ) -> anyhow::Result<()> {
-    let data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
+    let _data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
         .await
         .unwrap();
     // let cache = CacheManager::new().await;

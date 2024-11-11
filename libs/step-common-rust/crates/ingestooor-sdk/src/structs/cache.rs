@@ -81,16 +81,14 @@ pub trait CacheLike: Send + Sync {
 
     /// Delete a key from the cache
     async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<()>;
-
     // Utility methods
-    async fn get_mint_decimals(&self, mint: &String) -> Result<u64>;
+    async fn get_mint_decimals(&self, mint: &str) -> Result<u64>;
 
-    async fn get_supply(&self, mint: &String, reference_time: NaiveDateTime)
-        -> Result<Option<u64>>;
+    async fn get_supply(&self, mint: &str, reference_time: NaiveDateTime) -> Result<Option<u64>>;
 
     async fn get_token_account_balance(
         &self,
-        token_account: &String,
+        token_account: &str,
         reference_time: NaiveDateTime,
     ) -> Result<Option<u64>>;
 

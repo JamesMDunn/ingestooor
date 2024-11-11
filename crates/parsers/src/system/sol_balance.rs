@@ -10,7 +10,7 @@ use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
-    dooot::Dooot, rpc::RpcInstance, trait_defs::transaction::TransactionLike,
+    dooot::Dooot, trait_defs::transaction::TransactionLike,
 };
 pub struct SolBalance;
 #[async_trait]
@@ -27,7 +27,7 @@ impl TransactionParserTrait for SolBalance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let account_keys = decoded_transaction.get_account_keys();

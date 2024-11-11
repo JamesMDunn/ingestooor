@@ -9,7 +9,6 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 
 use std::sync::mpsc::SyncSender;
-use std::sync::Arc;
 
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
@@ -22,7 +21,6 @@ use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};
-use tokio::sync::Mutex;
 
 pub struct RaydiumCLMM;
 
@@ -213,7 +211,7 @@ impl TransactionParserTrait for RaydiumCLMM {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let ix_tree = txn.get_ix_tree()?;

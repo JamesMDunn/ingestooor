@@ -4,7 +4,7 @@ use fixed::types::U68F60;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr};
 use step_ingestooor_idl_gens::kamino_lend_gen::{Obligation, Reserve};
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
@@ -14,12 +14,11 @@ use step_ingestooor_sdk::{
         lending::{LendingGStateDooot, LendingUStateDooot},
         Dooot,
     },
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
+
 
 pub struct KaminoLend;
 
@@ -41,7 +40,7 @@ impl TransactionParserTrait for KaminoLend {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accounts = txn

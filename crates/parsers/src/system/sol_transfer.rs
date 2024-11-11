@@ -1,4 +1,4 @@
-use std::sync::Arc;
+
 
 use anyhow::Result;
 
@@ -14,7 +14,7 @@ use step_ingestooor_sdk::{
         sys_ixs::SystemProgramParsedInstruction, util_fns::get_program_id_of_ix,
     },
 };
-use tokio::sync::Mutex;
+
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
@@ -34,7 +34,7 @@ impl TransactionParserTrait for SolTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _pg_cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in decoded_transaction.get_flattened_ixs() {
