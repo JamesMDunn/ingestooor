@@ -5,13 +5,11 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
-use std::sync::Arc;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
 use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use tokio::sync::Mutex;
 pub struct MarinadeFinance;
 
 pub const MARINADE_MSOL_MINT: &str = "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So";
@@ -66,7 +64,7 @@ impl TransactionParserTrait for MarinadeFinance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let mut accounts = decoded_transaction
@@ -119,7 +117,7 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_test() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
         let path = "./tests/marinade/txn_marinade_2LUunymVvw83ZvPtFjxnoyECaR8SEj8M6zoRus2mYVDNvSBSSRMHpBybYU5xVSd5AkNrnPBBGq7PhehZSSPNqH7Y.json";
         let message_json = fs::read_to_string(path).unwrap();
         let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
@@ -127,7 +125,7 @@ mod tests {
         let mut dooot = vec![];
         let parser: MarinadeFinance = MarinadeFinance;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);

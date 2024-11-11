@@ -119,7 +119,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
@@ -721,7 +721,7 @@ mod tests {
 
     #[tokio::test]
     async fn raydium_swaps() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
@@ -731,7 +731,7 @@ mod tests {
         let parser = RaydiumAmmV4;
 
         parser
-            .invoke(&txn, &mut dooot, cache.clone(), &step_utils)
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 

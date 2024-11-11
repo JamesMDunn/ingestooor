@@ -34,7 +34,7 @@ impl TransactionParserTrait for StepStakingSwap {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
@@ -135,7 +135,7 @@ mod test {
 
     #[tokio::test]
     async fn parser_invoke_a() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
 
@@ -144,7 +144,7 @@ mod test {
         let mut dooot = vec![];
         let parser = StepStakingSwap;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), &Default::default())
+            .invoke(&decoded_txn, &mut dooot, &cache, &Default::default())
             .await
             .unwrap();
 

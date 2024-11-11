@@ -34,7 +34,7 @@ impl TransactionParserTrait for SolTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in decoded_transaction.get_flattened_ixs() {

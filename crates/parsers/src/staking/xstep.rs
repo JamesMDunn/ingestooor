@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use log::debug;
@@ -17,7 +15,6 @@ use step_ingestooor_sdk::{
         util_fns::{get_parsed_variant, unpack_mint_any_size},
     },
 };
-use tokio::sync::Mutex;
 
 pub struct XStepStaking;
 
@@ -36,7 +33,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
@@ -136,7 +133,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         // This branching is so that we only grab the lock as few times as needed, and release immediately
         if supply.is_some() || vault_balance.is_some() {
             // If we have one value but not the other, check the cache
-            let mut cache = cache.lock().await;
+
             if supply.is_none() || vault_balance.is_none() {
                 if supply.is_none() {
                     supply = cache
@@ -186,7 +183,7 @@ mod tests {
 
     #[tokio::test]
     async fn check_ratio_values() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -194,7 +191,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = XStepStaking;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 

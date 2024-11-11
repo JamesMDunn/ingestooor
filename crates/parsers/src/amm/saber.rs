@@ -46,7 +46,7 @@ impl TransactionParserTrait for SaberPools {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -54,7 +54,6 @@ impl TransactionParserTrait for SaberPools {
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
             .collect();
-        let mut cache = cache.lock().await;
 
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
@@ -419,7 +418,7 @@ impl StateSource for SaberPools {
         &self,
         _config: Option<String>,
         client: deadpool_postgres::Object,
-        mut cache: impl CacheLike,
+        cache: &impl CacheLike,
         _dry_run: bool,
     ) -> Result<()> {
         // Should be ran after the state source is ran

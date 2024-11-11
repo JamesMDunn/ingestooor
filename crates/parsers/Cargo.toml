@@ -38,7 +38,7 @@ bytemuck = { workspace = true }
 num_enum = { workspace = true }
 zstd = { workspace = true }
 itertools = { workspace = true }
-
+parking_lot = { workspace = true }
 solana-client = { workspace = true }
 solana-account-decoder = { workspace = true }
 solana-snapshot-etl = { workspace = true }

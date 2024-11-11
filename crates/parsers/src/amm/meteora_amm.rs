@@ -24,7 +24,6 @@ use step_ingestooor_sdk::{
         util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
     },
 };
-use tokio::sync::Mutex;
 
 use crate::{
     state_source::StateSource,
@@ -54,7 +53,7 @@ impl TransactionParserTrait for MeteoraAMM {
         &self,
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -64,8 +63,6 @@ impl TransactionParserTrait for MeteoraAMM {
 
         let mut pools = HashMap::new();
         let mut vault_ata_infos = HashMap::new();
-
-        let mut cache = cache.lock().await;
 
         for acct in accts {
             let post_pool_data = acct

@@ -31,7 +31,7 @@ impl TransactionParserTrait for NativeStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let tx_id = decoded_transaction.get_signature();
@@ -168,7 +168,7 @@ mod tests {
 
     #[tokio::test]
     async fn parser_invoke() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
         let message_json =
             fs::read_to_string("./tests/native_staking/native_staking_1.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -177,7 +177,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = NativeStaking;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 

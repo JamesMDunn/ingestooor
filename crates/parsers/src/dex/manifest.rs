@@ -62,7 +62,7 @@ impl TransactionParserTrait for Manifest {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         //can only fill if ix disc is 4 (swap) or 6 (batch update)
@@ -191,7 +191,7 @@ mod tests {
 
     #[tokio::test]
     async fn same_decimals() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/manifest/same-decimals.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -200,7 +200,7 @@ mod tests {
         let mut dooots = vec![];
         let parser = Manifest;
         parser
-            .invoke(&decoded_txn, &mut dooots, cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
 
@@ -246,7 +246,7 @@ mod tests {
 
     #[tokio::test]
     async fn diff_decimals() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/manifest/diff-decimals.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -255,7 +255,7 @@ mod tests {
         let mut dooots = vec![];
         let parser = Manifest;
         parser
-            .invoke(&decoded_txn, &mut dooots, cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
 

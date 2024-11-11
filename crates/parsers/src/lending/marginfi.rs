@@ -1,4 +1,4 @@
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr};
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
@@ -10,7 +10,6 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     dooot::{lending::LendingGStateDooot, Dooot, LendingUStateDooot},
-    rpc::RpcInstance,
     structs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -18,7 +17,6 @@ use step_ingestooor_sdk::{
         util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
     },
 };
-use tokio::sync::Mutex;
 
 pub const MARGINFI_PROGRAM: &str = "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA";
 
@@ -40,7 +38,7 @@ impl TransactionParserTrait for Marginfi {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {
@@ -364,7 +362,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_deserialization() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
         let utils = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
@@ -374,7 +372,7 @@ mod tests {
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut dooot, cache, &utils)
+            .invoke(&decoded, &mut dooot, &mut cache, &utils)
             .await
             .unwrap();
     }
@@ -382,7 +380,7 @@ mod tests {
     #[tokio::test]
     async fn test_deserialization_2() {
         let utils = init_test_extras_bare().await;
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_2.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -391,7 +389,7 @@ mod tests {
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut dooot, cache, &utils)
+            .invoke(&decoded, &mut dooot, &mut cache, &utils)
             .await
             .unwrap();
     }
@@ -399,7 +397,7 @@ mod tests {
     #[tokio::test]
     async fn test_deserialization_3() {
         let utils = init_test_extras_bare().await;
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_3.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -408,7 +406,7 @@ mod tests {
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut schema, cache, &utils)
+            .invoke(&decoded, &mut schema, &cache, &utils)
             .await
             .unwrap();
     }

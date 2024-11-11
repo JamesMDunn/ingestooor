@@ -213,7 +213,7 @@ impl TransactionParserTrait for RaydiumCLMM {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let ix_tree = txn.get_ix_tree()?;
@@ -543,12 +543,11 @@ mod tests {
     use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
     async fn invoke_increase_liq() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/raydium/txn_increase_liquidity_3z7WC7PfXcCLaQP3eLMSLZjd5WmpkGcWVnrK6UDXr7AGgkH36zmaxV5Dp97UFwY4zV8rzAwv8TDZP9pMSiHZFGuv.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
@@ -556,7 +555,7 @@ mod tests {
         let mut schema = vec![];
         let parser = RaydiumCLMM;
         parser
-            .invoke(&decoded_txn, &mut schema, cache, &step_utils)
+            .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
         assert_eq!(schema.len(), 1);
@@ -584,7 +583,7 @@ mod tests {
     }
     #[tokio::test]
     async fn invoke_decrease_liq() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/raydium/txn_decrease_liquidity_3oZutjeSzMMUZpJ7YsPC8Dyfjr4JjEcuHABDpZgijbwAHZ7SboEDzDKphv1wwmWfRt4atJDLqmdrg1TTFKodcQ8y.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
@@ -592,7 +591,7 @@ mod tests {
         let mut schema = vec![];
         let parser = RaydiumCLMM;
         parser
-            .invoke(&decoded_txn, &mut schema, cache, &step_utils)
+            .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
         assert_eq!(schema.len(), 1);
@@ -618,7 +617,7 @@ mod tests {
     }
     #[tokio::test]
     async fn invoke_swap() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_nMno3Sw1M9NPvcwCPc7aawnQr1A9DY9heHB1fotbTEWRgToePawcR3NLtdWGJyoCABraBW4dXU6KuJquDxzSZb3.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
@@ -626,7 +625,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = RaydiumCLMM;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 
@@ -664,7 +663,7 @@ mod tests {
     }
     #[tokio::test]
     async fn invoke_swap_v2() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_4nycrrYq3T5QyzBmdBCaR8DhSGTCsqATiRKjdA7x5wBrNV9RZuwbiNnckQTvDp1LHPA9VZRJ9UbtwsrwDG92mTS3.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
@@ -672,7 +671,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = RaydiumCLMM;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -709,7 +708,7 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_swap_v2_zero_amount() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_3btmrMCFSbzkxNe525ZBeFjwLKPNqZFti2ZUYCsRVKZwLJisPKKhEVkyChVLAMTcaNc7nqcQq7a4eW262ZuLeyUD.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
@@ -717,7 +716,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = RaydiumCLMM;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);

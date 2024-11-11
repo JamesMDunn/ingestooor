@@ -8,7 +8,6 @@ use clap::Parser;
 use log::info;
 use step_ingestooor_parsers::cache_manager::CacheManager;
 use step_ingestooor_sdk::{structs::cache::CacheLike, utils::step_utils::StepUtils};
-use tokio::sync::Mutex;
 
 mod data_access;
 mod ingestooor;
@@ -154,7 +153,7 @@ async fn main() -> Result<()> {
     };
 
     //setup redis
-    let cache_manager = Arc::new(Mutex::new(CacheManager::new(cache_pg_client).await));
+    let cache_manager = Arc::new(CacheManager::new(cache_pg_client).await);
 
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));

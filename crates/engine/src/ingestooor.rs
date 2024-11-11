@@ -1,3 +1,4 @@
+use std::borrow::BorrowMut;
 use std::future::{self, IntoFuture};
 use std::pin::Pin;
 use std::rc::Rc;
@@ -275,7 +276,7 @@ impl Ingestooor {
         delivery: lapin::Result<Delivery>,
         dooot_sender: tokio::sync::mpsc::Sender<(Acker, Vec<Dooot>)>,
         parser_manager: Rc<ParserManager>,
-        cache: CacheInstance,
+        cache_manager: CacheInstance,
         step_utils: Rc<StepUtils>,
     ) {
         match delivery {
@@ -283,9 +284,13 @@ impl Ingestooor {
                 let message = serde_json::from_slice(delivery.data.as_slice());
                 match message {
                     Ok(message) => {
-                        let dooot =
-                            Self::parser_entrypoint(&parser_manager, message, cache, &step_utils)
-                                .await;
+                        let dooot = Self::parser_entrypoint(
+                            &parser_manager,
+                            message,
+                            cache_manager,
+                            &step_utils,
+                        )
+                        .await;
                         match dooot {
                             Ok(dooot) => {
                                 if !dooot.is_empty() {
@@ -520,7 +525,7 @@ impl Ingestooor {
                 );
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
                     let parser_name = parser.get_name();
-                    let cache = cache_manager.clone();
+                    let cache = cache_manager.as_ref();
 
                     let parser_result = parser
                         .invoke(&decoded_transaction, &mut dooot, cache, step_utils)

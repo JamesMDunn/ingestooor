@@ -41,7 +41,7 @@ bytemuck = { workspace = true }
 num_enum = { workspace = true }
 itertools = { workspace = true }
 deadpool-postgres = { workspace = true }
-
+parking_lot = { workspace = true }
 step-common-rust = { path = "../step-common-rust" }
 
 step-ingestooor-derive = { path = "../ingestooor-derive" }

@@ -5,7 +5,6 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
-use std::sync::Arc;
 use step_ingestooor_sdk::dooot::SolBalanceDooot;
 use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -13,7 +12,6 @@ use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::Dooot, rpc::RpcInstance, trait_defs::transaction::TransactionLike,
 };
-use tokio::sync::Mutex;
 pub struct SolBalance;
 #[async_trait]
 impl TransactionParserTrait for SolBalance {
@@ -29,7 +27,7 @@ impl TransactionParserTrait for SolBalance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let account_keys = decoded_transaction.get_account_keys();
@@ -97,7 +95,7 @@ mod tests {
 
     #[tokio::test]
     async fn parser_invoke() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/sol_balance/sol_balance.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -106,7 +104,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = SolBalance;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &mut cache, &step_utils)
             .await
             .unwrap();
 

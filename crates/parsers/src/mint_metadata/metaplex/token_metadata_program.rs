@@ -76,7 +76,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
+        _cache: &impl CacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
         let metadata_addresses = txn

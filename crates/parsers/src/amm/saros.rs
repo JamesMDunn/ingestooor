@@ -82,11 +82,11 @@ impl TransactionParserTrait for Saros {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
-        let mut cache = cache.lock().await;
+
         let accts: Vec<_> = decoded_transaction
             .iter_accounts()
             .filter(|a| {
@@ -137,7 +137,9 @@ impl TransactionParserTrait for Saros {
                 });
                 dooot.push(lp_info);
             }
-            let supply_after = cache.get_supply(&pool_mint, time).await?;
+            let supply_after = cache
+                .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
+                .await;
 
             let vault_a_pre = decoded_transaction
                 .get_pre_token_account_balance(&token_a.to_string())?
@@ -550,7 +552,7 @@ impl StateSource for Saros {
     //     &self,
     //     _config: Option<String>,
     //     client: deadpool_postgres::Object,
-    //     mut cache: impl CacheLike,
+    //     mut &mut impl CacheLike,
     //     _dry_run: bool,
     // ) -> Result<()> {
     //     // Should be ran after the state source is ran
@@ -605,7 +607,7 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_swap_test() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/saros/txn_saros_4yXrAHKr9GP4VdQbdLxkAAGiqu98hjFkq1anDF3GqEUkRXCDryo9uyWMHKamSz1s57B4GLtEiQz1rgMa1EVMhAa9.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
@@ -613,7 +615,7 @@ mod tests {
         let parser = Saros;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), &Default::default())
+            .invoke(&decoded_txn, &mut dooot, &cache, &Default::default())
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);

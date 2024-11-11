@@ -20,7 +20,6 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
 
 pub struct AtrixAmmV1;
 
@@ -43,7 +42,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -51,7 +50,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == ATRIX_AMM_V1_PROGRAM))
             .collect();
-        let mut cache = cache.lock().await;
+
         for acct in accts {
             let Some(post) = acct.unpack_post_datum()? else {
                 log::warn!("Failed to unpack post datum for Atrix AMM V1. Closed account?");

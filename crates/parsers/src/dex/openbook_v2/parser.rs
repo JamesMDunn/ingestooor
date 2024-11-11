@@ -74,7 +74,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Using a tx wide cache to store specific accounts so we don't process more than once
@@ -92,7 +92,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             })
             .collect::<Vec<FillLog>>();
 
-        let mut cache = cache.lock().await;
         for fill in &fills {
             let market_pubkey = fill.market.to_string();
             let market: Market = decoded_transaction.get_account_data_parsed_borsh(
@@ -167,7 +166,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 InstructionUnion::CloseOpenOrdersAccount(_) => {
                     let oo_account = &part_dec.accounts[2];
                     let key = self.get_cache_key(oo_account);
-                    self.delete_from_cache(&mut cache, &key).await?;
+                    self.delete_from_cache(cache, &key).await?;
                     continue;
                 }
                 InstructionUnion::CreateOpenOrdersIndexer(_) => continue,
@@ -311,7 +310,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let mut order_side_two: Vec<OrderBookDoootEntry> = vec![];
 
             self.compare_order_books(
-                &mut cache,
+                cache,
                 &mut processed_cache,
                 decoded_transaction,
                 dooot,
@@ -324,7 +323,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             )
             .await?;
             self.compare_order_books(
-                &mut cache,
+                cache,
                 &mut processed_cache,
                 decoded_transaction,
                 dooot,
@@ -412,7 +411,7 @@ impl OpenbookV2 {
 
     pub async fn read_from_cache(
         &self,
-        cache: &mut MutexGuard<'_, impl CacheLike>,
+        cache: &impl CacheLike,
         oo_acc: &String,
         time: NaiveDateTime,
     ) -> Result<String> {
@@ -427,11 +426,7 @@ impl OpenbookV2 {
         Ok(oo_acc)
     }
 
-    pub async fn delete_from_cache(
-        &self,
-        cache: &mut MutexGuard<'_, impl CacheLike>,
-        oo_acc: &String,
-    ) -> Result<()> {
+    pub async fn delete_from_cache(&self, cache: &impl CacheLike, oo_acc: &String) -> Result<()> {
         let key = self.get_cache_key(oo_acc);
         cache.del(key).await?;
         Ok(())
@@ -441,7 +436,7 @@ impl OpenbookV2 {
     #[allow(clippy::too_many_arguments)]
     pub async fn compare_order_books<'a>(
         &self,
-        cache: &mut MutexGuard<'_, impl CacheLike>,
+        cache: &impl CacheLike,
         processed_cached: &mut HashMap<String, bool>,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
@@ -837,7 +832,7 @@ impl StateSource for OpenbookV2 {
     //     &self,
     //     _config: Option<String>,
     //     client: Object,
-    //     mut cache: impl CacheLike,
+    //     mut &mut impl CacheLike,
     //     _dry_run: bool,
     // ) -> Result<()> {
     //     let query = "SELECT DISTINCT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
@@ -876,7 +871,7 @@ mod tests {
 
     #[tokio::test]
     async fn openbook_v2_consume_events() {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/openbook_v2/consume_events.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -888,7 +883,7 @@ mod tests {
         let parser = OpenbookV2;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 
@@ -929,7 +924,7 @@ mod tests {
 
     #[tokio::test]
     async fn openbook_v2_place_order() {
-        let mut simple_cache = SimpleMemCache::new(None).await;
+        let simple_cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/openbook_v2/place_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -959,9 +954,8 @@ mod tests {
 
         let step_utils = Rc::new(StepUtils::new(None));
 
-        let cache = Arc::new(Mutex::new(simple_cache));
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &simple_cache, &step_utils)
             .await
             .unwrap();
 
@@ -982,7 +976,7 @@ mod tests {
 
     #[tokio::test]
     async fn openbook_v2_cancel_order() -> Result<()> {
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let mut cache = SimpleMemCache::new(None).await;
         let message_json = fs::read_to_string("./tests/openbook_v2/cancel_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -993,10 +987,10 @@ mod tests {
         let parser = OpenbookV2;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        let mut cache = cache.lock().await;
+
         let oo_account = "CdzdkiAbadKkVhcT1rnRb2JYCsps6vUci6eWQUggoBkH".to_string();
         let key = parser.get_cache_key(&oo_account);
         let data: Option<String> = cache.get(key, Some(time), None).await?;

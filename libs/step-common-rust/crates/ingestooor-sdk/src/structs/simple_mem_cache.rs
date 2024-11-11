@@ -4,68 +4,75 @@ use async_trait::async_trait;
 use chrono::NaiveDateTime;
 use deadpool_postgres::tokio_postgres::types::ToSql;
 use deadpool_postgres::Config;
+use log::debug;
+use parking_lot::RwLock;
 use serde::{de::DeserializeOwned, Serialize};
-use std::collections::HashMap;
+use serde_json::Value;
+use std::{any::type_name, collections::HashMap};
 
 /// Simple in-memory cache for testing
 ///
 /// Note: This implementation does NOT respect time constraints and should only be used for testing
 pub struct SimpleMemCache {
-    cache: HashMap<String, String>,
+    cache: RwLock<HashMap<String, String>>,
 }
 
+// A representative implementation of the CacheLike trait
 #[async_trait]
 impl CacheLike for SimpleMemCache {
     async fn new(_: Option<Config>) -> Self {
         Self {
-            cache: HashMap::new(),
+            cache: RwLock::new(HashMap::new()),
         }
     }
 
-    async fn get<'a, V, K>(
-        &'a mut self,
-        key: K,
-        reference_time: Option<NaiveDateTime>,
-        max_age_seconds: Option<u64>,
-    ) -> Result<V>
+    async fn get<'a, V, K>(&self, key: K, _: Option<NaiveDateTime>, _: Option<u64>) -> Result<V>
     where
         V: DeserializeOwned + Send,
         K: ToSql + Into<String> + Send + Sync,
     {
         let key = key.into();
-        let value = self
-            .cache
-            .get(&key)
-            .ok_or_else(|| anyhow::anyhow!("No value found for key: {}", key))?;
-
-        serde_json::from_str(value).context("Failed to deserialize value")
+        let cache = self.cache.read();
+        match cache.get(&key) {
+            Some(value) => serde_json::from_str(value).context("Failed to deserialize value"),
+            None => {
+                // Check if V is an Option type
+                if type_name::<V>().starts_with("core::option::Option") {
+                    // For Option types, deserialize null to None from V
+                    Ok(V::deserialize(Value::Null)?)
+                } else {
+                    // For non-Option types, return an error
+                    Err(anyhow::anyhow!("No value found for key: {}", key))
+                }
+            }
+        }
     }
 
     async fn basic_set<V: Serialize + Send + Sync>(
-        &mut self,
+        &self,
         key: String,
         value: V,
-        reference_time: NaiveDateTime,
+        _: NaiveDateTime,
     ) -> Result<()> {
         let value = serde_json::to_string(&value)?;
-        self.cache.insert(key, value);
+        self.cache.write().insert(key, value);
         Ok(())
     }
 
     async fn set<V: Serialize + Send + Sync>(
-        &mut self,
+        &self,
         key: &str,
         value: V,
-        as_of: NaiveDateTime,
-        max_age: Option<u64>,
+        _as_of: NaiveDateTime,
+        _max_age: Option<u64>,
     ) -> Result<()> {
         let value = serde_json::to_string(&value)?;
-        self.cache.insert(key.to_string(), value);
+        self.cache.write().insert(key.to_string(), value);
         Ok(())
     }
 
     async fn get_or_set<V, F, Fut>(
-        &mut self,
+        &self,
         key: &str,
         reference_time: NaiveDateTime,
         max_age_seconds: Option<u64>,
@@ -76,22 +83,27 @@ impl CacheLike for SimpleMemCache {
         F: FnOnce() -> Fut + Send,
         Fut: std::future::Future<Output = Result<V>> + Send,
     {
-        match self
-            .get::<V, &str>(key, Some(reference_time), max_age_seconds)
-            .await
-        {
-            Ok(value) => Ok(value),
-            Err(_) => {
-                let value = get_value_callback().await?;
-                self.set(key, &value, reference_time, max_age_seconds)
-                    .await?;
-                Ok(value)
-            }
+        // Check cache first, but scope the lock guard
+        let cached_value = {
+            let cache = self.cache.read();
+            cache
+                .get(key)
+                .and_then(|v| serde_json::from_str::<V>(v).ok())
+        };
+
+        if let Some(value) = cached_value {
+            return Ok(value);
         }
+
+        // If not found, get new value
+        let value = get_value_callback().await?;
+        self.set(key, &value, reference_time, max_age_seconds)
+            .await?;
+        Ok(value)
     }
 
     async fn get_or_set_basic<V, F, Fut>(
-        &mut self,
+        &self,
         key: &str,
         reference_time: NaiveDateTime,
         get_value_callback: F,
@@ -101,67 +113,130 @@ impl CacheLike for SimpleMemCache {
         F: FnOnce() -> Fut + Send,
         Fut: std::future::Future<Output = Result<V>> + Send,
     {
-        match self.get::<V, &str>(key, None, None).await {
-            Ok(value) => Ok(value),
-            Err(_) => {
-                let value = get_value_callback().await?;
-                self.basic_set(key.to_string(), &value, reference_time)
-                    .await?;
-                Ok(value)
-            }
+        // Check cache first, but scope the lock guard
+        let cached_value = {
+            let cache = self.cache.read();
+            cache
+                .get(key)
+                .and_then(|v| serde_json::from_str::<V>(v).ok())
+        };
+
+        if let Some(value) = cached_value {
+            return Ok(value);
         }
+
+        // If not found, get new value
+        let value = get_value_callback().await?;
+        self.basic_set(key.to_string(), &value, reference_time)
+            .await?;
+        Ok(value)
     }
 
-    async fn del<K: Into<String> + Send + Sync>(&mut self, key: K) -> Result<()> {
-        self.cache.remove(&key.into());
+    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<()> {
+        self.cache.write().remove(&key.into());
         Ok(())
     }
 
-    async fn get_mint_decimals(&mut self, mint: &String) -> Result<u64> {
+    async fn get_mint_decimals(&self, _mint: &String) -> Result<u64> {
         // For testing, return a default value
         Ok(9)
     }
 
-    async fn get_supply(
-        &mut self,
-        mint: &String,
-        reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>> {
-        // For testing, return a default value
-        Ok(Some(1_000_000))
+    async fn get_supply(&self, _mint: &String, _: NaiveDateTime) -> Result<Option<u64>> {
+        Ok(Some(100_000))
     }
 
     async fn get_token_account_balance(
-        &mut self,
-        token_account: &String,
-        reference_time: NaiveDateTime,
+        &self,
+        _mint: &String,
+        _as_of: NaiveDateTime,
     ) -> Result<Option<u64>> {
-        // For testing, return a default value
         Ok(Some(100_000))
     }
 
     async fn get_post_lp_mint_supply_with_cache(
-        &mut self,
+        &self,
         decoded_transaction: &impl TransactionLike,
         mint: &str,
     ) -> Option<u64> {
-        // For testing, return a default value
-        Some(500_000)
+        // First try to get supply from transaction accounts
+        let supply_from_accts = decoded_transaction
+            .get_account_data_after(mint)
+            .ok()
+            .flatten()
+            .and_then(|bytes| {
+                bytes
+                    .get(36..44)
+                    .map(|b| b.try_into())
+                    .transpose()
+                    .ok()
+                    .flatten()
+                    .map(u64::from_le_bytes)
+            });
+
+        match supply_from_accts {
+            Some(supply) => {
+                debug!("Found LP mint supply in transaction: {}", supply);
+                Some(supply)
+            }
+            None => {
+                return Some(100_000);
+            }
+        }
+    }
+}
+
+// Specific methods for SimpleMemCache to seed the cache with values for testing
+impl SimpleMemCache {
+    /// Seed mint decimals directly
+    pub async fn seed_mint_decimals(&self, mint: &str, decimals: u64) -> Result<()> {
+        let value = decimals.to_string();
+        self.cache
+            .write()
+            .insert(format!("mint_decimals:{}", mint), value);
+        Ok(())
+    }
+
+    /// Seed mint supply at a specific time
+    pub async fn seed_mint_supply(
+        &self,
+        mint: &str,
+        supply: u64,
+        reference_time: NaiveDateTime,
+    ) -> Result<()> {
+        let value = supply.to_string();
+        self.cache
+            .write()
+            .insert(format!("mint_supply:{}:{}", mint, reference_time), value);
+        Ok(())
+    }
+
+    /// Seed token account balance at a specific time
+    pub async fn seed_token_account_balance(
+        &self,
+        token_account: &str,
+        balance: u64,
+        reference_time: NaiveDateTime,
+    ) -> Result<()> {
+        let value = balance.to_string();
+        self.cache.write().insert(
+            format!("token_balance:{}:{}", token_account, reference_time),
+            value,
+        );
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
 
     use super::*;
     use chrono::Utc;
-    use tokio::sync::Mutex;
 
     #[tokio::test]
     async fn test_basic_operations() {
         let config = Config::new();
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new(None).await));
+        let cache = SimpleMemCache::new(None).await;
         let mut cache = SimpleMemCache::new(None).await;
         let now = Utc::now().naive_utc();
 

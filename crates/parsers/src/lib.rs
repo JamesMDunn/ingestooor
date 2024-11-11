@@ -51,7 +51,6 @@ use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use swaps::xstep_stake_unstake::*;
 pub use system::sol_balance::SolBalance;
-use tokio::sync::Mutex;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -71,7 +70,7 @@ pub trait TransactionParserTrait {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
+        cache: &impl CacheLike,
         step_utils: &StepUtils,
     ) -> Result<()>;
 }

@@ -17,7 +17,7 @@ use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use tokio::time;
 
-pub type CacheInstance = Arc<tokio::sync::Mutex<CacheManager>>;
+pub type CacheInstance = Arc<CacheManager>;
 
 const MAX_QUERY_SECONDS: Duration = Duration::from_secs(2);
 
@@ -48,7 +48,7 @@ impl CacheLike for CacheManager {
     /// - Temporary matches (e.g. OpenBook fills):
     ///     max_age = Some(5), reference_time = Some(current_time)
     async fn get<'a, V, K>(
-        &'a mut self,
+        &self,
         key: K,
         reference_time: Option<NaiveDateTime>,
         max_age_seconds: Option<u64>,
@@ -65,7 +65,7 @@ impl CacheLike for CacheManager {
 
         // Construct query based on the presence of `max_age_seconds` and `reference_time`
         let query = match (max_age_seconds, reference_time) {
-            (Some(max_age), Some(ref_time)) => {
+            (Some(max_age), Some(_)) => {
                 format!(
                     "SELECT cache_value FROM indexer.timeseries_cache
                      WHERE cache_key = $1 AND $2 - as_of < interval '{} seconds'
@@ -74,7 +74,7 @@ impl CacheLike for CacheManager {
                     max_age
                 )
             }
-            (None, Some(ref_time)) => "SELECT cache_value FROM indexer.timeseries_cache
+            (None, Some(_)) => "SELECT cache_value FROM indexer.timeseries_cache
                  WHERE cache_key = $1 and as_of <= $2
                  ORDER BY as_of DESC
                  LIMIT 1"
@@ -123,7 +123,7 @@ impl CacheLike for CacheManager {
     ///
     /// Set ttl to None to disable expiration (for permanent mappings)
     async fn basic_set<V: Serialize + Send + Sync>(
-        &mut self,
+        &self,
         key: String,
         value: V,
         reference_time: NaiveDateTime,
@@ -148,7 +148,7 @@ impl CacheLike for CacheManager {
     ///
     /// Will not overwrite values with newer timestamps
     async fn set<V: Serialize + Send + Sync>(
-        &mut self,
+        &self,
         key: &str,
         value: V,
         as_of: NaiveDateTime,
@@ -179,7 +179,7 @@ impl CacheLike for CacheManager {
     /// Used for caching on-chain state at specific times (like OpenBook market state)
     #[inline]
     async fn get_or_set<V, F, Fut>(
-        &mut self,
+        &self,
         key: &str,
         reference_time: NaiveDateTime,
         max_age_seconds: Option<u64>,
@@ -219,7 +219,7 @@ impl CacheLike for CacheManager {
 
     #[inline]
     async fn get_or_set_basic<V, F, Fut>(
-        &mut self,
+        &self,
         key: &str,
         reference_time: NaiveDateTime,
         get_value_callback: F,
@@ -249,7 +249,7 @@ impl CacheLike for CacheManager {
     }
 
     #[inline]
-    async fn del<K: Into<String> + Send + Sync>(&mut self, key: K) -> Result<()> {
+    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<()> {
         let key_str = key.into();
         debug!("Deleting cache entry for key: {}", key_str);
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
@@ -260,7 +260,7 @@ impl CacheLike for CacheManager {
     }
 
     #[inline]
-    async fn get_mint_decimals(&mut self, mint: &String) -> Result<u64> {
+    async fn get_mint_decimals(&self, mint: &String) -> Result<u64> {
         let query = "SELECT decimals FROM indexer.lookup_mint WHERE mint = $1";
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
         let row = time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, &[&mint])).await??;
@@ -278,7 +278,7 @@ impl CacheLike for CacheManager {
 
     #[inline]
     async fn get_supply(
-        &mut self,
+        &self,
         mint: &String,
         reference_time: NaiveDateTime,
     ) -> Result<Option<u64>> {
@@ -315,7 +315,7 @@ impl CacheLike for CacheManager {
 
     #[inline]
     async fn get_token_account_balance(
-        &mut self,
+        &self,
         token_account: &String,
         reference_time: NaiveDateTime,
     ) -> Result<Option<u64>> {
@@ -353,7 +353,7 @@ impl CacheLike for CacheManager {
     /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
     #[inline]
     async fn get_post_lp_mint_supply_with_cache(
-        &mut self,
+        &self,
         decoded_transaction: &impl TransactionLike,
         mint: &str,
     ) -> Option<u64> {
