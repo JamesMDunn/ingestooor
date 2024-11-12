@@ -17,6 +17,8 @@ use step_ingestooor_sdk::structs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use tokio::time;
 
+use crate::pg_cache_sql::CacheSql;
+
 pub type CacheInstance = Arc<PgCacheManager>;
 
 const MAX_QUERY_SECONDS: Duration = Duration::from_secs(2);
@@ -65,25 +67,9 @@ impl CacheLike for PgCacheManager {
 
         // Construct query based on the presence of `max_age_seconds` and `reference_time`
         let query = match (max_age_seconds, reference_time) {
-            (Some(max_age), Some(_)) => {
-                format!(
-                    "SELECT cache_value FROM indexer.timeseries_cache
-                     WHERE cache_key = $1 AND $2 - as_of < interval '{} seconds'
-                     ORDER BY as_of DESC
-                     LIMIT 1",
-                    max_age
-                )
-            }
-            (None, Some(_)) => "SELECT cache_value FROM indexer.timeseries_cache
-                 WHERE cache_key = $1 and as_of <= $2
-                 ORDER BY as_of DESC
-                 LIMIT 1"
-                .to_string(),
-            (None, None) => "SELECT cache_value FROM indexer.timeseries_cache
-                 WHERE cache_key = $1
-                 ORDER BY as_of DESC
-                 LIMIT 1"
-                .to_string(),
+            (Some(max_age), Some(_)) => CacheSql::get_with_max_age_and_ref_time(max_age),
+            (None, Some(_)) => CacheSql::GET_WITH_REF_TIME.to_string(),
+            (None, None) => CacheSql::GET_LATEST.to_string(),
             _ => unreachable!(),
         };
 
@@ -130,10 +116,7 @@ impl CacheLike for PgCacheManager {
     ) -> Result<()> {
         let value_str = serde_json::to_string(&value).context("Failed to serialize value")?;
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
-        let query = "INSERT INTO indexer.timeseries_cache (cache_key, cache_value, as_of)
-                     VALUES ($1, $2, $3)
-                     ON CONFLICT (cache_key) 
-                     DO UPDATE SET cache_value = EXCLUDED.cache_value, as_of = NOW()";
+        let query = CacheSql::BASIC_SET;
         time::timeout(
             MAX_QUERY_SECONDS,
             connection.execute(query, &[&key, &value_str, &reference_time]),
@@ -157,13 +140,7 @@ impl CacheLike for PgCacheManager {
         let value_str = serde_json::to_string(&value).context("Failed to serialize value")?;
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
 
-        let query = "INSERT INTO indexer.timeseries_cache (cache_key, cache_value, as_of)
-                     VALUES ($1, $2, $3)
-                     ON CONFLICT (cache_key) 
-                     DO UPDATE SET 
-                       cache_value = EXCLUDED.cache_value,
-                       as_of = EXCLUDED.as_of
-                     WHERE timeseries_cache.as_of < EXCLUDED.as_of";
+        let query = CacheSql::SET_WITH_AS_OF;
 
         time::timeout(
             MAX_QUERY_SECONDS,
@@ -253,7 +230,7 @@ impl CacheLike for PgCacheManager {
         let key_str = key.into();
         debug!("Deleting cache entry for key: {}", key_str);
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
-        let query = "DELETE FROM indexer.timeseries_cache WHERE cache_key = $1";
+        let query = CacheSql::DEL;
         time::timeout(MAX_QUERY_SECONDS, connection.execute(query, &[&key_str])).await??;
         debug!("Deleted cache entry for key: {}", key_str);
         Ok(())
@@ -261,7 +238,7 @@ impl CacheLike for PgCacheManager {
 
     #[inline]
     async fn get_mint_decimals(&self, mint: &str) -> Result<u64> {
-        let query = "SELECT decimals FROM indexer.lookup_mint WHERE mint = $1";
+        let query = CacheSql::GET_MINT_DECIMALS;
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
         let row = time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, &[&mint])).await??;
         if let Some(row) = row {
@@ -283,12 +260,7 @@ impl CacheLike for PgCacheManager {
             mint, reference_time
         );
 
-        let query = "SELECT tsm.total_supply 
-            FROM indexer.time_mint_supply tsm
-            INNER JOIN indexer.lookup_mint lm ON tsm.mint_id = lm.mint_id
-            WHERE lm.mint = $1 AND tsm.time <= $2 
-            ORDER BY tsm.time DESC 
-            LIMIT 1";
+        let query = CacheSql::GET_SUPPLY;
 
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
         let row = time::timeout(
@@ -320,12 +292,7 @@ impl CacheLike for PgCacheManager {
             token_account, reference_time
         );
 
-        let query = "SELECT ttb.balance 
-            FROM indexer.time_token_balances ttb 
-            INNER JOIN indexer.lookup_account la ON la.account_id = ttb.token_account_id
-            WHERE la.account_pubkey = $1 and ttb.time <= $2
-            ORDER BY ttb.time desc 
-            LIMIT 1";
+        let query = CacheSql::GET_TOKEN_ACCOUNT_BALANCE;
 
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
         let row = time::timeout(

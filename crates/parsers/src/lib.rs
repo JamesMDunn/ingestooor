@@ -4,6 +4,7 @@ pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
 pub mod pg_cache_manager;
+pub mod pg_cache_sql;
 pub mod spl;
 pub mod staking;
 pub mod state_source;
