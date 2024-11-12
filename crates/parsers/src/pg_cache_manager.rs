@@ -33,7 +33,9 @@ impl CacheLike for PgCacheManager {
     async fn new(config: Option<Config>) -> Self {
         match config {
             Some(config) => {
-                let pg = config.create_pool(Some(Runtime::Tokio1), NoTls).unwrap();
+                let pg = config
+                    .create_pool(Some(Runtime::Tokio1), NoTls)
+                    .expect("expected to create pg pool");
                 Self { pg }
             }
             None => panic!("No config provided to PgCacheManager"),

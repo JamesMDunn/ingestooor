@@ -838,7 +838,10 @@ impl StateSource for OpenbookV2 {
             let runtime = Runtime::new().expect("expected to create runtime");
             runtime.block_on(async {
                 for (key, owner) in oo_to_owner_cache.iter() {
-                    pg_cache.set(key, owner, time, None).await.unwrap();
+                    pg_cache
+                        .set(key, owner, time, None)
+                        .await
+                        .expect("expected to set oo to owner cache");
                 }
             });
         }

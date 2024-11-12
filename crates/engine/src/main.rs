@@ -117,11 +117,11 @@ async fn main() -> Result<()> {
     let data_writer = if args.pg_host.is_some() {
         info!("Setting up postgres connection");
         let mut config = deadpool_postgres::Config::new();
-        config.host = args.pg_host.clone();
+        config.host.clone_from(&args.pg_host);
         config.port = args.pg_port;
-        config.user = args.pg_user.clone();
-        config.password = args.pg_password.clone();
-        config.dbname = args.pg_database.clone();
+        config.user.clone_from(&args.pg_user);
+        config.password.clone_from(&args.pg_password);
+        config.dbname.clone_from(&args.pg_database);
         let max_pool_size = args.pg_pool_size.unwrap_or(5);
         config.pool = Some(deadpool_postgres::PoolConfig {
             max_size: max_pool_size,
@@ -138,11 +138,11 @@ async fn main() -> Result<()> {
     // setup postgres for caching
     let cache_pg_client = if args.pg_host.is_some() {
         let mut config = deadpool_postgres::Config::new();
-        config.host = args.pg_host.clone();
+        config.host.clone_from(&args.pg_host);
         config.port = args.pg_port;
-        config.user = args.pg_user.clone();
-        config.password = args.pg_password.clone();
-        config.dbname = args.pg_database.clone();
+        config.user.clone_from(&args.pg_user);
+        config.password.clone_from(&args.pg_password);
+        config.dbname.clone_from(&args.pg_database);
         config.pool = Some(deadpool_postgres::PoolConfig {
             max_size: 1,
             ..Default::default()
