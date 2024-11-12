@@ -106,9 +106,9 @@ impl TransactionParserTrait for MeteoraDLMM {
             }
             // END DEBUG LOGGING SECTION
 
-            // if !entry.is_changed {
-            //     continue;
-            // }
+            if !entry.is_changed {
+                continue;
+            }
 
             let Some(pool) = entry.get_post()? else {
                 bail!("Post datum not found for MeteoraDLMM!");
