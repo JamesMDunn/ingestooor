@@ -154,6 +154,7 @@ impl StateSource for AtrixAmmV1 {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         let blocktime =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();

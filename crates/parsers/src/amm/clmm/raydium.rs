@@ -1,7 +1,7 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Context};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use primitive_types::U256;
@@ -502,6 +502,7 @@ impl StateSource for RaydiumCLMM {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         let all_acs =
             acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into().unwrap(), None);

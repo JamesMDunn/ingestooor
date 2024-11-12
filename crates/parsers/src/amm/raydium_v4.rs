@@ -555,6 +555,7 @@ impl StateSource for RaydiumAmmV4 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         let blocktime =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();

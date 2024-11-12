@@ -342,6 +342,7 @@ impl StateSource for Saros {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         let blocktime_result =
             convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None);
@@ -545,53 +546,6 @@ impl StateSource for Saros {
             }
         }
     }
-
-    // async fn get_cache(
-    //     &self,
-    //     _config: Option<String>,
-    //     client: deadpool_postgres::Object,
-    //     mut &mut impl CacheLike,
-    //     _dry_run: bool,
-    // ) -> Result<()> {
-    //     // Should be ran after the state source is ran
-
-    //     let query = "
-    //         select
-    //             time,
-    //             mint,
-    //             last(total_supply, time)::text as supply
-    //         from indexer.time_mint_supply tms
-    //         join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
-    //         join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
-    //         join indexer.lookup_program lp on lp.program_id = llp.program_id
-    //         where lp.program_pubkey = $1
-    //         group by time, mint;
-    //     ";
-
-    //     let result = client.query(query, &[&SAROS_SWAP_PROGRAM]).await?;
-
-    //     let rows_iter = result.into_iter().map(|row| {
-    //         let time = row.get::<_, DateTime<Utc>>("time");
-    //         let mint: String = row.get("mint");
-    //         let supply: String = row.get("supply");
-    //         let supply_parsed = u64::from_str(&supply);
-    //         let time_i64 = time.timestamp();
-
-    //         (time_i64, mint, supply_parsed)
-    //     });
-
-    //     for (time, mint, supply) in rows_iter {
-    //         let key = Saros::get_supply_cache_key(&mint);
-    //         // Using `time` so that newer cache entries are not overwritten
-    //         if let Ok(supply_value) = supply {
-    //             cache.set(&key, supply_value, time, None).await?;
-    //         } else {
-    //             log::error!("Failed to parse supply for mint: {}", mint);
-    //         }
-    //     }
-
-    //     Ok(())
-    // }
 }
 #[cfg(test)]
 mod tests {

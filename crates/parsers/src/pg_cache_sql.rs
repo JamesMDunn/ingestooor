@@ -25,7 +25,9 @@ impl CacheSql {
         "INSERT INTO indexer.timeseries_cache (cache_key, cache_value, as_of)
          VALUES ($1, $2, $3)
          ON CONFLICT (cache_key) 
-         DO UPDATE SET cache_value = EXCLUDED.cache_value, as_of = NOW();";
+         DO UPDATE SET 
+           cache_value = EXCLUDED.cache_value, 
+           as_of = EXCLUDED.as_of;";
 
     pub const SET_WITH_AS_OF: &'static str =
         "INSERT INTO indexer.timeseries_cache (cache_key, cache_value, as_of)

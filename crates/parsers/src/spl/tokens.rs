@@ -326,6 +326,7 @@ impl StateSource for TokenTransfer {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None).unwrap();

@@ -2,7 +2,7 @@ use super::utils::mul_rsh;
 
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::anyhow;
+use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use log::error;
@@ -932,6 +932,7 @@ impl StateSource for OrcaWhirlies {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         let all_accs =
             acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into().unwrap(), None);

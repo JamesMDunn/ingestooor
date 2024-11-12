@@ -12,7 +12,11 @@ use itertools::Itertools;
 use regex::Regex;
 use solana_client::rpc_config::RpcBlockConfig;
 use std::sync::mpsc;
-use step_ingestooor_parsers::state_source::{StateSource, StateSourceParserManager};
+use step_ingestooor_parsers::{
+    pg_cache_manager::PgCacheManager,
+    state_source::{StateSource, StateSourceParserManager},
+};
+use step_ingestooor_sdk::structs::cache::CacheLike;
 
 mod account_provider;
 
@@ -67,13 +71,6 @@ pub struct Args {
 #[derive(Subcommand)]
 pub enum StateTarget {
     DB(DBTarget),
-    Redis(RedisTarget),
-}
-
-#[derive(Parser)]
-pub struct RedisTarget {
-    #[clap(long, env)]
-    pub redis_url: String,
 }
 
 #[derive(Parser)]
@@ -107,29 +104,51 @@ async fn main() -> anyhow::Result<()> {
     let pg_pool_size = args.pg_pool_size.unwrap_or(5);
     // You can set url to use a connection string if desired
     if args.pg_url.is_none() {
-        config.host = args.pg_host;
+        config.host = args.pg_host.clone();
     }
-    config.url = args.pg_url;
+    config.url = args.pg_url.clone();
 
     config.port = args.pg_port;
-    config.user = args.pg_user;
-    config.password = args.pg_password;
+    config.user = args.pg_user.clone();
+    config.password = args.pg_password.clone();
     config.dbname = args.pg_database.clone();
     config.pool = Some(deadpool_postgres::PoolConfig {
         max_size: pg_pool_size,
         ..Default::default()
     });
 
+    // setup postgres for caching
+    let pg_cache = if args.pg_host.is_some() {
+        let mut config = deadpool_postgres::Config::new();
+        config.host = args.pg_host;
+        config.port = args.pg_port;
+        config.user = args.pg_user;
+        config.password = args.pg_password;
+        config.dbname = args.pg_database;
+        config.pool = Some(deadpool_postgres::PoolConfig {
+            max_size: 1,
+            ..Default::default()
+        });
+
+        Some(config)
+    } else {
+        None
+    };
+
     let parser_name = args.parser;
     let precursor_data = args.data;
-    let dry_run = args.dry_run;
 
     match args.target {
         StateTarget::DB(db) => {
-            init_database(config, db, parser_name, precursor_data, pg_pool_size).await?
-        }
-        StateTarget::Redis(redis) => {
-            init_redis(config, redis, parser_name, precursor_data, dry_run).await?
+            init_database(
+                config,
+                db,
+                parser_name,
+                precursor_data,
+                pg_pool_size,
+                pg_cache,
+            )
+            .await?
         }
     };
 
@@ -142,6 +161,7 @@ async fn init_database(
     parser_name: String,
     precursor_data: Option<String>,
     pg_pool_size: usize,
+    pg_config: Option<deadpool_postgres::Config>,
 ) -> anyhow::Result<()> {
     log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
     log::info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
@@ -151,6 +171,8 @@ async fn init_database(
             .unwrap(),
     );
 
+    let pg_cache = PgCacheManager::new(pg_config).await;
+
     // Find the parser matching this name
     log::info!("setting up parser manager");
     let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
@@ -159,7 +181,7 @@ async fn init_database(
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
-    thread::spawn(move || {
+    tokio::spawn(async move {
         //Setup bank
         let snapshot_path = db.snapshot_path.clone();
         let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
@@ -193,7 +215,7 @@ async fn init_database(
         };
 
         log::info!("getting state data stream from parser");
-        parser.get_state(precursor_data, acct_provider, tx);
+        parser.get_state(precursor_data, acct_provider, tx, &pg_cache);
     });
 
     let (data_tx, data_rx) = crossbeam::channel::bounded(pg_pool_size * 2);
@@ -244,28 +266,6 @@ async fn init_database(
     futures::future::join_all(tasks).await;
 
     log::info!("writing state completed");
-
-    Ok(())
-}
-
-async fn init_redis(
-    config: deadpool_postgres::Config,
-    _redis: RedisTarget,
-    _parser_name: String,
-    _precursor_data: Option<String>,
-    _dry_run: bool,
-) -> anyhow::Result<()> {
-    let _data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
-        .await
-        .unwrap();
-    // let cache = CacheManager::new().await;
-    // log::info!("setting up parser manager");
-    // let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
-    //     .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
-    // let client = data_reader.get().await?;
-    // parser
-    //     .get_cache(precursor_data, client, cache, dry_run)
-    //     .await?;
 
     Ok(())
 }

@@ -369,6 +369,7 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {

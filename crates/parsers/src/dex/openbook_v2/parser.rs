@@ -28,6 +28,7 @@ use step_ingestooor_sdk::{
         },
     },
 };
+use tokio::runtime::Runtime;
 
 use crate::{
     state_source::{AccountProvider, StateSource},
@@ -656,6 +657,7 @@ impl StateSource for OpenbookV2 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        pg_cache: &impl CacheLike,
     ) {
         info!("begin get state for Openbook v2");
 
@@ -670,6 +672,7 @@ impl StateSource for OpenbookV2 {
         let mut book_sides: HashMap<String, Box<BookSide>> = HashMap::new();
         // open_orders is market_string -> Hashmap<(OO String, OpenOrdersAccount)>
         let mut open_orders: HashMap<String, HashMap<String, OpenOrdersAccount>> = HashMap::new();
+        let mut oo_to_owner_cache: HashMap<String, String> = HashMap::new();
 
         for acc in all_accounts {
             let account_data = acc.account.data();
@@ -733,6 +736,10 @@ impl StateSource for OpenbookV2 {
             };
 
             for (open_order_key, open_order) in market_open_orders.iter() {
+                let cache_key = self.get_cache_key(open_order_key);
+                let owner = open_order.owner.to_string();
+                oo_to_owner_cache.insert(cache_key, owner);
+
                 let base_amount: Decimal = open_order.position.base_free_native.into();
                 let claimable_base = WalletClaimableBalance {
                     time,
@@ -827,34 +834,16 @@ impl StateSource for OpenbookV2 {
                 }
             }
         }
+
+        if !oo_to_owner_cache.is_empty() {
+            let runtime = Runtime::new().expect("expected to create runtime");
+            runtime.block_on(async {
+                for (key, owner) in oo_to_owner_cache.iter() {
+                    pg_cache.set(key, owner, time, None).await.unwrap();
+                }
+            });
+        }
     }
-    // async fn get_cache(
-    //     &self,
-    //     _config: Option<String>,
-    //     client: Object,
-    //     mut &mut impl CacheLike,
-    //     _dry_run: bool,
-    // ) -> Result<()> {
-    //     let query = "SELECT DISTINCT la2.account_pubkey AS oo_acc, la.account_pubkey AS user_pubkey FROM indexer.current_user_open_order cuoo
-    //     INNER JOIN indexer.lookup_account la ON la.account_id = cuoo.owner_id
-    //     INNER JOIN indexer.lookup_account la2 ON la2.account_id = cuoo.open_order_account_id
-    //     INNER join indexer.lookup_program lp ON lp.program_id = cuoo.program_id
-    //     WHERE lp.program_pubkey = $1;";
-
-    //     let params: &[&(dyn ToSql + Sync)] = &[&OPENBOOK_V2_PROGRAM];
-    //     let data = client.query(query, params).await?;
-
-    //     for row in data {
-    //         let owner: String = row.get("user_pubkey");
-    //         let oo_acc: String = row.get("oo_acc");
-
-    //         let key = self.get_cache_key(&oo_acc);
-
-    //         cache.basic_set(key, owner, time).await?;
-    //     }
-
-    //     Ok(())
-    // }
 }
 
 #[cfg(test)]

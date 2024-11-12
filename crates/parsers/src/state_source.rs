@@ -66,23 +66,13 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        pg_cache: &impl CacheLike,
     );
 
     fn get_name(&self) -> &'static str;
 
     fn is_single_dooot(&self) -> bool {
         false
-    }
-
-    #[allow(async_fn_in_trait)]
-    async fn get_cache(
-        &self,
-        _config: Option<String>,
-        _client: Object,
-        _pg_cache: &impl CacheLike,
-        _dry_run: bool,
-    ) -> Result<()> {
-        Ok(())
     }
 }
 

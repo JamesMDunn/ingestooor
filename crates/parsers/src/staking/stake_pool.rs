@@ -124,6 +124,7 @@ impl StateSource for StakePool {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _pg_cache: &impl CacheLike,
     ) {
         let program_ids: Vec<String> = vec![
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),
