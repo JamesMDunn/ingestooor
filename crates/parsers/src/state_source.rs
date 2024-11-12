@@ -52,6 +52,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
+            StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Solend),
@@ -111,9 +112,9 @@ pub enum StateSourcingParser {
     MeteoraDLMM,
     SaberPools,
     AtrixAmmV1,
-    Saros,
     RaydiumAmmV4,
     Solend,
+    Saros,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
