@@ -2,7 +2,7 @@ use super::utils::mul_rsh;
 
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Result};
+use anyhow::anyhow;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use log::error;

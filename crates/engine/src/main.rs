@@ -152,7 +152,6 @@ async fn main() -> Result<()> {
         None
     };
 
-    //setup redis
     let cache_manager = Arc::new(PgCacheManager::new(cache_pg_client).await);
 
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
