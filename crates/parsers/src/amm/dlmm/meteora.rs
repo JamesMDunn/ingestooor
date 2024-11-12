@@ -52,7 +52,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             .collect::<Result<HashMap<_, _>>>()?;
 
         let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.is_changed && pool.post_bytes_exist() {
+            if pool.post_bytes_exist() {
                 Some(key)
             } else {
                 None
@@ -68,6 +68,44 @@ impl TransactionParserTrait for MeteoraDLMM {
             let entry = pool_lookup
                 .get(pool_key)
                 .ok_or_else(|| anyhow!("UNREACHABLE - should find pool in lookup"))?;
+
+            // DEBUG LOGGING SECTION
+            let sig = txn.get_signature();
+            let pre_exists = entry.pre_bytes_exist();
+            let post_exists = entry.post_bytes_exist();
+            let pre_bytes = txn.get_account_data_before(&pool_key.to_string())?;
+            let post_bytes = txn.get_account_data_after(&pool_key.to_string())?;
+            let is_changed = entry.is_changed;
+            match (pre_exists, post_exists, pre_bytes, post_bytes) {
+                // Some sanity checks
+                (false, _, Some(_), _) => {
+                    bail!("Bug in make_typed accts, pre_exists = false, but pre_bytes do exist");
+                }
+                (true, _, None, _) => {
+                    bail!("Bug in make_typed accts, pre_exists = true, but pre_bytes do not exist");
+                }
+                (_, false, _, Some(_)) => {
+                    bail!("Bug in make_typed accts, post_exists = false, but post_bytes do exist");
+                }
+                (_, true, _, None) => {
+                    bail!(
+                        "Bug in make_typed accts, post_exists = true, but post_bytes do not exist"
+                    );
+                }
+                // Now look at creations
+                (false, true, None, Some(post_inner_bytes)) => {
+                    let empty_bytes = post_inner_bytes.is_empty();
+                    log::warn!("QUELLEN DEBUG - Pool {pool_key} has been initialized to [empty: {empty_bytes}] in {sig}. `pre_exists` is {pre_exists}. `is_changed` is {is_changed}");
+                }
+                _ => {
+                    log::warn!("QUELLEN DEBUG - Got a pool {pool_key} in {sig}. `pre_exists` is {pre_exists}. `post_exists` is {post_exists}. `is_changed` is {is_changed}");
+                }
+            }
+            // END DEBUG LOGGING SECTION
+
+            if !entry.is_changed {
+                continue;
+            }
 
             let Some(pool) = entry.get_post()? else {
                 bail!("Post datum not found for MeteoraDLMM!");
@@ -168,7 +206,6 @@ impl TransactionParserTrait for MeteoraDLMM {
                     .map(|x| x.to_string())
                     .collect(),
                 position_mint_pubkey: None,
-                // `Lower` binarray is user's "primary", so we'll put fees here
                 fees_claimed: vec![
                     pos_data.total_claimed_fee_x_amount.into(),
                     pos_data.total_claimed_fee_y_amount.into(),

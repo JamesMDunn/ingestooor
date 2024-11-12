@@ -8107,6 +8107,7 @@ dependencies = [
  "fixed",
  "itertools 0.12.1",
  "log",
+ "metrics_cloudwatch",
  "mpl-token-metadata",
  "num-derive 0.4.2",
  "num-traits",

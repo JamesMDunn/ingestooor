@@ -4,11 +4,12 @@ use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
+use metrics_cloudwatch::metrics;
 use mpl_token_metadata::{
     accounts::Metadata,
     types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
 };
-use reqwest::Client;
+use reqwest::{Client, Url};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use solana_sdk::account::ReadableAccount;
@@ -276,6 +277,12 @@ impl MetaplexTokenMetadata {
         // Use the transformed URI if it exists, else use the original URI
         let uri_to_use = transformed_uri.as_ref().unwrap_or(uri);
 
+        let Ok(parsed_uri) = Url::parse(uri_to_use) else {
+            metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => "InvalidUri", "ErrorType" => "ParseError");
+            return None;
+        };
+        let base_uri = format!("{}://{}", parsed_uri.scheme(), parsed_uri.host_str()?);
+
         let resp = match client
             .get(uri_to_use)
             .timeout(Duration::from_millis(METADATA_FETCH_TIMEOUT_MS))
@@ -284,11 +291,17 @@ impl MetaplexTokenMetadata {
         {
             Ok(resp) => resp,
             Err(e) => {
-                let timed_out = e.is_timeout();
                 // Something went wrong with the request itself
-                log::warn!(
-                    "Error with URI request to transformed: {uri_to_use} original {uri} : {e}. Timed out?: {timed_out}"
-                );
+                let error_type = if e.is_request() {
+                    "RequestError"
+                } else if e.is_connect() {
+                    "ConnectError"
+                } else if e.is_timeout() {
+                    "TimeoutError"
+                } else {
+                    "OtherError"
+                };
+                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
                 return None;
             }
         };
@@ -297,7 +310,14 @@ impl MetaplexTokenMetadata {
             Ok(metadata) => Some(metadata),
             Err(e) => {
                 // Something else went wrong
-                log::warn!("Error with JSON parsing URI {uri}: {e}");
+                let error_type = if e.is_decode() {
+                    "DecodeError"
+                } else if e.is_status() {
+                    "StatusError"
+                } else {
+                    "OtherError"
+                };
+                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
                 None
             }
         }

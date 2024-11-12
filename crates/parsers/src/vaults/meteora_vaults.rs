@@ -196,7 +196,7 @@ impl StateSource for MeteoraVaults {
                 total_underlying_amounts: vec![withdrawable.into()],
             });
 
-            tx.send(mint_underlying_dooot)?;
+            tx.send(mint_underlying_dooot)?
         }
 
         Ok(())
