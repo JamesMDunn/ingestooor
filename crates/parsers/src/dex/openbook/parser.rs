@@ -228,7 +228,6 @@ impl Openbook {
                     };
                     let other_side_cache_key =
                         format!("openbook:fill:{market}:{maker_taker}:{side}:{qty}");
-                    println!("getting cache for key: {}", other_side_cache_key);
                     let wrapped: Option<OBFillEvent> = pg_cache
                         .get(&other_side_cache_key, Some(block_time), Some(30))
                         .await?;
@@ -243,7 +242,6 @@ impl Openbook {
                         // Same qty
                         let this_side_cache_key =
                             format!("openbook:fill:{market}:{maker_taker}:{side}:{qty}");
-                        println!("setting cache for key: {}", this_side_cache_key);
                         // store in cache
                         pg_cache
                             .set(
