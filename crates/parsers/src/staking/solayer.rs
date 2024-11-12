@@ -143,7 +143,7 @@ impl TransactionParserTrait for SolayerStaking {
 
             let post_vault_balance =
                 match txn.get_account_data_after(&avs_data.delegated_token_vault) {
-                    Some(Some(bytes)) => {
+                    Ok(Some(bytes)) => {
                         let vault = spl_token::state::Account::unpack(&bytes)?;
                         vault.amount
                     }
