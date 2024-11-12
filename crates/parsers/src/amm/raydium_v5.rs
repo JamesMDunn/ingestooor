@@ -27,7 +27,10 @@ use step_ingestooor_sdk::{
 };
 use tokio::sync::Mutex;
 
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
+use crate::{
+    state_source::{AccountProvider, StateSource},
+    TransactionParserFilter, TransactionParserTrait,
+};
 
 pub const RAYDIUM_V5: &str = "5quBtoiQqxF9Jv6KYKctB59NT3gtJD2Y65kdnB1Uev3h";
 
@@ -335,7 +338,7 @@ impl StateSource for RaydiumV5 {
     fn get_state(
         &self,
         _config: Option<String>,
-        acct_provider: impl crate::state_source::AccountProvider,
+        acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
