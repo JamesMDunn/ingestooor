@@ -141,13 +141,11 @@ impl TransactionParserTrait for SolayerStaking {
             let delegated_token_direction =
                 txfer_amounts.get_direction(&avs_data.delegated_token_mint, user);
 
-            let post_vault_balance = if let Some(balance) = txn
+            let Some(post_vault_balance) = txn
                 .get_post_token_account_balance(&avs_data.delegated_token_vault)
                 .ok()
                 .flatten()
-            {
-                balance
-            } else {
+            else {
                 continue; // Skip this transaction if vault balance is not found
             };
 
