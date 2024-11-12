@@ -148,7 +148,6 @@ impl TransactionParserTrait for SolayerStaking {
                         vault.amount
                     }
                     _ => {
-                        log::warn!("Underlying vault not found");
                         continue;
                     }
                 };
