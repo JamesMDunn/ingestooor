@@ -1,7 +1,7 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Context};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use primitive_types::U256;
@@ -418,7 +418,7 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &[&auth],
+                        &[auth],
                         &[&in_mint.to_string()],
                         &[&out_mint.to_string()],
                     )?;
@@ -461,7 +461,7 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                     let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
                         ixs_scan,
-                        &[&auth_owner, &auth],
+                        &[&auth_owner, auth],
                         &[&in_mint.to_string()],
                         &[&out_mint.to_string()],
                     )?;
@@ -503,13 +503,12 @@ impl StateSource for RaydiumCLMM {
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
-        let all_acs =
-            acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into().unwrap(), None);
+    ) -> Result<()> {
+        let all_acs = acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into()?, None);
         for acct in all_acs {
             let data = acct.account.data();
             if data.len() == 1544 {
-                let pool = PoolState::try_from_slice(&data[8..]).unwrap();
+                let pool = PoolState::try_from_slice(&data[8..])?;
                 let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                     pool: acct.pubkey.to_string(),
                     program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
@@ -526,9 +525,11 @@ impl StateSource for RaydiumCLMM {
                     ],
                     curve_type: CurveType::ConcentratedLiquidity,
                 });
-                tx.send(lp_info_dooot).unwrap();
+                tx.send(lp_info_dooot)?;
             }
         }
+
+        Ok(())
     }
     fn get_name(&self) -> &'static str {
         "RaydiumCLMM"

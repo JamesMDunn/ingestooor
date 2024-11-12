@@ -7,6 +7,7 @@ use std::{
 };
 
 use account_provider::ArchiveSnapshotAccountProvider;
+use anyhow::Context;
 use clap::{Parser, Subcommand};
 use itertools::Itertools;
 use regex::Regex;
@@ -111,7 +112,7 @@ async fn main() -> anyhow::Result<()> {
     config.port = args.pg_port;
     config.user = args.pg_user.clone();
     config.password = args.pg_password.clone();
-    config.dbname = args.pg_database.clone();
+    config.dbname.clone_from(&args.pg_database);
     config.pool = Some(deadpool_postgres::PoolConfig {
         max_size: pg_pool_size,
         ..Default::default()
@@ -164,11 +165,10 @@ async fn init_database(
     pg_config: Option<deadpool_postgres::Config>,
 ) -> anyhow::Result<()> {
     log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
-    log::info!("PG pool size: {}", config.pool.as_ref().unwrap().max_size);
+    log::info!("PG pool size: {}", pg_pool_size);
     let data_writer = Arc::new(
         step_ingestooor_engine::data_access::DataWriter::new(config, db.pg_deadlock_retries)
-            .await
-            .unwrap(),
+            .await?,
     );
 
     let pg_cache = PgCacheManager::new(pg_config).await;
@@ -176,57 +176,65 @@ async fn init_database(
     // Find the parser matching this name
     log::info!("setting up parser manager");
     let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
-        .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
+        .context(format!("No parser found with this name! {}", &parser_name))?;
     let is_single_dooot = parser.is_single_dooot();
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
-    thread::spawn(move || {
-        //Setup bank
-        let snapshot_path = db.snapshot_path.clone();
-        let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
-        let slot = slot_regex
-            .captures(&snapshot_path)
-            .expect("No slot found in snapshot path")
-            .get(1)
-            .expect("No slot found in snapshot path")
-            .as_str()
-            .parse::<u64>()
-            .expect("Failed to parse slot from snapshot path");
+    thread::spawn(
+        #[allow(clippy::unwrap_used)]
+        move || {
+            //Setup bank
+            let snapshot_path = db.snapshot_path.clone();
+            let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
+            let slot = slot_regex
+                .captures(&snapshot_path)
+                .expect("No slot found in snapshot path")
+                .get(1)
+                .expect("No slot found in snapshot path")
+                .as_str()
+                .parse::<u64>()
+                .expect("Failed to parse slot from snapshot path");
 
-        log::info!("getting block time for slot {}", slot);
-        let solana_client = solana_client::rpc_client::RpcClient::new(db.rpc_url);
-        let block = solana_client
-            .get_block_with_config(
-                slot,
-                RpcBlockConfig {
-                    max_supported_transaction_version: Some(2),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-        let block_time = block.block_time.unwrap();
-        log::info!("blocktime is: {}", block_time);
-        log::info!("setting up snapshot extrator from {}", &snapshot_path);
-        let acct_provider = ArchiveSnapshotAccountProvider {
-            snapshot_path,
-            block_time,
-            threads: db.read_threads,
-        };
+            log::info!("getting block time for slot {}", slot);
+            let solana_client = solana_client::rpc_client::RpcClient::new(db.rpc_url);
+            let block = solana_client
+                .get_block_with_config(
+                    slot,
+                    RpcBlockConfig {
+                        max_supported_transaction_version: Some(2),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            let block_time = block.block_time.unwrap();
+            log::info!("blocktime is: {}", block_time);
+            log::info!("setting up snapshot extrator from {}", &snapshot_path);
+            let acct_provider = ArchiveSnapshotAccountProvider {
+                snapshot_path,
+                block_time,
+                threads: db.read_threads,
+            };
 
-        log::info!("getting state data stream from parser");
-        parser.get_state(precursor_data, acct_provider, tx, &pg_cache);
-    });
+            log::info!("getting state data stream from parser");
+            parser
+                .get_state(precursor_data, acct_provider, tx, &pg_cache)
+                .unwrap();
+        },
+    );
 
     let (data_tx, data_rx) = crossbeam::channel::bounded(pg_pool_size * 2);
 
     log::info!("starting chunker loop");
-    tokio::spawn(async move {
-        for dooots in &rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE) {
-            let dooots = dooots.collect::<Vec<_>>();
-            data_tx.send(dooots).unwrap();
-        }
-    });
+    tokio::spawn(
+        #[allow(clippy::unwrap_used)]
+        async move {
+            for dooots in &rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE) {
+                let dooots = dooots.collect::<Vec<_>>();
+                data_tx.send(dooots).unwrap();
+            }
+        },
+    );
 
     log::info!(
         "{} starting data writer tasks",
@@ -237,29 +245,32 @@ async fn init_database(
         let data_rx = data_rx.clone();
         let data_writer = data_writer.clone();
         let cnt = cnt.clone();
-        tokio::spawn(async move {
-            while let Ok(dooots) = data_rx.recv() {
-                if !db.dry_run {
-                    if is_single_dooot {
-                        data_writer
-                            .write_single_type_no_tx_no_retry(&dooots)
-                            .await
-                            .unwrap();
-                    } else {
-                        data_writer.write_many(&dooots).await.unwrap();
+        tokio::spawn(
+            #[allow(clippy::unwrap_used)]
+            async move {
+                while let Ok(dooots) = data_rx.recv() {
+                    if !db.dry_run {
+                        if is_single_dooot {
+                            data_writer
+                                .write_single_type_no_tx_no_retry(&dooots)
+                                .await
+                                .unwrap();
+                        } else {
+                            data_writer.write_many(&dooots).await.unwrap();
+                        }
+                    }
+                    cnt.fetch_add(dooots.len() as u64, Ordering::Relaxed);
+                    let cnt = cnt.load(Ordering::Relaxed);
+                    if cnt % (5 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+                        log::info!(
+                            "{} wrote {} dooots",
+                            if db.dry_run { "[DRY RUN]" } else { "" },
+                            cnt
+                        );
                     }
                 }
-                cnt.fetch_add(dooots.len() as u64, Ordering::Relaxed);
-                let cnt = cnt.load(Ordering::Relaxed);
-                if cnt % (5 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-                    log::info!(
-                        "{} wrote {} dooots",
-                        if db.dry_run { "[DRY RUN]" } else { "" },
-                        cnt
-                    );
-                }
-            }
-        })
+            },
+        )
     });
 
     log::info!("waiting for data writer tasks to complete");

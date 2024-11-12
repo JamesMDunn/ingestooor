@@ -195,9 +195,8 @@ impl StateSource for MeteoraDLMM {
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
         let accts = acct_provider.program_accounts(METEORA_DLMM_PROGRAM_PK, None);
 
@@ -224,7 +223,7 @@ impl StateSource for MeteoraDLMM {
         }
 
         for (pk, pool) in pools {
-            let pool = LbPair::from_bytes(&pool).unwrap();
+            let pool = LbPair::from_bytes(&pool).map_err(|e| anyhow!(e))?;
             let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 curve_type: CurveType::DynamicLiquidity,
                 lp_mint: None,
@@ -242,11 +241,11 @@ impl StateSource for MeteoraDLMM {
                 ],
             });
 
-            tx.send(info_dooot).unwrap();
+            tx.send(info_dooot)?;
         }
 
         for (pk, bin_array) in bin_arrays.iter() {
-            let bin_array = BinArray::from_bytes(bin_array).unwrap();
+            let bin_array = BinArray::from_bytes(bin_array).map_err(|e| anyhow!(e))?;
             let bin_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
                 time: blocktime,
                 part_index: bin_array.index as i32,
@@ -255,11 +254,12 @@ impl StateSource for MeteoraDLMM {
                 pool_pubkey: bin_array.lb_pair.to_string(),
             });
 
-            tx.send(bin_dooot).unwrap();
+            tx.send(bin_dooot)?;
         }
 
         for position in positions {
-            let position = PositionV2::from_bytes(&position).unwrap();
+            let position = PositionV2::from_bytes(&position).map_err(|e| anyhow!(e))?;
+
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(position);
 
             let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
@@ -281,8 +281,10 @@ impl StateSource for MeteoraDLMM {
                 upper_inner_id: position.upper_bin_id,
             });
 
-            tx.send(dlmm_position_dooot).unwrap();
+            tx.send(dlmm_position_dooot)?;
         }
+
+        Ok(())
     }
 }
 

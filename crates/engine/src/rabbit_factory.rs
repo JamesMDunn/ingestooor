@@ -20,7 +20,7 @@ pub struct UserRabbitQueueInfo {
 }
 
 pub async fn connect_to_rabbit(connection_string: &str) -> Result<Connection> {
-    let regex = regex::Regex::new(r"(amqps?:.+:)(.+)(@.*)").unwrap();
+    let regex = regex::Regex::new(r"(amqps?:.+:)(.+)(@.*)")?;
     let redacted_con_string = regex.replace_all(connection_string, "${1}redacted${3}");
     log::debug!("connection string: {redacted_con_string}");
 
@@ -126,6 +126,7 @@ pub fn get_queue_info(
     }
 }
 
+#[allow(clippy::unwrap_used)]
 pub async fn assert_rabbit_dooot<'a>(
     rabbit: &'a Connection,
     queue_info: &UserRabbitQueueInfo,

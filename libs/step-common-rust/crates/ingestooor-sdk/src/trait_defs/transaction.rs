@@ -303,7 +303,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
     /// The root node is None, and the children are all Some(_). Thus, you can safely unwrap any node that has a parent.
     fn get_ix_tree(&self) -> Result<Tree<Option<&UiInstruction>>> {
         let mut tree = TreeBuilder::new().with_root(None).build();
-        let mut root = tree.root_mut().unwrap();
+        let mut root = tree
+            .root_mut()
+            .context("UNREACHABLE - root was just inserted above")?;
 
         let outer_ixs = self.get_outer_instructions().iter().enumerate();
 
@@ -326,8 +328,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
                     _ = inner_ixs.next();
                     break;
                 }
+                let curr_ix_inner = curr_ix.context("UNREACHABLE - curr_ix should exist")?;
                 let curr_ix_stack_depth =
-                    *get_stack_height_of_ix(curr_ix.unwrap()).ok_or_else(|| {
+                    *get_stack_height_of_ix(curr_ix_inner).ok_or_else(|| {
                         anyhow!("Raydium process_inner - No stack height present on inner ix?")
                     })?;
                 match curr_ix_stack_depth.cmp(&stack_depth_to_process) {
@@ -340,7 +343,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
                     //this is a grandchild, so we recurse
                     std::cmp::Ordering::Greater => {
                         //unwrap is safe because we know we have a child
-                        let mut last_node = node.last_child().unwrap();
+                        let mut last_node = node
+                            .last_child()
+                            .context("UNREACHABLE - last child should exist")?;
                         //recurse
                         process_inner(&mut last_node, stack_depth_to_process, inner_ixs)?;
                     }
@@ -359,11 +364,12 @@ pub trait TransactionLike: Send + Sync + Serialize {
         for (idx, ix) in outer_ixs {
             let mut node = root.append(Some(ix));
             if curr_inners.is_some_and(|a| a.index == idx as u8) {
-                process_inner(
-                    &mut node,
-                    1,
-                    &mut curr_inners.unwrap().instructions.iter().peekable(),
-                )?;
+                let mut inners_iter = curr_inners
+                    .context("UNREACHABLE- curr_inners should be Some here")?
+                    .instructions
+                    .iter()
+                    .peekable();
+                process_inner(&mut node, 1, &mut inners_iter)?;
                 //inner processed, iterate to next one
                 curr_inners = inner_ixs.next();
             }
@@ -383,27 +389,23 @@ pub trait TransactionLike: Send + Sync + Serialize {
             .get_account_keys()
             .iter()
             .position(|a| a.pubkey == *account)
-            .ok_or(anyhow!(
-                "Account {account} not found in account keys for txn {sig}"
-            ))?;
+            .ok_or_else(|| {
+                anyhow!("get_acct_data: Account {account} not found in account keys for txn {sig}")
+            })?;
 
         let datums = match pre_post {
             TxAccountInfoStage::Pre => self.get_pre_datums(),
             TxAccountInfoStage::Post => self.get_post_datums(),
         };
+
         let datum = datums
             .as_ref()
             .and_then(|datums| datums.get(acct_idx))
-            .ok_or(anyhow!(
-                "Index {acct_idx} not found in requested datums for txn {sig}"
-            ))?;
-        if datum.is_none() {
-            return Ok(None);
-        }
+            .and_then(|o| o.as_deref())
+            .map(decode_base64_compressed_data)
+            .transpose();
 
-        let datum_string = datum.as_ref().unwrap();
-
-        Ok(Some(decode_base64_compressed_data(datum_string)?))
+        datum
     }
 
     fn get_first_signer(&self) -> Option<String> {
@@ -473,7 +475,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             .iter()
             .position(|a| a.pubkey == *account)
             .ok_or(anyhow!(
-                "Account {account} not found in account keys for txn {}",
+                "get_token_account_balance: Account {account} not found in account keys for txn {}",
                 self.get_signature()
             ))?;
         let balances = match pre_post {
@@ -494,9 +496,20 @@ pub trait TransactionLike: Send + Sync + Serialize {
         Ok(token_account_balance)
     }
 
+    /// Retrieves the pre-token balance for the specified account.
+    /// If the balance is None, checks for a post-token balance; if found, returns 0, otherwise returns None.
     #[inline]
     fn get_pre_token_account_balance(&self, account: &str) -> Result<Option<u64>> {
-        self.get_token_account_balance(account, TxAccountInfoStage::Pre)
+        match self.get_token_account_balance(account, TxAccountInfoStage::Pre)? {
+            Some(balance) => Ok(Some(balance)),
+            None => {
+                if self.get_post_token_account_balance(account)?.is_some() {
+                    Ok(Some(0))
+                } else {
+                    Ok(None)
+                }
+            }
+        }
     }
 
     #[inline]
@@ -504,13 +517,13 @@ pub trait TransactionLike: Send + Sync + Serialize {
         self.get_token_account_balance(account, TxAccountInfoStage::Post)
     }
 
-    /// Returns the uncompressed `post_datum` account bytes for a given account key.
+    /// Returns the uncompressed `post_datum` account bytes for a given account key
     #[inline]
     fn get_account_data_after(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Post)
     }
 
-    /// Returns the uncompressed `pre_datum` account bytes for a given account key.
+    /// Returns the uncompressed `pre_datum` account bytes for a given account key
     #[inline]
     fn get_account_data_before(&self, account: &str) -> Result<Option<Vec<u8>>> {
         self.get_acct_data(account, TxAccountInfoStage::Pre)
@@ -971,6 +984,7 @@ struct HandleLogData<'a> {
     did_pop: bool,
 }
 
+#[allow(clippy::unwrap_used)]
 fn handle_log<'a>(stack: &SimpleStack<&str>, log: &str, program_id: &'a str) -> HandleLogData<'a> {
     if stack.length() > 0 && stack.current().unwrap() == &program_id {
         return handle_program_log(log, program_id);
@@ -998,6 +1012,7 @@ fn handle_program_log<'a>(log: &str, program_id: &'a str) -> HandleLogData<'a> {
     }
 }
 
+#[allow(clippy::unwrap_used)]
 fn handle_system_log<'a>(log: &str, program_id: &'a str) -> HandleLogData<'a> {
     let log_start = log.split(':').next().unwrap();
     let success_regex = Regex::new(r"Program (.*) success").unwrap();

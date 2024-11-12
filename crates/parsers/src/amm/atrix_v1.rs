@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{state_source::StateSource, TransactionParserFilter};
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
@@ -155,10 +155,9 @@ impl StateSource for AtrixAmmV1 {
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
-        let atrix_pk = ATRIX_AMM_V1_PROGRAM.parse::<Pubkey>().unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+        let atrix_pk = ATRIX_AMM_V1_PROGRAM.parse::<Pubkey>()?;
         let atrix_accts_iter = acct_provider.program_accounts(atrix_pk, None);
 
         let mut atrix_accounts_lookup = HashMap::new();
@@ -171,7 +170,7 @@ impl StateSource for AtrixAmmV1 {
             if data[0..8] != *POOL_DISCRIMATOR {
                 continue;
             }
-            let pool_acct = PoolAccount::deserialize(&mut &data[8..]).unwrap();
+            let pool_acct = PoolAccount::deserialize(&mut &data[8..])?;
             let pool_mint = pool_acct.lp_mint.to_string();
             let token_a = pool_acct.coin_mint.to_string();
             let token_b = pool_acct.pc_mint.to_string();
@@ -180,7 +179,7 @@ impl StateSource for AtrixAmmV1 {
             } else {
                 step_ingestooor_sdk::dooot::CurveType::Stable
             };
-            let lp_mint_pk = Pubkey::from_str(&pool_mint).unwrap();
+            let lp_mint_pk = Pubkey::from_str(&pool_mint)?;
             lp_mints.insert(lp_mint_pk);
 
             let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
@@ -199,7 +198,7 @@ impl StateSource for AtrixAmmV1 {
                     },
                 ],
             });
-            tx.send(lp_info_dooot).unwrap();
+            tx.send(lp_info_dooot)?;
 
             atrix_accounts_lookup.insert(pk, pool_acct);
         }
@@ -210,7 +209,7 @@ impl StateSource for AtrixAmmV1 {
             let pk = acct.pubkey;
             if lp_mints.contains(&pk) {
                 let data = acct.account.data();
-                let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                let supply = u64::from_le_bytes(data[36..44].try_into()?);
                 supply_amts.insert(pk, supply);
             }
         }
@@ -220,7 +219,9 @@ impl StateSource for AtrixAmmV1 {
 
             let a_reserve_amt = pool_info.pca;
             let b_reserve_amt = pool_info.ppca;
-            let supply = supply_amts.get(&lp_mint_pk).unwrap();
+            let supply = supply_amts
+                .get(&lp_mint_pk)
+                .context(format!("Missing supply for {lp_mint_pk}"))?;
 
             let a_per_parent = (a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (b_reserve_amt as f64) / (*supply as f64);
@@ -236,7 +237,9 @@ impl StateSource for AtrixAmmV1 {
                 total_underlying_amounts: vec![(a_reserve_amt).into(), (b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
-            tx.send(mint_underlying_dooot).unwrap();
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 }

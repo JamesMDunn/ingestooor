@@ -57,7 +57,9 @@ impl crate::TransactionParserTrait for StakePool {
             }
             let pool_acct_data_before = decoded_transaction
                 .get_account_data_before(stake_account)?
-                .context("didn't find account data for stake account")?;
+                //the pool might not be there in pre data, so we just default to empty array instead of None to make
+                //later code simpler
+                .unwrap_or_default();
             let pool_acct_data_after = decoded_transaction
                 .get_account_data_after(stake_account)?
                 .context("didn't find account data for stake account")?;
@@ -125,7 +127,7 @@ impl StateSource for StakePool {
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
+    ) -> Result<()> {
         let program_ids: Vec<String> = vec![
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),
             STAKE_POOL_PROGRAM_ID.into(),
@@ -143,9 +145,9 @@ impl StateSource for StakePool {
                     log::info!("account wrong size {}", acct.pubkey);
                     continue;
                 }
-                let mint = Pubkey::new_from_array(data[162..194].try_into().expect("mint fail"));
-                let vault = u64::from_le_bytes(data[258..266].try_into().expect("vault fail"));
-                let supply = u64::from_le_bytes(data[266..274].try_into().expect("supply fail"));
+                let mint = Pubkey::new_from_array(data[162..194].try_into()?);
+                let vault = u64::from_le_bytes(data[258..266].try_into()?);
+                let supply = u64::from_le_bytes(data[266..274].try_into()?);
 
                 let price_per_sol = vault as f64 / supply as f64;
 
@@ -159,16 +161,68 @@ impl StateSource for StakePool {
                         acct_provider.get_block_time(),
                         Some(0),
                         None,
-                    )
-                    .unwrap(),
+                    )?,
                     mint_pubkey: mint.to_string(),
                     platform_program_pubkey: program_id.to_string(),
                     mints: vec!["So11111111111111111111111111111111111111112".to_string()],
                     mints_qty_per_one_parent: vec![price_per_sol],
                     total_underlying_amounts: vec![vault.into()],
-                }))
-                .expect("send fail");
+                }))?;
             }
         }
+
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TransactionParserTrait;
+    use rust_decimal::Decimal;
+    use std::{fs, rc::Rc};
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+    };
+    #[tokio::test]
+    async fn invoke_test() {
+        let cache = SimpleMemCache::new(None).await;
+        let path = "./tests/stake_pool/sanctum_failed.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser: StakePool = StakePool;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        println!("{:#?}", dooot);
+        assert_eq!(dooot.len(), 1);
+
+        let expected_mint_pubkey = "Dicscx2kpukGBATbjgsuzdbsVRFktV19BXEHofPQwEQF";
+        let expected_platform_program_pubkey = "SP12tWFxD9oJsVWNavTTBZvMbA6gkAmxtVgxdqvyvhY";
+        let expected_mints = vec!["So11111111111111111111111111111111111111112"];
+        let expected_mints_qty_per_one_parent = vec![1.0];
+        let expected_total_underlying_amounts = vec![Decimal::from(3282880)];
+        let mint_underlying = &dooot[0];
+        let mint_underlying = match mint_underlying {
+            Dooot::MintUnderlyings(mint_underlying) => mint_underlying,
+            _ => panic!("Unexpected Dooot variant"),
+        };
+        assert_eq!(mint_underlying.mint_pubkey, expected_mint_pubkey);
+        assert_eq!(
+            mint_underlying.platform_program_pubkey,
+            expected_platform_program_pubkey
+        );
+        assert_eq!(mint_underlying.mints, expected_mints);
+        assert_eq!(
+            mint_underlying.mints_qty_per_one_parent,
+            expected_mints_qty_per_one_parent
+        );
+        assert_eq!(
+            mint_underlying.total_underlying_amounts,
+            expected_total_underlying_amounts
+        );
     }
 }

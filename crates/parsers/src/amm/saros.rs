@@ -343,24 +343,10 @@ impl StateSource for Saros {
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
-        let blocktime_result =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None);
-        let blocktime = match blocktime_result {
-            Ok(time) => time,
-            Err(err) => {
-                log::error!("Failed to convert blocktime: {:?}", err);
-                return;
-            }
-        };
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
-        let saros_pubkey = match SAROS_SWAP_PROGRAM.parse::<Pubkey>() {
-            Ok(pubkey) => pubkey,
-            Err(err) => {
-                log::error!("Failed to parse SAROS_SWAP_PROGRAM: {:?}", err);
-                return;
-            }
-        };
+        let saros_pubkey = SAROS_SWAP_PROGRAM.parse::<Pubkey>()?;
 
         let saros_acct = acct_provider.program_accounts(saros_pubkey, None);
         let mut saros_accounts_lookup = HashMap::new();
@@ -433,7 +419,7 @@ impl StateSource for Saros {
                     },
                 ],
             });
-            let _ = tx.send(lp_info_schema);
+            tx.send(lp_info_schema)?;
 
             saros_accounts_lookup.insert(pk, pool_info);
         }
@@ -545,8 +531,11 @@ impl StateSource for Saros {
                 log::error!("Failed to send mint underlying schema: {:?}", e);
             }
         }
+
+        Ok(())
     }
 }
+
 #[cfg(test)]
 mod tests {
     use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
@@ -641,5 +630,57 @@ mod tests {
         assert_eq!(actual_out_amount, &expected_out_amount);
         assert_eq!(*actual_parent_amm_program, expected_parent_amm_program);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn invoke_failed_test() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let txn_json = fs::read_to_string("tests/saros/saros_failed.json").unwrap();
+
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Saros;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &Default::default())
+            .await
+            .unwrap();
+        println!("dooot {:#?}", dooot);
+        assert_eq!(dooot.len(), 2);
+
+        let expected_mint_pubkey = "7jXM4b6sp7wpSBbaPVJo5QZRB432qYn83ghqe4MqYh6a";
+        let expected_platform_program_pubkey = "SSwapUtytfBdBn1b9NUGG6foMVPtcWgpRU32HToDUZr";
+        let expected_mints = vec![
+            "7dS2EfjggAHcVWe3phzrStmSWS5LPvyYBzfQNJdyNGfw".to_string(),
+            "FV7JL7ndXyxCL2QGDzLrPnfd9o3nGh1iHAuKwdaZSGFQ".to_string(),
+        ];
+        let expected_mints_qty_per_one_parent = vec![0.1, 100000.0];
+        let expected_total_underlying_amounts = vec![
+            Decimal::from(100000000u64),
+            Decimal::from(100000000000000u64),
+        ];
+        let Dooot::MintUnderlyings(mint_underlying) = &dooot[1] else {
+            panic!("Expected a MintUnderlyings schema");
+        };
+        let actual_mint_pubkey = &mint_underlying.mint_pubkey;
+        let actual_platform_program_pubkey = &mint_underlying.platform_program_pubkey;
+        let actual_mints = &mint_underlying.mints;
+        let actual_mints_qty_per_one_parent = &mint_underlying.mints_qty_per_one_parent;
+        let actual_total_underlying_amounts = &mint_underlying.total_underlying_amounts;
+        assert_eq!(actual_mint_pubkey, expected_mint_pubkey);
+        assert_eq!(
+            actual_platform_program_pubkey,
+            expected_platform_program_pubkey
+        );
+        assert_eq!(actual_mints, &expected_mints);
+        assert_eq!(
+            actual_mints_qty_per_one_parent,
+            &expected_mints_qty_per_one_parent
+        );
+        assert_eq!(
+            actual_total_underlying_amounts,
+            &expected_total_underlying_amounts
+        );
     }
 }

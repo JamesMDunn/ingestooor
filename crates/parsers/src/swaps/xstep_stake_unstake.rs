@@ -1,5 +1,5 @@
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
@@ -39,28 +39,30 @@ impl TransactionParserTrait for StepStakingSwap {
         //the children show us amounts via transfers
         let ixs = tree
             .root()
-            .unwrap()
+            .context("UNREACHABLE - Tree should have a root")?
             .traverse_level_order()
             .skip(1)
-            .filter_map(|a| match a.data().unwrap() {
-                UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
-                    if ix.program_id == XSTEP_PROGRAM_ID {
-                        //grab the parent program id
-                        let parent_program = a.parent().and_then(|p| match p.data() {
-                            Some(UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(
-                                ix,
-                            ))) => Some(ix.program_id.clone()),
-                            Some(UiInstruction::Parsed(UiParsedInstruction::Parsed(ix))) => {
-                                Some(ix.program_id.clone())
-                            }
-                            _ => None,
-                        });
-                        Some((a.children().collect::<Vec<_>>(), parent_program))
-                    } else {
-                        None
-                    }
+            .filter_map(|a| {
+                let node = a.data().as_ref()?;
+                let UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) = node else {
+                    return None;
+                };
+                if ix.program_id != XSTEP_PROGRAM_ID {
+                    return None;
                 }
-                _ => None,
+
+                //grab the parent program id
+                let parent_program = a.parent().and_then(|p| match p.data() {
+                    Some(UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix))) => {
+                        Some(ix.program_id.clone())
+                    }
+                    Some(UiInstruction::Parsed(UiParsedInstruction::Parsed(ix))) => {
+                        Some(ix.program_id.clone())
+                    }
+                    _ => None,
+                });
+
+                Some((a.children().collect::<Vec<_>>(), parent_program))
             });
 
         for (kids, parent_program) in ixs {
@@ -68,7 +70,11 @@ impl TransactionParserTrait for StepStakingSwap {
                 return Err(anyhow!("Expected 2 children, found {}", kids.len()));
             }
             //get the transferred amount of step
-            let xfer = get_parsed_token_program_instruction(kids[1].data().unwrap())?;
+            let xfer = get_parsed_token_program_instruction(
+                kids[1]
+                    .data()
+                    .context("UNREACHABLE - Inner node data should be Some(..)")?,
+            )?;
             let Some(TokenParsedInstruction::TokenTransfer(xfer)) = xfer else {
                 return Err(anyhow!("Expected transfer instruction"));
             };
@@ -80,7 +86,11 @@ impl TransactionParserTrait for StepStakingSwap {
             let auth: String;
 
             //get the mint or burn amount
-            let mint_or_burn = get_parsed_token_program_instruction(kids[0].data().unwrap())?;
+            let mint_or_burn = get_parsed_token_program_instruction(
+                kids[0]
+                    .data()
+                    .context("UNREACHABLE - Inner node data should be Some(..)")?,
+            )?;
             match mint_or_burn {
                 Some(TokenParsedInstruction::TokenMintTo(mint)) => {
                     //if we minted xstep, the step amount is a send (negative)
@@ -88,14 +98,14 @@ impl TransactionParserTrait for StepStakingSwap {
                     out_mint = STEP_MINT.to_string();
                     in_amount = Decimal::from(mint.amount);
                     in_mint = XSTEP_MINT.to_string();
-                    auth = xfer.authority.unwrap();
+                    auth = xfer.authority.context("Transfer authority not found")?;
                 }
                 Some(TokenParsedInstruction::TokenBurn(burn)) => {
                     out_amount = Decimal::from(burn.amount);
                     out_mint = XSTEP_MINT.to_string();
                     in_amount = Decimal::from(xfer.amount);
                     in_mint = STEP_MINT.to_string();
-                    auth = burn.authority.unwrap();
+                    auth = burn.authority.context("Burn authority not found")?;
                 }
                 _ => {
                     return Err(anyhow!("Expected mint or burn instruction"));

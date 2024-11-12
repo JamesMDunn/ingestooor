@@ -13,7 +13,8 @@ use crate::{
     TransactionParserFilter, TransactionParserTrait,
 };
 use log::{debug, info, warn};
-use solana_sdk::{account::ReadableAccount, program_pack::Pack, pubkey::Pubkey};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
+use spl_token::solana_program::program_pack::Pack;
 use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
 use step_ingestooor_sdk::{
     dooot::{AccountMetadata, Dooot},
@@ -146,14 +147,14 @@ impl StateSource for TeamRaccoonsReferrals {
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
+    ) -> Result<()> {
         info!("begin get state for team raccoons referrals");
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];
         debug!("project disc is {:?}", disc_project);
         let disc_referral =
             &solana_sdk::hash::hash("account:ReferralAccount".as_bytes()).to_bytes()[0..8];
         debug!("referral disc is {:?}", disc_referral);
-        let program_id = Pubkey::from_str(REFERRAL_PROGRAM_ID).unwrap();
+        let program_id = Pubkey::from_str(REFERRAL_PROGRAM_ID)?;
 
         //get all projects; doing a collect because I know this isn't too many (< 5k)
         let all_accounts: Vec<_> = acct_provider.program_accounts(program_id, None).collect();
@@ -188,7 +189,7 @@ impl StateSource for TeamRaccoonsReferrals {
         });
         //send the dooots
         for p in project_dooots {
-            tx.send(p).unwrap();
+            tx.send(p)?;
         }
 
         //now grab all referrers
@@ -230,7 +231,7 @@ impl StateSource for TeamRaccoonsReferrals {
         });
         //send the referrer dooots
         for r in referrer_dooots {
-            tx.send(r).unwrap();
+            tx.send(r)?;
         }
 
         let project_keys: HashSet<_> = projects.keys().map(|a| a.to_bytes()).collect();
@@ -239,7 +240,7 @@ impl StateSource for TeamRaccoonsReferrals {
             project_keys.len()
         );
         let mut project_token_accounts = acct_provider
-            .program_accounts(Pubkey::from_str(TOKEN_PROGRAM_ID).unwrap(), None)
+            .program_accounts(Pubkey::from_str(TOKEN_PROGRAM_ID)?, None)
             .filter_map(|a| {
                 let data = a.account.data();
                 if data.len() == 165 && project_keys.contains(&data[32..64]) {
@@ -285,7 +286,7 @@ impl StateSource for TeamRaccoonsReferrals {
         debug!("sending dooots");
         //send the token account dooots
         for t in token_account_dooots {
-            tx.send(t).unwrap();
+            tx.send(t)?;
         }
 
         debug!(
@@ -302,5 +303,7 @@ impl StateSource for TeamRaccoonsReferrals {
             );
         }
         debug!("done with state source!");
+
+        Ok(())
     }
 }

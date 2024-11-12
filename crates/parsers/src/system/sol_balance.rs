@@ -1,6 +1,6 @@
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
@@ -36,8 +36,8 @@ impl TransactionParserTrait for SolBalance {
             if !a.writable {
                 continue;
             }
-            let pre_balance = pre_balances.get(index).unwrap();
-            let post_balance = post_balances.get(index).unwrap();
+            let pre_balance = pre_balances.get(index).context("pre balance not found")?;
+            let post_balance = post_balances.get(index).context("post balance not found")?;
             if pre_balance != post_balance {
                 let owner_pubkey = a.pubkey.to_string();
                 let balance_dooot = Dooot::SolBalance(SolBalanceDooot {
@@ -59,12 +59,12 @@ impl StateSource for SolBalance {
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
+    ) -> Result<()> {
         let time = acct_provider.get_block_time();
-        let time_stamp = convert_blocktime_to_micros(time, Some(0), None).unwrap();
-        acct_provider.all_accounts().for_each(|a| {
+        let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
+        for a in acct_provider.all_accounts() {
             if a.account.lamports() == 0 {
-                return;
+                continue;
             }
             let account_pubkey = a.pubkey.to_string();
             let balance_dooot = Dooot::SolBalance(SolBalanceDooot {
@@ -72,8 +72,10 @@ impl StateSource for SolBalance {
                 account_pubkey,
                 balance: Decimal::from(a.account.lamports()),
             });
-            tx.send(balance_dooot).unwrap();
-        });
+            tx.send(balance_dooot)?;
+        }
+
+        Ok(())
     }
     fn get_name(&self) -> &'static str {
         "SOL Balance"

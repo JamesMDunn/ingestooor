@@ -1,9 +1,13 @@
 use std::rc::Rc;
 
+use crate::structs::{cache::CacheLike, simple_mem_cache::SimpleMemCache};
+
 use super::step_utils::StepUtils;
 
 /// Initializes the `cache`, `step_utils`, and `rpc_client` for use in tests, intended to NOT be used.
 /// This is just a shorthand for initializing these objects
-pub async fn init_test_extras_bare() -> Rc<StepUtils> {
-    Rc::new(StepUtils::new(None))
+pub async fn init_test_extras_bare() -> (Rc<StepUtils>, SimpleMemCache) {
+    let utils = Rc::new(StepUtils::new(None));
+    let cache = SimpleMemCache::new(None).await;
+    (utils, cache)
 }

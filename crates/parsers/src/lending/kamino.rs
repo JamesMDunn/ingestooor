@@ -107,6 +107,8 @@ impl TransactionParserTrait for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_block_time(),
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
                 dooots.push(deposit_dooot);
@@ -130,6 +132,8 @@ impl TransactionParserTrait for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_block_time(),
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
                 dooots.push(borrow_dooot);
@@ -160,6 +164,8 @@ impl TransactionParserTrait for KaminoLend {
                 total_borrows,
                 time: txn.get_block_time(),
                 pool_pubkey: Some(market),
+                borrow_value_ratio: None,
+                supply_value_ratio: None,
             });
 
             dooots.push(g_dooot);
@@ -186,9 +192,8 @@ impl StateSource for KaminoLend {
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
         // Hold on to datums for bytemuck refs
         let mut reserve_datums = HashMap::new();
@@ -197,7 +202,7 @@ impl StateSource for KaminoLend {
         let mut reserves_de = HashMap::new();
         // let mut obligations_de = HashMap::new();
 
-        let kamino_pubkey = Pubkey::from_str(KAMINO_LEND_PROGRAM).unwrap();
+        let kamino_pubkey = Pubkey::from_str(KAMINO_LEND_PROGRAM)?;
         let acct_iter = acct_provider.program_accounts(kamino_pubkey, None);
 
         for acct in acct_iter {
@@ -242,9 +247,11 @@ impl StateSource for KaminoLend {
                 total_borrows,
                 time: blocktime,
                 pool_pubkey: Some(market),
+                borrow_value_ratio: None,
+                supply_value_ratio: None,
             });
 
-            tx.send(g_dooot).unwrap();
+            tx.send(g_dooot)?;
         }
 
         for (pubkey, datum) in obligation_datums.iter() {
@@ -273,9 +280,11 @@ impl StateSource for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
-                tx.send(deposit_dooot).unwrap();
+                tx.send(deposit_dooot)?;
             }
 
             // User borrows
@@ -297,10 +306,14 @@ impl StateSource for KaminoLend {
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
                     pool_pubkey: Some(market.clone()),
+                    borrow_shares: None,
+                    deposit_shares: None,
                 });
 
-                tx.send(borrow_dooot).unwrap();
+                tx.send(borrow_dooot)?;
             }
         }
+
+        Ok(())
     }
 }

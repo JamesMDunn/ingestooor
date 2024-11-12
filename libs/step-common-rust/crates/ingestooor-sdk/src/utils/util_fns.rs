@@ -4,12 +4,11 @@ use anyhow::{anyhow, Result};
 use base64::prelude::*;
 use bytemuck::{Pod, Zeroable};
 use chrono::{DateTime, NaiveDateTime};
-use solana_sdk::program_pack::Pack;
 use solana_transaction_status::{
     parse_instruction::ParsedInstruction, UiInstruction, UiParsedInstruction,
     UiPartiallyDecodedInstruction,
 };
-use spl_token::state::Mint;
+use spl_token::{solana_program::program_pack::Pack, state::Mint};
 
 use crate::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
 

@@ -34,6 +34,7 @@ pub struct OrderBookDoootEntry {
     pub quantity: Decimal,
 }
 
+#[allow(clippy::unwrap_used)]
 impl From<OrderBookDoootEntry> for ValueWrapper {
     fn from(entry: OrderBookDoootEntry) -> Self {
         let price_value = entry.price.to_string().parse::<f64>().unwrap();

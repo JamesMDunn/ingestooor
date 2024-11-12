@@ -76,7 +76,7 @@ impl TransactionParserTrait for MeteoraAMM {
                 continue;
             }
 
-            let mut acct_reader = StepAccountReader::new(&post_pool_data);
+            let mut acct_reader: StepAccountReader<'_> = StepAccountReader::new(&post_pool_data);
             acct_reader.advance(8);
             let lp_mint_pk = acct_reader.read_next_pubkey()?;
             let token_a_mint_pk = acct_reader.read_next_pubkey()?;
@@ -370,7 +370,7 @@ impl StateSource for MeteoraAMM {
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
         _pg_cache: &impl CacheLike,
-    ) {
+    ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {
             pub lp_mint: Pubkey,
@@ -383,8 +383,7 @@ impl StateSource for MeteoraAMM {
             pub curve_type: dooot::CurveType,
         }
 
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let mut pools = HashMap::new();
         let mut vault_mints = HashMap::new();
         let mut lp_supplies = HashMap::new();
@@ -405,15 +404,15 @@ impl StateSource for MeteoraAMM {
                 }
                 let mut reader = StepAccountReader::new(data);
                 reader.advance(8);
-                let lp_mint_pk = reader.read_next_pubkey().unwrap();
-                let token_a_mint_pk = reader.read_next_pubkey().unwrap();
-                let token_b_mint_pk = reader.read_next_pubkey().unwrap();
-                let vault_a_pk = reader.read_next_pubkey().unwrap();
-                let vault_b_pk = reader.read_next_pubkey().unwrap();
-                let vault_a_lp_pk = reader.read_next_pubkey().unwrap();
-                let vault_b_lp_pk = reader.read_next_pubkey().unwrap();
+                let lp_mint_pk = reader.read_next_pubkey()?;
+                let token_a_mint_pk = reader.read_next_pubkey()?;
+                let token_b_mint_pk = reader.read_next_pubkey()?;
+                let vault_a_pk = reader.read_next_pubkey()?;
+                let vault_b_pk = reader.read_next_pubkey()?;
+                let vault_a_lp_pk = reader.read_next_pubkey()?;
+                let vault_b_lp_pk = reader.read_next_pubkey()?;
 
-                let curve_type = Self::get_pool_curve_type(data).unwrap();
+                let curve_type = Self::get_pool_curve_type(data)?;
 
                 let info = MeteoraAMMPoolInfoPK {
                     lp_mint: *lp_mint_pk,
@@ -439,7 +438,7 @@ impl StateSource for MeteoraAMM {
                 if disc != VAULT_ACCOUNT_DISCRIMINATOR {
                     continue;
                 }
-                let vault = Vault::try_from_slice(&data[8..]).unwrap();
+                let vault = Vault::try_from_slice(&data[8..])?;
 
                 vault_mints.insert(acct.pubkey, vault.lp_mint);
             }
@@ -454,13 +453,13 @@ impl StateSource for MeteoraAMM {
                 token_account_balances.entry(pk)
             {
                 let data = acct.account.data();
-                let balance_bytes = &data[64..72].try_into().unwrap();
+                let balance_bytes = &data[64..72].try_into()?;
                 let balance = u64::from_le_bytes(*balance_bytes);
                 e.insert(balance);
             } else if let std::collections::hash_map::Entry::Occupied(mut e) = lp_supplies.entry(pk)
             {
                 let data = acct.account.data();
-                let supply_bytes = &data[36..44].try_into().unwrap();
+                let supply_bytes = &data[36..44].try_into()?;
                 let supply = u64::from_le_bytes(*supply_bytes);
                 e.insert(supply);
             }
@@ -486,12 +485,18 @@ impl StateSource for MeteoraAMM {
                 ],
             });
 
-            tx.send(lp_info_dooot).unwrap();
+            tx.send(lp_info_dooot)?;
 
             // MintUnderlyings
-            let lp_supply = lp_supplies.get(&pool.lp_mint).unwrap();
-            let vault_a_balance = token_account_balances.get(&pool.vault_a_lp).unwrap();
-            let vault_b_balance = token_account_balances.get(&pool.vault_b_lp).unwrap();
+            let lp_supply = lp_supplies
+                .get(&pool.lp_mint)
+                .context("Missing lp supply")?;
+            let vault_a_balance = token_account_balances
+                .get(&pool.vault_a_lp)
+                .context("Missing vault a balance")?;
+            let vault_b_balance = token_account_balances
+                .get(&pool.vault_b_lp)
+                .context("Missing vault b balance")?;
 
             let (amt_a_per_parent, amt_b_per_parent) = if *lp_supply == 0 {
                 (0.0, 0.0)
@@ -501,8 +506,14 @@ impl StateSource for MeteoraAMM {
                 (amt_a_per_parent, amt_b_per_parent)
             };
 
-            let vault_vtoken_mint_a = vault_mints.get(&pool.vault_a).unwrap().to_string();
-            let vault_vtoken_mint_b = vault_mints.get(&pool.vault_b).unwrap().to_string();
+            let vault_vtoken_mint_a = vault_mints
+                .get(&pool.vault_a)
+                .context("Missing vToken vault mint a")?
+                .to_string();
+            let vault_vtoken_mint_b = vault_mints
+                .get(&pool.vault_b)
+                .context("Missing vToken vault mint b")?
+                .to_string();
 
             let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                 mint_pubkey: pool.lp_mint.to_string(),
@@ -516,8 +527,10 @@ impl StateSource for MeteoraAMM {
                 ],
             });
 
-            tx.send(mint_underlying_dooot).unwrap();
+            tx.send(mint_underlying_dooot)?;
         }
+
+        Ok(())
     }
 }
 
