@@ -181,7 +181,7 @@ async fn init_database(
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
-    tokio::spawn(async move {
+    thread::spawn(move || {
         //Setup bank
         let snapshot_path = db.snapshot_path.clone();
         let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
