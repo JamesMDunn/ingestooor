@@ -141,11 +141,17 @@ impl TransactionParserTrait for SolayerStaking {
             let delegated_token_direction =
                 txfer_amounts.get_direction(&avs_data.delegated_token_mint, user);
 
-            let post_vault_balance = txn
-                .get_post_token_account_balance(&avs_data.delegated_token_vault)
-                .ok()
-                .flatten()
-                .context("Underlying vault not found")?;
+            let post_vault_balance =
+                match txn.get_account_data_after(&avs_data.delegated_token_vault) {
+                    Some(Some(bytes)) => {
+                        let vault = spl_token::state::Account::unpack(&bytes)?;
+                        vault.amount
+                    }
+                    _ => {
+                        log::warn!("Underlying vault not found");
+                        continue;
+                    }
+                };
 
             let post_underlying_supply = txn
                 .get_account_data_after(&avs_data.delegated_token_mint)
