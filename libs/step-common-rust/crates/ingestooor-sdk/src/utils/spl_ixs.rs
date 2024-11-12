@@ -162,6 +162,17 @@ pub enum TokenParsedInstruction {
     TokenInitializeGroupMemberPointer(TokenInitializeGroupMemberPointerIx),
     #[serde(alias = "updateGroupMemberPointer")]
     TokenUpdateGroupMemberPointer(TokenUpdateGroupMemberPointerIx),
+    // taken from https://github.com/step-finance/agave/blob/step-plugin-2.0.13-triton/transaction-status/src/parse_token/extension/token_metadata.rs#L26
+    #[serde(alias = "initializeTokenMetadata")]
+    TokenInitializeTokenMetadata(TokenInitializeTokenMetadataIx),
+    #[serde(alias = "updateTokenMetadataField")]
+    TokenUpdateField(TokenUpdateFieldIx),
+    #[serde(alias = "removeTokenMetadataKey")]
+    TokenRemoveKey(TokenRemoveKeyIx),
+    #[serde(alias = "updateTokenMetadataAuthority")]
+    TokenUpdateAuthority(TokenUpdateAuthorityIx),
+    #[serde(alias = "emitTokenMetadata")]
+    TokenEmit(TokenEmitIx),
 }
 
 pub fn get_parsed_token_program_instruction(
@@ -1173,4 +1184,86 @@ impl HasAuthority for TokenUpdateGroupMemberPointerIx {
                 anyhow!("Cannot find authority in TokenUpdateGroupMemberPointerIx instruction!")
             })
     }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUpdateFieldIx {
+    pub field: String,
+    pub metadata: String,
+    pub update_authority: Option<String>,
+    pub value: String,
+}
+
+impl HasAuthority for TokenUpdateFieldIx {
+    fn get_authority(&self) -> Result<&String> {
+        self.update_authority
+            .as_ref()
+            .or(self.update_authority.as_ref())
+            .ok_or_else(|| anyhow!("Cannot find authority in TokenUpdateFieldIx instruction!"))
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializeTokenMetadataIx {
+    pub metadata: String,
+    pub update_authority: Option<String>,
+    pub mint: String,
+    pub mint_authority: Option<String>,
+    pub name: String,
+    pub symbol: String,
+    pub uri: String,
+}
+
+impl HasAuthority for TokenInitializeTokenMetadataIx {
+    fn get_authority(&self) -> Result<&String> {
+        self.update_authority
+            .as_ref()
+            .or(self.update_authority.as_ref())
+            .ok_or_else(|| {
+                anyhow!("Cannot find authority in TokenInitializeTokenMetadataIx instruction!")
+            })
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenRemoveKeyIx {
+    pub metadata: String,
+    pub update_authority: Option<String>,
+    pub key: String,
+    pub idempotent: bool,
+}
+
+impl HasAuthority for TokenRemoveKeyIx {
+    fn get_authority(&self) -> Result<&String> {
+        self.update_authority
+            .as_ref()
+            .or(self.update_authority.as_ref())
+            .ok_or_else(|| anyhow!("Cannot find authority in TokenRemoveKeyIx instruction!"))
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUpdateAuthorityIx {
+    pub metadata: String,
+    pub update_authority: Option<String>,
+    pub new_authority: Option<String>,
+}
+
+impl HasAuthority for TokenUpdateAuthorityIx {
+    fn get_authority(&self) -> Result<&String> {
+        self.new_authority
+            .as_ref()
+            .or(self.new_authority.as_ref())
+            .ok_or_else(|| anyhow!("Cannot find authority in TokenUpdateAuthorityIx instruction!"))
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenEmitIx {
+    pub metadata: String,
 }

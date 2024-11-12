@@ -106,6 +106,66 @@ impl TransactionParserTrait for TokenTransfer {
                     //push these to the real dooot vec so they are always first
                     dooot.push(metadata_row);
                 }
+                if let TokenParsedInstruction::TokenInitializeTokenMetadata(init_ix) = &des_ix {
+                    let new_mint = init_ix.mint.clone();
+                    let symbol = init_ix.symbol.clone();
+                    let name = init_ix.name.clone();
+                    let uri = init_ix.uri.clone();
+                    let mint_authority = init_ix.mint_authority.clone();
+                    let spl_version = get_spl_version_from_program_id(&parsed.program_id);
+                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                        mint: new_mint.clone(),
+                        symbol: Some(symbol.replace('\0', "")),
+                        name: Some(name.replace('\0', "")),
+                        description: None,
+                        logouri: None,
+                        token_standard: None,
+                        decimals: None,
+                        spl_version: Some(spl_version),
+                        mint_authority,
+                        metadata_uri: Some(uri.replace('\0', "")),
+                    });
+                    dooot.push(metadata_row);
+                }
+                if let TokenParsedInstruction::TokenUpdateField(update_ix) = &des_ix {
+                    let field = update_ix.field.clone();
+                    let mut description = None;
+                    let mut name = None;
+                    let mut symbol = None;
+                    let mut uri = None;
+                    // confirm mint is the same as the one in the metadata https://github.com/solana-labs/solana-program-library/blob/master/token/program-2022/src/extension/token_metadata/processor.rs#L61
+                    let mint = update_ix.metadata.clone();
+                    // can be more keys but for now we only care about these
+                    match field.as_str() {
+                        "description" => {
+                            description = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        "name" => {
+                            name = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        "uri" => {
+                            uri = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        "symbol" => {
+                            symbol = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        _ => {}
+                    };
+
+                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                        mint,
+                        symbol,
+                        name,
+                        description,
+                        logouri: None,
+                        token_standard: None,
+                        decimals: None,
+                        spl_version: None,
+                        mint_authority: None,
+                        metadata_uri: uri,
+                    });
+                    dooot.push(metadata_row);
+                }
 
                 match &des_ix {
                     TokenParsedInstruction::TokenTransfer(transfer_ix) => {
@@ -408,5 +468,44 @@ impl StateSource for TokenTransfer {
 
     fn get_name(&self) -> &'static str {
         "TokenTransfer"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+    use solana_client::nonblocking::rpc_client::RpcClient;
+    use std::{fs, rc::Rc};
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, rpc::RpcInstance,
+        structs::simple_mem_cache::SimpleMemCache, trait_defs::cache::CacheLike,
+        utils::step_utils::StepUtils,
+    };
+
+    use super::*;
+    use crate::TokenTransfer;
+    #[tokio::test]
+    async fn update_field() {
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+
+        let message_json = fs::read_to_string("./tests/spl/update-field.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .await
+            .unwrap();
+
+        // 3 mint metadata rows, 1 initalize mint for dec, next for metadata, third for update description
+        assert_eq!(dooot.len(), 3);
     }
 }
