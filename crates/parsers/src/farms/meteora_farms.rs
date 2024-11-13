@@ -256,7 +256,7 @@ mod tests {
     #[tokio::test]
     async fn test_meteora_farms() {
         let (cache, rpc, utils) = init_test_extras_bare().await;
-        let file_json = fs::read_to_string("tests/meteora_farms.json").unwrap();
+        let file_json = fs::read_to_string("tests/meteora_farms/stake.json").unwrap();
         let value = serde_json::from_str(&file_json).unwrap();
 
         let tx = DecodedTransaction::from_rabbit_message_json(value).unwrap();
