@@ -35,8 +35,8 @@ use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
 
 use crate::data_access::DataWriter;
-use crate::ts_cache_manager::CacheInstance;
 use crate::rabbit_factory::UserRabbitQueueInfo;
+use crate::ts_cache_manager::CacheInstance;
 
 const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 
