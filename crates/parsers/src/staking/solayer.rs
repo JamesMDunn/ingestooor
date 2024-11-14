@@ -7,7 +7,7 @@ use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
 use step_ingestooor_idl_gens::solayer_staking_gen::EndoAvs;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot, SwapDooot};
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
@@ -33,7 +33,7 @@ impl TransactionParserTrait for SolayerStaking {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let accts = txn
