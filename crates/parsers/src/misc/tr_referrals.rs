@@ -48,9 +48,6 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let mut redis_pipe = redis::pipe();
-        redis_pipe.atomic();
-
         for ix in txn.get_flattened_ixs() {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
                 continue;

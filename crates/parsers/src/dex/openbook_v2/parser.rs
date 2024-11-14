@@ -253,12 +253,12 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
             let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
             let now_ts = decoded_transaction.get_block_time().and_utc().timestamp() as u64;
-            // setting these keys in redis early so we are certain they exist later
-            // only setting post as pre accounts should already be in redis
+            // setting these keys in ts_cache early so we are certain they exist later
+            // only setting post as pre accounts should already be in ts_cache
             for oo in post_user_accounts.iter() {
                 let key = self.get_cache_key(oo.0);
                 let owner = oo.1.owner.to_string();
-                // setting into redis. Could exist already. Is just only writing better than checking
+                // setting into ts_cache. Could exist already. Is just only writing better than checking
                 // existance and writing?
                 ts_cache.basic_set(key, &owner, time).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
@@ -480,7 +480,7 @@ impl OpenbookV2 {
                         continue;
                     } else {
                         // After order was modified.
-                        // read owner from redis it should already exist
+                        // read owner from ts_cache it should already exist
                         let oo_acc = after_order.owner.to_string();
                         let owner = self.read_from_cache(ts_cache, &oo_acc, time).await?;
                         let (price, quantity) =
@@ -505,7 +505,7 @@ impl OpenbookV2 {
                 }
                 // only existed in pre
                 (Some(before_order), None) => {
-                    // TODO maybe not delete this from redis unless the account is closed
+                    // TODO maybe not delete this from ts_cache unless the account is closed
                     let oo_acc = before_order.owner.to_string();
                     let owner = self.read_from_cache(ts_cache, &oo_acc, time).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;

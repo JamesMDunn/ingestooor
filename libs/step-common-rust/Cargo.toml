@@ -50,7 +50,6 @@ bytes = "1.5.0"
 strum = "0.26.1"
 strum_macros = "0.26.1"
 chrono = "0.4.38"
-redis = { version = "0.24.0", features = ["tokio-comp"] }
 deadpool-postgres = "0.12.1"
 borsh = "=0.10.3"
 async-trait = "0.1.77"
