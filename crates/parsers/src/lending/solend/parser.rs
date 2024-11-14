@@ -7,7 +7,7 @@ use std::{collections::HashMap, str::FromStr, sync::mpsc::SyncSender};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -43,7 +43,7 @@ impl TransactionParserTrait for Solend {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction
@@ -104,7 +104,7 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let solend_protocol_pubkey = match Pubkey::from_str(SOLEND_PROTOCOL_ID) {
             Ok(pubkey) => pubkey,

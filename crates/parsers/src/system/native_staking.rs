@@ -5,7 +5,7 @@ use log::debug;
 use solana_account_decoder::parse_stake::{parse_stake, StakeAccountType};
 use step_ingestooor_sdk::{
     dooot::{Dooot, NativeStakeEventDooot, NativeStakeEventType},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };
@@ -28,7 +28,7 @@ impl TransactionParserTrait for NativeStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let tx_id = decoded_transaction.get_signature();

@@ -11,7 +11,7 @@ use step_ingestooor_idl_gens::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
@@ -39,7 +39,7 @@ impl TransactionParserTrait for KaminoVaults {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {

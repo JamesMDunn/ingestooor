@@ -4,7 +4,7 @@ use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{
@@ -33,7 +33,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
@@ -135,10 +135,10 @@ impl crate::TransactionParserTrait for XStepStaking {
 
             if supply.is_none() || vault_balance.is_none() {
                 if supply.is_none() {
-                    supply = pg_cache.get_supply(XSTEP_MINT, block_time).await?;
+                    supply = ts_cache.get_supply(XSTEP_MINT, block_time).await?;
                 }
                 if vault_balance.is_none() {
-                    vault_balance = pg_cache
+                    vault_balance = ts_cache
                         .get_token_account_balance(XSTEP_VAULT, block_time)
                         .await?;
                 }

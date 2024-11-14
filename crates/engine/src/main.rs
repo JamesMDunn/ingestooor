@@ -6,14 +6,16 @@ use std::{
 use anyhow::Result;
 use clap::Parser;
 use log::info;
-use step_ingestooor_parsers::pg_cache_manager::PgCacheManager;
-use step_ingestooor_sdk::{structs::cache::CacheLike, utils::step_utils::StepUtils};
+use step_ingestooor_sdk::{trait_defs::cache::TimeSeriesCacheLike, utils::step_utils::StepUtils};
+use ts_cache_manager::TsCacheManager;
 
 mod data_access;
 mod ingestooor;
 mod parser_manager;
 mod rabbit_factory;
 mod slot_stats;
+mod ts_cache_manager;
+mod ts_cache_sql;
 
 #[derive(Parser, PartialEq, Debug)]
 pub struct IngestooorArgs {
@@ -153,7 +155,7 @@ async fn main() -> Result<()> {
         None
     };
 
-    let cache_manager = Arc::new(PgCacheManager::new(cache_pg_client).await);
+    let cache_manager = Arc::new(TsCacheManager::new(cache_pg_client).await);
 
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));

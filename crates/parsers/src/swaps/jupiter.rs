@@ -8,7 +8,7 @@ use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnio
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
@@ -33,7 +33,7 @@ impl TransactionParserTrait for JupV6 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =

@@ -13,11 +13,9 @@ use itertools::Itertools;
 use regex::Regex;
 use solana_client::rpc_config::RpcBlockConfig;
 use std::sync::mpsc;
-use step_ingestooor_parsers::{
-    pg_cache_manager::PgCacheManager,
-    state_source::{StateSource, StateSourceParserManager},
-};
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_engine::ts_cache_manager::TsCacheManager;
+use step_ingestooor_parsers::state_source::{StateSource, StateSourceParserManager};
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 mod account_provider;
 
@@ -119,7 +117,7 @@ async fn main() -> anyhow::Result<()> {
     });
 
     // setup postgres for caching
-    let pg_cache = if args.pg_host.is_some() {
+    let ts_cache = if args.pg_host.is_some() {
         let mut config = deadpool_postgres::Config::new();
         config.host.clone_from(&args.pg_host);
         config.port = args.pg_port;
@@ -147,7 +145,7 @@ async fn main() -> anyhow::Result<()> {
                 parser_name,
                 precursor_data,
                 pg_pool_size,
-                pg_cache,
+                ts_cache,
             )
             .await?
         }
@@ -171,7 +169,7 @@ async fn init_database(
             .await?,
     );
 
-    let pg_cache = PgCacheManager::new(pg_config).await;
+    let ts_cache = TsCacheManager::new(pg_config).await;
 
     // Find the parser matching this name
     log::info!("setting up parser manager");
@@ -218,7 +216,7 @@ async fn init_database(
 
             log::info!("getting state data stream from parser");
             parser
-                .get_state(precursor_data, acct_provider, tx, &pg_cache)
+                .get_state(precursor_data, acct_provider, tx, &ts_cache)
                 .unwrap();
         },
     );

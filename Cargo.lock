@@ -8035,6 +8035,7 @@ name = "step-ingestooor-engine"
 version = "0.4.1"
 dependencies = [
  "anyhow",
+ "async-trait",
  "bincode",
  "bs58 0.5.1",
  "chrono",
@@ -8057,6 +8058,7 @@ dependencies = [
  "redis",
  "regex",
  "reqwest 0.12.3",
+ "rust_decimal",
  "serde",
  "serde_json",
  "solana-client",
