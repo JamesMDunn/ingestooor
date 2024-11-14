@@ -10,7 +10,7 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
     utils::{
         step_utils::StepUtils,
@@ -107,7 +107,7 @@ impl TransactionParserTrait for RaydiumV5 {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -334,7 +334,7 @@ impl StateSource for RaydiumV5 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
             .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;

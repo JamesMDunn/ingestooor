@@ -24,7 +24,7 @@ use step_ingestooor_sdk::{
         CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, MintUnderlyingDooot,
         SwapDooot,
     },
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -118,7 +118,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
@@ -560,7 +560,7 @@ impl StateSource for RaydiumAmmV4 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_AMM_V4_PROGRAM.parse::<Pubkey>()?;

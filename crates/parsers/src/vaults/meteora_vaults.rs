@@ -10,7 +10,7 @@ use step_ingestooor_idl_gens::meteora_vaults_gen::Vault;
 
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -40,7 +40,7 @@ impl TransactionParserTrait for MeteoraVaults {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: &impl CacheLike,
+        _cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -131,7 +131,7 @@ impl StateSource for MeteoraVaults {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = acct_provider.get_block_time();
         let time = convert_blocktime_to_micros(blocktime, Some(0), None)?;

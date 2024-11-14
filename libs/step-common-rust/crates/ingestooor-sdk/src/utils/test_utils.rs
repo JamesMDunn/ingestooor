@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use crate::structs::{cache::CacheLike, simple_mem_cache::SimpleMemCache};
+use crate::{structs::simple_mem_cache::SimpleMemCache, trait_defs::cache::TimeSeriesCacheLike};
 
 use super::step_utils::StepUtils;
 

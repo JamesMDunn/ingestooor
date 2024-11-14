@@ -3,8 +3,6 @@ pub mod dex;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
-pub mod pg_cache_manager;
-pub mod pg_cache_sql;
 pub mod spl;
 pub mod staking;
 pub mod state_source;
@@ -24,7 +22,7 @@ use lending::marginfi::Marginfi;
 use staking::stake_pool::StakePool;
 
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub use amm::atrix_v1::AtrixAmmV1;
@@ -72,7 +70,7 @@ pub trait TransactionParserTrait {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()>;
 }

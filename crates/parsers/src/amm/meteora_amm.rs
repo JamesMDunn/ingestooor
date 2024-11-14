@@ -16,7 +16,7 @@ use step_ingestooor_sdk::{
         self, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{TransactionLike, TransferDirection},
     utils::{
         step_account_reader::StepAccountReader,
@@ -53,7 +53,7 @@ impl TransactionParserTrait for MeteoraAMM {
         &self,
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -179,7 +179,7 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
-            let Some(lp_supply) = pg_cache
+            let Some(lp_supply) = ts_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
                 .await
             else {
@@ -369,7 +369,7 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {

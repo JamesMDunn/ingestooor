@@ -1,4 +1,4 @@
-use crate::{structs::cache::CacheLike, trait_defs::transaction::TransactionLike};
+use crate::trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike};
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
@@ -17,9 +17,9 @@ pub struct SimpleMemCache {
     cache: RwLock<HashMap<String, String>>,
 }
 
-// A representative implementation of the CacheLike trait
+// A representative implementation of the TimeSeriesCacheLike trait
 #[async_trait]
-impl CacheLike for SimpleMemCache {
+impl TimeSeriesCacheLike for SimpleMemCache {
     async fn new(_: Option<Config>) -> Self {
         Self {
             cache: RwLock::new(HashMap::new()),

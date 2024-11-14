@@ -14,7 +14,7 @@ use step_ingestooor_sdk::{
         lending::{LendingGStateDooot, LendingUStateDooot},
         Dooot,
     },
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -39,7 +39,7 @@ impl TransactionParserTrait for KaminoLend {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accounts = txn
@@ -191,7 +191,7 @@ impl StateSource for KaminoLend {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 

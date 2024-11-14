@@ -6,7 +6,7 @@ use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
@@ -72,7 +72,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;

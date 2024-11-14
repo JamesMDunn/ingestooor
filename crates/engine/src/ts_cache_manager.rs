@@ -13,22 +13,21 @@ use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use tokio::time;
 
-use crate::pg_cache_sql::CacheSql;
-
-pub type CacheInstance = Arc<PgCacheManager>;
+use crate::ts_cache_sql::CacheSql;
+pub type CacheInstance = Arc<TsCacheManager>;
 
 const MAX_QUERY_SECONDS: Duration = Duration::from_secs(2);
 
-pub struct PgCacheManager {
+pub struct TsCacheManager {
     pg: deadpool_postgres::Pool,
 }
 
 #[async_trait]
-impl CacheLike for PgCacheManager {
+impl TimeSeriesCacheLike for TsCacheManager {
     #[inline]
     async fn new(config: Option<Config>) -> Self {
         match config {
@@ -38,7 +37,7 @@ impl CacheLike for PgCacheManager {
                     .expect("expected to create pg pool");
                 Self { pg }
             }
-            None => panic!("No config provided to PgCacheManager"),
+            None => panic!("No config provided to TsCacheManager"),
         }
     }
 

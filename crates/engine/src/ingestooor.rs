@@ -20,7 +20,6 @@ use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
-use step_ingestooor_parsers::pg_cache_manager::CacheInstance;
 use step_ingestooor_sdk::dooot::DoootTrait;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -36,6 +35,7 @@ use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
 
 use crate::data_access::DataWriter;
+use crate::ts_cache_manager::CacheInstance;
 use crate::rabbit_factory::UserRabbitQueueInfo;
 
 const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;

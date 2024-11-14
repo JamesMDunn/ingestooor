@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SolTransferDooot},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::SYSTEM_PROGRAM_ID, step_utils::StepUtils,
@@ -31,7 +31,7 @@ impl TransactionParserTrait for SolTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in decoded_transaction.get_flattened_ixs() {

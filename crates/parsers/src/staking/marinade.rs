@@ -8,7 +8,7 @@ use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 pub struct MarinadeFinance;
@@ -65,7 +65,7 @@ impl TransactionParserTrait for MarinadeFinance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let mut accounts = decoded_transaction

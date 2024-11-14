@@ -9,7 +9,7 @@ use step_ingestooor_sdk::dooot::{
     LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingDooot,
     SwapDooot,
 };
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{
     convert_blocktime_to_micros, get_partially_decoded_variant, get_program_id_of_ix,
@@ -80,7 +80,7 @@ impl TransactionParserTrait for Saros {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -135,7 +135,7 @@ impl TransactionParserTrait for Saros {
                 });
                 dooot.push(lp_info);
             }
-            let supply_after = pg_cache
+            let supply_after = ts_cache
                 .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
                 .await;
 
@@ -342,7 +342,7 @@ impl StateSource for Saros {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 

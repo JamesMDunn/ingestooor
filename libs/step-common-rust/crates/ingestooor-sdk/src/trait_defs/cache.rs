@@ -9,7 +9,7 @@ use std::future::Future;
 use crate::trait_defs::transaction::TransactionLike;
 
 #[async_trait]
-pub trait CacheLike: Send + Sync {
+pub trait TimeSeriesCacheLike: Send + Sync {
     async fn new(db_config: Option<Config>) -> Self;
 
     /// Get a value from the cache with optional time constraints

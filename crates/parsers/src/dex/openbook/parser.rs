@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
@@ -77,7 +77,7 @@ impl crate::TransactionParserTrait for Openbook {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let block_time = decoded_transaction.get_block_time();
@@ -86,7 +86,7 @@ impl crate::TransactionParserTrait for Openbook {
             .iter()
             .filter_map(|e| OBFillEvent::try_from_slice(e).ok())
             .collect::<Vec<OBFillEvent>>();
-        let pairs = Openbook::get_buy_sell_pairs(events, pg_cache, block_time).await?;
+        let pairs = Openbook::get_buy_sell_pairs(events, ts_cache, block_time).await?;
 
         for (buy, sell) in pairs {
             let taker = (if buy.maker {
@@ -104,7 +104,7 @@ impl crate::TransactionParserTrait for Openbook {
 
             let market_key = buy.market.to_string();
             let market_cache_key = format!("openbook:market:{}", market_key);
-            let market: OBMarket = pg_cache
+            let market: OBMarket = ts_cache
                 .get_or_set(
                     &market_cache_key,
                     decoded_transaction.get_block_time(),
@@ -122,8 +122,8 @@ impl crate::TransactionParserTrait for Openbook {
 
             let base_mint = market.base_mint;
             let quote_mint = market.quote_mint;
-            let base_decimals = pg_cache.get_mint_decimals(&base_mint.to_string()).await?;
-            let quote_decimals = pg_cache.get_mint_decimals(&quote_mint.to_string()).await?;
+            let base_decimals = ts_cache.get_mint_decimals(&base_mint.to_string()).await?;
+            let quote_decimals = ts_cache.get_mint_decimals(&quote_mint.to_string()).await?;
 
             let base_divisor = 10u64.pow(base_decimals as u32) as f64;
             let quote_divisor = 10u64.pow(quote_decimals as u32) as f64;
@@ -180,7 +180,7 @@ impl Openbook {
     // Not taking a MutexGuard here because it is possible to not even need the cache
     pub async fn get_buy_sell_pairs(
         events: Vec<OBFillEvent>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
         block_time: NaiveDateTime,
     ) -> Result<OBFillEventPairs> {
         let mut events = events;
@@ -228,13 +228,13 @@ impl Openbook {
                     };
                     let other_side_cache_key =
                         format!("openbook:fill:{market}:{maker_taker}:{side}:{qty}");
-                    let wrapped: Option<OBFillEvent> = pg_cache
+                    let wrapped: Option<OBFillEvent> = ts_cache
                         .get(&other_side_cache_key, Some(block_time), Some(30))
                         .await?;
                     if let Some(wrapped) = wrapped {
                         other_event = Some(wrapped);
                         // delete from cache
-                        pg_cache.del(&other_side_cache_key).await?;
+                        ts_cache.del(&other_side_cache_key).await?;
                     } else {
                         // New cache key, but flipped to our side
                         let maker_taker = if this_event.maker { "maker" } else { "taker" };
@@ -243,7 +243,7 @@ impl Openbook {
                         let this_side_cache_key =
                             format!("openbook:fill:{market}:{maker_taker}:{side}:{qty}");
                         // store in cache
-                        pg_cache
+                        ts_cache
                             .set(
                                 &this_side_cache_key,
                                 this_event.clone(),
@@ -331,7 +331,7 @@ mod tests {
         (event_1, event_2)
     }
 
-    async fn get_cache() -> impl CacheLike {
+    async fn get_cache() -> impl TimeSeriesCacheLike {
         SimpleMemCache::new(None).await
     }
 

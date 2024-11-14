@@ -15,7 +15,7 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    structs::cache::CacheLike,
+    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
@@ -44,7 +44,7 @@ impl TransactionParserTrait for SaberPools {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        pg_cache: &impl CacheLike,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts: Vec<_> = txn
@@ -100,7 +100,7 @@ impl TransactionParserTrait for SaberPools {
                 dooots.push(lp_info);
             }
 
-            match pg_cache
+            match ts_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool_mint)
                 .await
             {
@@ -331,7 +331,7 @@ impl StateSource for SaberPools {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>()?;

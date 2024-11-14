@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Result};
-use step_ingestooor_sdk::structs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 use std::collections::HashSet;
 use std::sync::mpsc::SyncSender;
@@ -48,7 +48,7 @@ impl TransactionParserTrait for TokenTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //put account keys in a map to check for missing owners
@@ -393,7 +393,7 @@ impl StateSource for TokenTransfer {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _pg_cache: &impl CacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
