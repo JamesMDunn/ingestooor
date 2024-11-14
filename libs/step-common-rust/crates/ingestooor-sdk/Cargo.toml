@@ -29,7 +29,6 @@ bytes = { workspace = true }
 strum = { workspace = true }
 strum_macros = { workspace = true }
 chrono = { workspace = true }
-redis = { workspace = true }
 log = { workspace = true }
 borsh = { workspace = true }
 tokio = { workspace = true }
