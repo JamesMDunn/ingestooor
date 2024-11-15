@@ -1,8 +1,9 @@
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr};
 
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
@@ -11,13 +12,10 @@ use step_ingestooor_sdk::{
         CurveType, DLMMPart, DlmmBinArrayDooot, Dooot, LPInfoGStateDooot,
         LPInfoUnderlyingMintVault, LpUserDlmmPositionDooot, VaultBalancesDooot,
     },
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const METEORA_DLMM_PROGRAM: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 pub const METEORA_DLMM_PROGRAM_PK: Pubkey = Pubkey::new_from_array([
@@ -44,8 +42,7 @@ impl TransactionParserTrait for MeteoraDLMM {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let (pools, pos) = txn.get_accounts_typed_2::<LbPair, PositionV2>()?;
@@ -234,6 +231,7 @@ impl StateSource for MeteoraDLMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
