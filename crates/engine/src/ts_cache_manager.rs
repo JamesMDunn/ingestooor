@@ -243,10 +243,12 @@ impl TimeSeriesCacheLike for TsCacheManager {
         let connection = self.pg.get().await.context("Failed to get pg connection")?;
         let row = time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, &[&mint])).await??;
         if let Some(row) = row {
-            let decimals: Decimal = row.get(0);
-            let decimals = decimals
-                .to_u64()
-                .context("Decimals exceeds u64 max value")?;
+            let decimals: i16 = row.get(0);
+            let decimals = if decimals >= 0 {
+                decimals as u64
+            } else {
+                return Err(anyhow!("Decimals cannot be negative"));
+            };
             debug!("Found decimals {} for mint: {}", decimals, mint);
             Ok(decimals)
         } else {
