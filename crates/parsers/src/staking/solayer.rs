@@ -149,19 +149,19 @@ impl TransactionParserTrait for SolayerStaking {
                 continue; // Skip this transaction if vault balance is not found
             };
 
-            let post_underlying_supply = txn
-                .get_account_data_after(&avs_data.delegated_token_mint)
+            let avs_mint_supply = txn
+                .get_account_data_after(&avs_data.avs_token_mint)
                 .ok()
                 .flatten()
                 .map(|bytes| spl_token::state::Mint::unpack(&bytes))
                 .transpose()?
                 .map(|mint| mint.supply)
-                .context("Underlying mint not found")?;
+                .context("AVS mint not found")?;
 
-            let amt_per_parent = if post_underlying_supply == 0 {
+            let amt_per_parent = if avs_mint_supply == 0 {
                 0.0
             } else {
-                (post_vault_balance as f64) / (post_underlying_supply as f64)
+                (post_vault_balance as f64) / (avs_mint_supply as f64)
             };
 
             let mint_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
