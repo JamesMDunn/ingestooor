@@ -45,38 +45,43 @@ impl TransactionParserTrait for MeteoraDLMM {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let (pools, pos) = txn.get_accounts_typed_2::<LbPair, PositionV2>()?;
-        let pool_lookup = pools
-            .into_iter()
-            .map(|p| Ok((Pubkey::from_str(p.pubkey)?, p)))
-            .collect::<Result<HashMap<_, _>>>()?;
+        // let (pools, pos) = txn.get_accounts_typed_2::<LbPair, PositionV2>()?;
+        // let pool_lookup = pools
+        //     .into_iter()
+        //     .map(|p| Ok((Pubkey::from_str(p.pubkey)?, p)))
+        //     .collect::<Result<HashMap<_, _>>>()?;
 
-        let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.post_bytes_exist() {
-                Some(key)
-            } else {
-                None
-            }
-        });
+        // let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
+        //     if pool.post_bytes_exist() {
+        //         Some(key)
+        //     } else {
+        //         None
+        //     }
+        // });
 
-        let changed_positions = pos
-            .into_iter()
-            .filter(|p| p.is_changed && p.post_bytes_exist());
+        // let changed_positions = pos
+        //     .into_iter()
+        //     .filter(|p| p.is_changed && p.post_bytes_exist());
+        let changed_pools = txn
+            .iter_accounts()
+            .filter(|a| a.datum_changed && a.owner_program == Some(METEORA_DLMM_PROGRAM));
+
         let time = txn.get_block_time();
 
-        for pool_key in changed_pools {
-            let entry = pool_lookup
-                .get(pool_key)
-                .ok_or_else(|| anyhow!("UNREACHABLE - should find pool in lookup"))?;
+        for entry in changed_pools {
+            // let entry = pool_lookup
+            //     .get(pool_key)
+            //     .ok_or_else(|| anyhow!("UNREACHABLE - should find pool in lookup"))?;
 
             // DEBUG LOGGING SECTION
+            let pool_key = entry.pubkey;
             let sig = txn.get_signature();
-            let pre_exists = entry.pre_bytes_exist();
-            let post_exists = entry.post_bytes_exist();
-            let pre_bytes = txn.get_account_data_before(&pool_key.to_string())?;
-            let post_bytes = txn.get_account_data_after(&pool_key.to_string())?;
-            let is_changed = entry.is_changed;
-            match (pre_exists, post_exists, pre_bytes, post_bytes) {
+            let pre_exists = entry.pre_datum.is_some();
+            let post_exists = entry.post_datum.is_some();
+            let pre_bytes = entry.unpack_pre_datum()?;
+            let post_bytes = entry.unpack_post_datum()?;
+            let is_changed = entry.datum_changed;
+            match (pre_exists, post_exists, pre_bytes, &post_bytes) {
                 // Some sanity checks
                 (false, _, Some(_), _) => {
                     bail!("Bug in make_typed accts, pre_exists = false, but pre_bytes do exist");
@@ -93,7 +98,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                     );
                 }
                 // Now look at creations
-                (false, true, None, Some(post_inner_bytes)) => {
+                (false, true, None, Some(ref post_inner_bytes)) => {
                     let empty_bytes = post_inner_bytes.is_empty();
                     log::warn!("QUELLEN DEBUG - Pool {pool_key} has been initialized to [empty: {empty_bytes}] in {sig}. `pre_exists` is {pre_exists}. `is_changed` is {is_changed}");
                 }
@@ -103,118 +108,122 @@ impl TransactionParserTrait for MeteoraDLMM {
             }
             // END DEBUG LOGGING SECTION
 
-            if !entry.is_changed {
+            if !is_changed {
                 continue;
             }
 
-            let Some(pool) = entry.get_post()? else {
+            let Some(pool_bytes) = post_bytes else {
                 bail!("Post datum not found for MeteoraDLMM!");
             };
 
-            let token_x = pool.token_x_mint.to_string();
-            let token_y = pool.token_y_mint.to_string();
-            let vault_x = pool.reserve_x.to_string();
-            let vault_y = pool.reserve_y.to_string();
+            let disc = &pool_bytes[..8];
+            let acct_bytes = &pool_bytes[8..];
 
-            let x_balance = txn.get_post_token_account_balance(&vault_x);
-            let y_balance = txn.get_post_token_account_balance(&vault_y);
+            if disc == LbPair::DISCRIMINATOR {
+                let pool = LbPair::from_bytes(&acct_bytes).map_err(|e| anyhow!(e))?;
 
-            if let (Ok(Some(x_balance)), Ok(Some(y_balance))) = (x_balance, y_balance) {
-                let vault_balance_dooot = Dooot::VaultBalances(VaultBalancesDooot {
-                    pool_pubkey: pool_key.to_string(),
-                    time,
-                    vault_balances: vec![Decimal::from(x_balance), Decimal::from(y_balance)],
+                let token_x = pool.token_x_mint.to_string();
+                let token_y = pool.token_y_mint.to_string();
+                let vault_x = pool.reserve_x.to_string();
+                let vault_y = pool.reserve_y.to_string();
+
+                let x_balance = txn.get_post_token_account_balance(&vault_x);
+                let y_balance = txn.get_post_token_account_balance(&vault_y);
+
+                if let (Ok(Some(x_balance)), Ok(Some(y_balance))) = (x_balance, y_balance) {
+                    let vault_balance_dooot = Dooot::VaultBalances(VaultBalancesDooot {
+                        pool_pubkey: pool_key.to_string(),
+                        time,
+                        vault_balances: vec![Decimal::from(x_balance), Decimal::from(y_balance)],
+                    });
+
+                    dooot.push(vault_balance_dooot);
+                }
+
+                let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    curve_type: CurveType::DynamicLiquidity,
+                    lp_mint: None,
+                    pool: pool_key.to_string(),
+                    program: METEORA_DLMM_PROGRAM.to_string(),
+                    underlyings: vec![
+                        LPInfoUnderlyingMintVault {
+                            mint: token_x.clone(),
+                            vault: vault_x.clone(),
+                        },
+                        LPInfoUnderlyingMintVault {
+                            mint: token_y.clone(),
+                            vault: vault_y.clone(),
+                        },
+                    ],
                 });
 
-                dooot.push(vault_balance_dooot);
-            }
+                dooot.push(info_dooot);
+            } else if disc == PositionV2::DISCRIMINATOR {
+                let pos_data = PositionV2::from_bytes(&acct_bytes).map_err(|e| anyhow!(e))?;
+                let user_pubkey = pos_data.owner.to_string();
+                let pool_pubkey = pos_data.lb_pair.to_string();
 
-            let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
-                curve_type: CurveType::DynamicLiquidity,
-                lp_mint: None,
-                pool: pool_key.to_string(),
-                program: METEORA_DLMM_PROGRAM.to_string(),
-                underlyings: vec![
-                    LPInfoUnderlyingMintVault {
-                        mint: token_x.clone(),
-                        vault: vault_x.clone(),
-                    },
-                    LPInfoUnderlyingMintVault {
-                        mint: token_y.clone(),
-                        vault: vault_y.clone(),
-                    },
-                ],
-            });
+                let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data);
 
-            dooot.push(info_dooot);
-        }
+                let lower_post_data = txn.get_account_data_after(&lower_pk.to_string());
+                let upper_post_data = txn.get_account_data_after(&upper_pk.to_string());
 
-        for pos in changed_positions {
-            let Some(pos_data) = pos.get_post()? else {
-                bail!("No post datum for MeteoraDLMM!");
-            };
+                if let (Ok(lower_post), Ok(upper_post)) = (lower_post_data, upper_post_data) {
+                    let (Some(lower_bin), Some(upper_bin)) = (lower_post, upper_post) else {
+                        bail!("Post data not found for MeteoraDLMM!");
+                    };
 
-            let user_pubkey = pos_data.owner.to_string();
-            let pool_pubkey = pos_data.lb_pair.to_string();
+                    let lower_bin =
+                        BinArray::from_bytes(&lower_bin[8..]).map_err(|e| anyhow!(e))?;
+                    let upper_bin =
+                        BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
 
-            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data);
+                    // make pool parts dooots FIRST, or else sql will insert out of order and possibly break
+                    let lower_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
+                        time,
+                        pool_pubkey: pool_pubkey.clone(),
+                        parts_account_pubkey: lower_pk.to_string(),
+                        part_index: lower_bin.index as i32,
+                        parts: lower_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
+                    });
 
-            let lower_post_data = txn.get_account_data_after(&lower_pk.to_string());
-            let upper_post_data = txn.get_account_data_after(&upper_pk.to_string());
+                    let upper_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
+                        time,
+                        pool_pubkey: pool_pubkey.clone(),
+                        parts_account_pubkey: upper_pk.to_string(),
+                        part_index: upper_bin.index as i32,
+                        parts: upper_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
+                    });
 
-            if let (Ok(lower_post), Ok(upper_post)) = (lower_post_data, upper_post_data) {
-                let (Some(lower_bin), Some(upper_bin)) = (lower_post, upper_post) else {
-                    bail!("Post data not found for MeteoraDLMM!");
+                    dooot.push(lower_parts_dooot);
+                    dooot.push(upper_parts_dooot);
+                } else {
+                    // skip because position can change but bin arrays might not, and won't be in the txn
+                    continue;
                 };
 
-                let lower_bin = BinArray::from_bytes(&lower_bin[8..]).map_err(|e| anyhow!(e))?;
-                let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
-
-                // make pool parts dooots FIRST, or else sql will insert out of order and possibly break
-                let lower_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
+                // Now create user position dooot to insert
+                let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
                     time,
-                    pool_pubkey: pool_pubkey.clone(),
-                    parts_account_pubkey: lower_pk.to_string(),
-                    part_index: lower_bin.index as i32,
-                    parts: lower_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
+                    lower_part_account_pubkey: lower_pk.to_string(),
+                    upper_part_account_pubkey: upper_pk.to_string(),
+                    user_pubkey: user_pubkey.clone(),
+                    shares: pos_data
+                        .liquidity_shares
+                        .into_iter()
+                        .map(|x| x.to_string())
+                        .collect(),
+                    position_mint_pubkey: None,
+                    fees_claimed: vec![
+                        pos_data.total_claimed_fee_x_amount.into(),
+                        pos_data.total_claimed_fee_y_amount.into(),
+                    ],
+                    lower_inner_id: pos_data.lower_bin_id,
+                    upper_inner_id: pos_data.upper_bin_id,
                 });
 
-                let upper_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
-                    time,
-                    pool_pubkey: pool_pubkey.clone(),
-                    parts_account_pubkey: upper_pk.to_string(),
-                    part_index: upper_bin.index as i32,
-                    parts: upper_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
-                });
-
-                dooot.push(lower_parts_dooot);
-                dooot.push(upper_parts_dooot);
-            } else {
-                // skip because position can change but bin arrays might not, and won't be in the txn
-                continue;
-            };
-
-            // Now create user position dooot to insert
-            let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
-                time,
-                lower_part_account_pubkey: lower_pk.to_string(),
-                upper_part_account_pubkey: upper_pk.to_string(),
-                user_pubkey: user_pubkey.clone(),
-                shares: pos_data
-                    .liquidity_shares
-                    .into_iter()
-                    .map(|x| x.to_string())
-                    .collect(),
-                position_mint_pubkey: None,
-                fees_claimed: vec![
-                    pos_data.total_claimed_fee_x_amount.into(),
-                    pos_data.total_claimed_fee_y_amount.into(),
-                ],
-                lower_inner_id: pos_data.lower_bin_id,
-                upper_inner_id: pos_data.upper_bin_id,
-            });
-
-            dooot.push(dlmm_position_dooot);
+                dooot.push(dlmm_position_dooot);
+            }
         }
 
         Ok(())
