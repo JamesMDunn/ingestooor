@@ -2,18 +2,13 @@ use crate::lending::solend::state::Reserve;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use rust_decimal::prelude::ToPrimitive;
-use std::{
-    collections::HashMap,
-    str::FromStr,
-    sync::{mpsc::SyncSender, Arc},
-};
-use tokio::sync::Mutex;
+use std::{collections::HashMap, str::FromStr, sync::mpsc::SyncSender};
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -48,8 +43,7 @@ impl TransactionParserTrait for Solend {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction
@@ -110,6 +104,7 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let solend_protocol_pubkey = match Pubkey::from_str(SOLEND_PROTOCOL_ID) {
             Ok(pubkey) => pubkey,
@@ -260,19 +255,14 @@ impl StateSource for Solend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
     };
 
     #[tokio::test]
     async fn test_solend_transactions() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
         let parser = Solend;
         let step_utils = Rc::new(StepUtils::new(None));
 
@@ -287,13 +277,7 @@ mod tests {
                 let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
                 let mut dooot = vec![];
                 match parser
-                    .invoke(
-                        &decoded_txn,
-                        &mut dooot,
-                        cache.clone(),
-                        rpc.clone(),
-                        &step_utils,
-                    )
+                    .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
                     .await
                 {
                     Ok(_) => {

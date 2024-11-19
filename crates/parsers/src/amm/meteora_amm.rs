@@ -1,4 +1,4 @@
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr};
 
 use anyhow::{bail, Context, Result};
 use async_trait::async_trait;
@@ -16,18 +16,14 @@ use step_ingestooor_sdk::{
         self, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    rpc::RpcInstance,
-    trait_defs::{
-        cache::CacheLike,
-        transaction::{TransactionLike, TransferDirection},
-    },
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::{TransactionLike, TransferDirection},
     utils::{
         step_account_reader::StepAccountReader,
         step_utils::StepUtils,
         util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
     },
 };
-use tokio::sync::Mutex;
 
 use crate::{
     state_source::StateSource,
@@ -57,8 +53,7 @@ impl TransactionParserTrait for MeteoraAMM {
         &self,
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
-        _rpc_client: RpcInstance,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -184,9 +179,8 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
-            let cache_key = Self::get_supply_cache_key(&pool.lp_mint);
-            let Some(lp_supply) = txn
-                .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool.lp_mint)
+            let Some(lp_supply) = ts_cache
+                .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
                 .await
             else {
                 continue;
@@ -298,8 +292,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     // get_in_amount will be either positive or negative depending on the direction
                     // This is relative to the `user`, but can also be flipped to be relative to the pool
                     // Deposit => positive change, Withdraw => negative change
-                    let change_amt_a = txfer_amounts.get_in_amount_i128(token_a_mint, user);
-                    let change_amt_b = txfer_amounts.get_in_amount_i128(token_b_mint, user);
+                    let change_amt_a = txfer_amounts.get_total_in_amount_i128(token_a_mint);
+                    let change_amt_b = txfer_amounts.get_total_in_amount_i128(token_b_mint);
                     if change_amt_a == 0 && change_amt_b == 0 {
                         continue;
                     }
@@ -319,8 +313,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     let mut in_mint = token_a_mint;
                     let mut out_mint = token_b_mint;
 
-                    let mut in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
-                    let mut out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
+                    let mut in_amount = txfer_amounts.get_total_in_amount_i128(in_mint);
+                    let mut out_amount = txfer_amounts.get_total_out_amount_i128(out_mint);
 
                     // Either `in` or `out` can be negative, but we only need to check one
                     // to see if the swap is in the opposite direction
@@ -358,10 +352,6 @@ impl TransactionParserTrait for MeteoraAMM {
 }
 
 impl MeteoraAMM {
-    pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("meteora_amm:lp_supply:{}", mint)
-    }
-
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
         let curve_type_byte = &data[CURVE_TYPE_OFFSET];
         let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
@@ -379,6 +369,7 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {
@@ -592,10 +583,10 @@ mod tests {
 
         // println!("{:?}", amts);
 
-        let amt_in_pos = amts.get_in_amount_i128(in_mint, user) > 0;
-        let amt_out_pos = amts.get_out_amount_i128(out_mint, user) > 0;
-        let amt_lp_zero = amts.get_in_amount_i128(lp_mint, user) == 0
-            && amts.get_out_amount_i128(lp_mint, user) == 0;
+        let amt_in_pos = amts.get_total_in_amount_i128(in_mint) > 0;
+        let amt_out_pos = amts.get_total_out_amount_i128(out_mint) > 0;
+        let amt_lp_zero = amts.get_total_in_amount_i128(lp_mint) == 0
+            && amts.get_total_out_amount_i128(lp_mint) == 0;
 
         assert!(amt_in_pos);
         assert!(amt_out_pos);
