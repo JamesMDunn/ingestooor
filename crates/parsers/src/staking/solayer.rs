@@ -5,15 +5,12 @@ use borsh::BorshDeserialize;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
-use std::sync::Arc;
 use step_ingestooor_idl_gens::solayer_staking_gen::EndoAvs;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot, SwapDooot};
-use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
-use tokio::sync::Mutex;
 
 pub struct SolayerStaking;
 
@@ -36,8 +33,7 @@ impl TransactionParserTrait for SolayerStaking {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let accts = txn
@@ -141,25 +137,27 @@ impl TransactionParserTrait for SolayerStaking {
             let delegated_token_direction =
                 txfer_amounts.get_direction(&avs_data.delegated_token_mint, user);
 
-            let post_vault_balance = txn
+            let Some(post_vault_balance) = txn
                 .get_post_token_account_balance(&avs_data.delegated_token_vault)
                 .ok()
                 .flatten()
-                .context("Underlying vault not found")?;
+            else {
+                continue; // Skip this transaction if vault balance is not found
+            };
 
-            let post_underlying_supply = txn
-                .get_account_data_after(&avs_data.delegated_token_mint)
+            let avs_mint_supply = txn
+                .get_account_data_after(&avs_data.avs_token_mint)
                 .ok()
                 .flatten()
                 .map(|bytes| spl_token::state::Mint::unpack(&bytes))
                 .transpose()?
                 .map(|mint| mint.supply)
-                .context("Underlying mint not found")?;
+                .context("AVS mint not found")?;
 
-            let amt_per_parent = if post_underlying_supply == 0 {
+            let amt_per_parent = if avs_mint_supply == 0 {
                 0.0
             } else {
-                (post_vault_balance as f64) / (post_underlying_supply as f64)
+                (post_vault_balance as f64) / (avs_mint_supply as f64)
             };
 
             let mint_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
@@ -256,10 +254,10 @@ mod tests {
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_staking = SolayerStaking;
         let mut dooots = vec![];
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
 
         solayer_staking
-            .invoke(&txn, &mut dooots, cache, rpc, &utils)
+            .invoke(&txn, &mut dooots, &cache, &utils)
             .await
             .unwrap();
 
@@ -273,10 +271,10 @@ mod tests {
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_staking = SolayerStaking;
         let mut dooots = vec![];
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
 
         solayer_staking
-            .invoke(&txn, &mut dooots, cache, rpc, &utils)
+            .invoke(&txn, &mut dooots, &cache, &utils)
             .await
             .unwrap();
 

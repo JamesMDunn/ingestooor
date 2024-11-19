@@ -4044,26 +4044,6 @@ dependencies = [
  "futures-io",
 ]
 
-[[package]]
-name = "redis"
-version = "0.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c580d9cbbe1d1b479e8d67cf9daf6a62c957e6846048408b80b43ac3f6af84cd"
-dependencies = [
- "async-trait",
- "bytes",
- "combine 4.6.7",
- "futures-util",
- "itoa",
- "percent-encoding",
- "pin-project-lite",
- "ryu",
- "sha1_smol",
- "socket2 0.4.10",
- "tokio",
- "tokio-util",
- "url",
-]
 
 [[package]]
 name = "redox_syscall"
@@ -5808,7 +5788,6 @@ dependencies = [
  "num_enum 0.7.3",
  "postgres-types",
  "primitive-types",
- "redis",
  "regex",
  "rust_decimal",
  "serde",

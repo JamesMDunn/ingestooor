@@ -7,6 +7,7 @@ pub mod kamino_lend_gen;
 pub mod marginfi_gen;
 pub mod meteora_amm_gen;
 pub mod meteora_dlmm_gen;
+pub mod meteora_farms_gen;
 
 pub mod jup_v6_gen {
     declare_id!("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4");

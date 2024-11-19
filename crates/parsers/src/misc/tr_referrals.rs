@@ -1,30 +1,28 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::{mpsc::SyncSender, Arc},
+    sync::mpsc::SyncSender,
 };
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
+use crate::{
+    state_source::{AccountProvider, StateSource},
+    TransactionParserFilter, TransactionParserTrait,
+};
 use log::{debug, info, warn};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use spl_token::solana_program::program_pack::Pack;
 use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
 use step_ingestooor_sdk::{
     dooot::{AccountMetadata, Dooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,
     },
-};
-use tokio::sync::Mutex;
-
-use crate::{
-    state_source::{AccountProvider, StateSource},
-    TransactionParserFilter, TransactionParserTrait,
 };
 
 pub struct TeamRaccoonsReferrals;
@@ -47,13 +45,9 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let mut redis_pipe = redis::pipe();
-        redis_pipe.atomic();
-
         for ix in txn.get_flattened_ixs() {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
                 continue;
@@ -149,6 +143,7 @@ impl StateSource for TeamRaccoonsReferrals {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         info!("begin get state for team raccoons referrals");
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];

@@ -1,7 +1,8 @@
 use anyhow::{anyhow, Result};
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 use std::collections::HashSet;
-use std::sync::{mpsc::SyncSender, Arc};
+use std::sync::mpsc::SyncSender;
 
 use async_trait::async_trait;
 use rust_decimal::Decimal;
@@ -19,8 +20,6 @@ use step_ingestooor_sdk::utils::util_fns::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, SplTokenBalanceDooot, SplTransferDooot, SupplyDooot, TokenMissingOwnerDooot},
-    rpc::RpcInstance,
-    trait_defs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -28,7 +27,6 @@ use step_ingestooor_sdk::{
         util_fns::{get_program_id_of_ix, get_spl_version_from_program_id, unpack_mint_any_size},
     },
 };
-use tokio::sync::Mutex;
 
 pub struct TokenTransfer;
 
@@ -48,8 +46,7 @@ impl TransactionParserTrait for TokenTransfer {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //put account keys in a map to check for missing owners
@@ -394,6 +391,7 @@ impl StateSource for TokenTransfer {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
@@ -472,11 +470,9 @@ impl StateSource for TokenTransfer {
 #[cfg(test)]
 mod tests {
     use serde_json::Value;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, rpc::RpcInstance,
-        structs::simple_mem_cache::SimpleMemCache, trait_defs::cache::CacheLike,
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
         utils::step_utils::StepUtils,
     };
 
@@ -484,10 +480,7 @@ mod tests {
     use crate::TokenTransfer;
     #[tokio::test]
     async fn update_field() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/spl/update-field.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -499,7 +492,7 @@ mod tests {
         let parser = TokenTransfer;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 

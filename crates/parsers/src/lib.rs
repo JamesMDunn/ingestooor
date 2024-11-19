@@ -1,5 +1,6 @@
 pub mod amm;
 pub mod dex;
+pub mod farms;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
@@ -9,8 +10,6 @@ pub mod state_source;
 pub mod swaps;
 pub mod system;
 pub mod vaults;
-
-use std::sync::Arc;
 
 use amm::saber::SaberPools;
 use anyhow::Result;
@@ -22,10 +21,9 @@ use enum_dispatch::enum_dispatch;
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
 use staking::stake_pool::StakePool;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub use amm::atrix_v1::AtrixAmmV1;
@@ -39,6 +37,7 @@ pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::marinade::MarinadeFinance;
@@ -55,7 +54,6 @@ use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use swaps::xstep_stake_unstake::*;
 pub use system::sol_balance::SolBalance;
-use tokio::sync::Mutex;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -75,8 +73,7 @@ pub trait TransactionParserTrait {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
-        rpc_client: RpcInstance,
+        ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()>;
 }
@@ -98,6 +95,7 @@ pub enum TransactionParser {
     RaydiumV5,
     RaydiumV6,
     MeteoraVaults,
+    MeteoraFarms,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -139,6 +137,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::MeteoraFarms(_) => TransactionParser::MeteoraFarms(MeteoraFarms {}),
             TransactionParser::RaydiumV5(_) => TransactionParser::RaydiumV5(RaydiumV5 {}),
             TransactionParser::RaydiumV6(_) => TransactionParser::RaydiumV6(RaydiumV6 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
@@ -187,6 +186,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),
+        TransactionParser::from(MeteoraFarms),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
