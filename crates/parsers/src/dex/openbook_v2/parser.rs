@@ -423,10 +423,9 @@ impl OpenbookV2 {
         &self,
         ts_cache: &impl TimeSeriesCacheLike,
         oo_acc: &String,
-        time: NaiveDateTime,
     ) -> Result<String> {
         let key = self.get_cache_key(oo_acc);
-        let oo_acc: Option<String> = ts_cache.get(&key, Some(time), None).await?;
+        let oo_acc: Option<String> = ts_cache.get(&key, None, None).await?;
         let Some(oo_acc) = oo_acc else {
             return Err(anyhow!(format!(
                 "Expected open order account to already be cached {}",
@@ -491,7 +490,7 @@ impl OpenbookV2 {
                         // After order was modified.
                         // read owner from ts_cache it should already exist
                         let oo_acc = after_order.owner.to_string();
-                        let owner = self.read_from_cache(ts_cache, &oo_acc, time).await?;
+                        let owner = self.read_from_cache(ts_cache, &oo_acc).await?;
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
                         global_order.push(OrderBookDoootEntry { price, quantity });
@@ -516,7 +515,7 @@ impl OpenbookV2 {
                 (Some(before_order), None) => {
                     // TODO maybe not delete this from ts_cache unless the account is closed
                     let oo_acc = before_order.owner.to_string();
-                    let owner = self.read_from_cache(ts_cache, &oo_acc, time).await?;
+                    let owner = self.read_from_cache(ts_cache, &oo_acc).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
                     let key = before_order.key;
                     let oo = OpenOrderUStateDooot {
@@ -539,7 +538,7 @@ impl OpenbookV2 {
                     let oo_acc = after_order.owner.to_string();
                     // its fine to read here. Should already be added from above
                     // may be a redudant read but its prob fine
-                    let owner = self.read_from_cache(ts_cache, &oo_acc, time).await?;
+                    let owner = self.read_from_cache(ts_cache, &oo_acc).await?;
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
                     global_order.push(OrderBookDoootEntry { price, quantity });
