@@ -1,8 +1,9 @@
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr};
 
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
@@ -11,13 +12,10 @@ use step_ingestooor_sdk::{
         CurveType, DLMMPart, DlmmBinArrayDooot, Dooot, LPInfoGStateDooot,
         LPInfoUnderlyingMintVault, LpUserDlmmPositionDooot, VaultBalancesDooot,
     },
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const METEORA_DLMM_PROGRAM: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 pub const METEORA_DLMM_PROGRAM_PK: Pubkey = Pubkey::new_from_array([
@@ -44,8 +42,7 @@ impl TransactionParserTrait for MeteoraDLMM {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let (pools, pos) = txn.get_accounts_typed_2::<LbPair, PositionV2>()?;
@@ -55,7 +52,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             .collect::<Result<HashMap<_, _>>>()?;
 
         let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.is_changed && pool.post_bytes_exist() {
+            if pool.post_bytes_exist() {
                 Some(key)
             } else {
                 None
@@ -71,6 +68,44 @@ impl TransactionParserTrait for MeteoraDLMM {
             let entry = pool_lookup
                 .get(pool_key)
                 .ok_or_else(|| anyhow!("UNREACHABLE - should find pool in lookup"))?;
+
+            // DEBUG LOGGING SECTION
+            let sig = txn.get_signature();
+            let pre_exists = entry.pre_bytes_exist();
+            let post_exists = entry.post_bytes_exist();
+            let pre_bytes = txn.get_account_data_before(&pool_key.to_string())?;
+            let post_bytes = txn.get_account_data_after(&pool_key.to_string())?;
+            let is_changed = entry.is_changed;
+            match (pre_exists, post_exists, pre_bytes, post_bytes) {
+                // Some sanity checks
+                (false, _, Some(_), _) => {
+                    bail!("Bug in make_typed accts, pre_exists = false, but pre_bytes do exist");
+                }
+                (true, _, None, _) => {
+                    bail!("Bug in make_typed accts, pre_exists = true, but pre_bytes do not exist");
+                }
+                (_, false, _, Some(_)) => {
+                    bail!("Bug in make_typed accts, post_exists = false, but post_bytes do exist");
+                }
+                (_, true, _, None) => {
+                    bail!(
+                        "Bug in make_typed accts, post_exists = true, but post_bytes do not exist"
+                    );
+                }
+                // Now look at creations
+                (false, true, None, Some(post_inner_bytes)) => {
+                    let empty_bytes = post_inner_bytes.is_empty();
+                    log::warn!("QUELLEN DEBUG - Pool {pool_key} has been initialized to [empty: {empty_bytes}] in {sig}. `pre_exists` is {pre_exists}. `is_changed` is {is_changed}");
+                }
+                _ => {
+                    log::warn!("QUELLEN DEBUG - Got a pool {pool_key} in {sig}. `pre_exists` is {pre_exists}. `post_exists` is {post_exists}. `is_changed` is {is_changed}");
+                }
+            }
+            // END DEBUG LOGGING SECTION
+
+            if !entry.is_changed {
+                continue;
+            }
 
             let Some(pool) = entry.get_post()? else {
                 bail!("Post datum not found for MeteoraDLMM!");
@@ -171,7 +206,6 @@ impl TransactionParserTrait for MeteoraDLMM {
                     .map(|x| x.to_string())
                     .collect(),
                 position_mint_pubkey: None,
-                // `Lower` binarray is user's "primary", so we'll put fees here
                 fees_claimed: vec![
                     pos_data.total_claimed_fee_x_amount.into(),
                     pos_data.total_claimed_fee_y_amount.into(),
@@ -197,6 +231,7 @@ impl StateSource for MeteoraDLMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 

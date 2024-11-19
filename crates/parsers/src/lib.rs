@@ -10,8 +10,6 @@ pub mod swaps;
 pub mod system;
 pub mod vaults;
 
-use std::sync::Arc;
-
 use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
@@ -22,10 +20,9 @@ use enum_dispatch::enum_dispatch;
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
 use staking::stake_pool::StakePool;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub use amm::atrix_v1::AtrixAmmV1;
@@ -42,6 +39,7 @@ pub use dex::phoenix::parser::PhoenixV1;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::marinade::MarinadeFinance;
+pub use staking::solayer::SolayerStaking;
 pub use staking::xstep::XStepStaking;
 pub use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
@@ -54,7 +52,6 @@ use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use swaps::xstep_stake_unstake::*;
 pub use system::sol_balance::SolBalance;
-use tokio::sync::Mutex;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -74,8 +71,7 @@ pub trait TransactionParserTrait {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
-        rpc_client: RpcInstance,
+        ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()>;
 }
@@ -89,6 +85,7 @@ pub enum TransactionParser {
     SolTransfer,
     Manifest,
     XStepStaking,
+    SolayerStaking,
     StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
@@ -129,6 +126,9 @@ impl Clone for TransactionParser {
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
+            TransactionParser::SolayerStaking(_) => {
+                TransactionParser::SolayerStaking(SolayerStaking {})
+            }
             TransactionParser::StepStakingSwap(_) => {
                 TransactionParser::StepStakingSwap(StepStakingSwap {})
             }
@@ -175,6 +175,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SolTransfer),
         TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
+        TransactionParser::from(SolayerStaking),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MeteoraAMM),
@@ -186,7 +187,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
         TransactionParser::from(KaminoVaults),
-        // TransactionParser::from(OpenbookV2),
+        TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),

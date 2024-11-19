@@ -13,8 +13,9 @@ use itertools::Itertools;
 use regex::Regex;
 use solana_client::rpc_config::RpcBlockConfig;
 use std::sync::mpsc;
+use step_ingestooor_engine::ts_cache_manager::TsCacheManager;
 use step_ingestooor_parsers::state_source::{StateSource, StateSourceParserManager};
-use step_ingestooor_sdk::{structs::cache_manager::CacheManager, trait_defs::cache::CacheLike};
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 mod account_provider;
 
@@ -69,13 +70,6 @@ pub struct Args {
 #[derive(Subcommand)]
 pub enum StateTarget {
     DB(DBTarget),
-    Redis(RedisTarget),
-}
-
-#[derive(Parser)]
-pub struct RedisTarget {
-    #[clap(long, env)]
-    pub redis_url: String,
 }
 
 #[derive(Parser)]
@@ -109,29 +103,51 @@ async fn main() -> anyhow::Result<()> {
     let pg_pool_size = args.pg_pool_size.unwrap_or(5);
     // You can set url to use a connection string if desired
     if args.pg_url.is_none() {
-        config.host = args.pg_host;
+        config.host.clone_from(&args.pg_host);
     }
-    config.url = args.pg_url;
+    config.url.clone_from(&args.pg_url);
 
     config.port = args.pg_port;
-    config.user = args.pg_user;
-    config.password = args.pg_password;
+    config.user.clone_from(&args.pg_user);
+    config.password.clone_from(&args.pg_password);
     config.dbname.clone_from(&args.pg_database);
     config.pool = Some(deadpool_postgres::PoolConfig {
         max_size: pg_pool_size,
         ..Default::default()
     });
 
+    // setup postgres for caching
+    let ts_cache = if args.pg_host.is_some() {
+        let mut config = deadpool_postgres::Config::new();
+        config.host.clone_from(&args.pg_host);
+        config.port = args.pg_port;
+        config.user.clone_from(&args.pg_user);
+        config.password.clone_from(&args.pg_password);
+        config.dbname.clone_from(&args.pg_database);
+        config.pool = Some(deadpool_postgres::PoolConfig {
+            max_size: 1,
+            ..Default::default()
+        });
+
+        Some(config)
+    } else {
+        None
+    };
+
     let parser_name = args.parser;
     let precursor_data = args.data;
-    let dry_run = args.dry_run;
 
     match args.target {
         StateTarget::DB(db) => {
-            init_database(config, db, parser_name, precursor_data, pg_pool_size).await?
-        }
-        StateTarget::Redis(redis) => {
-            init_redis(config, redis, parser_name, precursor_data, dry_run).await?
+            init_database(
+                config,
+                db,
+                parser_name,
+                precursor_data,
+                pg_pool_size,
+                ts_cache,
+            )
+            .await?
         }
     };
 
@@ -144,6 +160,7 @@ async fn init_database(
     parser_name: String,
     precursor_data: Option<String>,
     pg_pool_size: usize,
+    pg_config: Option<deadpool_postgres::Config>,
 ) -> anyhow::Result<()> {
     log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
     log::info!("PG pool size: {}", pg_pool_size);
@@ -151,6 +168,8 @@ async fn init_database(
         step_ingestooor_engine::data_access::DataWriter::new(config, db.pg_deadlock_retries)
             .await?,
     );
+
+    let ts_cache = TsCacheManager::new(pg_config).await;
 
     // Find the parser matching this name
     log::info!("setting up parser manager");
@@ -196,7 +215,9 @@ async fn init_database(
             };
 
             log::info!("getting state data stream from parser");
-            parser.get_state(precursor_data, acct_provider, tx).unwrap();
+            parser
+                .get_state(precursor_data, acct_provider, tx, &ts_cache)
+                .unwrap();
         },
     );
 
@@ -254,29 +275,6 @@ async fn init_database(
     futures::future::join_all(tasks).await;
 
     log::info!("writing state completed");
-
-    Ok(())
-}
-
-#[allow(clippy::unwrap_used)]
-async fn init_redis(
-    config: deadpool_postgres::Config,
-    redis: RedisTarget,
-    parser_name: String,
-    precursor_data: Option<String>,
-    dry_run: bool,
-) -> anyhow::Result<()> {
-    let data_reader = step_ingestooor_engine::data_access::DataReader::new(config)
-        .await
-        .unwrap();
-    let cache = CacheManager::new(redis.redis_url).await;
-    log::info!("setting up parser manager");
-    let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
-        .unwrap_or_else(|| panic!("No parser found with this name! {}", &parser_name));
-    let client = data_reader.get().await?;
-    parser
-        .get_cache(precursor_data, client, cache, dry_run)
-        .await?;
 
     Ok(())
 }

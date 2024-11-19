@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+use std::collections::{HashMap, HashSet};
 
 use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
@@ -13,11 +10,8 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    rpc::RpcInstance,
-    trait_defs::{
-        cache::CacheLike,
-        transaction::{TransactionLike, TxAccountInfoStage},
-    },
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
     utils::{
         step_utils::StepUtils,
         util_fns::{
@@ -25,7 +19,6 @@ use step_ingestooor_sdk::{
         },
     },
 };
-use tokio::sync::Mutex;
 
 use crate::{
     state_source::{AccountProvider, StateSource},
@@ -114,8 +107,7 @@ impl TransactionParserTrait for RaydiumV5 {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -224,14 +216,12 @@ impl TransactionParserTrait for RaydiumV5 {
         let ix_tree = txn.get_ix_tree()?;
         let ix_iter = ix_tree
             .root()
-            .context("UNREACHABLE - Tree should have a root")?
+            .context("UNREACHABLE - No root in ix tree")?
             .traverse_level_order()
             .skip(1);
 
         for node in ix_iter {
-            let ix = node
-                .data()
-                .context("UNREACHABLE - Tree node should have data")?;
+            let ix = node.data().context("UNREACHABLE - No ix data")?;
             let Some(ix) = get_partially_decoded_variant(ix) else {
                 continue;
             };
@@ -342,14 +332,10 @@ impl StateSource for RaydiumV5 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
-        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
-            .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;
-
-        let raydium_pk = RAYDIUM_V5
-            .parse::<Pubkey>()
-            .map_err(|e| anyhow!("Failed to parse Raydium V5 pubkey: {}", e))?;
-
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+        let raydium_pk = RAYDIUM_V5.parse::<Pubkey>()?;
         let raydium_accts_iter = acct_provider.program_accounts(raydium_pk, None);
 
         let mut raydium_accounts_lookup = HashMap::new();
@@ -365,9 +351,7 @@ impl StateSource for RaydiumV5 {
                 continue;
             }
 
-            let pool_info = RaydiumInfoV5::try_from_slice(data)
-                .map_err(|e| anyhow!("Failed to deserialize pool info: {}", e))?;
-
+            let pool_info = RaydiumInfoV5::try_from_slice(data)?;
             let a_vault_pk = pool_info.pool_coin_token_account;
             let b_vault_pk = pool_info.pool_pc_token_account;
             let lp_mint_pk = pool_info.lp_mint_address;
@@ -392,8 +376,7 @@ impl StateSource for RaydiumV5 {
                 ],
             });
 
-            tx.send(lp_info_dooot)
-                .map_err(|e| anyhow!("Failed to send LP info dooot: {}", e))?;
+            tx.send(lp_info_dooot)?;
 
             raydium_accounts_lookup.insert(pk, pool_info.clone());
         }
@@ -404,19 +387,13 @@ impl StateSource for RaydiumV5 {
             let pk = acct.pubkey;
             if vault_accounts.contains(&pk) {
                 let data = acct.account.data();
-                let amount =
-                    u64::from_le_bytes(data[64..72].try_into().context(
-                        "UNREACHABLE - Raydium v5 - Token account data should be 72 bytes",
-                    )?);
+                let amount = u64::from_le_bytes(data[64..72].try_into()?);
                 balances.insert(pk, amount);
             }
 
             if lp_mints.contains(&pk) {
                 let data = acct.account.data();
-                let supply =
-                    u64::from_le_bytes(data[36..44].try_into().context(
-                        "UNREACHABLE - Raydium v5 - Token account data should be 72 bytes",
-                    )?);
+                let supply = u64::from_le_bytes(data[36..44].try_into()?);
                 supply_amts.insert(pk, supply);
             }
         }
@@ -426,15 +403,9 @@ impl StateSource for RaydiumV5 {
             let b_reserve_pk = pool_info.pool_pc_token_account;
             let lp_mint_pk = pool_info.lp_mint_address;
 
-            let a_reserve_amt = balances
-                .get(&a_reserve_pk)
-                .ok_or_else(|| anyhow!("Missing balance for coin token account"))?;
-            let b_reserve_amt = balances
-                .get(&b_reserve_pk)
-                .ok_or_else(|| anyhow!("Missing balance for pc token account"))?;
-            let supply = supply_amts
-                .get(&lp_mint_pk)
-                .ok_or_else(|| anyhow!("Missing supply amount for LP mint"))?;
+            let a_reserve_amt = balances.get(&a_reserve_pk).context("Missing a_reserve")?;
+            let b_reserve_amt = balances.get(&b_reserve_pk).context("Missing b_reserve")?;
+            let supply = supply_amts.get(&lp_mint_pk).context("Missing lp supply")?;
 
             let (a_per_parent, b_per_parent) = if *supply == 0 {
                 (0.0, 0.0)
@@ -456,9 +427,9 @@ impl StateSource for RaydiumV5 {
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
             });
 
-            tx.send(mint_underlying_dooot)
-                .map_err(|e| anyhow!("Failed to send mint underlying dooot: {}", e))?;
+            tx.send(mint_underlying_dooot)?;
         }
+
         Ok(())
     }
 }
