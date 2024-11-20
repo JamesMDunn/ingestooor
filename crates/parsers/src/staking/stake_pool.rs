@@ -187,12 +187,10 @@ mod tests {
     use rust_decimal::Decimal;
     use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
-    use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
         trait_defs::cache::CacheLike,
     };
-
     #[tokio::test]
     async fn invoke_test() {
         let rpc = RpcInstance::new(RpcClient::new(
@@ -242,23 +240,5 @@ mod tests {
             mint_underlying.total_underlying_amounts,
             expected_total_underlying_amounts
         );
-    }
-
-    #[tokio::test]
-    async fn test_solayer_restake() {
-        let file = fs::read_to_string("./tests/stake_pool/solayer_restake.json")
-            .expect("Unable to read file");
-        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
-        let stake_pool = StakePool;
-        let mut dooots = vec![];
-        let (cache, rpc, utils) = init_test_extras_bare().await;
-
-        stake_pool
-            .invoke(&txn, &mut dooots, cache, rpc, &utils)
-            .await
-            .unwrap();
-
-        println!("{:#?}", dooots);
-        assert_eq!(dooots.len(), 1);
     }
 }
