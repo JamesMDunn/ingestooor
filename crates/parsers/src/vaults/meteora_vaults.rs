@@ -215,7 +215,7 @@ impl MeteoraVaults {
         let locked_fund_ratio = duration.checked_mul(locked_profit_degradation)?;
 
         if locked_fund_ratio > Self::LOCKED_PROFIT_DEGRADATION_DENOMINATOR {
-            return Some(0);
+            return Some(vault.total_amount);
         }
         let locked_profit = u128::from(vault.locked_profit_tracker.last_updated_locked_profit);
 
