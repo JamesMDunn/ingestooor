@@ -52,15 +52,23 @@ impl TransactionParserTrait for Solend {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        log::info!("Invoking Solend transaction parser");
+
         let accts = decoded_transaction
             .iter_accounts()
             .filter(|p| p.owner_program == Some(SOLEND_PROTOCOL_ID));
         for acct in accts {
+            log::info!("Processing account: {}", acct.pubkey);
+
             let post_acct_data = acct
                 .unpack_post_datum()?
                 .context("Cannot unpack post datum")?;
 
             if post_acct_data.len() != RESERVE_LEN {
+                log::info!(
+                    "Account data length mismatch for account: {}",
+                    acct.pubkey
+                );
                 continue;
             }
 
@@ -72,6 +80,13 @@ impl TransactionParserTrait for Solend {
             let pre_supply = reserve_pre.collateral.mint_total_supply;
             let reserve_post = Reserve::unpack_from_slice(&post_acct_data)?;
             let post_supply = reserve_post.collateral.mint_total_supply;
+
+            log::info!(
+                "Pre supply: {}, Post supply: {} for account: {}",
+                pre_supply,
+                post_supply,
+                acct.pubkey
+            );
 
             if pre_supply != post_supply {
                 let ctoken_mint_pubkey = reserve_post.liquidity.mint_pubkey;
@@ -85,6 +100,13 @@ impl TransactionParserTrait for Solend {
                     rust_decimal::Decimal::ZERO
                 };
                 let mints_qty_per_one_parent = mints_qty_per_one_parent.to_f64().unwrap_or(0.0);
+
+                log::info!(
+                    "Creating MintUnderlyingDooot with mint_pubkey: {}, ctoken_mint_pubkey: {}",
+                    mint_pubkey,
+                    ctoken_mint_pubkey
+                );
+
                 let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: decoded_transaction.get_block_time(),
                     mint_pubkey: mint_pubkey.to_string(),
@@ -267,8 +289,46 @@ mod tests {
         trait_defs::cache::CacheLike,
     };
 
+    // Helper function to initialize logging in tests
+    fn init_logging() {
+        let _ = env_logger::builder()
+            .is_test(true)
+            .filter_level(log::LevelFilter::Info)
+            .try_init();
+    }
+
+    #[tokio::test]
+    async fn invoke_test() {
+        init_logging(); // Initialize logging
+        let rpc = RpcInstance::new(RpcClient::new(
+            "https://api.mainnet-beta.solana.com/".into(),
+        ));
+        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let path = "./tests/solend/solend.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = Solend;
+        parser
+            .invoke(
+                &decoded_txn,
+                &mut dooot,
+                cache.clone(),
+                rpc.clone(),
+                &step_utils,
+            )
+            .await
+            .unwrap();
+        log::info!("{:#?}", dooot); // Use log::info! instead of println!
+                                    // assert_eq!(dooot.len(), 0);
+    }
+
     #[tokio::test]
     async fn test_solend_transactions() {
+        init_logging(); // Initialize logging
         let rpc = RpcInstance::new(RpcClient::new(
             "https://api.mainnet-beta.solana.com/".into(),
         ));
@@ -282,7 +342,7 @@ mod tests {
         for entry in paths {
             let path = entry.unwrap().path();
             if path.extension().and_then(|s| s.to_str()) == Some("json") {
-                println!("Processing file: {:?}", path);
+                log::info!("Processing file: {:?}", path);
                 let message_json = fs::read_to_string(&path).unwrap();
                 let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
                 let mut dooot = vec![];
@@ -297,10 +357,10 @@ mod tests {
                     .await
                 {
                     Ok(_) => {
-                        println!("Success processing transaction: {:?}", path);
+                        log::info!("Success processing transaction: {:?}", path);
                     }
                     Err(e) => {
-                        println!("Error processing transaction: {:?}, error: {:?}", path, e);
+                        log::info!("Error processing transaction: {:?}, error: {:?}", path, e);
                     }
                 }
             }
