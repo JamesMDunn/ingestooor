@@ -8156,6 +8156,7 @@ dependencies = [
  "primitive-types",
  "redis",
  "regex",
+ "reqwest 0.12.3",
  "rust_decimal",
  "serde",
  "serde_json",

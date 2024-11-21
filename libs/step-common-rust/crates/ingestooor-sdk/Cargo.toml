@@ -44,6 +44,7 @@ bytemuck = { workspace = true }
 num_enum = { workspace = true }
 itertools = { workspace = true }
 serde_repr = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
 
 step-common-rust = { path = "../step-common-rust" }
 

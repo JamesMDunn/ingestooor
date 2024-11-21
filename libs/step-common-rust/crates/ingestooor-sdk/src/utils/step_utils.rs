@@ -3,11 +3,16 @@ use regex::Regex;
 #[derive(Debug, Default)]
 pub struct StepUtils {
     pub ipfs_url: Option<String>,
+    pub json_metadata_http_client: reqwest::Client,
 }
 
 impl StepUtils {
     pub fn new(ipfs_url: Option<String>) -> Self {
-        StepUtils { ipfs_url }
+        let json_metadata_http_client = reqwest::Client::new();
+        StepUtils {
+            ipfs_url,
+            json_metadata_http_client,
+        }
     }
 
     pub fn transform_ipfs_url(&self, metadata_uri: &String) -> Option<String> {
