@@ -5,17 +5,11 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
-use std::sync::Arc;
 use step_ingestooor_sdk::dooot::SolBalanceDooot;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
-use step_ingestooor_sdk::{
-    dooot::Dooot,
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
-};
-use tokio::sync::Mutex;
-
+use step_ingestooor_sdk::{dooot::Dooot, trait_defs::transaction::TransactionLike};
 pub struct SolBalance;
 #[async_trait]
 impl TransactionParserTrait for SolBalance {
@@ -31,8 +25,7 @@ impl TransactionParserTrait for SolBalance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let account_keys = decoded_transaction.get_account_keys();
@@ -65,6 +58,7 @@ impl StateSource for SolBalance {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
@@ -97,18 +91,12 @@ mod tests {
 
     use super::*;
     use serde_json::Value;
-    use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     #[tokio::test]
     async fn parser_invoke() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let mut cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/sol_balance/sol_balance.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -117,7 +105,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = SolBalance;
         parser
-            .invoke(&decoded_txn, &mut dooot, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &mut cache, &step_utils)
             .await
             .unwrap();
 

@@ -1,5 +1,4 @@
-use std::sync::Arc;
-
+use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -12,16 +11,13 @@ use step_ingestooor_idl_gens::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
         util_fns::{get_partially_decoded_variant, unpack_mint_any_size},
     },
 };
-use tokio::sync::Mutex;
-
-use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
 
 pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
 
@@ -43,8 +39,7 @@ impl TransactionParserTrait for KaminoVaults {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {

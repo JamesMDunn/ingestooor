@@ -29,7 +29,6 @@ bytes = { workspace = true }
 strum = { workspace = true }
 strum_macros = { workspace = true }
 chrono = { workspace = true }
-redis = { workspace = true }
 log = { workspace = true }
 borsh = { workspace = true }
 tokio = { workspace = true }
@@ -44,7 +43,8 @@ bytemuck = { workspace = true }
 num_enum = { workspace = true }
 itertools = { workspace = true }
 serde_repr = { workspace = true }
-
+deadpool-postgres = { workspace = true }
+parking_lot = { workspace = true }
 step-common-rust = { path = "../step-common-rust" }
 
 step-ingestooor-derive = { path = "../ingestooor-derive" }
