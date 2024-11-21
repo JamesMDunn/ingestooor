@@ -115,8 +115,10 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             };
 
             let mint = metadata_account.mint.to_string();
-            let on_chain_name = Self::trim_padding_bytes(metadata_account.name);
-            let on_chain_symbol = Self::trim_padding_bytes(metadata_account.symbol);
+            let on_chain_name_trimmed = Self::trim_padding_bytes(metadata_account.name);
+            let on_chain_name = Self::none_if_empty(Some(on_chain_name_trimmed));
+            let on_chain_symbol_trimmed = Self::trim_padding_bytes(metadata_account.symbol);
+            let on_chain_symbol = Self::none_if_empty(Some(on_chain_symbol_trimmed));
             let token_standard = metadata_account.token_standard.map(|s| s as i16);
             let uri = Self::trim_padding_bytes(metadata_account.uri);
 
@@ -127,11 +129,11 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
 
             let logouri = json_metadata.image;
             let description = json_metadata.description;
-            let off_chain_name = json_metadata.name;
-            let off_chain_symbol = json_metadata.symbol;
+            let off_chain_name = Self::none_if_empty(json_metadata.name);
+            let off_chain_symbol = Self::none_if_empty(json_metadata.symbol);
 
-            let name = off_chain_name.unwrap_or(on_chain_name).into();
-            let symbol = off_chain_symbol.unwrap_or(on_chain_symbol).into();
+            let name = off_chain_name.or(on_chain_name);
+            let symbol = off_chain_symbol.or(on_chain_symbol);
 
             // Get info from mint account
             let mut decimals = None;
@@ -170,6 +172,14 @@ impl MetaplexTokenMetadata {
     #[inline]
     pub fn trim_padding_bytes(string: String) -> String {
         string.replace('\0', "")
+    }
+
+    #[inline]
+    pub fn none_if_empty(string: Option<String>) -> Option<String> {
+        match string {
+            Some(s) if s.trim().is_empty() => None,
+            other => other,
+        }
     }
 
     /// See [the MPL Token Metadata Program](https://github.com/metaplex-foundation/mpl-token-metadata/blob/main/programs/token-metadata/program/src/utils/mod.rs#L243-L251)
