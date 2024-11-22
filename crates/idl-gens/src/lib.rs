@@ -23,6 +23,11 @@ pub mod solayer_staking_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./solayer_staking.json");
 }
 
+pub mod solayer_restake_gen {
+    declare_id!("sSo1iU21jBrU9VaJ8PJib1MtorefUV4fzC9GURa2KNn");
+    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_restake.json");
+}
+
 pub mod tr_referrals_gen {
     declare_id!("REFER4ZgmyYx9c6He5XfaTMiGfdLwRnkV4RPp9t9iF3");
     anchor_gen::generate_cpi_crate!(idl_path = "./tr_referrals.json");

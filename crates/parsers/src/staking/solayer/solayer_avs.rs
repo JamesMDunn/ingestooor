@@ -15,20 +15,20 @@ use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
 use tokio::sync::Mutex;
 
-pub struct SolayerStaking;
+pub struct SolayerAvs;
 
-pub const SOLAYER_PROGRAM_ID: &str = "endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT";
+pub const SOLAYER_AVS_PROGRAM_ID: &str = "endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT";
 pub const ENDOAVS_ACCOUNT_DISCRIMINATOR: [u8; 8] = [0x42, 0xa8, 0x29, 0xb1, 0xbb, 0x0b, 0xad, 0x7b];
 
 #[async_trait]
-impl TransactionParserTrait for SolayerStaking {
+impl TransactionParserTrait for SolayerAvs {
     fn get_name(&self) -> &'static str {
-        "SolayerStaking"
+        "SolayerAvs"
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
         vec![TransactionParserFilter::ProgramId(
-            SOLAYER_PROGRAM_ID.to_string(),
+            SOLAYER_AVS_PROGRAM_ID.to_string(),
         )]
     }
 
@@ -42,7 +42,7 @@ impl TransactionParserTrait for SolayerStaking {
     ) -> anyhow::Result<()> {
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(SOLAYER_PROGRAM_ID));
+            .filter(|a| a.owner_program == Some(SOLAYER_AVS_PROGRAM_ID));
 
         let mut avs_accounts = HashMap::new();
 
@@ -91,7 +91,7 @@ impl TransactionParserTrait for SolayerStaking {
             };
 
             // Check if instruction is from Solayer program
-            if ix.program_id != SOLAYER_PROGRAM_ID {
+            if ix.program_id != SOLAYER_AVS_PROGRAM_ID {
                 continue;
             }
 
@@ -168,7 +168,7 @@ impl TransactionParserTrait for SolayerStaking {
                 mint_pubkey: avs_data.avs_token_mint.to_string(),
                 mints: vec![avs_data.delegated_token_mint.to_string()],
                 mints_qty_per_one_parent: vec![amt_per_parent],
-                platform_program_pubkey: SOLAYER_PROGRAM_ID.to_string(),
+                platform_program_pubkey: SOLAYER_AVS_PROGRAM_ID.to_string(),
                 time: txn.get_block_time(),
                 total_underlying_amounts: vec![post_vault_balance.into()],
             });
@@ -193,7 +193,7 @@ impl TransactionParserTrait for SolayerStaking {
                         in_mint_pubkey: avs_data.avs_token_mint.to_string(),
                         out_mint_pubkey: avs_data.delegated_token_mint.to_string(),
                         parent_amm_program_pubkey: parent_program_id,
-                        program_pubkey: SOLAYER_PROGRAM_ID.to_string(),
+                        program_pubkey: SOLAYER_AVS_PROGRAM_ID.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         swap_auth_pubkey: user.to_string(),
@@ -216,7 +216,7 @@ impl TransactionParserTrait for SolayerStaking {
                         in_mint_pubkey: avs_data.delegated_token_mint.to_string(),
                         out_mint_pubkey: avs_data.avs_token_mint.to_string(),
                         parent_amm_program_pubkey: parent_program_id,
-                        program_pubkey: SOLAYER_PROGRAM_ID.to_string(),
+                        program_pubkey: SOLAYER_AVS_PROGRAM_ID.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         swap_auth_pubkey: user.to_string(),
@@ -246,7 +246,7 @@ pub struct AvsDataInfo {
 
 #[cfg(test)]
 mod tests {
-    use crate::{SolayerStaking, TransactionParserTrait};
+    use crate::{SolayerAvs, TransactionParserTrait};
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
@@ -256,7 +256,7 @@ mod tests {
         let file = fs::read_to_string("./tests/solayer/solayer_delegate.json")
             .expect("Unable to read file");
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
-        let solayer_staking = SolayerStaking;
+        let solayer_staking = SolayerAvs;
         let mut dooots = vec![];
         let (cache, rpc, utils) = init_test_extras_bare().await;
 
@@ -273,7 +273,7 @@ mod tests {
         let file = fs::read_to_string("./tests/solayer/solayer_undelegate.json")
             .expect("Unable to read file");
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
-        let solayer_staking = SolayerStaking;
+        let solayer_staking = SolayerAvs;
         let mut dooots = vec![];
         let (cache, rpc, utils) = init_test_extras_bare().await;
 
