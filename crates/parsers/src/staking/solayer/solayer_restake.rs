@@ -261,7 +261,6 @@ mod tests {
             .await
             .unwrap();
 
-        println!("{:?}", dooots);
         assert_eq!(dooots.len(), 2); // mint underlying and swap dooots
     }
 
@@ -279,7 +278,6 @@ mod tests {
             .await
             .unwrap();
 
-        println!("{:?}", dooots);
         assert_eq!(dooots.len(), 2); // mint underlying and swap dooots
     }
 }

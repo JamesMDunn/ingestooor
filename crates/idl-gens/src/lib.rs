@@ -18,9 +18,9 @@ pub mod step_staking_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./step_staking.json");
 }
 
-pub mod solayer_staking_gen {
+pub mod solayer_avs_gen {
     declare_id!("endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT");
-    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_staking.json");
+    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_avs.json");
 }
 
 pub mod solayer_restake_gen {

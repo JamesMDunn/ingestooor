@@ -6,7 +6,7 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
 use std::sync::Arc;
-use step_ingestooor_idl_gens::solayer_staking_gen::EndoAvs;
+use step_ingestooor_idl_gens::solayer_avs_gen::EndoAvs;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot, SwapDooot};
 use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
@@ -253,7 +253,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_solayer_delegate() {
-        let file = fs::read_to_string("./tests/solayer/solayer_delegate.json")
+        let file = fs::read_to_string("./tests/solayer/solayer_avs_delegate.json")
             .expect("Unable to read file");
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_staking = SolayerAvs;
@@ -270,7 +270,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_solayer_undelegate() {
-        let file = fs::read_to_string("./tests/solayer/solayer_undelegate.json")
+        let file = fs::read_to_string("./tests/solayer/solayer_avs_undelegate.json")
             .expect("Unable to read file");
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_staking = SolayerAvs;
