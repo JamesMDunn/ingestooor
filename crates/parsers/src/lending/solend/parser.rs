@@ -263,7 +263,7 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn test_solend_transactions() {
+    async fn invoke_test() {
         let cache = SimpleMemCache::new(None).await;
         let path = "./tests/solend/solend.json";
         let message_json = fs::read_to_string(path).unwrap();
