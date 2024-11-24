@@ -1,4 +1,4 @@
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{collections::HashSet, time::Duration};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -16,8 +16,8 @@ use solana_sdk::account::ReadableAccount;
 use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintMetadataDooot, SupplyDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -27,7 +27,6 @@ use step_ingestooor_sdk::{
         },
     },
 };
-use tokio::sync::Mutex;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
@@ -77,8 +76,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
         let metadata_addresses = txn
@@ -411,6 +409,7 @@ impl StateSource for MetaplexTokenMetadata {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let block_time = acct_provider.get_block_time();
         let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None)?;

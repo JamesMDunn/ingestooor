@@ -1,19 +1,14 @@
-use std::{
-    str::FromStr,
-    sync::{mpsc::SyncSender, Arc},
-};
+use std::{str::FromStr, sync::mpsc::SyncSender};
 
 use anyhow::{Context, Result};
-
 use async_trait::async_trait;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
 
 use crate::state_source::{AccountProvider, StateSource};
 
@@ -40,8 +35,7 @@ impl crate::TransactionParserTrait for StakePool {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //hold onto the accounts for later use
@@ -132,6 +126,7 @@ impl StateSource for StakePool {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let program_ids: Vec<String> = vec![
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),
@@ -185,18 +180,13 @@ mod tests {
     use super::*;
     use crate::TransactionParserTrait;
     use rust_decimal::Decimal;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
     };
     #[tokio::test]
     async fn invoke_test() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/stake_pool/sanctum_failed.json";
         let message_json = fs::read_to_string(path).unwrap();
         let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
@@ -204,13 +194,7 @@ mod tests {
         let mut dooot = vec![];
         let parser: StakePool = StakePool;
         parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc.clone(),
-                &step_utils,
-            )
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
         println!("{:#?}", dooot);

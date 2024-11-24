@@ -2109,20 +2109,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "combine"
-version = "4.6.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba5a308b75df32fe02788e748662718f03fde005016435c444eea572398219fd"
-dependencies = [
- "bytes",
- "futures-core",
- "memchr",
- "pin-project-lite",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
 name = "concat-idents"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5434,27 +5420,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "redis"
-version = "0.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c580d9cbbe1d1b479e8d67cf9daf6a62c957e6846048408b80b43ac3f6af84cd"
-dependencies = [
- "async-trait",
- "bytes",
- "combine 4.6.7",
- "futures-util",
- "itoa",
- "percent-encoding",
- "pin-project-lite",
- "ryu",
- "sha1_smol",
- "socket2 0.4.10",
- "tokio",
- "tokio-util",
- "url",
-]
-
-[[package]]
 name = "redox_syscall"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6128,13 +6093,6 @@ dependencies = [
  "cpufeatures",
  "digest 0.10.7",
 ]
-
-[[package]]
-name = "sha1_smol"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d"
-
 [[package]]
 name = "sha2"
 version = "0.9.9"
@@ -7713,7 +7671,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff08afd63f70a1ba712fb0017be41e93b017f7e874785b54bb5ec9aa8949781d"
 dependencies = [
  "byteorder",
- "combine 3.8.1",
+ "combine",
  "goblin",
  "hash32",
  "libc",
@@ -7979,7 +7937,6 @@ dependencies = [
  "itertools 0.12.1",
  "log",
  "rayon",
- "redis",
  "regex",
  "serde",
  "serde_json",
@@ -8035,6 +7992,7 @@ name = "step-ingestooor-engine"
 version = "0.4.1"
 dependencies = [
  "anyhow",
+ "async-trait",
  "bincode",
  "bs58 0.5.1",
  "chrono",
@@ -8054,9 +8012,9 @@ dependencies = [
  "metrics_cloudwatch",
  "postgres-types",
  "rand 0.8.5",
- "redis",
  "regex",
  "reqwest 0.12.3",
+ "rust_decimal",
  "serde",
  "serde_json",
  "solana-client",
@@ -8113,9 +8071,9 @@ dependencies = [
  "num-derive 0.4.2",
  "num-traits",
  "num_enum 0.7.3",
+ "parking_lot 0.12.3",
  "primitive-types",
  "rand 0.8.5",
- "redis",
  "reqwest 0.12.3",
  "rust_decimal",
  "serde",
@@ -8147,15 +8105,16 @@ dependencies = [
  "bytemuck",
  "bytes",
  "chrono",
+ "deadpool-postgres",
  "enum_dispatch",
  "evalexpr",
  "holaplex-indexer-rabbitmq",
  "itertools 0.12.1",
  "log",
  "num_enum 0.7.3",
+ "parking_lot 0.12.3",
  "postgres-types",
  "primitive-types",
- "redis",
  "regex",
  "rust_decimal",
  "serde",

@@ -6,18 +6,16 @@ use std::{
 use anyhow::Result;
 use clap::Parser;
 use log::info;
-use solana_client::nonblocking::rpc_client::RpcClient;
-use step_ingestooor_sdk::{
-    rpc::RpcInstance, structs::cache_manager::CacheManager, trait_defs::cache::CacheLike,
-    utils::step_utils::StepUtils,
-};
-use tokio::sync::Mutex;
+use step_ingestooor_sdk::{trait_defs::cache::TimeSeriesCacheLike, utils::step_utils::StepUtils};
+use ts_cache_manager::TsCacheManager;
 
 mod data_access;
 mod ingestooor;
 mod parser_manager;
 mod rabbit_factory;
 mod slot_stats;
+mod ts_cache_manager;
+mod ts_cache_sql;
 
 #[derive(Parser, PartialEq, Debug)]
 pub struct IngestooorArgs {
@@ -74,17 +72,11 @@ pub struct IngestooorArgs {
     #[clap(long, env, default_value = "5")]
     pub pg_deadlock_retries: u8,
 
-    #[clap(long, env)]
-    pub redis_url: String,
-
     #[clap(long, env, parse(try_from_str), default_value = "true")]
     pub enable_parsing: bool,
 
     #[clap(long, env, parse(try_from_str), default_value = "true")]
     pub enable_db_writes: bool,
-
-    #[clap(long, env)]
-    pub rpc_url: String,
 
     #[clap(long, env)]
     pub ipfs_url: Option<String>,
@@ -120,24 +112,18 @@ async fn main() -> Result<()> {
     //assert the dooot on the rabbit server (creates exchanges, queues, and bindings)
     rabbit_factory::assert_rabbit_dooot(&rabbit_connection, &queue_info).await?;
 
-    //setup rpc
-    let rpc_client: RpcInstance = Arc::new(RpcClient::new(args.rpc_url.to_string()));
-
-    //setup redis
-    let cache_manager = Arc::new(Mutex::new(CacheManager::new(args.redis_url).await));
-
     // setup step utils
     let step_utils = Rc::new(StepUtils::new(args.ipfs_url));
 
-    //setup postgres
+    //setup postgres for writing
     let data_writer = if args.pg_host.is_some() {
         info!("Setting up postgres connection");
         let mut config = deadpool_postgres::Config::new();
-        config.host = args.pg_host;
+        config.host.clone_from(&args.pg_host);
         config.port = args.pg_port;
-        config.user = args.pg_user;
-        config.password = args.pg_password;
-        config.dbname = args.pg_database;
+        config.user.clone_from(&args.pg_user);
+        config.password.clone_from(&args.pg_password);
+        config.dbname.clone_from(&args.pg_database);
         let max_pool_size = args.pg_pool_size.unwrap_or(5);
         config.pool = Some(deadpool_postgres::PoolConfig {
             max_size: max_pool_size,
@@ -151,13 +137,32 @@ async fn main() -> Result<()> {
         None
     };
 
+    // setup postgres for caching
+    let cache_pg_client = if args.pg_host.is_some() {
+        let mut config = deadpool_postgres::Config::new();
+        config.host.clone_from(&args.pg_host);
+        config.port = args.pg_port;
+        config.user.clone_from(&args.pg_user);
+        config.password.clone_from(&args.pg_password);
+        config.dbname.clone_from(&args.pg_database);
+        config.pool = Some(deadpool_postgres::PoolConfig {
+            max_size: 1,
+            ..Default::default()
+        });
+
+        Some(config)
+    } else {
+        None
+    };
+
+    let cache_manager = Arc::new(TsCacheManager::new(cache_pg_client).await);
+
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));
 
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
         rabbit_connection,
-        rpc_client,
         cache_manager,
         queue_info,
         data_writer,
