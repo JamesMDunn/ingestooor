@@ -2,12 +2,7 @@ use crate::lending::solend::state::Reserve;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use rust_decimal::prelude::ToPrimitive;
-use std::{
-    collections::HashMap,
-    str::FromStr,
-    sync::{mpsc::SyncSender, Arc},
-};
-use tokio::sync::Mutex;
+use std::{collections::HashMap, str::FromStr, sync::mpsc::SyncSender};
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
