@@ -279,12 +279,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = Solend;
         parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                &cache,
-                &step_utils,
-            )
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 
