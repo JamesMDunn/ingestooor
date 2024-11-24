@@ -2,7 +2,12 @@ use crate::lending::solend::state::Reserve;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use rust_decimal::prelude::ToPrimitive;
-use std::{collections::HashMap, str::FromStr, sync::mpsc::SyncSender};
+use std::{
+    collections::HashMap,
+    str::FromStr,
+    sync::{mpsc::SyncSender, Arc},
+};
+use tokio::sync::Mutex;
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
@@ -63,14 +68,15 @@ impl TransactionParserTrait for Solend {
                 .context("Cannot unpack pre datum")?;
 
             let reserve_pre = Reserve::unpack_from_slice(&pre_acct_data)?;
-            let pre_supply = reserve_pre.collateral.mint_total_supply;
+            let pre_supply = reserve_pre.liquidity.available_amount;
             let reserve_post = Reserve::unpack_from_slice(&post_acct_data)?;
-            let post_supply = reserve_post.collateral.mint_total_supply;
+            let post_supply = reserve_post.liquidity.available_amount;
 
             if pre_supply != post_supply {
-                let ctoken_mint_pubkey = reserve_post.liquidity.mint_pubkey;
-                let mint_pubkey = reserve_post.liquidity.supply_pubkey;
-                let total_underlying_amount: u128 = reserve_post.liquidity.available_amount as u128;
+                let ctoken_mint_pubkey = reserve_post.collateral.mint_pubkey;
+                let mint_pubkey = reserve_post.collateral.supply_pubkey;
+                let total_underlying_amount: u128 =
+                    reserve_post.collateral.mint_total_supply as u128;
                 let total_underlying_amount = rust_decimal::Decimal::from(total_underlying_amount);
                 let post_mint_total_supply = rust_decimal::Decimal::from(post_supply as u128);
                 let mints_qty_per_one_parent = if post_supply > 0 {
@@ -79,6 +85,7 @@ impl TransactionParserTrait for Solend {
                     rust_decimal::Decimal::ZERO
                 };
                 let mints_qty_per_one_parent = mints_qty_per_one_parent.to_f64().unwrap_or(0.0);
+
                 let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: decoded_transaction.get_block_time(),
                     mint_pubkey: mint_pubkey.to_string(),
@@ -95,10 +102,6 @@ impl TransactionParserTrait for Solend {
 }
 
 impl StateSource for Solend {
-    fn get_name(&self) -> &'static str {
-        "Solend"
-    }
-
     fn get_state(
         &self,
         _config: Option<String>,
@@ -146,7 +149,7 @@ impl StateSource for Solend {
                 }
             };
 
-            let mint_pubkey = reserve.liquidity.supply_pubkey;
+            let mint_pubkey = reserve.collateral.supply_pubkey;
             reserve_map.insert(mint_pubkey, reserve);
         }
 
@@ -206,11 +209,11 @@ impl StateSource for Solend {
                             }
                         };
 
-                        let supply = reserve.collateral.mint_total_supply;
-                        let ctoken_mint_pubkey = reserve.liquidity.mint_pubkey;
-                        let mint_pubkey = reserve.liquidity.supply_pubkey;
+                        let supply = reserve.liquidity.available_amount;
+                        let ctoken_mint_pubkey = reserve.collateral.mint_pubkey;
+                        let mint_pubkey = reserve.collateral.supply_pubkey;
                         let total_underlying_amount: u128 =
-                            reserve.liquidity.available_amount as u128;
+                            reserve.collateral.mint_total_supply as u128;
                         let total_underlying_amount_decimal =
                             rust_decimal::Decimal::from(total_underlying_amount);
                         let mint_total_supply_decimal = rust_decimal::Decimal::from(supply as u128);
@@ -250,6 +253,10 @@ impl StateSource for Solend {
         }
         Ok(())
     }
+
+    fn get_name(&self) -> &'static str {
+        "Solend"
+    }
 }
 
 #[cfg(test)]
@@ -263,31 +270,46 @@ mod tests {
     #[tokio::test]
     async fn test_solend_transactions() {
         let cache = SimpleMemCache::new(None).await;
-        let parser = Solend;
+        let path = "./tests/solend/solend.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = Solend;
+        parser
+            .invoke(
+                &decoded_txn,
+                &mut dooot,
+                &cache,
+                &step_utils,
+            )
+            .await
+            .unwrap();
 
-        // Read all JSON files in the ./tests/solend/ directory
-        let paths = fs::read_dir("./tests/solend/").unwrap();
+        let Dooot::MintUnderlyings(underlying) = &dooot[0] else {
+            panic!("Expected a MintUnderlyings dooot");
+        };
+        let expected_mint_pubkey = "B1ATuYXNkacjjJS78MAmqu8Lu8PvEPt51u4oBasH1m1g".to_string();
+        let expected_mints = vec!["5h6ssFpeDeRbzsEHDbTQNH7nVGgsKrZydxdSTnLm6QdV".to_string()];
+        let expected_mints_qty_per_one_parent = 1.4939118750548577f64;
+        let expected_total_underlying_amounts = rust_decimal::Decimal::from(491438466262391u64);
 
-        for entry in paths {
-            let path = entry.unwrap().path();
-            if path.extension().and_then(|s| s.to_str()) == Some("json") {
-                println!("Processing file: {:?}", path);
-                let message_json = fs::read_to_string(&path).unwrap();
-                let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
-                let mut dooot = vec![];
-                match parser
-                    .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
-                    .await
-                {
-                    Ok(_) => {
-                        println!("Success processing transaction: {:?}", path);
-                    }
-                    Err(e) => {
-                        println!("Error processing transaction: {:?}, error: {:?}", path, e);
-                    }
-                }
-            }
-        }
+        let actual_mint_pubkey = &underlying.mint_pubkey;
+        let actual_mints = &underlying.mints;
+        let actual_mints_qty_per_one_parent = &underlying.mints_qty_per_one_parent[0];
+        let actual_total_underlying_amounts = &underlying.total_underlying_amounts[0];
+
+        assert_eq!(actual_mint_pubkey, &expected_mint_pubkey);
+        assert_eq!(actual_mints, &expected_mints);
+        assert_eq!(
+            actual_mints_qty_per_one_parent,
+            &expected_mints_qty_per_one_parent
+        );
+        assert_eq!(
+            actual_total_underlying_amounts,
+            &expected_total_underlying_amounts
+        );
     }
 }

@@ -6093,7 +6093,6 @@ dependencies = [
  "cpufeatures",
  "digest 0.10.7",
 ]
-
 [[package]]
 name = "sha2"
 version = "0.9.9"
@@ -8063,6 +8062,7 @@ dependencies = [
  "chrono",
  "deadpool-postgres",
  "enum_dispatch",
+ "env_logger 0.10.2",
  "fixed",
  "itertools 0.12.1",
  "log",
