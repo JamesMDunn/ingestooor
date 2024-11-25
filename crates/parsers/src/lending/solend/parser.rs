@@ -70,16 +70,17 @@ impl TransactionParserTrait for Solend {
             if pre_supply != post_supply {
                 let ctoken_mint_pubkey = reserve_post.collateral.mint_pubkey;
                 let mint_pubkey = reserve_post.collateral.supply_pubkey;
-                let total_underlying_amount: u128 =
-                    reserve_post.collateral.mint_total_supply as u128;
+                let total_underlying_amount = reserve_post.collateral.mint_total_supply;
                 let total_underlying_amount = rust_decimal::Decimal::from(total_underlying_amount);
-                let post_mint_total_supply = rust_decimal::Decimal::from(post_supply as u128);
+                let post_mint_total_supply = rust_decimal::Decimal::from(post_supply);
                 let mints_qty_per_one_parent = if post_supply > 0 {
                     total_underlying_amount / post_mint_total_supply
                 } else {
                     rust_decimal::Decimal::ZERO
                 };
-                let mints_qty_per_one_parent = mints_qty_per_one_parent.to_f64().unwrap_or(0.0);
+                let mints_qty_per_one_parent = mints_qty_per_one_parent
+                    .to_f64()
+                    .context("Failed to convert mints_qty_per_one_parent to f64")?;
 
                 let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
                     time: decoded_transaction.get_block_time(),
@@ -207,18 +208,18 @@ impl StateSource for Solend {
                         let supply = reserve.liquidity.available_amount;
                         let ctoken_mint_pubkey = reserve.collateral.mint_pubkey;
                         let mint_pubkey = reserve.collateral.supply_pubkey;
-                        let total_underlying_amount: u128 =
-                            reserve.collateral.mint_total_supply as u128;
+                        let total_underlying_amount = reserve.collateral.mint_total_supply;
                         let total_underlying_amount_decimal =
                             rust_decimal::Decimal::from(total_underlying_amount);
-                        let mint_total_supply_decimal = rust_decimal::Decimal::from(supply as u128);
+                        let mint_total_supply_decimal = rust_decimal::Decimal::from(supply);
                         let mints_qty_per_one_parent_decimal = if supply > 0 {
                             total_underlying_amount_decimal / mint_total_supply_decimal
                         } else {
                             rust_decimal::Decimal::ZERO
                         };
-                        let mints_qty_per_one_parent =
-                            mints_qty_per_one_parent_decimal.to_f64().unwrap_or(0.0);
+                        let mints_qty_per_one_parent = mints_qty_per_one_parent_decimal
+                            .to_f64()
+                            .context("Failed to convert mints_qty_per_one_parent to f64")?;
                         let time = match convert_blocktime_to_micros(
                             acct_provider.get_block_time(),
                             Some(0),
