@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{ClobFillDooot, Dooot},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    structs::ts_cache_error::TsCacheError,
+    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 
@@ -228,9 +228,14 @@ impl Openbook {
                     };
                     let other_side_cache_key =
                         format!("openbook:fill:{market}:{maker_taker}:{side}:{qty}");
-                    let wrapped: Option<OBFillEvent> = ts_cache
+                    let wrapped: Option<OBFillEvent> = match ts_cache
                         .get(&other_side_cache_key, Some(block_time), Some(30))
-                        .await?;
+                        .await
+                    {
+                        Ok(wrapped) => wrapped,
+                        Err(TsCacheError::NoValueFound(_, _)) => None,
+                        Err(e) => return Err(e.into()),
+                    };
                     if let Some(wrapped) = wrapped {
                         other_event = Some(wrapped);
                         // delete from cache
