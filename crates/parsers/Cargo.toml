@@ -48,6 +48,7 @@ num-derive = { workspace = true }
 arrayref = { workspace = true }
 rand = { workspace = true}
 metrics_cloudwatch = { workspace = true }
+array-init = { workspace = true }
 
 solana-client = { workspace = true }
 solana-account-decoder = { workspace = true }
