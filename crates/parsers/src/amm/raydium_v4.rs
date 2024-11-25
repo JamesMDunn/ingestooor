@@ -4,12 +4,13 @@
  */
 use std::{
     collections::{HashMap, HashSet},
-    sync::{mpsc::SyncSender, Arc},
+    sync::mpsc::SyncSender,
 };
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 
+use crate::state_source::{AccountProvider, StateSource};
 use borsh::BorshDeserialize;
 use log::{debug, error, trace};
 use rust_decimal::Decimal;
@@ -23,17 +24,14 @@ use step_ingestooor_sdk::{
         CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, MintUnderlyingDooot,
         SwapDooot,
     },
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
         util_fns::convert_blocktime_to_micros,
     },
 };
-use tokio::sync::Mutex;
-
-use crate::state_source::{AccountProvider, StateSource};
 
 #[derive(BorshDeserialize, Debug)]
 struct RaydiumAmmPoolV4 {
@@ -120,8 +118,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts = decoded_transaction.get_account_keys();
@@ -563,6 +560,7 @@ impl StateSource for RaydiumAmmV4 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_AMM_V4_PROGRAM.parse::<Pubkey>()?;
@@ -719,10 +717,9 @@ impl StateSource for RaydiumAmmV4 {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use crate::TransactionParserTrait;
 
@@ -730,10 +727,7 @@ mod tests {
 
     #[tokio::test]
     async fn raydium_swaps() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
@@ -743,7 +737,7 @@ mod tests {
         let parser = RaydiumAmmV4;
 
         parser
-            .invoke(&txn, &mut dooot, cache.clone(), rpc, &step_utils)
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 

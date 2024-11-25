@@ -2,19 +2,21 @@ use std::hash::Hash;
 use std::sync::mpsc::SyncSender;
 
 use anyhow::Result;
-use deadpool_postgres::Object;
 use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
 use crate::amm::raydium_v4::RaydiumAmmV4;
+use crate::amm::raydium_v5::RaydiumV5;
+use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
+
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
@@ -24,7 +26,7 @@ use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, MeteoraAMM, MeteoraVaults};
+use crate::{AtrixAmmV1, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -35,6 +37,8 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TeamRaccoonsReferrals),
             StateSourcingParser::from(MetaplexTokenMetadata),
             StateSourcingParser::from(OpenbookV2),
+            StateSourcingParser::from(RaydiumV5),
+            StateSourcingParser::from(RaydiumV6),
             StateSourcingParser::from(Marginfi),
             StateSourcingParser::from(StakePool),
             StateSourcingParser::from(Marginfi),
@@ -43,11 +47,13 @@ impl StateSourceParserManager {
             StateSourcingParser::from(MeteoraVaults),
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
+            StateSourcingParser::from(MeteoraFarms),
             StateSourcingParser::from(KaminoLend),
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
+            StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Solend),
@@ -68,23 +74,13 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
+        ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
 
     fn is_single_dooot(&self) -> bool {
         false
-    }
-
-    #[allow(async_fn_in_trait)]
-    async fn get_cache(
-        &self,
-        _config: Option<String>,
-        _client: Object,
-        _cache: impl CacheLike,
-        _dry_run: bool,
-    ) -> Result<()> {
-        Ok(())
     }
 }
 
@@ -93,11 +89,14 @@ pub enum StateSourcingParser {
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     Marginfi,
+    RaydiumV5,
+    RaydiumV6,
     StakePool,
     SolBalance,
     MeteoraAMM,
     MeteoraVaults,
     OrcaWhirlies,
+    MeteoraFarms,
     KaminoLend,
     TokenTransfer,
     OpenbookV2,
@@ -105,9 +104,9 @@ pub enum StateSourcingParser {
     MeteoraDLMM,
     SaberPools,
     AtrixAmmV1,
-    Saros,
     RaydiumAmmV4,
     Solend,
+    Saros,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

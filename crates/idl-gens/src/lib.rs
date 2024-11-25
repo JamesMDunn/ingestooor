@@ -7,6 +7,7 @@ pub mod kamino_lend_gen;
 pub mod marginfi_gen;
 pub mod meteora_amm_gen;
 pub mod meteora_dlmm_gen;
+pub mod meteora_farms_gen;
 
 pub mod jup_v6_gen {
     declare_id!("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4");
@@ -65,6 +66,15 @@ pub mod raydium_clmm_gen {
 pub mod meteora_vaults_gen {
     declare_id!("24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi");
     anchor_gen::generate_cpi_crate!(idl_path = "./meteora_vaults.json");
+}
+
+pub mod raydium_v6_gen {
+    declare_id!("CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C");
+    anchor_gen::generate_cpi_crate!(
+        idl_path = "./raydium_v6.json",
+        zero_copy_unsafe(PoolState),
+        packed_representation(PoolState),
+    );
 }
 
 pub mod marinade_finance_gen {

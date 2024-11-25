@@ -3,28 +3,10 @@ services:
   ingestooor:
     build: .
     depends_on:
-      redis:
-        condition: service_started
       rabbitmq:
         condition: service_healthy
     volumes:
       - ./.env:/usr/app/.env
-    networks: 
-      - backend
-
-  redis:
-    image: redis:latest
-    networks: 
-      - backend
-
-  redis-commander:
-    image: rediscommander/redis-commander:latest
-    depends_on:
-      - redis
-    environment:
-      - REDIS_HOSTS=redis
-    ports:
-      - 8081:8081
     networks: 
       - backend
 

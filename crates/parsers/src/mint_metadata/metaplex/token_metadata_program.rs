@@ -1,22 +1,23 @@
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{collections::HashSet, time::Duration};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
+use metrics_cloudwatch::metrics;
 use mpl_token_metadata::{
     accounts::Metadata,
     types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
 };
-use reqwest::Client;
+use reqwest::{Client, Url};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use solana_sdk::account::ReadableAccount;
 use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintMetadataDooot, SupplyDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -26,7 +27,6 @@ use step_ingestooor_sdk::{
         },
     },
 };
-use tokio::sync::Mutex;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
@@ -76,8 +76,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
         let metadata_addresses = txn
@@ -278,6 +277,12 @@ impl MetaplexTokenMetadata {
         // Use the transformed URI if it exists, else use the original URI
         let uri_to_use = transformed_uri.as_ref().unwrap_or(uri);
 
+        let Ok(parsed_uri) = Url::parse(uri_to_use) else {
+            metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => "InvalidUri", "ErrorType" => "ParseError");
+            return None;
+        };
+        let base_uri = format!("{}://{}", parsed_uri.scheme(), parsed_uri.host_str()?);
+
         let resp = match client
             .get(uri_to_use)
             .timeout(Duration::from_millis(METADATA_FETCH_TIMEOUT_MS))
@@ -286,11 +291,17 @@ impl MetaplexTokenMetadata {
         {
             Ok(resp) => resp,
             Err(e) => {
-                let timed_out = e.is_timeout();
                 // Something went wrong with the request itself
-                log::warn!(
-                    "Error with URI request to transformed: {uri_to_use} original {uri} : {e}. Timed out?: {timed_out}"
-                );
+                let error_type = if e.is_request() {
+                    "RequestError"
+                } else if e.is_connect() {
+                    "ConnectError"
+                } else if e.is_timeout() {
+                    "TimeoutError"
+                } else {
+                    "OtherError"
+                };
+                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
                 return None;
             }
         };
@@ -299,7 +310,14 @@ impl MetaplexTokenMetadata {
             Ok(metadata) => Some(metadata),
             Err(e) => {
                 // Something else went wrong
-                log::warn!("Error with JSON parsing URI {uri}: {e}");
+                let error_type = if e.is_decode() {
+                    "DecodeError"
+                } else if e.is_status() {
+                    "StatusError"
+                } else {
+                    "OtherError"
+                };
+                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
                 None
             }
         }
@@ -391,6 +409,7 @@ impl StateSource for MetaplexTokenMetadata {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let block_time = acct_provider.get_block_time();
         let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None)?;
