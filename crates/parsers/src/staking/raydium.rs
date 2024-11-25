@@ -41,6 +41,7 @@ impl TransactionParserTrait for RaydiumStaking {
         _connection: RpcInstance,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        println!("RaydiumStaking invoked");
         let time = txn.get_block_time();
         let accts = txn
             .iter_accounts()
@@ -80,6 +81,7 @@ impl TransactionParserTrait for RaydiumStaking {
                             farm_pubkey: acct.pubkey.to_string(),
                             program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.into(),
                         });
+                        println!("V3 farm_dooot: {:#?}", farm_dooot);
                         dooot.push(farm_dooot);
                     }
                     let global_farm_dooot = Dooot::FarmGState(GFarmStateDooot {
@@ -91,6 +93,7 @@ impl TransactionParserTrait for RaydiumStaking {
                             result.reward_per_share_net,
                         )],
                     });
+                    println!("V3 global_farm_dooot: {:#?}", global_farm_dooot);
                     dooot.push(global_farm_dooot);
                 }
                 RaydiumFarmLayout::V5(ref result) => {
@@ -123,6 +126,7 @@ impl TransactionParserTrait for RaydiumStaking {
                             farm_pubkey: acct.pubkey.to_string(),
                             program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.into(),
                         });
+                        println!("V5 farm_dooot: {:#?}", farm_dooot);
                         dooot.push(farm_dooot);
                     }
 
@@ -136,6 +140,7 @@ impl TransactionParserTrait for RaydiumStaking {
                             result.per_share_b.into(),
                         ],
                     });
+                    println!("V5 global_farm_dooot: {:#?}", global_farm_dooot);
                     dooot.push(global_farm_dooot);
                 }
                 RaydiumFarmLayout::V6(ref result) => {
@@ -157,6 +162,7 @@ impl TransactionParserTrait for RaydiumStaking {
                             farm_pubkey: acct.pubkey.to_string(),
                             program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.into(),
                         });
+                        println!("V6 farm_dooooot: {:#?}", farm_dooot);
                         dooot.push(farm_dooot);
                     }
 
@@ -173,6 +179,7 @@ impl TransactionParserTrait for RaydiumStaking {
                             .collect(),
                         reward_tokens_per_token_stored: vec![result.reward_multiplier.into()],
                     });
+                    println!("V6 global_farm_dooot: {:#?}", global_farm_dooot);
                     dooot.push(global_farm_dooot);
                 }
             }
@@ -234,26 +241,6 @@ pub struct RaydiumFarmLayoutV6RewardInfo {
     pub reward_type: u64,             // 8 bytes
     pub padding: [u64; 15],           //120 bytes (15 * 8 bytes)
 }
-// impl Default for RaydiumFarmLayoutV6RewardInfo {
-//     fn default() -> Self {
-//         RaydiumFarmLayoutV6RewardInfo {
-//             reward_state: 0,
-//             reward_open_time: 0,
-//             reward_end_time: 0,
-//             reward_last_update_time: 0,
-//             total_reward: 0,
-//             total_reward_emissioned: 0,
-//             reward_claimed: 0,
-//             reward_per_second: 0,
-//             acc_reward_per_share: 0,
-//             reward_vault: String::default(),
-//             reward_mint: String::default(),
-//             reward_sender: String::default(),
-//             reward_type: 0,
-//             padding: [0u64; 15],
-//         }
-//     }
-// }
 
 #[derive(Debug)]
 pub struct RaydiumFarmLayoutV6 {
