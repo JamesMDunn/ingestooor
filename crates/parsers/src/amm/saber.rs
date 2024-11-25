@@ -1,23 +1,22 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::Arc,
 };
 
 use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot, SwapDooot,
     },
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, pod_types::RefFromByteRef, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
         util_fns::{
@@ -25,9 +24,6 @@ use step_ingestooor_sdk::{
         },
     },
 };
-use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const SABER_PROGRAM_ID: &str = "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ";
 pub const TOKEN_INFO_OFFSET: usize = 107;
@@ -48,8 +44,7 @@ impl TransactionParserTrait for SaberPools {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts: Vec<_> = txn
@@ -105,10 +100,8 @@ impl TransactionParserTrait for SaberPools {
                 dooots.push(lp_info);
             }
 
-            let cache_key = SaberPools::get_supply_cache_key(&pool_mint);
-
-            match txn
-                .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool_mint)
+            match ts_cache
+                .get_post_lp_mint_supply_with_cache(txn, &pool_mint)
                 .await
             {
                 Some(supply) => {
@@ -326,10 +319,6 @@ impl SaberPools {
             token_b_mint,
         })
     }
-
-    pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("saber_lp_supply_{}", mint)
-    }
 }
 
 impl StateSource for SaberPools {
@@ -342,6 +331,7 @@ impl StateSource for SaberPools {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>()?;
@@ -437,63 +427,20 @@ impl StateSource for SaberPools {
 
         Ok(())
     }
-
-    async fn get_cache(
-        &self,
-        _config: Option<String>,
-        client: deadpool_postgres::Object,
-        mut cache: impl CacheLike,
-        _dry_run: bool,
-    ) -> Result<()> {
-        // Should be ran after the state source is ran
-
-        let query = "
-            select
-                time,
-                mint,
-                last(total_supply, time)::text as supply
-            from indexer.time_mint_supply tms
-            join indexer.lookup_liq_pool llp on llp.lp_mint_id = tms.mint_id
-            join indexer.lookup_mint lm on lm.mint_id = llp.lp_mint_id
-            join indexer.lookup_program lp on lp.program_id = llp.program_id
-            where lp.program_pubkey = $1
-            group by time, mint;
-        ";
-
-        let result = client.query(query, &[&SABER_PROGRAM_ID]).await?;
-
-        for row in result.into_iter() {
-            let time = row.get::<_, DateTime<Utc>>("time");
-            let mint: String = row.get("mint");
-            let supply: String = row.get("supply");
-            let supply_parsed = u64::from_str(&supply)?;
-            let time_i64 = time.timestamp();
-            let key = SaberPools::get_supply_cache_key(&mint);
-            // Using `time` so that newer cache entries are not overwritten
-            cache.set(&key, supply_parsed, time_i64, None).await?
-        }
-
-        Ok(())
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::TransactionParserTrait;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
     };
 
     #[tokio::test]
     async fn invoke_test() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/saber/saber_failed.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -503,13 +450,7 @@ mod tests {
         let mut dooot = vec![];
         let parser: SaberPools = SaberPools;
         parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc.clone(),
-                &step_utils,
-            )
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 0);

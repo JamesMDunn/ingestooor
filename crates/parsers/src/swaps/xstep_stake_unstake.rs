@@ -1,21 +1,17 @@
-use std::sync::Arc;
-
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::constants::{STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID};
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, TokenParsedInstruction,
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
-    rpc::RpcInstance,
-    trait_defs::cache::CacheLike,
     trait_defs::transaction::TransactionLike,
 };
-use tokio::sync::Mutex;
 
 pub struct StepStakingSwap;
 
@@ -35,8 +31,7 @@ impl TransactionParserTrait for StepStakingSwap {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _rpc_client: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
@@ -137,22 +132,17 @@ impl TransactionParserTrait for StepStakingSwap {
 
 #[cfg(test)]
 mod test {
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
+
     use super::*;
     use rust_decimal::Decimal;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::fs;
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use step_ingestooor_sdk::utils::constants::STEP_MINT;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
 
     #[tokio::test]
     async fn parser_invoke_a() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
 
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
 
@@ -161,13 +151,7 @@ mod test {
         let mut dooot = vec![];
         let parser = StepStakingSwap;
         parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc,
-                &Default::default(),
-            )
+            .invoke(&decoded_txn, &mut dooot, &cache, &Default::default())
             .await
             .unwrap();
 

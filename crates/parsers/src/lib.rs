@@ -10,8 +10,6 @@ pub mod swaps;
 pub mod system;
 pub mod vaults;
 
-use std::sync::Arc;
-
 use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
@@ -22,10 +20,9 @@ use enum_dispatch::enum_dispatch;
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
 use staking::stake_pool::StakePool;
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::rpc::RpcInstance;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub use amm::atrix_v1::AtrixAmmV1;
@@ -54,7 +51,6 @@ use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use swaps::xstep_stake_unstake::*;
 pub use system::sol_balance::SolBalance;
-use tokio::sync::Mutex;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -74,8 +70,7 @@ pub trait TransactionParserTrait {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
-        rpc_client: RpcInstance,
+        ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()>;
 }
