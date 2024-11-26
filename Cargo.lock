@@ -8116,6 +8116,7 @@ dependencies = [
  "postgres-types",
  "primitive-types",
  "regex",
+ "reqwest 0.12.3",
  "rust_decimal",
  "serde",
  "serde_json",

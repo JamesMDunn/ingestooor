@@ -46,5 +46,6 @@ serde_repr = { workspace = true }
 deadpool-postgres = { workspace = true }
 parking_lot = { workspace = true }
 step-common-rust = { path = "../step-common-rust" }
+reqwest = { workspace = true }
 
 step-ingestooor-derive = { path = "../ingestooor-derive" }
