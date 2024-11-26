@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction, UiTransactionTokenBalance};
+use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
@@ -153,9 +153,8 @@ impl TransactionParserTrait for TokenTransfer {
                     local_dooot.push(balance_dooot);
                 }
                 (None, None) => {
-                    // Probably created then deleted in same tx
+                    // Created then deleted in same tx
                     // Not needed
-                    log::warn!("Created and deleted: {} sig {}", pk, txn.get_signature());
                     continue;
                 }
             }
@@ -175,11 +174,11 @@ impl TransactionParserTrait for TokenTransfer {
                 continue;
             };
             let post_info = acct.unpack_post_datum()?.and_then(|bytes| {
-                let acct_type = check_token_account_type(acct.owner_program?, &bytes)?;
+                let acct_type = check_token_account_type(owner_program, &bytes)?;
                 Some((acct_type, bytes))
             });
             let pre_info = acct.unpack_pre_datum()?.and_then(|bytes| {
-                let acct_type = check_token_account_type(acct.owner_program?, &bytes)?;
+                let acct_type = check_token_account_type(owner_program, &bytes)?;
                 Some((acct_type, bytes))
             });
 
@@ -248,13 +247,8 @@ impl TransactionParserTrait for TokenTransfer {
                     }
                 },
                 (None, None) => {
-                    // Probably created then deleted in same tx
+                    // Created then deleted in same tx
                     // Not needed
-                    log::warn!(
-                        "Created and deleted: {} sig {}",
-                        acct.pubkey,
-                        txn.get_signature()
-                    );
                     continue;
                 }
             }
