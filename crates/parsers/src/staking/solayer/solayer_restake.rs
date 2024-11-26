@@ -49,11 +49,12 @@ impl TransactionParserTrait for SolayerRestake {
         let mut restaking_pools = HashMap::new();
 
         for acct in accts {
-            let post_acct_data = acct
-                .unpack_post_datum()
-                .ok()
-                .flatten()
-                .context("No post data")?;
+            let post_acct_data = acct.unpack_post_datum().context("No post data")?;
+
+            let post_acct_data: Vec<u8> = match post_acct_data {
+                Ok(data) => data,
+                None => return Err(anyhow!("post_data is None")),
+            };
 
             if post_acct_data[0..8] != SOLAYER_VAULT_ACCOUNT_DISCRIMINATOR {
                 continue;
