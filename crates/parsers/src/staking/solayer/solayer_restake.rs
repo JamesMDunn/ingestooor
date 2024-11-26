@@ -95,14 +95,8 @@ impl TransactionParserTrait for SolayerRestake {
                 continue;
             }
 
-            let vault_token_accout = ix
-                .accounts
-                .iter()
-                .find(|&a| a == VAULT_TOKEN_ACCOUNT)
-                .ok_or(anyhow::anyhow!("No vault token account found"))?;
-
             let vault_balance = txn
-                .get_post_token_account_balance(vault_token_accout)
+                .get_post_token_account_balance(VAULT_TOKEN_ACCOUNT)
                 .ok()
                 .flatten()
                 .context("No vault balance found")?;
