@@ -180,8 +180,7 @@ impl TransactionParserTrait for SolayerRestake {
 
             match (lst_token_direction, rst_token_direction) {
                 (TransferDirection::Zero, TransferDirection::Zero) => {
-                    // Do something with the amounts
-                    println!("No transfer");
+                    // Don't do anything
                     continue;
                 }
                 (TransferDirection::Receive, TransferDirection::Send) => {
