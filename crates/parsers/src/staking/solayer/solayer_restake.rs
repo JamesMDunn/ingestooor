@@ -1,8 +1,7 @@
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::Context;
+use anyhow::{anyhow, Context};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
 use step_ingestooor_idl_gens::solayer_restake_gen::RestakingPool;
@@ -10,7 +9,7 @@ use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot, SwapDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
+use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};
 
 pub struct SolayerRestake;
 
@@ -26,8 +25,8 @@ impl TransactionParserTrait for SolayerRestake {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(
-            SOLAYER_RESTAKE_PROGRAM_ID.to_string(),
+        vec![TransactionParserFilter::AccountId(
+            VAULT_TOKEN_ACCOUNT.to_string(),
         )]
     }
 
@@ -45,11 +44,12 @@ impl TransactionParserTrait for SolayerRestake {
         let mut restaking_pools = HashMap::new();
 
         for acct in accts {
-            let post_acct_data = acct
-                .unpack_post_datum()
-                .ok()
-                .flatten()
-                .context("No post data")?;
+            let post_acct_data = acct.unpack_post_datum().context("No post data")?;
+
+            let post_acct_data: Vec<u8> = match post_acct_data {
+                Ok(data) => data,
+                None => return Err(anyhow!("post_data is None")),
+            };
 
             if post_acct_data[0..8] != SOLAYER_VAULT_ACCOUNT_DISCRIMINATOR {
                 continue;
@@ -90,14 +90,8 @@ impl TransactionParserTrait for SolayerRestake {
                 continue;
             }
 
-            let vault_token_accout = ix
-                .accounts
-                .iter()
-                .find(|&a| a == VAULT_TOKEN_ACCOUNT)
-                .ok_or(anyhow::anyhow!("No vault token account found"))?;
-
             let vault_balance = txn
-                .get_post_token_account_balance(vault_token_accout)
+                .get_post_token_account_balance(VAULT_TOKEN_ACCOUNT)
                 .ok()
                 .flatten()
                 .context("No vault balance found")?;
@@ -125,12 +119,7 @@ impl TransactionParserTrait for SolayerRestake {
             let parent_program_id = node
                 .parent()
                 .and_then(|n| *n.data())
-                .and_then(|ix| match ix {
-                    UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(p_ix)) => {
-                        Some(p_ix.program_id.clone())
-                    }
-                    _ => None,
-                });
+                .and_then(get_program_id_of_ix);
 
             let ixs_scan = node
                 .traverse_level_order()
@@ -175,8 +164,7 @@ impl TransactionParserTrait for SolayerRestake {
 
             match (lst_token_direction, rst_token_direction) {
                 (TransferDirection::Zero, TransferDirection::Zero) => {
-                    // Do something with the amounts
-                    println!("No transfer");
+                    // Don't do anything
                     continue;
                 }
                 (TransferDirection::Receive, TransferDirection::Send) => {
