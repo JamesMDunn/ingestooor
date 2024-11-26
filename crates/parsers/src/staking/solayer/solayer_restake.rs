@@ -1,5 +1,5 @@
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::Context;
+use anyhow::{anyhow, Context};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
@@ -29,8 +29,8 @@ impl TransactionParserTrait for SolayerRestake {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(
-            SOLAYER_RESTAKE_PROGRAM_ID.to_string(),
+        vec![TransactionParserFilter::AccountId(
+            VAULT_TOKEN_ACCOUNT.to_string(),
         )]
     }
 
