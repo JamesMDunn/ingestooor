@@ -603,7 +603,9 @@ mod tests {
             .await
             .unwrap();
 
-        // 3 mint metadata rows, 1 initalize mint for dec, next for metadata, third for update description
-        assert_eq!(dooot.len(), 3);
+        // 4 total dooots
+        // 3 mint metadata rows, 1 initalize mint for dec, 1 for metadata, 1 for update description
+        // 1 supply change for mint (init from None to Some(0))
+        assert_eq!(dooot.len(), 4);
     }
 }
