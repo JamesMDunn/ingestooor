@@ -50,8 +50,8 @@ impl TransactionParserTrait for SolayerRestake {
         for acct in accts {
             let post_acct_data = acct.unpack_post_datum().context("No post data")?;
 
-            let post_acct_data: Vec<u8> = match post_acct_data {
-                Ok(data) => data,
+            let post_acct_data = match post_acct_data {
+                Some(data) => data,
                 None => return Err(anyhow!("post_data is None")),
             };
 
