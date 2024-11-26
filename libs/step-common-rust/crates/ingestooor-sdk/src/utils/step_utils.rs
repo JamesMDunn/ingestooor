@@ -76,6 +76,70 @@ mod tests {
     use super::*;
 
     #[test]
+    fn non_ipfs_urls_1() {
+        let ipfs_url = Some(String::from("https://custom.gateway"));
+
+        let step_utils = StepUtils::new(ipfs_url);
+
+        let uri = "https://cdn.dexscreener.com/cms/tokens/metadata/UBPz3jzSGnZ3DK6tcczM";
+
+        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+
+        assert_eq!(
+            transformed_uri, None,
+            "The transformed URI should be None for non-IPFS URLs"
+        );
+    }
+
+    #[test]
+    fn non_ipfs_urls_2() {
+        let ipfs_url = Some(String::from("https://custom.gateway"));
+
+        let step_utils = StepUtils::new(ipfs_url);
+
+        let uri = "https://position-nft.orca.so/meta/4VG8VFNo3EXiTA75mhh48qv55S6m3VA2uTQCzEt8kczb/7WePX2uttQxzMajxCoHvVH9w5dhhLv1jwEbkWSjdUgMa";
+
+        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+
+        assert_eq!(
+            transformed_uri, None,
+            "The transformed URI should be None for non-IPFS URLs"
+        );
+    }
+
+    #[test]
+    fn non_ipfs_urls_3() {
+        let ipfs_url = Some(String::from("https://custom.gateway"));
+
+        let step_utils = StepUtils::new(ipfs_url);
+
+        let uri = "https://dynamic-ipfs.raydium.io/clmm/position?id=8BiFZsVZpzcJQu59JzCvwY8CEgqjcRtcKMviememzm6s";
+
+        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+
+        assert_eq!(
+            transformed_uri, None,
+            "The transformed URI should be None for non-IPFS URLs"
+        );
+    }
+
+    #[test]
+    fn non_ipfs_urls_4() {
+        let ipfs_url = Some(String::from("https://custom.gateway"));
+
+        let step_utils = StepUtils::new(ipfs_url);
+
+        let uri = "https://arweave.net/NxlE1xnMA92QQIgIbWig3mPjEDhjCd8l6pCXnqyEPcg";
+
+        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+
+        assert_eq!(
+            transformed_uri, None,
+            "The transformed URI should be None for non-IPFS URLs"
+        );
+    }
+
+    #[test]
     fn test_ipfs_url() {
         let ipfs_url = Some(String::from("https://custom.gateway"));
 
