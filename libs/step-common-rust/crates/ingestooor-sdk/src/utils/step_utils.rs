@@ -1,4 +1,5 @@
-use regex::Regex;
+use std::borrow::Borrow;
+
 use reqwest::Url;
 
 #[derive(Debug, Default)]
@@ -21,17 +22,31 @@ impl StepUtils {
         if ipfs_gateway.is_empty() {
             return None;
         }
-        let cid = if let Some(index) = metadata_uri.find("/ipfs/") {
-            metadata_uri[index + 6..].to_string()
-        } else if let Some(cid) = Regex::new(r"https?://([\d\w]+)\.ipfs\.nftstorage\.link")
-            .ok()?
-            .captures(metadata_uri)
-            .and_then(|caps| caps.get(1).map(|m| m.as_str().to_string()))
-        {
-            cid
-        } else {
-            return None;
+
+        let url = Url::parse(metadata_uri).ok()?;
+        let get_cid_from_path = || {
+            url.path_segments()
+                .and_then(|mut path_seg| path_seg.find(|s| cid::Cid::try_from(*s).is_ok()))
+                .map(|s| s.to_string())
         };
+        let get_cid_from_query = || {
+            url.query_pairs().find_map(|(_, v)| {
+                let inner_str: &str = v.borrow();
+                let cid_parsed = cid::Cid::try_from(inner_str).ok()?;
+                Some(cid_parsed.to_string())
+            })
+        };
+        let get_cid_from_host = || {
+            url.host()?
+                .to_string()
+                .split('.')
+                .find(|domain| cid::Cid::try_from(*domain).is_ok())
+                .map(|s| s.to_string())
+        };
+
+        let cid = get_cid_from_path()
+            .or_else(get_cid_from_query)
+            .or_else(get_cid_from_host)?;
 
         let transformed = if ipfs_gateway.contains("{}") {
             // Replace placeholder `{}` with the CID
@@ -59,62 +74,84 @@ impl StepUtils {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::env;
-    use std::rc::Rc;
 
     #[test]
     fn test_ipfs_url() {
-        let ipfs_url = "https://custom.gateway";
-        env::set_var("IPFS_URL", ipfs_url);
+        let ipfs_url = Some(String::from("https://custom.gateway"));
 
-        let ipfs_env_url = env::var("IPFS_URL").ok();
-        let step_utils = Rc::new(StepUtils::new(ipfs_env_url));
+        let step_utils = StepUtils::new(ipfs_url);
 
-        let uri = "https://example.com/ipfs/QmTestCid123";
+        let uri = "https://example.com/ipfs/QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq";
 
         let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
 
         assert_eq!(
             transformed_uri,
-            Some("https://custom.gateway/ipfs/QmTestCid123".to_string()),
+            Some(
+                "https://custom.gateway/ipfs/QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq"
+                    .to_string()
+            ),
             "The transformed URI should use the custom gateway with the CID"
         );
     }
 
     #[test]
-    fn test_ipfs_url_with_storage_link() {
-        let ipfs_url = "https://custom.gateway";
-        env::set_var("IPFS_URL", ipfs_url);
+    fn ipfs_url_with_cid_in_params() {
+        let ipfs_url = Some(String::from("https://custom.gateway"));
 
-        let ipfs_env_url = env::var("IPFS_URL").ok();
-        let step_utils = Rc::new(StepUtils::new(ipfs_env_url));
+        let step_utils = StepUtils::new(ipfs_url);
 
-        let uri = "https://QmTestCid123.ipfs.nftstorage.link";
+        let uri =
+            "https://example.com/ipfs/get_object?cid=QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq";
 
         let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
 
         assert_eq!(
             transformed_uri,
-            Some("https://custom.gateway/ipfs/QmTestCid123".to_string()),
+            Some(
+                "https://custom.gateway/ipfs/QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq"
+                    .to_string()
+            ),
+            "The transformed URI should use the custom gateway with the CID from query params"
+        );
+    }
+
+    #[test]
+    fn test_ipfs_url_with_storage_link() {
+        let ipfs_url = Some(String::from("https://custom.gateway"));
+
+        let step_utils = StepUtils::new(ipfs_url);
+
+        let uri = "https://bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse.ipfs.nftstorage.link";
+
+        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+
+        assert_eq!(
+            transformed_uri,
+            Some(
+                "https://custom.gateway/ipfs/bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse"
+                    .to_string()
+            ),
             "The transformed URI should use the custom gateway with the CID from storage link"
         );
     }
 
     #[test]
     fn test_ipfs_url_with_placeholder_in_gateway() {
-        let ipfs_url = "https://custom.gateway/ipfs/{}?arg=1";
-        env::set_var("IPFS_URL", ipfs_url);
+        let ipfs_url = Some(String::from("https://custom.gateway/ipfs/{}?arg=1"));
 
-        let ipfs_env_url = env::var("IPFS_URL").ok();
-        let step_utils = Rc::new(StepUtils::new(ipfs_env_url));
+        let step_utils = StepUtils::new(ipfs_url);
 
-        let uri = "https://example.com/ipfs/QmTestCid123";
+        let uri = "https://example.com/ipfs/QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq";
 
         let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
 
         assert_eq!(
             transformed_uri,
-            Some("https://custom.gateway/ipfs/QmTestCid123?arg=1".to_string()),
+            Some(
+                "https://custom.gateway/ipfs/QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq?arg=1"
+                    .to_string()
+            ),
             "The transformed URI should replace the placeholder with the CID"
         );
     }
