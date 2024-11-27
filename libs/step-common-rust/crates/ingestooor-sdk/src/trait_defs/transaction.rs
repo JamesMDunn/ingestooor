@@ -966,6 +966,15 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 .flatten(),
         }
     }
+
+    fn get_account_owner(&self, account: &str) -> Option<&String> {
+        let owners = self.get_post_owners().as_ref()?;
+        self.get_account_keys()
+            .iter()
+            .position(|a| a.pubkey == account)
+            .and_then(|idx| owners.get(idx))
+            .and_then(|opt| opt.as_ref())
+    }
 }
 
 impl FlattenedIxWithIndex<'_> {

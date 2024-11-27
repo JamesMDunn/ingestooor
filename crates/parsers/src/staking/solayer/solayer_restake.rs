@@ -2,8 +2,10 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Context};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use solana_sdk::pubkey::Pubkey;
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
+use std::str::FromStr;
 use std::sync::Arc;
 use step_ingestooor_idl_gens::solayer_restake_gen::RestakingPool;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot, SwapDooot};
@@ -11,7 +13,9 @@ use step_ingestooor_sdk::rpc::RpcInstance;
 use step_ingestooor_sdk::trait_defs::cache::CacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};
+use step_ingestooor_sdk::utils::util_fns::{
+    get_associated_token_address, get_partially_decoded_variant, get_program_id_of_ix,
+};
 use tokio::sync::Mutex;
 
 pub struct SolayerRestake;
@@ -19,7 +23,8 @@ pub struct SolayerRestake;
 pub const SOLAYER_RESTAKE_PROGRAM_ID: &str = "sSo1iU21jBrU9VaJ8PJib1MtorefUV4fzC9GURa2KNn";
 pub const SOLAYER_VAULT_ACCOUNT_DISCRIMINATOR: [u8; 8] =
     [0x0c, 0x05, 0x64, 0x8f, 0x7d, 0x5e, 0x1a, 0xd6];
-pub const VAULT_TOKEN_ACCOUNT: &str = "4eimDGZonDS41b7YEEtxuX1JbSRLanH2BLJfG5sqbCsB";
+pub const ASSOCIATED_TOKEN_PROGRAM_ID: Pubkey =
+    solana_sdk::pubkey!("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 
 #[async_trait]
 impl TransactionParserTrait for SolayerRestake {
@@ -28,8 +33,8 @@ impl TransactionParserTrait for SolayerRestake {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::AccountId(
-            VAULT_TOKEN_ACCOUNT.to_string(),
+        vec![TransactionParserFilter::ProgramId(
+            SOLAYER_RESTAKE_PROGRAM_ID.to_string(),
         )]
     }
 
@@ -44,12 +49,6 @@ impl TransactionParserTrait for SolayerRestake {
         let accts = txn
             .iter_accounts()
             .filter(|a| a.owner_program == Some(SOLAYER_RESTAKE_PROGRAM_ID));
-
-        let vault_balance = txn
-            .get_post_token_account_balance(VAULT_TOKEN_ACCOUNT)
-            .ok()
-            .flatten()
-            .context("No vault balance found")?;
 
         let mut restaking_pools = HashMap::new();
 
@@ -70,6 +69,23 @@ impl TransactionParserTrait for SolayerRestake {
 
             let lst_mint = &restake_pool.lst_mint;
             let rst_mint = &restake_pool.rst_mint;
+
+            let token_program = txn
+                .get_account_owner(&lst_mint.to_string())
+                .context("No token program")?;
+
+            let (vault_address, _) = get_associated_token_address(
+                &Pubkey::from_str(acct.pubkey)?,
+                lst_mint,
+                &ASSOCIATED_TOKEN_PROGRAM_ID,
+                &Pubkey::from_str(token_program)?,
+            );
+
+            let vault_balance = txn
+                .get_post_token_account_balance(&vault_address.to_string())
+                .ok()
+                .flatten()
+                .context("No vault balance found")?;
 
             let lst_mint_supply = txn
                 .get_account_data_after(&lst_mint.to_string())

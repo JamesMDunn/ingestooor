@@ -200,3 +200,19 @@ pub fn convert_blocktime_to_micros(
         .ok_or(anyhow!("Failed to convert blocktime to datetime"))?;
     Ok(datetime_with_index.naive_utc())
 }
+
+pub fn get_associated_token_address(
+    wallet_address: &Pubkey,
+    token_mint_address: &Pubkey,
+    program_id: &Pubkey,
+    token_program_id: &Pubkey,
+) -> (Pubkey, u8) {
+    Pubkey::find_program_address(
+        &[
+            &wallet_address.to_bytes(),
+            &token_program_id.to_bytes(),
+            &token_mint_address.to_bytes(),
+        ],
+        program_id,
+    )
+}
