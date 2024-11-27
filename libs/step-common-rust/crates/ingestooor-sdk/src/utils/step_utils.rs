@@ -32,12 +32,12 @@ impl StepUtils {
                 if found_valid_cid {
                     // Push the rest of the segments after the first valid CID
                     // To capture `/CID/378123.json`
-                    cid_segments.push(segment.to_string());
+                    cid_segments.push(segment);
                     continue;
                 }
 
                 if cid::Cid::try_from(segment).is_ok() {
-                    cid_segments.push(segment.to_string());
+                    cid_segments.push(segment);
                     found_valid_cid = true;
                 }
             }
