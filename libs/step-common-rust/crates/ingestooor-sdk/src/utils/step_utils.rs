@@ -25,9 +25,24 @@ impl StepUtils {
 
         let url = Url::parse(metadata_uri).ok()?;
         let get_cid_from_path = || {
-            url.path_segments()
-                .and_then(|mut path_seg| path_seg.find(|s| cid::Cid::try_from(*s).is_ok()))
-                .map(|s| s.to_string())
+            let segments = url.path_segments()?;
+            let mut cid_segments = vec![];
+            let mut found_valid_cid = false;
+            for segment in segments {
+                if found_valid_cid {
+                    // Push the rest of the segments after the first valid CID
+                    // To capture `/CID/378123.json`
+                    cid_segments.push(segment.to_string());
+                    continue;
+                }
+
+                if cid::Cid::try_from(segment).is_ok() {
+                    cid_segments.push(segment.to_string());
+                    found_valid_cid = true;
+                }
+            }
+
+            return Some(cid_segments.join("/"));
         };
         let get_cid_from_query = || {
             url.query_pairs().find_map(|(_, v)| {
