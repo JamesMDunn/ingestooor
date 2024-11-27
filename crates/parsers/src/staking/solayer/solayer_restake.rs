@@ -73,6 +73,12 @@ impl TransactionParserTrait for SolayerRestake {
             restaking_pools.insert(acct.pubkey.to_string(), pool_account);
         }
 
+        let vault_balance = txn
+            .get_post_token_account_balance(VAULT_TOKEN_ACCOUNT)
+            .ok()
+            .flatten()
+            .context("No vault balance found")?;
+
         let txn_signers = txn
             .get_account_keys()
             .iter()
@@ -93,12 +99,6 @@ impl TransactionParserTrait for SolayerRestake {
             if ix.program_id != SOLAYER_RESTAKE_PROGRAM_ID {
                 continue;
             }
-
-            let vault_balance = txn
-                .get_post_token_account_balance(VAULT_TOKEN_ACCOUNT)
-                .ok()
-                .flatten()
-                .context("No vault balance found")?;
 
             // Check if instruction contains pool account, if not skip
             let Some((pool_pubkey, pool_data)) = ix
