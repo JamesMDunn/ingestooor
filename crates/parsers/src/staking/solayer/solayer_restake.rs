@@ -45,6 +45,12 @@ impl TransactionParserTrait for SolayerRestake {
             .iter_accounts()
             .filter(|a| a.owner_program == Some(SOLAYER_RESTAKE_PROGRAM_ID));
 
+        let vault_balance = txn
+            .get_post_token_account_balance(VAULT_TOKEN_ACCOUNT)
+            .ok()
+            .flatten()
+            .context("No vault balance found")?;
+
         let mut restaking_pools = HashMap::new();
 
         for acct in accts {
@@ -65,6 +71,32 @@ impl TransactionParserTrait for SolayerRestake {
             let lst_mint = &restake_pool.lst_mint;
             let rst_mint = &restake_pool.rst_mint;
 
+            let lst_mint_supply = txn
+                .get_account_data_after(&lst_mint.to_string())
+                .ok()
+                .flatten()
+                .map(|bytes| spl_token::state::Mint::unpack(&bytes))
+                .transpose()?
+                .map(|mint| mint.supply)
+                .context("No LST mint supply found")?;
+
+            let amt_per_parent = if lst_mint_supply > 0 {
+                vault_balance as f64 / lst_mint_supply as f64
+            } else {
+                0.0
+            };
+
+            let mint_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
+                mint_pubkey: rst_mint.to_string(),
+                mints: vec![lst_mint.to_string()],
+                mints_qty_per_one_parent: vec![amt_per_parent],
+                platform_program_pubkey: SOLAYER_RESTAKE_PROGRAM_ID.to_string(),
+                time: txn.get_block_time(),
+                total_underlying_amounts: vec![vault_balance.into()],
+            });
+
+            dooots.push(mint_underlying);
+
             let pool_account = StakePoolInfo {
                 lst_mint: lst_mint.to_string(),
                 rst_mint: rst_mint.to_string(),
@@ -72,12 +104,6 @@ impl TransactionParserTrait for SolayerRestake {
 
             restaking_pools.insert(acct.pubkey.to_string(), pool_account);
         }
-
-        let vault_balance = txn
-            .get_post_token_account_balance(VAULT_TOKEN_ACCOUNT)
-            .ok()
-            .flatten()
-            .context("No vault balance found")?;
 
         let txn_signers = txn
             .get_account_keys()
@@ -139,32 +165,6 @@ impl TransactionParserTrait for SolayerRestake {
 
             let lst_token_direction = txfer_amounts.get_direction(&pool_data.lst_mint, user);
             let rst_token_direction = txfer_amounts.get_direction(&pool_data.rst_mint, user);
-
-            let lst_mint_supply = txn
-                .get_account_data_after(&pool_data.lst_mint)
-                .ok()
-                .flatten()
-                .map(|bytes| spl_token::state::Mint::unpack(&bytes))
-                .transpose()?
-                .map(|mint| mint.supply)
-                .context("No LST mint supply found")?;
-
-            let amt_per_parent = if lst_mint_supply > 0 {
-                vault_balance as f64 / lst_mint_supply as f64
-            } else {
-                0.0
-            };
-
-            let mint_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                mint_pubkey: pool_data.rst_mint.to_string(),
-                mints: vec![pool_data.lst_mint.to_string()],
-                mints_qty_per_one_parent: vec![amt_per_parent],
-                platform_program_pubkey: SOLAYER_RESTAKE_PROGRAM_ID.to_string(),
-                time: txn.get_block_time(),
-                total_underlying_amounts: vec![vault_balance.into()],
-            });
-
-            dooots.push(mint_underlying);
 
             match (lst_token_direction, rst_token_direction) {
                 (TransferDirection::Zero, TransferDirection::Zero) => {
