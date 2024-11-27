@@ -290,6 +290,7 @@ impl TransactionParserTrait for TokenTransfer {
                         spl_version: Some(spl_version),
                         mint_authority: Some(mint_authority),
                         metadata_uri: None,
+                        metadata_fetch_success: None,
                     });
 
                     //push these to the real dooot vec so they are always first
@@ -313,6 +314,7 @@ impl TransactionParserTrait for TokenTransfer {
                         spl_version: Some(spl_version),
                         mint_authority,
                         metadata_uri: Some(uri.replace('\0', "")),
+                        metadata_fetch_success: None,
                     });
                     dooot.push(metadata_row);
                 }
@@ -352,6 +354,7 @@ impl TransactionParserTrait for TokenTransfer {
                         spl_version: None,
                         mint_authority: None,
                         metadata_uri: uri,
+                        metadata_fetch_success: None,
                     });
                     dooot.push(metadata_row);
                 }

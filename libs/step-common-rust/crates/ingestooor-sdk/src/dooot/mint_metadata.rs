@@ -30,4 +30,6 @@ pub struct MintMetadataDooot {
     pub mint_authority: Option<String>,
     #[ts(optional)]
     pub metadata_uri: Option<String>,
+    #[ts(optional)]
+    pub metadata_fetch_success: Option<bool>,
 }

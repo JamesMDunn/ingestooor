@@ -120,10 +120,9 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             let token_standard = metadata_account.token_standard.map(|s| s as i16);
             let uri = Self::trim_padding_bytes(metadata_account.uri);
 
-            let json_metadata = Self::fetch_json_metadata(&uri, http_client, step_utils)
-                .await
-                .unwrap_or_default()
-                .as_trimmed();
+            let fetch_result = Self::fetch_json_metadata(&uri, http_client, step_utils).await;
+            let fetch_success = fetch_result.is_some();
+            let json_metadata = fetch_result.unwrap_or_default().as_trimmed();
 
             let logouri = json_metadata.image;
             let description = json_metadata.description;
@@ -146,6 +145,9 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 }
             }
 
+            // Don't set to `false`, indexer will do that after a few retries
+            let metadata_fetch_success = if fetch_success { Some(true) } else { None };
+
             let metadata_dooot = Dooot::MintMetadata(MintMetadataDooot {
                 mint,
                 name,
@@ -157,6 +159,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 spl_version,
                 mint_authority,
                 metadata_uri: Some(uri),
+                metadata_fetch_success,
             });
 
             dooot.push(metadata_dooot);
@@ -421,6 +424,7 @@ impl StateSource for MetaplexTokenMetadata {
                         mint_authority: None,
                         spl_version: Some(get_spl_version_from_program_id(&owner)),
                         metadata_uri: Some(metadata_uri),
+                        metadata_fetch_success: None,
                     };
 
                     tx.send(Dooot::MintMetadata(metadata))?;
