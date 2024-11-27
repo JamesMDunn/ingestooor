@@ -46,7 +46,15 @@ impl StepUtils {
                 return None;
             }
 
-            return Some(cid_segments.join("/"));
+            Some(cid_segments.join("/"))
+        };
+        let mut got_from_host = false;
+        let get_cid_from_host = || {
+            url.host()?
+                .to_string()
+                .split('.')
+                .find(|domain| cid::Cid::try_from(*domain).is_ok())
+                .map(|s| s.to_string())
         };
         let get_cid_from_query = || {
             url.query_pairs().find_map(|(_, v)| {
@@ -55,19 +63,16 @@ impl StepUtils {
                 Some(cid_parsed.to_string())
             })
         };
-        let get_cid_from_host = || {
-            url.host()?
-                .to_string()
-                .split('.')
-                .find(|domain| cid::Cid::try_from(*domain).is_ok())
-                .map(|s| s.to_string())
-        };
 
         let cid = get_cid_from_path()
-            .or_else(get_cid_from_query)
-            .or_else(get_cid_from_host)?;
+            .or_else(|| {
+                let host_cid = get_cid_from_host()?;
+                got_from_host = true;
+                Some(host_cid)
+            })
+            .or_else(get_cid_from_query)?;
 
-        let transformed = if ipfs_gateway.contains("{}") {
+        let base_new_url_string = if ipfs_gateway.contains("{}") {
             // Replace placeholder `{}` with the CID
             ipfs_gateway.replace("{}", &cid)
         } else {
@@ -75,9 +80,20 @@ impl StepUtils {
             format!("{}/ipfs/{}", ipfs_gateway.trim_end_matches('/'), cid)
         };
 
+        let mut transformed_url = Url::parse(&base_new_url_string).ok()?;
+        if let Some(original_segments) = url.path_segments() {
+            if got_from_host {
+                // Capture `/378123.json` (usually from nftstorage links)
+                transformed_url
+                    .path_segments_mut()
+                    .ok()?
+                    .extend(original_segments);
+            }
+        }
+
         if log::log_enabled!(log::Level::Debug) {
             // Parse the transformed URL and trim query parameters
-            let parsed_url = Url::parse(&transformed).ok()?;
+            let parsed_url = transformed_url.clone();
             let trimmed_url = parsed_url.join("").ok()?.to_string();
 
             log::debug!(
@@ -86,7 +102,8 @@ impl StepUtils {
                 trimmed_url
             );
         }
-        Some(transformed)
+
+        Some(transformed_url.to_string())
     }
 }
 
@@ -212,7 +229,47 @@ mod tests {
         assert_eq!(
             transformed_uri,
             Some(
-                "https://custom.gateway/ipfs/bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse"
+                "https://custom.gateway/ipfs/bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse/"
+                    .to_string()
+            ),
+            "The transformed URI should use the custom gateway with the CID from storage link"
+        );
+    }
+
+    #[test]
+    fn test_ipfs_url_with_storage_link_and_path_to_json() {
+        let ipfs_url = Some(String::from("https://custom.gateway"));
+
+        let step_utils = StepUtils::new(ipfs_url);
+
+        let uri = "https://bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse.ipfs.nftstorage.link/69.json";
+
+        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+
+        assert_eq!(
+            transformed_uri,
+            Some(
+                "https://custom.gateway/ipfs/bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse/69.json"
+                    .to_string()
+            ),
+            "The transformed URI should use the custom gateway with the CID from storage link"
+        );
+    }
+
+    #[test]
+    fn test_ipfs_url_with_storage_link_and_path_to_json_and_params() {
+        let ipfs_url = Some(String::from("https://custom.gateway/ipfs/{}?token=1234"));
+
+        let step_utils = StepUtils::new(ipfs_url);
+
+        let uri = "https://bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse.ipfs.nftstorage.link/69.json";
+
+        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+
+        assert_eq!(
+            transformed_uri,
+            Some(
+                "https://custom.gateway/ipfs/bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse/69.json?token=1234"
                     .to_string()
             ),
             "The transformed URI should use the custom gateway with the CID from storage link"
