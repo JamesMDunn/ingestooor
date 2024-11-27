@@ -42,6 +42,10 @@ impl StepUtils {
                 }
             }
 
+            if cid_segments.is_empty() {
+                return None;
+            }
+
             return Some(cid_segments.join("/"));
         };
         let get_cid_from_query = || {
