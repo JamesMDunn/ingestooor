@@ -214,12 +214,12 @@ impl MetaplexTokenMetadata {
         {
             Ok(resp) => resp,
             Err(e) => {
-                log::error!(
-                    "Error fetching metadata from uri {}: {:?} original uri: {}",
-                    uri_to_use,
-                    e,
-                    uri
-                );
+                // log::error!(
+                //     "Error fetching metadata from uri {}: {:?} original uri: {}",
+                //     uri_to_use,
+                //     e,
+                //     uri
+                // );
                 // Something went wrong with the request itself
                 let error_type = if e.is_request() {
                     "RequestError"
@@ -238,12 +238,12 @@ impl MetaplexTokenMetadata {
         match resp.json::<MetaplexJSONMetadata>().await {
             Ok(metadata) => Some(metadata),
             Err(e) => {
-                log::error!(
-                    "Error fetching metadata from uri {}: {:?} original uri: {}",
-                    uri_to_use,
-                    e,
-                    uri
-                );
+                // log::error!(
+                //     "Error fetching metadata from uri {}: {:?} original uri: {}",
+                //     uri_to_use,
+                //     e,
+                //     uri
+                // );
                 // Something else went wrong
                 let error_type = if e.is_decode() {
                     "DecodeError"
