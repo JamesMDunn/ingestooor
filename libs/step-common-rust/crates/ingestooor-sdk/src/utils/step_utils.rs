@@ -81,8 +81,8 @@ impl StepUtils {
         };
 
         let mut transformed_url = Url::parse(&base_new_url_string).ok()?;
-        if let Some(original_segments) = url.path_segments() {
-            if got_from_host {
+        if got_from_host {
+            if let Some(original_segments) = url.path_segments() {
                 // Capture `/378123.json` (usually from nftstorage links)
                 transformed_url
                     .path_segments_mut()

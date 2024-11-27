@@ -35,7 +35,7 @@ pub struct MetaplexTokenMetadata;
 
 const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
 const TOKEN_2022_METADATA_PROGRAM: &str = "META4s4fSmpkTbZoUsgC1oBnWB31vQcmnN8giPw51Zu";
-const METADATA_FETCH_TIMEOUT_MS: u64 = 15000;
+const METADATA_FETCH_TIMEOUT_MS: u64 = 5000;
 
 /// All fields are optional here since anyone can upload anything as metadata,
 /// and it may or may not conform to the standard.
