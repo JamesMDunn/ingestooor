@@ -33,6 +33,12 @@ impl TransactionParserTrait for SolayerRestake {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        /*
+        Instead of filtering by programId maybe we should filter
+        dynamically by token vault accounts? In case token is sent
+        directly to the vault instead of instructions? Similarly
+        to xStep
+         */
         vec![TransactionParserFilter::ProgramId(
             SOLAYER_RESTAKE_PROGRAM_ID.to_string(),
         )]
