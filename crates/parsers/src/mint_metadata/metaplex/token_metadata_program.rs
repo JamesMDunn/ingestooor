@@ -146,7 +146,11 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             }
 
             // Don't set to `false`, indexer will do that after a few retries
-            let metadata_fetch_success = if fetch_success { Some(true) } else { None };
+            let metadata_fetch_success = if fetch_success {
+                txn.get_block_time().into()
+            } else {
+                None
+            };
 
             let metadata_dooot = Dooot::MintMetadata(MintMetadataDooot {
                 mint,

@@ -1,3 +1,4 @@
+use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_derive::Dooot;
@@ -31,5 +32,5 @@ pub struct MintMetadataDooot {
     #[ts(optional)]
     pub metadata_uri: Option<String>,
     #[ts(optional)]
-    pub metadata_fetch_success: Option<bool>,
+    pub metadata_fetch_success: Option<NaiveDateTime>,
 }
