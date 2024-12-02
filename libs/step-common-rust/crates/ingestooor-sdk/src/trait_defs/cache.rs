@@ -6,7 +6,7 @@ use deadpool_postgres::Config;
 use serde::{de::DeserializeOwned, Serialize};
 use std::future::Future;
 
-use crate::trait_defs::transaction::TransactionLike;
+use crate::{structs::ts_cache_error::TsCacheError, trait_defs::transaction::TransactionLike};
 
 #[async_trait]
 pub trait TimeSeriesCacheLike: Send + Sync {
@@ -26,7 +26,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         key: K,
         reference_time: Option<NaiveDateTime>,
         max_age_seconds: Option<u64>,
-    ) -> Result<V>
+    ) -> Result<V, TsCacheError>
     where
         V: DeserializeOwned + Send,
         K: ToSql + Into<String> + Send + Sync;
@@ -39,7 +39,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         key: String,
         value: V,
         reference_time: NaiveDateTime,
-    ) -> Result<()>;
+    ) -> Result<(), TsCacheError>;
 
     /// Set a value in the cache with a timestamp
     ///
@@ -50,7 +50,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         value: V,
         as_of: NaiveDateTime,
         max_age: Option<u64>, // Ignored for Postgres implementation
-    ) -> Result<()>;
+    ) -> Result<(), TsCacheError>;
 
     /// Get or set a value in the cache with a timestamp
     /// Used for caching on-chain state at specific times (like OpenBook market state)
@@ -60,7 +60,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         reference_time: NaiveDateTime,
         ttl: Option<u64>,
         get_value_callback: F,
-    ) -> Result<V>
+    ) -> Result<V, TsCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
@@ -73,28 +73,32 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         key: &str,
         reference_time: NaiveDateTime,
         get_value_callback: F,
-    ) -> Result<V>
+    ) -> Result<V, TsCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
         Fut: Future<Output = Result<V>> + Send;
 
     /// Delete a key from the cache
-    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<()>;
+    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), TsCacheError>;
     // Utility methods
-    async fn get_mint_decimals(&self, mint: &str) -> Result<u64>;
+    async fn get_mint_decimals(&self, mint: &str) -> Result<u64, TsCacheError>;
 
-    async fn get_supply(&self, mint: &str, reference_time: NaiveDateTime) -> Result<Option<u64>>;
+    async fn get_supply(
+        &self,
+        mint: &str,
+        reference_time: NaiveDateTime,
+    ) -> Result<Option<u64>, TsCacheError>;
 
     async fn get_token_account_balance(
         &self,
         token_account: &str,
         reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>>;
+    ) -> Result<Option<u64>, TsCacheError>;
 
     async fn get_post_lp_mint_supply_with_cache(
         &self,
         decoded_transaction: &impl TransactionLike,
         mint: &str,
-    ) -> Option<u64>;
+    ) -> Result<Option<u64>, TsCacheError>;
 }

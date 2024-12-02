@@ -102,7 +102,7 @@ impl TransactionParserTrait for SaberPools {
 
             match ts_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool_mint)
-                .await
+                .await?
             {
                 Some(supply) => {
                     let post_token_a_balance =

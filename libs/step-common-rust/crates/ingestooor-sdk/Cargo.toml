@@ -45,6 +45,7 @@ itertools = { workspace = true }
 serde_repr = { workspace = true }
 deadpool-postgres = { workspace = true }
 parking_lot = { workspace = true }
+thiserror = { workspace = true }
 step-common-rust = { path = "../step-common-rust" }
 reqwest = { workspace = true }
 

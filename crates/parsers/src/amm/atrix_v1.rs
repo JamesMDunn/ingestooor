@@ -89,7 +89,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let token_b = post_pool_acc.pc_mint.to_string();
             let lp_mint_data = ts_cache
                 .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
-                .await;
+                .await?;
 
             if !was_created && acct.datum_changed {
                 let Some(pre_datum) = acct.unpack_pre_datum()? else {
