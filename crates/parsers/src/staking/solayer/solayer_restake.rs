@@ -93,8 +93,8 @@ impl TransactionParserTrait for SolayerRestake {
                 .flatten()
                 .context("No vault balance found")?;
 
-            let lst_mint_supply = txn
-                .get_account_data_after(&lst_mint.to_string())
+            let rst_mint_supply = txn
+                .get_account_data_after(&rst_mint.to_string())
                 .ok()
                 .flatten()
                 .map(|bytes| spl_token::state::Mint::unpack(&bytes))
@@ -102,8 +102,8 @@ impl TransactionParserTrait for SolayerRestake {
                 .map(|mint| mint.supply)
                 .context("No LST mint supply found")?;
 
-            let amt_per_parent = if lst_mint_supply > 0 {
-                vault_balance as f64 / lst_mint_supply as f64
+            let amt_per_parent = if rst_mint_supply > 0 {
+                vault_balance as f64 / rst_mint_supply as f64
             } else {
                 0.0
             };
