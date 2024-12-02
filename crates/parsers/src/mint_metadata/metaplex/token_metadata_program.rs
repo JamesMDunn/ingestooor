@@ -109,6 +109,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 MetaplexTokenMetadata::meta_deser_unchecked(&mut &post_data[..])
             else {
                 // Corrupted metadata, skip
+                log::warn!("Possibly corrupted metadata at addr {}", acct.pubkey);
                 continue;
             };
 
