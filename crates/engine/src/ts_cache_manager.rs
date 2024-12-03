@@ -48,15 +48,14 @@ impl TsCacheManager {
                 Err(e) => return Err(TsCacheError::QueryError(e.to_string())),
             },
             Err(_) => {
-                return Err(TsCacheError::QueryTimeout(
-                    query.to_string(),
-                    key.to_string(),
-                ));
+                let params_str = format!("key: {:?}, params: {:?}", key, params);
+                return Err(TsCacheError::QueryTimeout(query.to_string(), params_str));
             }
         };
-
-        let row =
-            row.ok_or_else(|| TsCacheError::NoValueFound(query.to_string(), key.to_string()))?;
+        let row = row.ok_or_else(|| {
+            let params_str = format!("key: {:?}, params: {:?}", key, params);
+            TsCacheError::NoValueFound(query.to_string(), params_str)
+        })?;
         row_handler(row)
     }
 }
