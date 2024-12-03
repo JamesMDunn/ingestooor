@@ -441,7 +441,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             return Ok(TokenAccountInfo {
                 account_index: index as u8,
                 mint: data.mint.clone(),
-                owner: Option::from(data.owner.clone()),
+                owner: data.owner.clone().into_option(),
             });
         }
 
