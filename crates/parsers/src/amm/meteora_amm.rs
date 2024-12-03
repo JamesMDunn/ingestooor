@@ -1,4 +1,7 @@
-use std::{collections::HashMap, str::FromStr};
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+};
 
 use anyhow::{bail, Context, Result};
 use async_trait::async_trait;
@@ -14,14 +17,19 @@ use step_ingestooor_idl_gens::{
 use step_ingestooor_sdk::{
     dooot::{
         self, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingDooot, SwapDooot,
+        MintUnderlyingDooot, SupplyDooot, SwapDooot,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::{TransactionLike, TransferDirection},
+    trait_defs::{
+        cache::TimeSeriesCacheLike,
+        transaction::{TransactionLike, TransferDirection},
+    },
     utils::{
         step_account_reader::StepAccountReader,
         step_utils::StepUtils,
-        util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
+        util_fns::{
+            convert_blocktime_to_micros, get_partially_decoded_variant,
+            get_spl_version_from_program_id,
+        },
     },
 };
 
@@ -386,6 +394,7 @@ impl StateSource for MeteoraAMM {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let mut pools = HashMap::new();
         let mut vault_mints = HashMap::new();
+        let mut lp_supplies_mints = HashSet::new();
         let mut lp_supplies = HashMap::new();
         let mut token_account_balances = HashMap::new();
 
@@ -426,7 +435,7 @@ impl StateSource for MeteoraAMM {
                 };
 
                 pools.insert(acct.pubkey, info);
-                lp_supplies.insert(*lp_mint_pk, 0u64);
+                lp_supplies_mints.insert(*lp_mint_pk);
                 token_account_balances.insert(*vault_a_lp_pk, 0u64);
                 token_account_balances.insert(*vault_b_lp_pk, 0u64);
             } else if owner == METEORA_VAULTS_PROGRAM_ID {
@@ -438,7 +447,7 @@ impl StateSource for MeteoraAMM {
                 if disc != VAULT_ACCOUNT_DISCRIMINATOR {
                     continue;
                 }
-                let vault = Vault::try_from_slice(&data[8..])?;
+                let vault = Vault::deserialize(&mut &data[8..])?;
 
                 vault_mints.insert(acct.pubkey, vault.lp_mint);
             }
@@ -456,13 +465,26 @@ impl StateSource for MeteoraAMM {
                 let balance_bytes = &data[64..72].try_into()?;
                 let balance = u64::from_le_bytes(*balance_bytes);
                 e.insert(balance);
-            } else if let std::collections::hash_map::Entry::Occupied(mut e) = lp_supplies.entry(pk)
-            {
+            } else if lp_supplies_mints.contains(&pk) {
                 let data = acct.account.data();
                 let supply_bytes = &data[36..44].try_into()?;
+                let owner = acct.account.owner().to_string();
                 let supply = u64::from_le_bytes(*supply_bytes);
-                e.insert(supply);
+                lp_supplies.insert(pk, (owner, supply));
             }
+        }
+
+        // just do a supply for each lp mint
+        for (lp_mint_pk, (owner, supply)) in &lp_supplies {
+            let spl_version = get_spl_version_from_program_id(owner);
+            let mint_supply_dooot = Dooot::SupplyChange(SupplyDooot {
+                block_time: blocktime,
+                mint: lp_mint_pk.to_string(),
+                total_supply: (*supply).into(),
+                circulating_supply: None,
+                spl_version,
+            });
+            tx.send(mint_supply_dooot)?;
         }
 
         // Get all dooots from pools
@@ -488,7 +510,7 @@ impl StateSource for MeteoraAMM {
             tx.send(lp_info_dooot)?;
 
             // MintUnderlyings
-            let lp_supply = lp_supplies
+            let (_, lp_supply) = lp_supplies
                 .get(&pool.lp_mint)
                 .context("Missing lp supply")?;
             let vault_a_balance = token_account_balances
