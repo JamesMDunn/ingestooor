@@ -3,7 +3,7 @@ use std::{
     str::FromStr,
 };
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
@@ -40,7 +40,6 @@ use crate::{
 };
 
 pub const METEORA_AMM_PROGRAM_ID: &str = "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB";
-pub const CURVE_TYPE_OFFSET: usize = 514;
 pub const POOL_ACCOUNT_DISCRIMINATOR: [u8; 8] = [0xf1, 0x9a, 0x6d, 0x04, 0x11, 0xb1, 0x6d, 0xbc];
 
 pub struct MeteoraAMM;
@@ -141,12 +140,12 @@ impl TransactionParserTrait for MeteoraAMM {
             let b_changed = post_b.is_some() && pre_b != post_b;
 
             // Avoiding `unwrap`s even though we've checked for Some above
-            let Some(vault_a) = post_a else {
-                bail!("UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)");
-            };
-            let Some(vault_b) = post_b else {
-                bail!("UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)");
-            };
+            let vault_a = post_a.context(
+                "UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)",
+            )?;
+            let vault_b = post_b.context(
+                "UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)",
+            )?;
 
             let vault_a_mint = &vault_a.mint;
             let vault_b_mint = &vault_b.mint;
@@ -361,7 +360,7 @@ impl TransactionParserTrait for MeteoraAMM {
 
 impl MeteoraAMM {
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
-        let curve_type_byte = &data[CURVE_TYPE_OFFSET];
+        let curve_type_byte = &data[data.len() - 1];
         let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
         Ok(curve_type.into())
     }
@@ -575,7 +574,10 @@ mod tests {
 
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, trait_defs::transaction::TransactionLike,
+        utils::test_utils::init_test_extras_bare,
     };
+
+    use crate::{MeteoraAMM, TransactionParserTrait};
 
     #[test]
     fn get_swap_amounts() {
@@ -613,5 +615,19 @@ mod tests {
         assert!(amt_in_pos);
         assert!(amt_out_pos);
         assert!(amt_lp_zero);
+    }
+
+    #[tokio::test]
+    async fn curve_type_byte() {
+        let file = fs::read_to_string("./tests/meteora_amm/bad_curve_bytes.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        parser
+            .invoke(&txn, &mut vec![], &cache, &step_utils)
+            .await
+            .unwrap();
     }
 }
