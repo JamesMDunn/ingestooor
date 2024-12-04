@@ -56,7 +56,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Solend),
-            // StateSourcingParser::from(RaydiumStaking),
+            StateSourcingParser::from(RaydiumStaking),
         ]
     }
 
@@ -116,7 +116,7 @@ pub enum StateSourcingParser {
     Saros,
     RaydiumAmmV4,
     Solend,
-    // RaydiumStaking,
+    RaydiumStaking,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
