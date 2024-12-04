@@ -145,11 +145,11 @@ async fn main() -> Result<()> {
         config.user.clone_from(&args.pg_user);
         config.password.clone_from(&args.pg_password);
         config.dbname.clone_from(&args.pg_database);
+        let max_pool_size = args.pg_pool_size.unwrap_or(5);
         config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: 1,
+            max_size: max_pool_size,
             ..Default::default()
         });
-
         Some(config)
     } else {
         None
