@@ -40,8 +40,7 @@ pub struct GFarmStateDooot {
     pub farm_pubkey: String,
     #[ts(type = "number[]")]
     pub reward_rates: Vec<Decimal>,
-    #[ts(type = "number[]")]
-    pub reward_tokens_per_token_stored: Vec<Decimal>,
+    pub reward_tokens_per_token_stored: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
