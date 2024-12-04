@@ -103,9 +103,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                 farm_pubkey: acct.pubkey.to_string(),
                                 last_updated_slot: Some(Decimal::from(result.last_slot)),
                                 reward_rates: vec![reward_rates],
-                                reward_tokens_per_token_stored: vec![Decimal::from(
-                                    result.per_share_reward,
-                                )],
+                                reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
                             };
                             dooot.push(Dooot::GFarmState(global_farm_dooot));
 
@@ -147,9 +145,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                 farm_pubkey: acct.pubkey.to_string(),
                                 last_updated_slot: None,
                                 reward_rates: vec![reward_rate],
-                                reward_tokens_per_token_stored: vec![Decimal::from(
-                                    result.reward_debts[0],
-                                )],
+                                reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
                             };
                             dooot.push(Dooot::GFarmState(global_farm_dooot));
 
@@ -181,9 +177,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                 farm_pubkey: acct.pubkey.to_string(),
                                 last_updated_slot: Some(Decimal::from(result.state)),
                                 reward_rates: vec![reward_rate],
-                                reward_tokens_per_token_stored: vec![Decimal::from(
-                                    result.reward_debts[0],
-                                )],
+                                reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
                             };
                             dooot.push(Dooot::GFarmState(global_farm_dooot));
 
@@ -282,9 +276,7 @@ impl StateSource for RaydiumStaking {
                         farm_pubkey: acct.pubkey.to_string(),
                         last_updated_slot: Some(Decimal::from(result.last_slot)),
                         reward_rates: vec![reward_rates],
-                        reward_tokens_per_token_stored: vec![Decimal::from(
-                            result.per_share_reward,
-                        )],
+                        reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
                     };
                     let _ = tx.send(Dooot::GFarmState(global_farm_dooot));
 
@@ -323,7 +315,7 @@ impl StateSource for RaydiumStaking {
                         farm_pubkey: acct.pubkey.to_string(),
                         last_updated_slot: None,
                         reward_rates: vec![reward_rate],
-                        reward_tokens_per_token_stored: vec![Decimal::from(result.reward_debts[0])],
+                        reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
                     };
                     let _ = tx.send(Dooot::GFarmState(global_farm_dooot));
 
@@ -353,7 +345,7 @@ impl StateSource for RaydiumStaking {
                         farm_pubkey: acct.pubkey.to_string(),
                         last_updated_slot: Some(Decimal::from(result.state)),
                         reward_rates: vec![reward_rate],
-                        reward_tokens_per_token_stored: vec![Decimal::from(result.reward_debts[0])],
+                        reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
                     };
                     let _ = tx.send(Dooot::GFarmState(global_farm_dooot));
 
@@ -605,7 +597,8 @@ mod tests {
         if let Dooot::GFarmState(farm_gstate) = &dooot[1] {
             let expected_farm_pubkey = "4EwbZo8BZXP5313z5A2H11MRBP15M5n6YxfmkjXESKAW";
             let expected_reward_rates = vec![Decimal::from(26112)];
-            let expected_reward_tokens_per_token_stored = vec![Decimal::from(89189933890u64)];
+            let expected_reward_tokens_per_token_stored =
+                vec!["4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R".to_string()];
 
             assert_eq!(farm_gstate.farm_pubkey, expected_farm_pubkey);
             assert_eq!(farm_gstate.reward_rates, expected_reward_rates);
@@ -642,7 +635,8 @@ mod tests {
         if let Dooot::GFarmState(farm_gstate_2) = &dooot[3] {
             let expected_farm_pubkey = "9ZrTtCBbZUFJUg9h1rJSbcx7jsysw7A6xc7PdbaqgtwS";
             let expected_reward_rates = vec![Decimal::from(4474450458u64)];
-            let expected_reward_tokens_per_token_stored = vec![Decimal::from(4474450458u64)];
+            let expected_reward_tokens_per_token_stored =
+                vec!["4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R".to_string()];
 
             assert_eq!(farm_gstate_2.farm_pubkey, expected_farm_pubkey);
             assert_eq!(farm_gstate_2.reward_rates, expected_reward_rates);
