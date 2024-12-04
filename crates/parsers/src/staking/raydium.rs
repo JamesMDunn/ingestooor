@@ -107,7 +107,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                     result.per_share_reward,
                                 )],
                             };
-                            dooot.push(Dooot::FarmGState(global_farm_dooot));
+                            dooot.push(Dooot::GFarmState(global_farm_dooot));
 
                             let total_reward = Decimal::from(result.total_reward);
                             let pool_reward_token_account_balance = txn
@@ -130,7 +130,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                 reward_tokens_pending: vec![pending_rewards],
                                 reward_tokens_complete: vec![claimed_rewards.max(Decimal::ZERO)],
                             };
-                            dooot.push(Dooot::FarmUState(user_farm_dooot));
+                            dooot.push(Dooot::UFarmState(user_farm_dooot));
                         }
                         RaydiumFarmLayout::V3_1(result) => {
                             let reward_rate = if result.reward_debts.is_empty() {
@@ -151,7 +151,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                     result.reward_debts[0],
                                 )],
                             };
-                            dooot.push(Dooot::FarmGState(global_farm_dooot));
+                            dooot.push(Dooot::GFarmState(global_farm_dooot));
 
                             let reward_debt = Decimal::from(result.reward_debts[0]);
                             let deposited = Decimal::from(result.deposited);
@@ -167,7 +167,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                 ],
                                 reward_tokens_complete: vec![reward_debt],
                             };
-                            dooot.push(Dooot::FarmUState(user_farm_dooot));
+                            dooot.push(Dooot::UFarmState(user_farm_dooot));
                         }
                         RaydiumFarmLayout::V3_2(result) => {
                             let reward_rate = if result.reward_debts.is_empty() {
@@ -185,7 +185,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                     result.reward_debts[0],
                                 )],
                             };
-                            dooot.push(Dooot::FarmGState(global_farm_dooot));
+                            dooot.push(Dooot::GFarmState(global_farm_dooot));
 
                             let reward_tokens_pending: Vec<Decimal> = result
                                 .reward_debts
@@ -205,7 +205,7 @@ impl TransactionParserTrait for RaydiumStaking {
                                 reward_tokens_pending,
                                 reward_tokens_complete: vec![Decimal::from(result.reward_debts[0])],
                             };
-                            dooot.push(Dooot::FarmUState(user_farm_dooot));
+                            dooot.push(Dooot::UFarmState(user_farm_dooot));
                         }
                     }
                 }
@@ -286,7 +286,7 @@ impl StateSource for RaydiumStaking {
                             result.per_share_reward,
                         )],
                     };
-                    let _ = tx.send(Dooot::FarmGState(global_farm_dooot));
+                    let _ = tx.send(Dooot::GFarmState(global_farm_dooot));
 
                     let total_reward = Decimal::from(result.total_reward);
 
@@ -306,7 +306,7 @@ impl StateSource for RaydiumStaking {
                         reward_tokens_pending: vec![pending_rewards],
                         reward_tokens_complete: vec![claimed_rewards.max(Decimal::ZERO)],
                     };
-                    let _ = tx.send(Dooot::FarmUState(user_farm_dooot));
+                    let _ = tx.send(Dooot::UFarmState(user_farm_dooot));
                 }
                 RaydiumFarmLayout::V3_1(result) => {
                     let reward_rate = if result.reward_debts.is_empty() {
@@ -325,7 +325,7 @@ impl StateSource for RaydiumStaking {
                         reward_rates: vec![reward_rate],
                         reward_tokens_per_token_stored: vec![Decimal::from(result.reward_debts[0])],
                     };
-                    let _ = tx.send(Dooot::FarmGState(global_farm_dooot));
+                    let _ = tx.send(Dooot::GFarmState(global_farm_dooot));
 
                     let reward_debt = Decimal::from(result.reward_debts[0]);
                     let deposited = Decimal::from(result.deposited);
@@ -339,7 +339,7 @@ impl StateSource for RaydiumStaking {
                         reward_tokens_pending: vec![(deposited - reward_debt).max(Decimal::ZERO)],
                         reward_tokens_complete: vec![reward_debt],
                     };
-                    let _ = tx.send(Dooot::FarmUState(user_farm_dooot));
+                    let _ = tx.send(Dooot::UFarmState(user_farm_dooot));
                 }
                 RaydiumFarmLayout::V3_2(result) => {
                     let reward_rate = if result.reward_debts.is_empty() {
@@ -355,7 +355,7 @@ impl StateSource for RaydiumStaking {
                         reward_rates: vec![reward_rate],
                         reward_tokens_per_token_stored: vec![Decimal::from(result.reward_debts[0])],
                     };
-                    let _ = tx.send(Dooot::FarmGState(global_farm_dooot));
+                    let _ = tx.send(Dooot::GFarmState(global_farm_dooot));
 
                     let reward_tokens_pending: Vec<Decimal> = result
                         .reward_debts
@@ -375,7 +375,7 @@ impl StateSource for RaydiumStaking {
                         reward_tokens_pending,
                         reward_tokens_complete: vec![Decimal::from(result.reward_debts[0])],
                     };
-                    let _ = tx.send(Dooot::FarmUState(user_farm_dooot));
+                    let _ = tx.send(Dooot::UFarmState(user_farm_dooot));
                 }
             }
         }
@@ -602,7 +602,7 @@ mod tests {
             panic!("Expected a FarmInfo dooot");
         }
 
-        if let Dooot::FarmGState(farm_gstate) = &dooot[1] {
+        if let Dooot::GFarmState(farm_gstate) = &dooot[1] {
             let expected_farm_pubkey = "4EwbZo8BZXP5313z5A2H11MRBP15M5n6YxfmkjXESKAW";
             let expected_reward_rates = vec![Decimal::from(26112)];
             let expected_reward_tokens_per_token_stored = vec![Decimal::from(89189933890u64)];
@@ -617,7 +617,7 @@ mod tests {
             panic!("Expected a FarmGState dooot");
         }
 
-        if let Dooot::FarmUState(farm_ustate) = &dooot[2] {
+        if let Dooot::UFarmState(farm_ustate) = &dooot[2] {
             let expected_farm_pubkey = "4EwbZo8BZXP5313z5A2H11MRBP15M5n6YxfmkjXESKAW";
             let expected_user_pubkey = "G1Y1oLPnHnndErCydT1GVGLiMuB51THQiRfrDVCH4Hsx";
             let expected_token_deposits = vec![Decimal::from(9511933049184u64)];
@@ -639,7 +639,7 @@ mod tests {
             panic!("Expected a FarmUState dooot");
         }
 
-        if let Dooot::FarmGState(farm_gstate_2) = &dooot[3] {
+        if let Dooot::GFarmState(farm_gstate_2) = &dooot[3] {
             let expected_farm_pubkey = "9ZrTtCBbZUFJUg9h1rJSbcx7jsysw7A6xc7PdbaqgtwS";
             let expected_reward_rates = vec![Decimal::from(4474450458u64)];
             let expected_reward_tokens_per_token_stored = vec![Decimal::from(4474450458u64)];
@@ -654,7 +654,7 @@ mod tests {
             panic!("Expected a FarmGState dooot");
         }
 
-        if let Dooot::FarmUState(farm_ustate_2) = &dooot[4] {
+        if let Dooot::UFarmState(farm_ustate_2) = &dooot[4] {
             let expected_farm_pubkey = "9ZrTtCBbZUFJUg9h1rJSbcx7jsysw7A6xc7PdbaqgtwS";
             let expected_user_pubkey = "3k6Xb2EG1PoZfDoiZaGLJcsHSQH594Uxva3ZsbUUVNLS";
             let expected_token_deposits = vec![Decimal::from(50167662)];
