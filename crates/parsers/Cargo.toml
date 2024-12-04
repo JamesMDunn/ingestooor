@@ -24,7 +24,6 @@ spl-token = { workspace = true }
 log = { workspace = true }
 rust_decimal = { workspace = true }
 chrono = { workspace = true }
-redis = { workspace = true }
 borsh = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
@@ -48,8 +47,7 @@ num-derive = { workspace = true }
 arrayref = { workspace = true }
 rand = { workspace = true}
 metrics_cloudwatch = { workspace = true }
-array-init = { workspace = true }
-
+parking_lot = { workspace = true }
 solana-client = { workspace = true }
 solana-account-decoder = { workspace = true }
 solana-snapshot-etl = { workspace = true }

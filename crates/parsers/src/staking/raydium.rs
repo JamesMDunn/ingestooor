@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use solana_sdk::pubkey::Pubkey;
 use spl_token::solana_program::program_pack::Pack;
 
@@ -11,22 +9,19 @@ use borsh::{BorshDeserialize, BorshSerialize};
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use step_ingestooor_sdk::dooot::UFarmStateDooot;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::util_fns::{
     convert_blocktime_to_micros, get_partially_decoded_variant,
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, GFarmStateDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
-use tokio::sync::Mutex;
 
 pub const RAYDIUM_STAKING_PROGRAM_ID: &str = "EhhTKczWMGQt46ynNeRX1WfeagwwJd7ufHvCDjRxjo5Q";
 pub const RAY_TOKEN: &str = "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R";
 pub struct RaydiumStaking;
-
-// layouts taken from here https://github.com/step-finance/step-common/blob/master/packages/farms/src/lib/info/raydium/layout.ts
 
 #[async_trait]
 impl TransactionParserTrait for RaydiumStaking {
@@ -43,8 +38,7 @@ impl TransactionParserTrait for RaydiumStaking {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         println!("RaydiumStaking invoked");
@@ -228,6 +222,7 @@ impl StateSource for RaydiumStaking {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_STAKING_PROGRAM_ID.parse::<Pubkey>()?;
@@ -407,7 +402,9 @@ impl StateSource for RaydiumStaking {
         "RayStaking"
     }
 }
-// all these layouts taken from this link -> https://github.com/raydium-io/raydium-sdk/blob/master/src/farm/layout.ts
+/// all these layouts taken from these links:
+/// -> https://github.com/raydium-io/raydium-sdk/blob/master/src/farm/layout.ts
+/// -> https://github.com/step-finance/step-common/blob/master/packages/farms/src/lib/info/raydium/layout.ts
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumRealFarmStateLayoutV3 {
     pub state: u64,             // 8 bytes
@@ -575,7 +572,6 @@ pub enum RaydiumFarmLayout {
 mod tests {
     use super::*;
     use crate::TransactionParserTrait;
-    use solana_client::nonblocking::rpc_client::RpcClient;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
@@ -583,10 +579,7 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_test() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/ray_staking/ray.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -596,13 +589,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = RaydiumStaking;
         parser
-            .invoke(
-                &decoded_txn,
-                &mut dooot,
-                cache.clone(),
-                rpc.clone(),
-                &step_utils,
-            )
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
         println!("{:#?}", dooot);

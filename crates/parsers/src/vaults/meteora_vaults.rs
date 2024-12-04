@@ -1,5 +1,5 @@
+use std::array::TryFromSliceError;
 use std::collections::HashMap;
-use std::{array::TryFromSliceError, sync::Arc};
 
 use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
@@ -10,11 +10,10 @@ use step_ingestooor_idl_gens::meteora_vaults_gen::Vault;
 
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
@@ -41,8 +40,7 @@ impl TransactionParserTrait for MeteoraVaults {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        _cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -133,6 +131,7 @@ impl StateSource for MeteoraVaults {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = acct_provider.get_block_time();
         let time = convert_blocktime_to_micros(blocktime, Some(0), None)?;
@@ -216,7 +215,7 @@ impl MeteoraVaults {
         let locked_fund_ratio = duration.checked_mul(locked_profit_degradation)?;
 
         if locked_fund_ratio > Self::LOCKED_PROFIT_DEGRADATION_DENOMINATOR {
-            return Some(0);
+            return Some(vault.total_amount);
         }
         let locked_profit = u128::from(vault.locked_profit_tracker.last_updated_locked_profit);
 
@@ -257,7 +256,7 @@ mod tests {
 
     #[tokio::test]
     async fn parser_invoke() {
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
         let txn = serde_json::from_str::<DecodedTransaction>(
             fs::read_to_string("./tests/meteora_vaults/meteora_vaults.json")
                 .unwrap()
@@ -268,7 +267,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = MeteoraVaults;
         parser
-            .invoke(&txn, &mut dooot, cache, rpc, &utils)
+            .invoke(&txn, &mut dooot, &cache, &utils)
             .await
             .unwrap();
     }

@@ -1,7 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::Arc,
 };
 
 use crate::{state_source::StateSource, TransactionParserFilter};
@@ -16,11 +15,10 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingDooot,
     },
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
 
 pub struct AtrixAmmV1;
 
@@ -43,8 +41,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -90,10 +87,9 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let pool_mint = post_pool_acc.lp_mint.to_string();
             let token_a = post_pool_acc.coin_mint.to_string();
             let token_b = post_pool_acc.pc_mint.to_string();
-            let cache_key = AtrixAmmV1::get_supply_cache_key(&pool_mint);
-            let lp_mint_data = decoded_transaction
-                .get_post_lp_mint_supply_with_cache(&cache_key, cache.clone(), &pool_mint)
-                .await;
+            let lp_mint_data = ts_cache
+                .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
+                .await?;
 
             if !was_created && acct.datum_changed {
                 let Some(pre_datum) = acct.unpack_pre_datum()? else {
@@ -149,12 +145,6 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
     }
 }
 
-impl AtrixAmmV1 {
-    pub fn get_supply_cache_key(mint: &str) -> String {
-        format!("atrix:v1_lp_supply_{}", mint)
-    }
-}
-
 impl StateSource for AtrixAmmV1 {
     fn get_name(&self) -> &'static str {
         "AtrixAMMV1"
@@ -164,6 +154,7 @@ impl StateSource for AtrixAmmV1 {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let atrix_pk = ATRIX_AMM_V1_PROGRAM.parse::<Pubkey>()?;

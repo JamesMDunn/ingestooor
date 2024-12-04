@@ -1,5 +1,6 @@
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr};
 
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -9,16 +10,13 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
     dooot::{lending::LendingGStateDooot, Dooot, LendingUStateDooot},
-    rpc::RpcInstance,
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         step_utils::StepUtils,
         util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
     },
 };
-use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const MARGINFI_PROGRAM: &str = "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA";
 
@@ -40,8 +38,7 @@ impl TransactionParserTrait for Marginfi {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _rpc_client: RpcInstance,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         for ix in txn.get_flattened_ixs() {
@@ -237,6 +234,7 @@ impl StateSource for Marginfi {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let bt = acct_provider.get_block_time();
         let blocktime = convert_blocktime_to_micros(bt, Some(0), None)?;
@@ -383,7 +381,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_deserialization() {
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -392,14 +390,14 @@ mod tests {
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut dooot, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
     }
 
     #[tokio::test]
     async fn test_deserialization_2() {
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_2.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -408,23 +406,23 @@ mod tests {
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut dooot, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
     }
 
     #[tokio::test]
     async fn test_deserialization_3() {
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_3.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
     }
