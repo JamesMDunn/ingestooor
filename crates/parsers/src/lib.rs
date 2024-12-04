@@ -20,6 +20,7 @@ use enum_dispatch::enum_dispatch;
 
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
+use staking::raydium::RaydiumStaking;
 use staking::stake_pool::StakePool;
 
 use step_ingestooor_sdk::dooot::Dooot;
@@ -114,6 +115,7 @@ pub enum TransactionParser {
     AtrixAmmV1,
     Saros,
     Solend,
+    RaydiumStaking,
 }
 
 impl Clone for TransactionParser {
@@ -168,6 +170,9 @@ impl Clone for TransactionParser {
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
             TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
+            TransactionParser::RaydiumStaking(_) => {
+                TransactionParser::RaydiumStaking(RaydiumStaking {})
+            }
         }
     }
 }
@@ -207,5 +212,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SaberPools),
         TransactionParser::from(Saros),
         TransactionParser::from(Solend),
+        TransactionParser::from(RaydiumStaking),
     ]
 }
