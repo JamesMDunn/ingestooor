@@ -41,7 +41,6 @@ impl TransactionParserTrait for RaydiumStaking {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        println!("RaydiumStaking invoked");
         let time = txn.get_block_time();
 
         for ix in txn.get_flattened_ixs() {
@@ -231,23 +230,12 @@ impl StateSource for RaydiumStaking {
         for acct in raydium_accts_iter {
             let data = acct.account.data();
             let account_size = acct.account.data().len();
-            let lp_vault = "8tnpAECxAT9nHBqR1Ba494Ar5dQMPGhL31MmPJz1zZvY";
-            let mut lp_vault_balance: Option<Decimal> = None;
             let reward_vault = "BihEG2r7hYax6EherbRmuLLrySBuSXx4PYGd9gAsktKY";
             let mut reward_vault_balance: Option<Decimal> = None;
 
-            if acct.pubkey.to_string() == lp_vault {
-                if let Ok(balance_data) = spl_token::state::Account::unpack(acct.account.data()) {
-                    lp_vault_balance = Some(Decimal::from(balance_data.amount));
-                    println!("lp_vault_balance: {:#?}", lp_vault_balance);
-                } else {
-                    return Err(anyhow!("failed to parse account data"));
-                }
-            }
             if acct.pubkey.to_string() == reward_vault {
                 if let Ok(balance_data) = spl_token::state::Account::unpack(acct.account.data()) {
                     reward_vault_balance = Some(Decimal::from(balance_data.amount));
-                    println!("lp_vault_balance: {:#?}", lp_vault_balance);
                 } else {
                     return Err(anyhow!("failed to parse account data"));
                 }
@@ -318,7 +306,6 @@ impl StateSource for RaydiumStaking {
                         reward_tokens_pending: vec![pending_rewards],
                         reward_tokens_complete: vec![claimed_rewards.max(Decimal::ZERO)],
                     };
-                    // println!("UFarmStateDooot: {:#?}", user_farm_dooot);
                     let _ = tx.send(Dooot::FarmUState(user_farm_dooot));
                 }
                 RaydiumFarmLayout::V3_1(result) => {
@@ -338,7 +325,6 @@ impl StateSource for RaydiumStaking {
                         reward_rates: vec![reward_rate],
                         reward_tokens_per_token_stored: vec![Decimal::from(result.reward_debts[0])],
                     };
-                    // println!("GFarmStateDooot: {:#?}", global_farm_dooot);
                     let _ = tx.send(Dooot::FarmGState(global_farm_dooot));
 
                     let reward_debt = Decimal::from(result.reward_debts[0]);
@@ -353,7 +339,6 @@ impl StateSource for RaydiumStaking {
                         reward_tokens_pending: vec![(deposited - reward_debt).max(Decimal::ZERO)],
                         reward_tokens_complete: vec![reward_debt],
                     };
-                    // println!("UFarmStateDooot: {:#?}", user_farm_dooot);
                     let _ = tx.send(Dooot::FarmUState(user_farm_dooot));
                 }
                 RaydiumFarmLayout::V3_2(result) => {
@@ -370,7 +355,6 @@ impl StateSource for RaydiumStaking {
                         reward_rates: vec![reward_rate],
                         reward_tokens_per_token_stored: vec![Decimal::from(result.reward_debts[0])],
                     };
-                    // println!("GFarmStateDooot: {:#?}", global_farm_dooot);
                     let _ = tx.send(Dooot::FarmGState(global_farm_dooot));
 
                     let reward_tokens_pending: Vec<Decimal> = result
@@ -391,7 +375,6 @@ impl StateSource for RaydiumStaking {
                         reward_tokens_pending,
                         reward_tokens_complete: vec![Decimal::from(result.reward_debts[0])],
                     };
-                    // println!("UFarmStateDooot: {:#?}", user_farm_dooot);
                     let _ = tx.send(Dooot::FarmUState(user_farm_dooot));
                 }
             }
@@ -592,7 +575,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
 
         if let Dooot::FarmInfo(farm_info) = &dooot[0] {
             let expected_farm_pubkey = "4EwbZo8BZXP5313z5A2H11MRBP15M5n6YxfmkjXESKAW";
