@@ -40,104 +40,104 @@ impl TransactionParserTrait for RaydiumStaking {
     ) -> Result<()> {
         let time = txn.get_block_time();
 
-            let accts = txn
-                .iter_accounts()
-                .filter(|p| p.owner_program == Some(RAYDIUM_STAKING_PROGRAM_ID));
+        let accts = txn
+            .iter_accounts()
+            .filter(|p| p.owner_program == Some(RAYDIUM_STAKING_PROGRAM_ID));
 
-            for acct in accts {
+        for acct in accts {
+            let was_created = acct.pre_datum.is_none();
 
-                let was_created = acct.pre_datum.is_none();
+            if let Some(data) = acct.unpack_post_datum()? {
+                if !acct.datum_changed {
+                    continue;
+                }
 
-                if let Some(data) = acct.unpack_post_datum()? {
-                    if !acct.datum_changed {
-                        continue;
+                match data.len() {
+                    200 => {
+                        let farm = RaydiumFarmStateV3::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+
+                        if was_created {
+                            let farm_info = FarmInfoDooot {
+                                farm_pubkey: acct.pubkey.to_string(),
+                                program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.to_string(),
+                                deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
+                                    mint: RAY_TOKEN.to_string(),
+                                    vault: farm.lp_vault.to_string(),
+                                }],
+                                reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
+                                    mint: RAY_TOKEN.to_string(),
+                                    vault: farm.reward_vault.to_string(),
+                                }],
+                            };
+                            println!("{:#?}", farm_info);
+                            dooot.push(Dooot::FarmInfo(farm_info));
+                        }
+                        let global_farm_dooot = GFarmStateDooot {
+                            time,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            last_updated_slot: Some(Decimal::from(farm.last_slot)),
+                            reward_rates: vec![Decimal::from(farm.per_slot_reward)],
+                            reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
+                        };
+                        println!("{:#?}", global_farm_dooot);
+                        dooot.push(Dooot::GFarmState(global_farm_dooot));
                     }
+                    88 => {
+                        let farm = RaydiumFarmLedgerV3_1::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
 
-                    match data.len() {
-                        200 => {
-                            let farm = RaydiumFarmStateV3::deserialize(&mut &data[..])
-                                .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let reward_debt = Decimal::from(farm.reward_debts[0]);
+                        let deposited = Decimal::from(farm.deposited);
 
-                            if was_created{
-                                let farm_info = FarmInfoDooot {
-                                    farm_pubkey: acct.pubkey.to_string(),
-                                    program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.to_string(),
-                                    deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                        mint: RAY_TOKEN.to_string(),
-                                        vault: farm.lp_vault.to_string(),
-                                    }],
-                                    reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                        mint: RAY_TOKEN.to_string(),
-                                        vault: farm.reward_vault.to_string(),
-                                    }],
-                                };
-                                println!("{:#?}", farm_info);
-                                dooot.push(Dooot::FarmInfo(farm_info));
-                            }
-                            let global_farm_dooot = GFarmStateDooot {
-                                time,
-                                farm_pubkey: acct.pubkey.to_string(),
-                                last_updated_slot: Some(Decimal::from(farm.last_slot)),
-                                reward_rates: vec![Decimal::from(farm.per_slot_reward)],
-                                reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
-                            };
-                            println!("{:#?}", global_farm_dooot);
-                            dooot.push(Dooot::GFarmState(global_farm_dooot));
-                        }
-                        88 => {
-                            let farm = RaydiumFarmLedgerV3_1::deserialize(&mut &data[..])
-                                .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = UFarmStateDooot {
+                            time,
+                            last_updated_slot: None,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![deposited],
+                            reward_tokens_pending: vec![
+                                (deposited - reward_debt).max(Decimal::ZERO)
+                            ],
+                            reward_tokens_complete: vec![reward_debt],
+                        };
+                        println!("{:#?}", user_farm_dooot);
+                        dooot.push(Dooot::UFarmState(user_farm_dooot));
+                    }
+                    232 => {
+                        let farm = RaydiumFarmLedgerV3_2::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
 
-                            let reward_debt = Decimal::from(farm.reward_debts[0]);
-                            let deposited = Decimal::from(farm.deposited);
+                        let reward_tokens_pending: Vec<Decimal> = farm
+                            .reward_debts
+                            .iter()
+                            .map(|&debt| {
+                                (Decimal::from(farm.deposited) - Decimal::from(debt))
+                                    .max(Decimal::ZERO)
+                            })
+                            .collect();
 
-                            let user_farm_dooot = UFarmStateDooot {
-                                time,
-                                last_updated_slot: None,
-                                farm_pubkey: acct.pubkey.to_string(),
-                                user_pubkey: farm.owner.to_string(),
-                                token_deposits: vec![deposited],
-                                reward_tokens_pending: vec![(deposited - reward_debt).max(Decimal::ZERO)],
-                                reward_tokens_complete: vec![reward_debt],
-                            };
-                            println!("{:#?}", user_farm_dooot);
-                            dooot.push(Dooot::UFarmState(user_farm_dooot));
-                        }
-                        232 => {
-                            let farm = RaydiumFarmLedgerV3_2::deserialize(&mut &data[..])
-                                .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
-
-                            let reward_tokens_pending: Vec<Decimal> = farm
-                                .reward_debts
-                                .iter()
-                                .map(|&debt| {
-                                    (Decimal::from(farm.deposited) - Decimal::from(debt))
-                                        .max(Decimal::ZERO)
-                                })
-                                .collect();
-
-                            let user_farm_dooot = UFarmStateDooot {
-                                time,
-                                last_updated_slot: Some(Decimal::from(farm.state)),
-                                farm_pubkey: acct.pubkey.to_string(),
-                                user_pubkey: farm.owner.to_string(),
-                                token_deposits: vec![Decimal::from(farm.deposited)],
-                                reward_tokens_pending,
-                                reward_tokens_complete: vec![Decimal::from(farm.reward_debts[0])],
-                            };
-                            println!("{:#?}", user_farm_dooot);
-                            dooot.push(Dooot::UFarmState(user_farm_dooot));
-                        }
-                        _ => {
-                            continue;
-                        }
+                        let user_farm_dooot = UFarmStateDooot {
+                            time,
+                            last_updated_slot: Some(Decimal::from(farm.state)),
+                            farm_pubkey: acct.pubkey.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending,
+                            reward_tokens_complete: vec![Decimal::from(farm.reward_debts[0])],
+                        };
+                        println!("{:#?}", user_farm_dooot);
+                        dooot.push(Dooot::UFarmState(user_farm_dooot));
+                    }
+                    _ => {
+                        continue;
                     }
                 }
             }
+        }
 
         Ok(())
     }
-
 }
 
 impl StateSource for RaydiumStaking {
@@ -175,7 +175,7 @@ impl StateSource for RaydiumStaking {
                             vault: farm.reward_vault.to_string(),
                         }],
                     };
-                    let _= tx.send(Dooot::FarmInfo(farm_info));
+                    let _ = tx.send(Dooot::FarmInfo(farm_info));
 
                     let global_farm_dooot = GFarmStateDooot {
                         time,
@@ -212,8 +212,7 @@ impl StateSource for RaydiumStaking {
                         .reward_debts
                         .iter()
                         .map(|&debt| {
-                            (Decimal::from(farm.deposited) - Decimal::from(debt))
-                                .max(Decimal::ZERO)
+                            (Decimal::from(farm.deposited) - Decimal::from(debt)).max(Decimal::ZERO)
                         })
                         .collect();
 
@@ -245,37 +244,37 @@ impl StateSource for RaydiumStaking {
 /// -> https://github.com/step-finance/step-common/blob/master/packages/farms/src/lib/info/raydium/layout.ts
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmStateV3 {
-    pub state: u64,             // 8 bytes
-    pub nonce: u64,             // 8 bytes
-    pub lp_vault: Pubkey,       // 32 bytes
-    pub reward_vault: Pubkey,   // 32 bytes
-    pub fee_owner: Pubkey,      // 32 bytes
-    pub owner: Pubkey,          // 32 bytes
-    pub fee_y: u64,             // 8 bytes
-    pub fee_x: u64,             // 8 bytes
-    pub total_reward: u64,      // 8 bytes
-    pub per_share_reward: u128, // 16 bytes
-    pub last_slot: u64,         // 8 bytes
-    pub per_slot_reward: u64,   // 8 bytes
+    pub state: u64,
+    pub nonce: u64,
+    pub lp_vault: Pubkey,
+    pub reward_vault: Pubkey,
+    pub fee_owner: Pubkey,
+    pub owner: Pubkey,
+    pub fee_y: u64,
+    pub fee_x: u64,
+    pub total_reward: u64,
+    pub per_share_reward: u128,
+    pub last_slot: u64,
+    pub per_slot_reward: u64,
 }
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmLedgerV3_1 {
-    pub state: u64,             // 8 bytes
-    pub id: Pubkey,             // 32 bytes
-    pub owner: Pubkey,          // 32 bytes
-    pub deposited: u64,         // 8 bytes
-    pub reward_debts: [u64; 1], // 8 bytes
+    pub state: u64,
+    pub id: Pubkey,
+    pub owner: Pubkey,
+    pub deposited: u64,
+    pub reward_debts: [u64; 1],
 }
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmLedgerV3_2 {
-    pub state: u64,               // 8 bytes
-    pub id: Pubkey,               // 32 bytes
-    pub owner: Pubkey,            // 32 bytes
-    pub deposited: u64,           // 8 bytes
-    pub reward_debts: [u128; 1],  // 16 bytes
-    pub unused: u64,              // 8 bytes
-    pub vote_locked_balance: u64, // 8 bytes
-    pub padding: [u64; 15],       // 120 bytes
+    pub state: u64,
+    pub id: Pubkey,
+    pub owner: Pubkey,
+    pub deposited: u64,
+    pub reward_debts: [u128; 1],
+    pub unused: u64,
+    pub vote_locked_balance: u64,
+    pub padding: [u64; 15],
 }
 
 /// the layouts after this line belongs to:
@@ -283,82 +282,82 @@ pub struct RaydiumFarmLedgerV3_2 {
 /// Raydium Ecosystem Farms -> FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH6rzhG -> V6
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmStateV5 {
-    pub state: u64,               // 8 bytes
-    pub nonce: u64,               // 8 bytes
-    pub pool_lp_token_account: Pubkey,         // 32 bytes
-    pub pool_reward_token_account: Pubkey,   // 32 bytes
-    pub total_reward_a: u64,      // 8 bytes
-    pub per_share_reward_a: u128, // 16 bytes
-    pub per_slot_reward_a: u64,   // 8 bytes
-    pub option: u8,               // 1 byte
-    pub padding: [u8; 7],         // 7 bytes (alignment)
-    pub pool_reward_token_account_b: Pubkey,   // 32 bytes
-    pub total_reward_b: u64,      // 8 bytes
-    pub per_share_reward_b: u128, // 16 bytes
-    pub per_slot_reward_b: u64,   // 8 bytes
-    pub last_slot: u64,           // 8 bytes
-    pub owner: Pubkey,        // 32 bytes
+    pub state: u64,
+    pub nonce: u64,
+    pub pool_lp_token_account: Pubkey,
+    pub pool_reward_token_account: Pubkey,
+    pub total_reward_a: u64,
+    pub per_share_reward_a: u128,
+    pub per_slot_reward_a: u64,
+    pub option: u8,
+    pub padding: [u8; 7],
+    pub pool_reward_token_account_b: Pubkey,
+    pub total_reward_b: u64,
+    pub per_share_reward_b: u128,
+    pub per_slot_reward_b: u64,
+    pub last_slot: u64,
+    pub owner: Pubkey,
 }
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmLedgerV5_1 {
-    pub state: u64,             // 8 bytes
-    pub id: Pubkey,             // 32 bytes
-    pub owner: Pubkey,          // 32 bytes
-    pub deposited: u64,         // 8 bytes
-    pub reward_debts: [u64; 2], // 16 bytes
+    pub state: u64,
+    pub id: Pubkey,
+    pub owner: Pubkey,
+    pub deposited: u64,
+    pub reward_debts: [u64; 2],
 }
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmLedgerV5_2 {
-    pub state: u64,              // 8 bytes
-    pub id: Pubkey,              // 32 bytes
-    pub owner: Pubkey,           // 32 bytes
-    pub deposited: u64,          // 8 bytes
-    pub reward_debts: [u128; 2], // 32 bytes
-    pub padding: [u64; 17],      // 136 bytes
+    pub state: u64,
+    pub id: Pubkey,
+    pub owner: Pubkey,
+    pub deposited: u64,
+    pub reward_debts: [u128; 2],
+    pub padding: [u64; 17],
 }
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmStateV6 {
-    pub unused: u64,                                      // 8 bytes
-    pub state: u64,                                       // 8 bytes
-    pub nonce: u64,                                       // 8 bytes
-    pub valid_reward_token_num: u64,                      // 8 bytes
-    pub reward_multiplier: u128,                          // 16 bytes
-    pub reward_period_max: u64,                           // 8 bytes
-    pub reward_period_min: u64,                           // 8 bytes
-    pub reward_period_extend: u64,                        // 8 bytes
-    pub lp_mint: Pubkey,                                  // 32 bytes
-    pub lp_vault: Pubkey,                                 // 32 bytes
-    pub reward_infos: [RaydiumFarmStateV6RewardInfo; 5], // 5 * 328 bytes
-    pub creator: Pubkey,                                  // 32 bytes
-    pub padding_1: Pubkey,                                // 32 bytes
-    pub padding: [u64; 32],                               // 256 bytes
+    pub unused: u64,
+    pub state: u64,
+    pub nonce: u64,
+    pub valid_reward_token_num: u64,
+    pub reward_multiplier: u128,
+    pub reward_period_max: u64,
+    pub reward_period_min: u64,
+    pub reward_period_extend: u64,
+    pub lp_mint: Pubkey,
+    pub lp_vault: Pubkey,
+    pub reward_infos: [RaydiumFarmStateV6RewardInfo; 5],
+    pub creator: Pubkey,
+    pub padding_1: Pubkey,
+    pub padding: [u64; 32],
 }
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmLedgerV6_1 {
-    pub unused: u64,             // 8 bytes
-    pub state: u64,              // 8 bytes
-    pub id: Pubkey,              // 32 bytes
-    pub owner: Pubkey,           // 32 bytes
-    pub deposited: u64,          // 8 bytes
-    pub reward_debts: [u128; 5], // 80 bytes
-    pub padding: [u64; 16],      // 128 bytes
+    pub unused: u64,
+    pub state: u64,
+    pub id: Pubkey,
+    pub owner: Pubkey,
+    pub deposited: u64,
+    pub reward_debts: [u128; 5],
+    pub padding: [u64; 16],
 }
 #[derive(Debug, BorshDeserialize, BorshSerialize)]
 pub struct RaydiumFarmStateV6RewardInfo {
-    pub reward_state: u64,            // 8 bytes
-    pub reward_open_time: u64,        // 8 bytes
-    pub reward_end_time: u64,         // 8 bytes
-    pub reward_last_update_time: u64, // 8 bytes
-    pub total_reward: u64,            // 8 bytes
-    pub total_reward_emissioned: u64, // 8 bytes
-    pub reward_claimed: u64,          // 8 bytes
-    pub reward_per_second: u64,       // 8 bytes
-    pub acc_reward_per_share: u128,   //16 bytes
-    pub reward_vault: Pubkey,         //32 bytes
-    pub reward_mint: Pubkey,          //32 bytes
-    pub reward_sender: Pubkey,        //32 bytes
-    pub reward_type: u64,             // 8 bytes
-    pub padding: [u64; 15],           //120 bytes (15 * 8 bytes)
+    pub reward_state: u64,
+    pub reward_open_time: u64,
+    pub reward_end_time: u64,
+    pub reward_last_update_time: u64,
+    pub total_reward: u64,
+    pub total_reward_emissioned: u64,
+    pub reward_claimed: u64,
+    pub reward_per_second: u64,
+    pub acc_reward_per_share: u128,
+    pub reward_vault: Pubkey,
+    pub reward_mint: Pubkey,
+    pub reward_sender: Pubkey,
+    pub reward_type: u64,
+    pub padding: [u64; 15],
 }
 #[cfg(test)]
 mod tests {
