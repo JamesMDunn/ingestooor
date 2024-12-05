@@ -59,7 +59,6 @@ thread_local = { workspace = true }
 itertools = { workspace = true }
 tokio-postgres = { workspace = true }
 strum = { workspace = true }
-redis = { workspace = true }
 deadpool-postgres = { workspace = true }
 postgres-types = { workspace = true, features = ["derive"] }
 chrono = { workspace = true }
@@ -67,3 +66,6 @@ solana-client = { workspace = true }
 metrics_cloudwatch = { workspace = true }
 reqwest = { workspace = true }
 rand = { workspace = true }
+async-trait = { workspace = true }
+rust_decimal = { workspace = true }
+thiserror = { workspace = true }

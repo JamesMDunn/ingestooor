@@ -1,4 +1,4 @@
-use std::{collections::HashMap, iter::Peekable, sync::Arc, usize, vec};
+use std::{collections::HashMap, iter::Peekable, usize, vec};
 
 use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
@@ -13,7 +13,6 @@ use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
 };
-use tokio::sync::Mutex;
 
 use crate::utils::{
     constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -25,7 +24,6 @@ use crate::utils::{
 };
 
 use super::{
-    cache::CacheLike,
     discriminatable::Discriminatable,
     pod_types::RefFromByteRef,
     step_option_helpers::StepOptionHelperTrait,
@@ -590,7 +588,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn get_pre_balances(&self) -> &Vec<u64>;
 
     #[inline]
-    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ {
+    fn iter_accounts(&self) -> impl Iterator<Item = AccountDatumIterItem> + '_ + Send + Sync {
         self.iter_accounts_filtered(|_| true)
     }
 
@@ -598,9 +596,9 @@ pub trait TransactionLike: Send + Sync + Serialize {
     fn iter_accounts_filtered<'a, F>(
         &'a self,
         filter: F,
-    ) -> impl Iterator<Item = AccountDatumIterItem> + '_
+    ) -> impl Iterator<Item = AccountDatumIterItem> + '_ + Send + Sync
     where
-        F: Fn(&ParsedAccount) -> bool + 'a,
+        F: Fn(&ParsedAccount) -> bool + 'a + Send + Sync,
     {
         let keys = self.get_account_keys();
         let pre_dat = self.get_pre_datums().as_ref();
@@ -919,61 +917,6 @@ pub trait TransactionLike: Send + Sync + Serialize {
             post_token_balances.and_then(|v| v.iter().find(|a| a.account_index == acct_idx as u8));
 
         Ok((pre_balance, post_balance))
-    }
-
-    /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
-    async fn get_post_lp_mint_supply_with_cache<'a>(
-        &self,
-        supply_cache_key: &'a str,
-        cache: Arc<Mutex<impl CacheLike + 'a>>,
-        mint: &'a str,
-    ) -> Option<u64> {
-        let supply_from_accts =
-            self.get_account_data_after(mint)
-                .ok()
-                .flatten()
-                .and_then(|bytes| {
-                    bytes
-                        .get(36..44)
-                        .map(|b| b.try_into())
-                        .transpose()
-                        .ok()
-                        .flatten()
-                        .map(u64::from_le_bytes)
-                });
-
-        let mut cache = cache.lock().await;
-
-        match supply_from_accts {
-            Some(supply) => {
-                // Cache the supply since we've found it in this txn
-                cache
-                    .set(
-                        supply_cache_key,
-                        supply,
-                        self.get_block_time().and_utc().timestamp(),
-                        None,
-                    )
-                    .await
-                    .ok();
-                Some(supply)
-            }
-            None => cache
-                .get::<Option<u64>, &str>(supply_cache_key)
-                .await
-                .inspect_err(|e| log::error!("{e}"))
-                .ok()
-                .flatten(),
-        }
-    }
-
-    fn get_account_owner(&self, account: &str) -> Option<&String> {
-        let owners = self.get_post_owners().as_ref()?;
-        self.get_account_keys()
-            .iter()
-            .position(|a| a.pubkey == account)
-            .and_then(|idx| owners.get(idx))
-            .and_then(|opt| opt.as_ref())
     }
 }
 

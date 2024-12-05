@@ -4,21 +4,13 @@ use anyhow::{anyhow, Result};
 use base64::prelude::*;
 use bytemuck::{Pod, Zeroable};
 use chrono::{DateTime, NaiveDateTime};
-
-use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{
     parse_instruction::ParsedInstruction, UiInstruction, UiParsedInstruction,
     UiPartiallyDecodedInstruction,
 };
-use spl_token::solana_program::program_pack::Pack;
-use spl_token::state::Mint;
-use tokio::sync::MutexGuard;
+use spl_token::{solana_program::program_pack::Pack, state::Mint};
 
-use crate::{
-    rpc::RpcInstance,
-    trait_defs::cache::CacheLike,
-    utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
-};
+use crate::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
 
 #[inline]
 pub fn get_program_id_of_ix(ix: &UiInstruction) -> Option<String> {
@@ -121,23 +113,6 @@ pub fn zerocopy_data<T: Pod + Zeroable>(
         let data = Box::from_raw(data);
         Ok(data)
     }
-}
-
-pub async fn get_mint(
-    mint: &Pubkey,
-    cache: &mut MutexGuard<'_, impl CacheLike>,
-    connection: &RpcInstance,
-) -> Result<Mint> {
-    let cache_key = format!("common:mint:{mint}:object");
-    let ttl = None;
-    let mint_data: Vec<u8> = cache
-        .get_or_set_basic(&cache_key, ttl, || async {
-            let mint_data = connection.get_account_data(mint).await?;
-            Ok(mint_data)
-        })
-        .await?;
-    let mint_acct = unpack_mint_any_size(&mint_data)?;
-    Ok(mint_acct)
 }
 
 #[derive(Debug, PartialEq, Eq)]

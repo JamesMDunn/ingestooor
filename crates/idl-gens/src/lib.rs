@@ -67,6 +67,15 @@ pub mod meteora_vaults_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./meteora_vaults.json");
 }
 
+pub mod raydium_v6_gen {
+    declare_id!("CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C");
+    anchor_gen::generate_cpi_crate!(
+        idl_path = "./raydium_v6.json",
+        zero_copy_unsafe(PoolState),
+        packed_representation(PoolState),
+    );
+}
+
 pub mod marinade_finance_gen {
     declare_id!("MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD");
     anchor_gen::generate_cpi_crate!(idl_path = "./marinade_finance.json");
