@@ -21,7 +21,7 @@ use tokio::time;
 use crate::ts_cache_sql::CacheSql;
 pub type CacheInstance = Arc<TsCacheManager>;
 
-const MAX_QUERY_SECONDS: Duration = Duration::from_secs(2);
+const MAX_QUERY_SECONDS: Duration = Duration::from_secs(5);
 
 pub struct TsCacheManager {
     pg: deadpool_postgres::Pool,
