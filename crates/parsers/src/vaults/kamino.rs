@@ -47,13 +47,11 @@ impl TransactionParserTrait for KaminoVaults {
         for acct in accts {
             let Some(data) = acct.unpack_post_datum()? else {
                 log::warn!("KAMINO VAULTS: Missing post datum (could be closed)");
-                println!("KAMINO VAULTS: Missing post datum (could be closed)");
                 continue;
             };
 
             if !data.starts_with(KAMINO_VAULTS_STRATEGY_DISCRIMINATOR) {
                 // this is not a strategy account
-                println!("NOT A STRATEGY ACCOUNT {}", acct.pubkey);
                 continue;
             }
 
@@ -74,7 +72,6 @@ impl TransactionParserTrait for KaminoVaults {
                 .ok()
                 .flatten()
             else {
-                println!("KAMINO VAULTS: Missing pool data");
                 // missing pool data, not involved in this txn
                 continue;
             };
@@ -84,7 +81,6 @@ impl TransactionParserTrait for KaminoVaults {
                 .ok()
                 .flatten()
             else {
-                println!("KAMINO VAULTS: Missing position data");
                 // missing position data, not involved in this txn
                 continue;
             };
@@ -140,7 +136,6 @@ impl TransactionParserTrait for KaminoVaults {
                             "KAMINO VAULTS: Missing lower bin array for sig: {}",
                             txn.get_signature()
                         );
-                        println!("KAMINO VAULTS: Missing lower bin array");
                         continue;
                     };
 
@@ -155,7 +150,6 @@ impl TransactionParserTrait for KaminoVaults {
                             "KAMINO VAULTS: Missing upper bin array for sig: {}",
                             txn.get_signature()
                         );
-                        println!("KAMINO VAULTS: Missing upper bin array");
                         continue;
                     };
 
