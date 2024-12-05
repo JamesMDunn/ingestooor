@@ -70,7 +70,6 @@ impl TransactionParserTrait for RaydiumStaking {
                                     vault: farm.reward_vault.to_string(),
                                 }],
                             };
-                            println!("{:#?}", farm_info);
                             dooot.push(Dooot::FarmInfo(farm_info));
                         }
                         let global_farm_dooot = GFarmStateDooot {
@@ -80,7 +79,6 @@ impl TransactionParserTrait for RaydiumStaking {
                             reward_rates: vec![Decimal::from(farm.per_slot_reward)],
                             reward_tokens_per_token_stored: vec![RAY_TOKEN.to_string()],
                         };
-                        println!("{:#?}", global_farm_dooot);
                         dooot.push(Dooot::GFarmState(global_farm_dooot));
                     }
                     88 => {
@@ -101,7 +99,6 @@ impl TransactionParserTrait for RaydiumStaking {
                             ],
                             reward_tokens_complete: vec![reward_debt],
                         };
-                        println!("{:#?}", user_farm_dooot);
                         dooot.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     232 => {
@@ -126,7 +123,6 @@ impl TransactionParserTrait for RaydiumStaking {
                             reward_tokens_pending,
                             reward_tokens_complete: vec![Decimal::from(farm.reward_debts[0])],
                         };
-                        println!("{:#?}", user_farm_dooot);
                         dooot.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     _ => {
