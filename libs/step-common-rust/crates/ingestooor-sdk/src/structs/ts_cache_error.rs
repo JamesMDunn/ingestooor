@@ -20,6 +20,8 @@ pub enum TsCacheError {
     ValueExceedsU64Max(String, String),
     #[error("Query error: {0}")]
     QueryError(String),
+    #[error("Failed to cancel query: {0}")]
+    CancelQueryError(String),
     #[error("Failed to get a value from get_value_callback")]
     GetValueCallBackError,
 }
