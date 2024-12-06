@@ -40,6 +40,7 @@ impl TsCacheManager {
             Ok(connection) => connection,
             Err(_) => return Err(TsCacheError::GetPgConnectionError),
         };
+        let cancel_token = connection.cancel_token();
         debug!("Executing query: {}", query);
         let row = match time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, params)).await
         {
@@ -49,6 +50,10 @@ impl TsCacheManager {
             },
             Err(_) => {
                 let params_str = format!("key: {:?}, params: {:?}", key, params);
+                // Make sure to cancel the query on DB side if we timeout
+                if let Err(e) = cancel_token.cancel_query(NoTls).await {
+                    return Err(TsCacheError::CancelQueryError(e.to_string()));
+                }
                 return Err(TsCacheError::QueryTimeout(query.to_string(), params_str));
             }
         };
