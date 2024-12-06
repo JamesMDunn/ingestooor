@@ -138,12 +138,15 @@ impl StateSource for RaydiumStaking {
             let data = acct.account.data();
             let account_size = data.len();
 
+            let mut gstate_dooots = vec![];
+            let mut user_dooots = vec![];
+
             match account_size {
                 200 => {
                     let farm = RaydiumFarmStateV3::deserialize(&mut &data[..])
                         .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
 
-                    let farm_info = FarmInfoDooot {
+                    let farm_info = Dooot::FarmInfo(FarmInfoDooot {
                         farm_pubkey: acct.pubkey.to_string(),
                         program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.to_string(),
                         deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
@@ -154,23 +157,25 @@ impl StateSource for RaydiumStaking {
                             mint: RAY_TOKEN.to_string(),
                             vault: farm.reward_vault.to_string(),
                         }],
-                    };
-                    let _ = tx.send(Dooot::FarmInfo(farm_info));
+                    });
 
-                    let global_farm_dooot = GFarmStateDooot {
+                    gstate_dooots.push(farm_info);
+
+                    let global_farm_dooot = Dooot::GFarmState(GFarmStateDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         last_updated_slot: Some(Decimal::from(farm.last_slot)),
                         reward_rates: vec![Decimal::from(farm.per_slot_reward)],
                         reward_tokens_per_token_stored: vec![farm.per_share_reward.to_string()],
-                    };
-                    let _ = tx.send(Dooot::GFarmState(global_farm_dooot));
+                    });
+
+                    gstate_dooots.push(global_farm_dooot);
                 }
                 88 => {
                     let farm = RaydiumFarmLedgerV3_1::deserialize(&mut &data[..])
                         .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
 
-                    let user_farm_dooot = UFarmStateDooot {
+                    let user_farm_dooot = Dooot::UFarmState(UFarmStateDooot {
                         time,
                         last_updated_slot: None,
                         farm_pubkey: farm.id.to_string(),
@@ -178,14 +183,15 @@ impl StateSource for RaydiumStaking {
                         token_deposits: vec![Decimal::from(farm.deposited)],
                         reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
                         reward_tokens_complete: vec![],
-                    };
-                    let _ = tx.send(Dooot::UFarmState(user_farm_dooot));
+                    });
+
+                    user_dooots.push(user_farm_dooot);
                 }
                 232 => {
                     let farm = RaydiumFarmLedgerV3_2::deserialize(&mut &data[..])
                         .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
 
-                    let user_farm_dooot = UFarmStateDooot {
+                    let user_farm_dooot = Dooot::UFarmState(UFarmStateDooot {
                         time,
                         last_updated_slot: Some(Decimal::from(farm.state)),
                         farm_pubkey: farm.id.to_string(),
@@ -193,14 +199,24 @@ impl StateSource for RaydiumStaking {
                         token_deposits: vec![Decimal::from(farm.deposited)],
                         reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
                         reward_tokens_complete: vec![],
-                    };
-                    let _ = tx.send(Dooot::UFarmState(user_farm_dooot));
+                    });
+
+                    user_dooots.push(user_farm_dooot);
                 }
                 _ => {
                     continue;
                 }
             }
+
+            for dooot in gstate_dooots {
+                tx.send(dooot)?;
+            }
+
+            for dooot in user_dooots {
+                tx.send(dooot)?;
+            }
         }
+
         Ok(())
     }
 
