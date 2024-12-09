@@ -24,6 +24,7 @@ use crate::lending::solend::parser::Solend;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
+use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
 use crate::{AtrixAmmV1, MeteoraAMM, MeteoraVaults};
@@ -55,6 +56,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Solend),
+            StateSourcingParser::from(RaydiumStaking),
         ]
     }
 
@@ -104,6 +106,7 @@ pub enum StateSourcingParser {
     Saros,
     RaydiumAmmV4,
     Solend,
+    RaydiumStaking,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
