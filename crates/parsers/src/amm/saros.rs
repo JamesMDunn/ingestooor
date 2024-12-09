@@ -137,7 +137,7 @@ impl TransactionParserTrait for Saros {
             }
             let supply_after = ts_cache
                 .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
-                .await;
+                .await?;
 
             let vault_a_pre = decoded_transaction
                 .get_pre_token_account_balance(&token_a.to_string())?

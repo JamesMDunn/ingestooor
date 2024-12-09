@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::{prelude::ToPrimitive, Decimal};
 use step_ingestooor_idl_gens::{
-    kamino_vaults_gen::InstructionUnion,
+    kamino_vaults_gen::{self},
     meteora_dlmm_gen,
     orca_whirlies_gen::{self},
     raydium_clmm_gen,
@@ -13,13 +13,12 @@ use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
-    utils::{
-        step_utils::StepUtils,
-        util_fns::{get_partially_decoded_variant, unpack_mint_any_size},
-    },
+    utils::{step_utils::StepUtils, util_fns::unpack_mint_any_size},
 };
 
 pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
+pub const KAMINO_VAULTS_STRATEGY_DISCRIMINATOR: &[u8] =
+    &[0xbe, 0xb2, 0xe7, 0xb8, 0x31, 0xba, 0x67, 0x0d];
 
 pub struct KaminoVaults;
 
@@ -42,104 +41,49 @@ impl TransactionParserTrait for KaminoVaults {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        for ix in txn.get_flattened_ixs() {
-            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+        let accts = txn
+            .iter_accounts()
+            .filter(|a| a.datum_changed && a.owner_program == Some(KAMINO_VAULTS_PROGRAM_ID));
+        for acct in accts {
+            let Some(data) = acct.unpack_post_datum()? else {
+                log::warn!("KAMINO VAULTS: Missing post datum (could be closed)");
                 continue;
             };
 
-            if part_dec.program_id != KAMINO_VAULTS_PROGRAM_ID {
+            if !data.starts_with(KAMINO_VAULTS_STRATEGY_DISCRIMINATOR) {
+                // this is not a strategy account
                 continue;
             }
 
-            let ix_bytes = bs58::decode(&part_dec.data).into_vec()?;
-            let ix_decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
-                Ok(union) => union,
-                Err(_) => {
-                    log::warn!(
-                        "Unknown ix variant for Kamino vaults. Bytes: {:?} Sig: {}",
-                        &ix_bytes[..8],
-                        txn.get_signature(),
-                    );
-                    continue;
-                }
+            let strategy = kamino_vaults_gen::WhirlpoolStrategy::deserialize(&mut &data[8..])?;
+
+            let pool_addr = strategy.pool;
+            let position_addr = strategy.position;
+            let token_a_mint = strategy.token_a_mint;
+            let token_b_mint = strategy.token_b_mint;
+            let vault_a_addr = strategy.token_a_vault;
+            let vault_b_addr = strategy.token_b_vault;
+            let shares_mint = strategy.shares_mint;
+            let tick_array_lower = strategy.tick_array_lower;
+            let tick_array_upper = strategy.tick_array_upper;
+
+            let Some(pool_data) = txn
+                .get_account_data_after(&pool_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                // missing pool data, not involved in this txn
+                continue;
             };
 
-            let token_a_mint: &str;
-            let token_b_mint: &str;
-
-            let shares_mint: &str;
-
-            let vault_a_addr: &str;
-            let vault_b_addr: &str;
-
-            let tick_array_lower: &str;
-            let tick_array_upper: &str;
-
-            // Only get vault data for instructions that **change** the vaults
-            match ix_decoded {
-                InstructionUnion::Deposit(_) => {
-                    token_a_mint = &part_dec.accounts[12];
-                    token_b_mint = &part_dec.accounts[13];
-                    shares_mint = &part_dec.accounts[15];
-                    vault_a_addr = &part_dec.accounts[7];
-                    vault_b_addr = &part_dec.accounts[8];
-                    tick_array_lower = &part_dec.accounts[5];
-                    tick_array_upper = &part_dec.accounts[6];
-                }
-                InstructionUnion::DepositAndInvest(_) => {
-                    token_a_mint = &part_dec.accounts[16];
-                    token_b_mint = &part_dec.accounts[17];
-                    shares_mint = &part_dec.accounts[19];
-                    vault_a_addr = &part_dec.accounts[7];
-                    vault_b_addr = &part_dec.accounts[8];
-                    tick_array_lower = &part_dec.accounts[11];
-                    tick_array_upper = &part_dec.accounts[12];
-                }
-                InstructionUnion::SingleTokenDepositWithMin(_) => {
-                    token_a_mint = &part_dec.accounts[12];
-                    token_b_mint = &part_dec.accounts[13];
-                    shares_mint = &part_dec.accounts[15];
-                    vault_a_addr = &part_dec.accounts[7];
-                    vault_b_addr = &part_dec.accounts[8];
-                    tick_array_lower = &part_dec.accounts[5];
-                    tick_array_upper = &part_dec.accounts[6];
-                }
-                InstructionUnion::SingleTokenDepositAndInvestWithMin(_) => {
-                    token_a_mint = &part_dec.accounts[16];
-                    token_b_mint = &part_dec.accounts[17];
-                    shares_mint = &part_dec.accounts[19];
-                    vault_a_addr = &part_dec.accounts[7];
-                    vault_b_addr = &part_dec.accounts[8];
-                    tick_array_lower = &part_dec.accounts[11];
-                    tick_array_upper = &part_dec.accounts[12];
-                }
-                InstructionUnion::Withdraw(_) => {
-                    token_a_mint = &part_dec.accounts[14];
-                    token_b_mint = &part_dec.accounts[15];
-                    shares_mint = &part_dec.accounts[17];
-                    vault_a_addr = &part_dec.accounts[7];
-                    vault_b_addr = &part_dec.accounts[8];
-                    tick_array_lower = &part_dec.accounts[5];
-                    tick_array_upper = &part_dec.accounts[6];
-                }
-                _ => continue,
-            }
-
-            let pool_addr = &part_dec.accounts[3];
-            let pool_data = txn
-                .get_account_data_after(pool_addr)?
-                .ok_or_else(|| anyhow!("Missing pool post datum"))?;
-
-            let position_addr = &part_dec.accounts[4];
-            let position_data = txn
-                .get_account_data_after(position_addr)?
-                .ok_or_else(|| anyhow!("Missing position post datum"))?;
-
-            let kamino_underlying_info =
-                KaminoUnderlyingPlatformInfo::try_pool_and_position_from_slice(
-                    &pool_data[8..],
-                    &position_data[8..],
-                )?;
+            let Some(position_data) = txn
+                .get_account_data_after(&position_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                // missing position data, not involved in this txn
+                continue;
+            };
 
             let mut mint_underlying_rows = MintUnderlyingDooot {
                 mint_pubkey: shares_mint.to_string(),
@@ -150,34 +94,64 @@ impl TransactionParserTrait for KaminoVaults {
                 total_underlying_amounts: vec![],
             };
 
-            let vault_a_post_balance = txn
-                .get_post_token_account_balance(vault_a_addr)?
-                .ok_or_else(|| anyhow!("Missing vault A balance"))?;
-            let vault_b_post_balance = txn
-                .get_post_token_account_balance(vault_b_addr)?
-                .ok_or_else(|| anyhow!("Missing vault B balance"))?;
+            let Some(vault_a_post_balance) = txn
+                .get_post_token_account_balance(&vault_a_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                continue;
+            };
+            let Some(vault_b_post_balance) = txn
+                .get_post_token_account_balance(&vault_b_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                continue;
+            };
 
             let mut total_a: u64 = vault_a_post_balance;
             let mut total_b: u64 = vault_b_post_balance;
 
-            let shares_mint_data = txn
-                .get_account_data_after(shares_mint)?
-                .ok_or_else(|| anyhow!("Missing mint data"))?;
+            let Some(shares_mint_data) = txn
+                .get_account_data_after(&shares_mint.to_string())
+                .ok()
+                .flatten()
+            else {
+                continue;
+            };
             let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
+
+            let kamino_underlying_info =
+                KaminoUnderlyingPlatformInfo::try_pool_and_position_from_slice(
+                    &pool_data[8..],
+                    &position_data[8..],
+                )?;
 
             match kamino_underlying_info {
                 KaminoUnderlyingPlatformInfo::MeteoraInfo(position) => {
-                    let lower_bin_array_data = txn
-                        .get_account_data_after(tick_array_lower)?
-                        .ok_or_else(|| anyhow!("Missing lower bin array"))?;
+                    let Some(lower_bin_array_data) =
+                        txn.get_account_data_after(&tick_array_lower.to_string())?
+                    else {
+                        log::warn!(
+                            "KAMINO VAULTS: Missing lower bin array for sig: {}",
+                            txn.get_signature()
+                        );
+                        continue;
+                    };
 
                     let lower_bin_array =
                         meteora_dlmm_gen::BinArray::from_bytes(&lower_bin_array_data[8..])
                             .map_err(|e| anyhow!(e))?;
 
-                    let upper_bin_array_data = txn
-                        .get_account_data_after(tick_array_upper)?
-                        .ok_or_else(|| anyhow!("Missing upper bin array"))?;
+                    let Some(upper_bin_array_data) =
+                        txn.get_account_data_after(&tick_array_upper.to_string())?
+                    else {
+                        log::warn!(
+                            "KAMINO VAULTS: Missing upper bin array for sig: {}",
+                            txn.get_signature()
+                        );
+                        continue;
+                    };
 
                     let upper_bin_array =
                         meteora_dlmm_gen::BinArray::from_bytes(&upper_bin_array_data[8..])
@@ -316,5 +290,66 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
         Err(anyhow!(
             "Unknown Kamino platform variant. Perhaps Kamino now supports a new type of CLMM?"
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
+    };
+
+    use super::*;
+
+    #[tokio::test]
+    async fn try_closed_strategy() {
+        let txn_file = fs::read_to_string("tests/kamino/closed_strategy.json").unwrap();
+        let json = serde_json::from_str(&txn_file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        let kamino_vaults = KaminoVaults;
+        let mut dooot = vec![];
+        kamino_vaults
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn try_strategy_swap() {
+        let txn_file = fs::read_to_string("tests/kamino/strategy_swap.json").unwrap();
+        let json = serde_json::from_str(&txn_file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        let kamino_vaults = KaminoVaults;
+        let mut dooot = vec![];
+        kamino_vaults
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn try_deposit() {
+        let txn_file = fs::read_to_string("tests/kamino/deposit.json").unwrap();
+        let json = serde_json::from_str(&txn_file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        let kamino_vaults = KaminoVaults;
+        let mut dooot = vec![];
+        kamino_vaults
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        assert_eq!(dooot.len(), 1);
     }
 }

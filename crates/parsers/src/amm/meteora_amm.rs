@@ -1,6 +1,9 @@
-use std::{collections::HashMap, str::FromStr};
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
@@ -14,14 +17,19 @@ use step_ingestooor_idl_gens::{
 use step_ingestooor_sdk::{
     dooot::{
         self, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingDooot, SwapDooot,
+        MintUnderlyingDooot, SupplyDooot, SwapDooot,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::{TransactionLike, TransferDirection},
+    trait_defs::{
+        cache::TimeSeriesCacheLike,
+        transaction::{TransactionLike, TransferDirection},
+    },
     utils::{
         step_account_reader::StepAccountReader,
         step_utils::StepUtils,
-        util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
+        util_fns::{
+            convert_blocktime_to_micros, get_partially_decoded_variant,
+            get_spl_version_from_program_id,
+        },
     },
 };
 
@@ -32,7 +40,6 @@ use crate::{
 };
 
 pub const METEORA_AMM_PROGRAM_ID: &str = "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB";
-pub const CURVE_TYPE_OFFSET: usize = 514;
 pub const POOL_ACCOUNT_DISCRIMINATOR: [u8; 8] = [0xf1, 0x9a, 0x6d, 0x04, 0x11, 0xb1, 0x6d, 0xbc];
 
 pub struct MeteoraAMM;
@@ -133,12 +140,12 @@ impl TransactionParserTrait for MeteoraAMM {
             let b_changed = post_b.is_some() && pre_b != post_b;
 
             // Avoiding `unwrap`s even though we've checked for Some above
-            let Some(vault_a) = post_a else {
-                bail!("UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)");
-            };
-            let Some(vault_b) = post_b else {
-                bail!("UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)");
-            };
+            let vault_a = post_a.context(
+                "UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)",
+            )?;
+            let vault_b = post_b.context(
+                "UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)",
+            )?;
 
             let vault_a_mint = &vault_a.mint;
             let vault_b_mint = &vault_b.mint;
@@ -181,7 +188,7 @@ impl TransactionParserTrait for MeteoraAMM {
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
             let Some(lp_supply) = ts_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
-                .await
+                .await?
             else {
                 continue;
             };
@@ -353,7 +360,7 @@ impl TransactionParserTrait for MeteoraAMM {
 
 impl MeteoraAMM {
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
-        let curve_type_byte = &data[CURVE_TYPE_OFFSET];
+        let curve_type_byte = &data[data.len() - 1];
         let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
         Ok(curve_type.into())
     }
@@ -386,6 +393,7 @@ impl StateSource for MeteoraAMM {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let mut pools = HashMap::new();
         let mut vault_mints = HashMap::new();
+        let mut lp_supplies_mints = HashSet::new();
         let mut lp_supplies = HashMap::new();
         let mut token_account_balances = HashMap::new();
 
@@ -426,7 +434,7 @@ impl StateSource for MeteoraAMM {
                 };
 
                 pools.insert(acct.pubkey, info);
-                lp_supplies.insert(*lp_mint_pk, 0u64);
+                lp_supplies_mints.insert(*lp_mint_pk);
                 token_account_balances.insert(*vault_a_lp_pk, 0u64);
                 token_account_balances.insert(*vault_b_lp_pk, 0u64);
             } else if owner == METEORA_VAULTS_PROGRAM_ID {
@@ -438,7 +446,7 @@ impl StateSource for MeteoraAMM {
                 if disc != VAULT_ACCOUNT_DISCRIMINATOR {
                     continue;
                 }
-                let vault = Vault::try_from_slice(&data[8..])?;
+                let vault = Vault::deserialize(&mut &data[8..])?;
 
                 vault_mints.insert(acct.pubkey, vault.lp_mint);
             }
@@ -456,13 +464,26 @@ impl StateSource for MeteoraAMM {
                 let balance_bytes = &data[64..72].try_into()?;
                 let balance = u64::from_le_bytes(*balance_bytes);
                 e.insert(balance);
-            } else if let std::collections::hash_map::Entry::Occupied(mut e) = lp_supplies.entry(pk)
-            {
+            } else if lp_supplies_mints.contains(&pk) {
                 let data = acct.account.data();
                 let supply_bytes = &data[36..44].try_into()?;
+                let owner = acct.account.owner().to_string();
                 let supply = u64::from_le_bytes(*supply_bytes);
-                e.insert(supply);
+                lp_supplies.insert(pk, (owner, supply));
             }
+        }
+
+        // just do a supply for each lp mint
+        for (lp_mint_pk, (owner, supply)) in &lp_supplies {
+            let spl_version = get_spl_version_from_program_id(owner);
+            let mint_supply_dooot = Dooot::SupplyChange(SupplyDooot {
+                block_time: blocktime,
+                mint: lp_mint_pk.to_string(),
+                total_supply: (*supply).into(),
+                circulating_supply: None,
+                spl_version,
+            });
+            tx.send(mint_supply_dooot)?;
         }
 
         // Get all dooots from pools
@@ -488,7 +509,7 @@ impl StateSource for MeteoraAMM {
             tx.send(lp_info_dooot)?;
 
             // MintUnderlyings
-            let lp_supply = lp_supplies
+            let (_, lp_supply) = lp_supplies
                 .get(&pool.lp_mint)
                 .context("Missing lp supply")?;
             let vault_a_balance = token_account_balances
@@ -553,7 +574,10 @@ mod tests {
 
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, trait_defs::transaction::TransactionLike,
+        utils::test_utils::init_test_extras_bare,
     };
+
+    use crate::{MeteoraAMM, TransactionParserTrait};
 
     #[test]
     fn get_swap_amounts() {
@@ -591,5 +615,19 @@ mod tests {
         assert!(amt_in_pos);
         assert!(amt_out_pos);
         assert!(amt_lp_zero);
+    }
+
+    #[tokio::test]
+    async fn curve_type_byte() {
+        let file = fs::read_to_string("./tests/meteora_amm/bad_curve_bytes.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        parser
+            .invoke(&txn, &mut vec![], &cache, &step_utils)
+            .await
+            .unwrap();
     }
 }

@@ -64,9 +64,13 @@ pub struct IngestooorArgs {
     #[clap(long, env)]
     pub pg_database: Option<String>,
 
-    /// The postgres port
+    /// The postgres data_writer pool size
     #[clap(long, env)]
     pub pg_pool_size: Option<usize>,
+
+    // The cache pool size
+    #[clap(long, env, default_value = "3")]
+    pub pg_cache_pool_size: usize,
 
     /// The postgres port
     #[clap(long, env, default_value = "5")]
@@ -146,10 +150,9 @@ async fn main() -> Result<()> {
         config.password.clone_from(&args.pg_password);
         config.dbname.clone_from(&args.pg_database);
         config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: 1,
+            max_size: args.pg_cache_pool_size,
             ..Default::default()
         });
-
         Some(config)
     } else {
         None

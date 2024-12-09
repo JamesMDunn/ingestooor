@@ -46,6 +46,7 @@ serde_repr = { workspace = true }
 reqwest = { workspace = true, features = ["json"] }
 deadpool-postgres = { workspace = true }
 parking_lot = { workspace = true }
+thiserror = { workspace = true }
 step-common-rust = { path = "../step-common-rust" }
 cid = { workspace = true }
 
