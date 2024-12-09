@@ -43,10 +43,11 @@ bytemuck = { workspace = true }
 num_enum = { workspace = true }
 itertools = { workspace = true }
 serde_repr = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
 deadpool-postgres = { workspace = true }
 parking_lot = { workspace = true }
 thiserror = { workspace = true }
 step-common-rust = { path = "../step-common-rust" }
-reqwest = { workspace = true }
+cid = { workspace = true }
 
 step-ingestooor-derive = { path = "../ingestooor-derive" }
