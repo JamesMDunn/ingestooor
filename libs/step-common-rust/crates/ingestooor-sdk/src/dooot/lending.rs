@@ -2,15 +2,17 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_global_lending_state")]
 #[dooot(
     name = "LendingGState",
     proc = "indexer.fn_insert_time_global_lending_state"
 )]
+#[clickhouse(table = "time_global_lending_state", queue = "global_lending_state")]
 pub struct LendingGStateDooot {
     pub time: NaiveDateTime,
     #[topic]
@@ -30,12 +32,13 @@ pub struct LendingGStateDooot {
     pub pool_pubkey: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_user_lending_state")]
 #[dooot(
     name = "LendingUState",
     proc = "indexer.fn_insert_time_user_lending_state"
 )]
+#[clickhouse(table = "time_user_lending_state", queue = "user_lending_state")]
 pub struct LendingUStateDooot {
     pub time: NaiveDateTime,
     #[topic]

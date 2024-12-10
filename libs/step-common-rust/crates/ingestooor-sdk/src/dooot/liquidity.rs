@@ -4,12 +4,14 @@ use postgres_types::{to_sql_checked, ToSql};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_vault_balances")]
 #[dooot(name = "VaultBalances", proc = "indexer.fn_insert_vault_balances")]
+#[clickhouse(table = "time_vault_balances", queue = "vault_balances")]
 pub struct VaultBalancesDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
@@ -17,28 +19,16 @@ pub struct VaultBalancesDooot {
     pub vault_balances: Vec<Decimal>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
-#[postgres(name = "type_user_lp_positions")]
-#[dooot(
-    name = "LPPositionUState",
-    proc = "indexer.fn_insert_user_lp_positions"
-)]
-pub struct LPPositionUStateDooot {
-    pub time: NaiveDateTime,
-    pub user_pubkey: String,
-    pub pool_pubkey: String,
-    pub position_account_pubkey: String,
-    #[ts(type = "number[]")]
-    pub underlying_tokens: Vec<Decimal>,
-    pub underlying_mints: Vec<String>,
-}
-
 /// This dooot represents an Orca Liquidity changes.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_liquidity_pool_changes")]
 #[dooot(
     name = "LiquidityChangeEvent",
     proc = "indexer.fn_insert_time_liquidity_pool_change"
+)]
+#[clickhouse(
+    table = "time_liquidity_change_event",
+    queue = "liquidity_change_event"
 )]
 pub struct LiquidityChangeEventDooot {
     pub time: NaiveDateTime,
@@ -49,12 +39,13 @@ pub struct LiquidityChangeEventDooot {
     pub amounts: Vec<Decimal>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_liquidity_pool_info")]
 #[dooot(
     name = "LPInfoGState",
     proc = "indexer.fn_insert_lookup_liquidity_pool_info"
 )]
+#[clickhouse(table = "lookup_lp_info_gstate", queue = "lp_info_gstate")]
 pub struct LPInfoGStateDooot {
     pub pool: String,
     pub program: String,

@@ -3,6 +3,7 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use strum_macros::Display;
 use ts_rs::TS;
@@ -13,6 +14,8 @@ use ts_rs::TS;
     name = "NativeStakeEvent",
     proc = "indexer.fn_insert_time_native_stake_event"
 )]
+#[derive(ClickhouseDooot)]
+#[clickhouse(table = "time_native_stake_event", queue = "native_stake_event")]
 pub struct NativeStakeEventDooot {
     pub time: NaiveDateTime,
     #[topic]

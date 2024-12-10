@@ -1,14 +1,16 @@
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 /// This dooot represents slot stats.
 /// The topic prefix is `SlotStats`.
 /// The dooot is exposed as a general topic `SlotStats` and has no other field level topics.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_time_slot_stats")]
 #[dooot(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
+#[clickhouse(table = "time_slot_stats", queue = "slot_stats")]
 pub struct SlotStatsDooot {
     pub time: chrono::NaiveDateTime,
     pub slot: i64,

@@ -3,12 +3,14 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_insert_dlmm_parts")]
 #[dooot(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
+#[clickhouse(table = "time_dlmm_parts", queue = "dlmm_parts")]
 pub struct DlmmBinArrayDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
@@ -51,9 +53,10 @@ impl From<DLMMPart> for ValueWrapper {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_user_dlmm_position")]
 #[dooot(name = "LpUserDlmmPosition", proc = "indexer.fn_insert_dlmm_positions")]
+#[clickhouse(table = "time_user_dlmm_position", queue = "user_dlmm_position")]
 pub struct LpUserDlmmPositionDooot {
     pub time: NaiveDateTime,
     pub lower_part_account_pubkey: String,

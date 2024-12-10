@@ -51,3 +51,4 @@ step-common-rust = { path = "../step-common-rust" }
 cid = { workspace = true }
 
 step-ingestooor-derive = { path = "../ingestooor-derive" }
+step-ingestooor-clickhouse-derive = { path = "../ingestooor-clickhouse-derive" }

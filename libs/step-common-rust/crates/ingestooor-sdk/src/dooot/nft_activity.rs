@@ -1,12 +1,13 @@
 use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 /// This dooot represents an NFT activity.
 /// The topic prefix is `NftActivity`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[dooot(name = "NftActivity", topic)]
 pub struct NftActivityDooot {
     pub signature: String,

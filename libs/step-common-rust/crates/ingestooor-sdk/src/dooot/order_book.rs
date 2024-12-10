@@ -3,12 +3,14 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
 #[postgres(name = "type_time_global_order_book")]
 #[dooot(name = "OrderBook", proc = "indexer.fn_insert_time_global_order_book")]
+#[clickhouse(table = "time_global_order_book", queue = "order_book")]
 pub struct OrderBookGStateDooot {
     pub time: NaiveDateTime,
     #[topic]

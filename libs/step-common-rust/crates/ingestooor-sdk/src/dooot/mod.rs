@@ -65,6 +65,15 @@ use strum_macros::EnumIter;
 use ts_rs::TS;
 
 #[enum_dispatch]
+pub trait ClickhouseDoootTrait: DoootTrait {
+    fn get_table_name(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn get_queue_name(&self) -> Option<&'static str>;
+}
+
+#[enum_dispatch]
 pub trait DoootTrait {
     fn get_proc_name(&self) -> Option<&'static str>;
     fn get_dooot_name(&self) -> &'static str;
@@ -72,7 +81,7 @@ pub trait DoootTrait {
     fn get_expr_context(&self) -> evalexpr::HashMapContext;
 }
 
-#[enum_dispatch(DoootTrait)]
+#[enum_dispatch(DoootTrait, ClickhouseDoootTrait)]
 #[derive(Serialize, Deserialize, Debug, Clone, EnumIter, TS)]
 #[serde(tag = "t")]
 pub enum Dooot {
@@ -99,7 +108,6 @@ pub enum Dooot {
     SolBalance(SolBalanceDooot),
     LiquidityChangeEvent(LiquidityChangeEventDooot),
     LPInfoGState(LPInfoGStateDooot),
-    LPPositionUState(LPPositionUStateDooot),
     VaultBalances(VaultBalancesDooot),
     DlmmBinArray(DlmmBinArrayDooot),
     LpUserDlmmPosition(LpUserDlmmPositionDooot),
@@ -140,7 +148,6 @@ impl ToSql for Dooot {
             Dooot::SolBalance(s) => s.to_sql(ty, out),
             Dooot::LiquidityChangeEvent(s) => s.to_sql(ty, out),
             Dooot::LPInfoGState(s) => s.to_sql(ty, out),
-            Dooot::LPPositionUState(s) => s.to_sql(ty, out),
             Dooot::VaultBalances(s) => s.to_sql(ty, out),
             Dooot::DlmmBinArray(s) => s.to_sql(ty, out),
             Dooot::LpUserDlmmPosition(s) => s.to_sql(ty, out),
@@ -189,7 +196,6 @@ impl ToSql for Dooot {
             Dooot::SolBalance(s) => s.to_sql_checked(ty, out),
             Dooot::LiquidityChangeEvent(s) => s.to_sql_checked(ty, out),
             Dooot::LPInfoGState(s) => s.to_sql_checked(ty, out),
-            Dooot::LPPositionUState(s) => s.to_sql_checked(ty, out),
             Dooot::VaultBalances(s) => s.to_sql_checked(ty, out),
             Dooot::DlmmBinArray(s) => s.to_sql_checked(ty, out),
             Dooot::LpUserDlmmPosition(s) => s.to_sql_checked(ty, out),
