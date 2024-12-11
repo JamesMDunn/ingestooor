@@ -9,13 +9,18 @@ use log::error;
 use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use spl_token::solana_program::program_pack::Pack;
+use spl_token::state::Mint;
+use spl_token::state::{Account, Multisig};
+use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::dooot::{
-    CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-    SwapDooot,
+    CurveType, Dooot, GlobalCLMMStateDooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault,
+    LiquidityChangeEventDooot, SwapDooot, UserCLMMStateDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -23,7 +28,9 @@ use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
 };
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::{get_parsed_variant, get_partially_decoded_variant};
+use step_ingestooor_sdk::utils::util_fns::{
+    convert_blocktime_to_micros, get_parsed_variant, get_partially_decoded_variant,
+};
 
 pub struct OrcaWhirlies;
 
@@ -926,6 +933,54 @@ impl TransactionParserTrait for OrcaWhirlies {
                 }
             };
         }
+
+        let acct_iter: Vec<_> = decoded_transaction
+            .iter_accounts()
+            .filter(|acc| {
+                acc.owner_program
+                    .is_some_and(|program| program == ORCA_WHIRLPOOL_PROGRAM)
+            })
+            .collect();
+        for acc in acct_iter {
+            let data = decoded_transaction
+                .get_account_data_after(acc.pubkey)?
+                .context(anyhow!("Error getting post token account data"))?;
+
+            if data.len() == 653 {
+                let whirlpool_data = Whirlpool::try_from_slice(&data[8..])?;
+                // println!("whirlpool_data: {:#?}", whirlpool_data);
+
+                let global_clmm_state = Dooot::GlobalCLMMState(GlobalCLMMStateDooot {
+                    time: decoded_transaction.get_block_time(),
+                    pool_pubkey: acc.pubkey.to_string(),
+                    total_liquidity_shares: Some(whirlpool_data.liquidity.to_string()),
+                    current_price: Decimal::from(whirlpool_data.sqrt_price),
+                });
+                // println!("global_clmm_state: {:#?}", global_clmm_state);
+                dooot.push(global_clmm_state);
+            }
+            if data.len() == 216 {
+                println!("data len 237");
+                let position = Position::try_from_slice(&data[8..])?;
+                println!("position: {:#?}", position);
+
+                let signer = decoded_transaction
+                    .get_first_signer()
+                    .context(anyhow!("Error getting first signer"))?;
+
+                let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
+                    time: decoded_transaction.get_block_time(),
+                    pool_pubkey: position.whirlpool.to_string(),
+                    user_pubkey: signer.to_string(),
+                    position_mint: Some(position.position_mint.to_string()),
+                    upper_price: Decimal::from(position.tick_upper_index),
+                    lower_price: Decimal::from(position.tick_lower_index),
+                    liquidity_shares: position.liquidity.to_string(),
+                });
+                println!("user_clmm_state: {:#?}", user_clmm_state);
+                dooot.push(user_clmm_state);
+            }
+        }
         Ok(())
     }
 }
@@ -938,13 +993,30 @@ impl StateSource for OrcaWhirlies {
         tx: SyncSender<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
-        let all_accs = acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into()?, None);
-        for acct in all_accs {
+        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
+            .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;
+
+        let mut map: HashMap<Pubkey, (Option<Position>, Option<Pubkey>, Option<Pubkey>)> =
+            HashMap::new(); // whirlpool_pubkey, (Position, token_a_mint, token_b_mint)
+
+        let all_accs_for_orca =
+            acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into()?, None);
+        let all_accs = acct_provider.all_accounts();
+        for acct in all_accs_for_orca {
             let data = acct.account.data();
+            println!("acct pubkey: {}", acct.pubkey);
+            println!("data len: {}", data.len());
+
             if data.len() == 653 {
                 //whirlpool acc
+                println!("we are in the whirlpool acc if");
                 let pool = Whirlpool::try_from_slice(&data[8..]);
                 if let Ok(pool_data) = pool {
+                    let token_a_mint = pool_data.token_mint_a;
+                    let token_b_mint = pool_data.token_mint_b;
+
+                    map.insert(acct.pubkey, (None, Some(token_a_mint), Some(token_b_mint)));
+
                     let dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                         pool: acct.pubkey.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
@@ -961,10 +1033,88 @@ impl StateSource for OrcaWhirlies {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    tx.send(dooot)?;
+                    let _ = tx.send(dooot);
+
+                    let global_clmm_state = Dooot::GlobalCLMMState(GlobalCLMMStateDooot {
+                        time,
+                        pool_pubkey: acct.pubkey.to_string(),
+                        total_liquidity_shares: Some(pool_data.liquidity.to_string()),
+                        current_price: Decimal::from(pool_data.sqrt_price),
+                    });
+                    // println!("global_clmm_state: {:#?}", global_clmm_state);
+                    let _ = tx.send(global_clmm_state);
+                }
+            }
+            println!("we are in the first for all accts loop - ended");
+        }
+        println!("getting orca accounts second time");
+        let all_accs_for_orca =
+            acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into()?, None);
+        println!("we got em");
+        for acct in all_accs_for_orca {
+            println!("we are in the second for all accts for orca loop");
+            let data = acct.account.data();
+            println!("acct pubkey: {}", acct.pubkey);
+            println!("data len: {}", data.len());
+
+            println!("map in: {:#?}", map);
+            if data.len() == 216 {
+                //todo: loop is wrong!!!!!!
+                println!("we are in the if data.len() == 216 loop");
+                if let Some(entry) = map.get_mut(&acct.pubkey) {
+                    let position = Position::try_from_slice(&data[8..])?;
+                    println!("position: {:#?}", position);
+                    entry.0 = Some(position);
                 }
             }
         }
+
+        println!("map end: {:#?}", map);
+
+        for acct in all_accs {
+            println!("we are in the for all accts loop");
+            for (whirlpool_pubkey, (position, token_a_mint, token_b_mint)) in &map {
+                let data = acct.account.data();
+
+                if data.len() == 165 {
+                    match spl_token::state::Account::unpack(&data) {
+                        Ok(token_account) => {
+                            let token_account_pubkey = token_account.mint;
+                            let token_acc_owner = token_account.owner;
+                            println!("token_account_pubkey: {}", token_account_pubkey);
+                            println!("token_acc_owner: {}", token_acc_owner);
+                            if token_account_pubkey.to_string()
+                                == position.clone().ok_or(anyhow!("Position is None"))?.position_mint.to_string()
+                            {
+                                println!(
+                                    "position_mint matched: {}",
+                                    position.clone().ok_or(anyhow!("Position is None"))?.position_mint
+                                );
+                                println!("token_account_pubkey: {}", token_account_pubkey);
+                                println!("token_acc_owner: {}", token_acc_owner);
+                            }
+                        }
+                        Err(_) => {
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+
+        // for (_, position_mint) in map{
+        //     // let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
+        //     //     time,
+        //     //     pool_pubkey: position.whirlpool.to_string(),
+        //     //     user_pubkey: acct.pubkey.to_string(),
+        //     //     position_mint: Some(position.position_mint.to_string()),
+        //     //     upper_price: Decimal::from(position.tick_upper_index),
+        //     //     lower_price: Decimal::from(position.tick_lower_index),
+        //     //     liquidity_shares: position.liquidity.to_string(),
+        //     // });
+        //     // println!("user_clmm_state: {:#?}", user_clmm_state);
+        //     // tx.send(user_clmm_state)?;}
+        // }
 
         Ok(())
     }
