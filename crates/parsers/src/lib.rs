@@ -1,5 +1,6 @@
 pub mod amm;
 pub mod dex;
+pub mod farms;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
@@ -37,9 +38,12 @@ pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::marinade::MarinadeFinance;
+pub use staking::solayer::solayer_avs::SolayerAvs;
+pub use staking::solayer::solayer_restake::SolayerRestake;
 pub use staking::xstep::XStepStaking;
 pub use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
@@ -85,6 +89,8 @@ pub enum TransactionParser {
     SolTransfer,
     Manifest,
     XStepStaking,
+    SolayerAvs,
+    SolayerRestake,
     StepStakingSwap,
     Openbook,
     RaydiumAmmV4,
@@ -92,6 +98,7 @@ pub enum TransactionParser {
     RaydiumV5,
     RaydiumV6,
     MeteoraVaults,
+    MeteoraFarms,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -126,11 +133,16 @@ impl Clone for TransactionParser {
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
+            TransactionParser::SolayerAvs(_) => TransactionParser::SolayerAvs(SolayerAvs {}),
+            TransactionParser::SolayerRestake(_) => {
+                TransactionParser::SolayerRestake(SolayerRestake {})
+            }
             TransactionParser::StepStakingSwap(_) => {
                 TransactionParser::StepStakingSwap(StepStakingSwap {})
             }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::MeteoraFarms(_) => TransactionParser::MeteoraFarms(MeteoraFarms {}),
             TransactionParser::RaydiumV5(_) => TransactionParser::RaydiumV5(RaydiumV5 {}),
             TransactionParser::RaydiumV6(_) => TransactionParser::RaydiumV6(RaydiumV6 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
@@ -175,12 +187,15 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SolTransfer),
         TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
+        TransactionParser::from(SolayerAvs),
+        TransactionParser::from(SolayerRestake),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
         TransactionParser::from(MeteoraAMM),
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),
+        TransactionParser::from(MeteoraFarms),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
