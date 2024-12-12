@@ -110,7 +110,13 @@ impl TransactionParserTrait for AllDomainsParser {
 
         let main_domains = decoded_transaction.get_accounts_typed_borsh::<MainDomain>()?;
         for main_domain in main_domains.iter().filter(|a|a.is_changed) {
-
+            // dooot.push(SomeNewDooot {
+            //     time: decoded_transaction.get_block_time(),
+            //     account_pubkey: main_domain.name_account.to_string(),
+            //     domain: main_domain.domain.clone(),
+            //     tld: main_domain.tld.clone(),
+            //     owner: main_domain.name_account.to_string(),
+            // });
         }
 
         Ok(())
