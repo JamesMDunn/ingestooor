@@ -1,4 +1,4 @@
-use std::{collections::HashMap, str::FromStr};
+use std::{collections::HashMap, ops::Deref, str::FromStr};
 
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
@@ -119,7 +119,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             let user_pubkey = pos_data.owner.to_string();
             let pool_pubkey = pos_data.lb_pair.to_string();
 
-            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data);
+            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data.deref());
 
             let lower_post_data = txn.get_account_data_after(&lower_pk.to_string());
             let upper_post_data = txn.get_account_data_after(&upper_pk.to_string());
@@ -260,7 +260,7 @@ impl StateSource for MeteoraDLMM {
         for position in positions {
             let position = PositionV2::from_bytes(&position).map_err(|e| anyhow!(e))?;
 
-            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(position);
+            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(position.deref());
 
             let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
                 time: blocktime,

@@ -25,7 +25,7 @@ use crate::utils::{
 
 use super::{
     discriminatable::Discriminatable,
-    pod_types::RefFromByteRef,
+    pod_types::{AsBorsh, RefFromByteRef},
     step_option_helpers::StepOptionHelperTrait,
     typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost},
 };
@@ -629,6 +629,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
         iter
     }
 
+    #[inline]
     fn get_accounts_typed<'a, T>(&'a self) -> Result<Vec<AccountTypedPrePost<'a, T>>>
     where
         T: Discriminatable + 'a,
@@ -637,6 +638,16 @@ pub trait TransactionLike: Send + Sync + Serialize {
         make_accounts_typed(self.iter_accounts())
     }
 
+    #[inline]
+    fn get_accounts_typed_borsh<'a, T>(&'a self) -> Result<Vec<AccountTypedPrePost<'a, AsBorsh<T>>>>
+    where
+        T: Discriminatable + 'a,
+        T: BorshDeserialize,
+    {
+        self.get_accounts_typed::<AsBorsh<T>>()
+    }
+
+    #[inline]
     #[allow(clippy::type_complexity)]
     fn get_accounts_typed_2<'a, T1, T2>(
         &'a self,
@@ -651,6 +662,23 @@ pub trait TransactionLike: Send + Sync + Serialize {
         T2: RefFromByteRef,
     {
         make_accounts_typed_2(self.iter_accounts())
+    }
+
+    #[inline]
+    #[allow(clippy::type_complexity)]
+    fn get_accounts_typed_borsh_2<'a, T1, T2>(
+        &'a self,
+    ) -> Result<(
+        Vec<AccountTypedPrePost<'a, AsBorsh<T1>>>,
+        Vec<AccountTypedPrePost<'a, AsBorsh<T2>>>,
+    )>
+    where
+        T1: Discriminatable + 'a,
+        T1: BorshDeserialize,
+        T2: Discriminatable + 'a,
+        T2: BorshDeserialize,
+    {
+        self.get_accounts_typed_2::<AsBorsh<T1>, AsBorsh<T2>>()
     }
 
     fn get_program_events_from_logs(&self, program_id: &str) -> Vec<Vec<u8>> {

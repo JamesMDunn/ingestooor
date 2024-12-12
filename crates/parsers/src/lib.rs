@@ -9,6 +9,7 @@ pub mod state_source;
 pub mod swaps;
 pub mod system;
 pub mod vaults;
+pub mod ad;
 
 use amm::saber::SaberPools;
 use anyhow::Result;
