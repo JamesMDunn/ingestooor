@@ -21,7 +21,11 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_global_clmm_state")]
 #[dooot(name = "GlobalCLMMState", proc = "indexer.fn_insert_global_clmm_state")]
-#[clickhouse(table = "time_global_clmm_state", queue = "global_clmm_state")]
+#[clickhouse(
+    table = "time_global_clmm_state",
+    queue = "global_clmm_state",
+    flush_ms = 5000
+)]
 pub struct GlobalCLMMStateDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
@@ -44,7 +48,11 @@ pub struct GlobalCLMMStateDooot {
 )]
 #[postgres(name = "type_user_clmm_state")]
 #[dooot(name = "UserCLMMState", proc = "indexer.fn_insert_user_clmm_state")]
-#[clickhouse(table = "time_user_clmm_state", queue = "user_clmm_state")]
+#[clickhouse(
+    table = "time_user_clmm_state",
+    queue = "user_clmm_state",
+    flush_ms = 2000
+)]
 pub struct UserCLMMStateDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,

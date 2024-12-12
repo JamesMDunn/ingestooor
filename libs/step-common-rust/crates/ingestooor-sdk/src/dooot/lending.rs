@@ -23,7 +23,11 @@ use ts_rs::TS;
     name = "LendingGState",
     proc = "indexer.fn_insert_time_global_lending_state"
 )]
-#[clickhouse(table = "time_global_lending_state", queue = "global_lending_state")]
+#[clickhouse(
+    table = "time_global_lending_state",
+    queue = "global_lending_state",
+    flush_ms = 5000
+)]
 pub struct LendingGStateDooot {
     pub time: NaiveDateTime,
     #[topic]
@@ -60,7 +64,11 @@ pub struct LendingGStateDooot {
     name = "LendingUState",
     proc = "indexer.fn_insert_time_user_lending_state"
 )]
-#[clickhouse(table = "time_user_lending_state", queue = "user_lending_state")]
+#[clickhouse(
+    table = "time_user_lending_state",
+    queue = "user_lending_state",
+    flush_ms = 2000
+)]
 pub struct LendingUStateDooot {
     pub time: NaiveDateTime,
     #[topic]

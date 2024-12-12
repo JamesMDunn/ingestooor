@@ -21,7 +21,11 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_lookup_mint_metadata")]
 #[dooot(name = "MintMetadata", proc = "indexer.fn_update_mint_metadata")]
-#[clickhouse(table = "lookup_mint_metadata", queue = "mint_metadata")]
+#[clickhouse(
+    table = "lookup_mint_metadata",
+    queue = "mint_metadata",
+    flush_ms = 2000
+)]
 pub struct MintMetadataDooot {
     /// This field is exposed as a topic
     #[topic]

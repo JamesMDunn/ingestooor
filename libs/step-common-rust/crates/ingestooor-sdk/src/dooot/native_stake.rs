@@ -15,7 +15,11 @@ use ts_rs::TS;
     proc = "indexer.fn_insert_time_native_stake_event"
 )]
 #[derive(ClickhouseDooot)]
-#[clickhouse(table = "time_native_stake_event", queue = "native_stake_event")]
+#[clickhouse(
+    table = "time_native_stake_event",
+    queue = "native_stake_event",
+    flush_ms = 5000
+)]
 pub struct NativeStakeEventDooot {
     pub time: NaiveDateTime,
     #[topic]

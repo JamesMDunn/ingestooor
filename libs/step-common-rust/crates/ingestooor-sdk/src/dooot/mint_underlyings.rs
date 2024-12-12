@@ -26,7 +26,11 @@ use ts_rs::TS;
     name = "MintUnderlyings",
     proc = "indexer.fn_insert_time_mint_underlyings"
 )]
-#[clickhouse(table = "time_mint_underlyings", queue = "mint_underlyings")]
+#[clickhouse(
+    table = "time_mint_underlyings",
+    queue = "mint_underlyings",
+    flush_ms = 5000
+)]
 pub struct MintUnderlyingDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic

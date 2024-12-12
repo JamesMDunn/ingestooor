@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use clickhouse::Row;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
@@ -22,7 +21,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_clob_fill")]
 #[dooot(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill")]
-#[clickhouse(table = "time_clob_fill", queue = "clob_fill")]
+#[clickhouse(table = "time_clob_fill", queue = "clob_fill", flush_ms = 5000)]
 pub struct ClobFillDooot {
     pub time: NaiveDateTime,
     #[topic]

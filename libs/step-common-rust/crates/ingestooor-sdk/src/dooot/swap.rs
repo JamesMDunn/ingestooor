@@ -23,7 +23,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_swap")]
 #[dooot(name = "Swap", proc = "indexer.fn_insert_time_swap")]
-#[clickhouse(table = "time_swap", queue = "swap")]
+#[clickhouse(table = "time_swap", queue = "swap", flush_ms = 5000)]
 pub struct SwapDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic

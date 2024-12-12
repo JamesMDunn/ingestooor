@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, DeriveInput, LitStr};
+use syn::{parse_macro_input, DeriveInput, LitInt, LitStr};
 
 #[proc_macro_derive(ClickhouseDooot, attributes(clickhouse))]
 pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
@@ -9,6 +9,7 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
 
     let mut table_name: Option<LitStr> = None;
     let mut queue_name: Option<LitStr> = None;
+    let mut flush_ms: Option<LitInt> = None;
 
     for attr in &input.attrs {
         if attr.path().is_ident("clickhouse") {
@@ -23,8 +24,13 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
                     let s: LitStr = value.parse().expect("cannot parse queue");
                     queue_name = Some(s);
                     Ok(())
+                } else if meta.path.is_ident("flush_ms") {
+                    let value = meta.value()?;
+                    let s: LitInt = value.parse().expect("cannot parse flush_ms");
+                    flush_ms = Some(s);
+                    Ok(())
                 } else {
-                    Err(meta.error("unrecognized clickhouse"))
+                    Err(meta.error(format!("unrecognized clickhouse, got: {:?}", meta.path)))
                 }
             })
             .expect("cannot parse clickhouse");
@@ -49,6 +55,15 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
         },
     };
 
+    let flush_ms = match flush_ms {
+        Some(s) => quote! {
+            #s
+        },
+        None => quote! {
+            5000
+        },
+    };
+
     let expanded = quote! {
         impl super::ClickhouseDoootTrait for #name {
             fn get_table_name(&self) -> Option<&'static str> {
@@ -56,6 +71,10 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
             }
             fn get_queue_name(&self) -> Option<&'static str> {
                 #expaneded_queue_name
+            }
+
+            fn get_flush_ms(&self) -> u64 {
+                #flush_ms
             }
         }
     };

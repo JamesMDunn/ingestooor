@@ -20,7 +20,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_user_open_order")]
 #[dooot(name = "OpenOrder", proc = "indexer.fn_insert_time_user_open_order")]
-#[clickhouse(table = "time_user_open_order", queue = "open_order")]
+#[clickhouse(table = "time_user_open_order", queue = "open_order", flush_ms = 2000)]
 pub struct OpenOrderUStateDooot {
     pub time: NaiveDateTime,
     #[topic]

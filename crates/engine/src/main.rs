@@ -218,6 +218,7 @@ async fn main() -> Result<()> {
         cache_manager,
         queue_info,
         data_writer,
+        clickhouse_client,
         amqp_params.debug_user.clone(),
         amqp_params.rabbitmq_prefetch.unwrap_or(1),
         step_utils,

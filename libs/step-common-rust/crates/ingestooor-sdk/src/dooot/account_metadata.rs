@@ -21,8 +21,12 @@ use ts_rs::TS;
     name = "AccountMetadata",
     proc = "indexer.fn_insert_lookup_account_metadata"
 )]
-#[clickhouse(table = "lookup_account_metadata", queue = "account_metadata")]
-pub struct AccountMetadata {
+#[clickhouse(
+    table = "lookup_account_metadata",
+    queue = "account_metadata",
+    flush_ms = 5000
+)]
+pub struct AccountMetadataDooot {
     //key
     pub account_pubkey: String,
 

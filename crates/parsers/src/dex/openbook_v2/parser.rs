@@ -15,7 +15,7 @@ use step_ingestooor_idl_gens::openbook_v2_gen::{
 use step_ingestooor_sdk::{
     dooot::{
         ClobFillDooot, Dooot, OpenOrderUStateDooot, OrderBookDoootEntry, OrderBookGStateDooot,
-        WalletClaimableBalance,
+        WalletClaimableBalanceDooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
@@ -261,7 +261,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 // existance and writing?
                 ts_cache.basic_set(key, &owner, time).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
-                let wc_base = WalletClaimableBalance {
+                let wc_base = WalletClaimableBalanceDooot {
                     time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -272,7 +272,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 };
                 self.submit_wallet_claimable(dooot, oo.0.clone(), wc_base, &mut processed_cache)?;
                 let quote_amount: Decimal = oo.1.position.quote_free_native.into();
-                let wc_quote = WalletClaimableBalance {
+                let wc_quote = WalletClaimableBalanceDooot {
                     time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -617,7 +617,7 @@ impl OpenbookV2 {
         &self,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         oo_acc: String,
-        claimbable: WalletClaimableBalance,
+        claimbable: WalletClaimableBalanceDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
         let processed_key = format!("{}-{}", oo_acc, claimbable.mint);
@@ -741,7 +741,7 @@ impl StateSource for OpenbookV2 {
                 oo_to_owner_cache.insert(cache_key, owner);
 
                 let base_amount: Decimal = open_order.position.base_free_native.into();
-                let claimable_base = WalletClaimableBalance {
+                let claimable_base = WalletClaimableBalanceDooot {
                     time,
                     mint: base_mint.to_string(),
                     owner: open_order.owner.to_string(),
@@ -751,7 +751,7 @@ impl StateSource for OpenbookV2 {
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                 };
                 let quote_amount: Decimal = open_order.position.quote_free_native.into();
-                let claimable_quote = WalletClaimableBalance {
+                let claimable_quote = WalletClaimableBalanceDooot {
                     time,
                     mint: quote_mint.to_string(),
                     owner: open_order.owner.to_string(),

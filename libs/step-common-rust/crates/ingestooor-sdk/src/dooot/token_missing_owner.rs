@@ -25,7 +25,11 @@ use ts_rs::TS;
     name = "TokenMissingOwner",
     proc = "indexer.fn_insert_wallet_incoming_token_without_owner"
 )]
-#[clickhouse(table = "time_token_missing_owner", queue = "token_missing_owner")]
+#[clickhouse(
+    table = "time_token_missing_owner",
+    queue = "token_missing_owner",
+    flush_ms = 5000
+)]
 pub struct TokenMissingOwnerDooot {
     pub time: NaiveDateTime,
     pub owner_pubkey: String,

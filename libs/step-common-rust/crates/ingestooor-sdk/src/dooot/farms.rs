@@ -35,7 +35,7 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
 )]
 #[postgres(name = "type_farm_info")]
 #[dooot(name = "FarmInfo", proc = "indexer.fn_insert_lookup_farm_info")]
-#[clickhouse(table = "lookup_farm_info", queue = "farm_info")]
+#[clickhouse(table = "lookup_farm_info", queue = "farm_info", flush_ms = 5000)]
 pub struct FarmInfoDooot {
     pub farm_pubkey: String,
     pub program_pubkey: String,
@@ -57,7 +57,11 @@ pub struct FarmInfoDooot {
 )]
 #[postgres(name = "type_global_farm_state")]
 #[dooot(name = "GFarmState", proc = "indexer.fn_insert_time_global_farm_state")]
-#[clickhouse(table = "time_global_farm_state", queue = "global_farm_state")]
+#[clickhouse(
+    table = "time_global_farm_state",
+    queue = "global_farm_state",
+    flush_ms = 5000
+)]
 pub struct GFarmStateDooot {
     pub time: NaiveDateTime,
     #[ts(type = "number")]
@@ -82,7 +86,11 @@ pub struct GFarmStateDooot {
 )]
 #[postgres(name = "type_user_farm_state")]
 #[dooot(name = "UFarmState", proc = "indexer.fn_insert_time_user_farm_state")]
-#[clickhouse(table = "time_user_farm_state", queue = "user_farm_state")]
+#[clickhouse(
+    table = "time_user_farm_state",
+    queue = "user_farm_state",
+    flush_ms = 2000
+)]
 pub struct UFarmStateDooot {
     pub time: NaiveDateTime,
     #[ts(type = "number")]

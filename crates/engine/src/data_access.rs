@@ -1,13 +1,17 @@
-use std::{collections::HashMap, time::Duration};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
-use clickhouse::{inserter::Inserter, Row};
+use clickhouse::Row;
 use deadpool_postgres::{Config, GenericClient, Object, Pool, Runtime, Transaction};
+use futures::StreamExt;
 use itertools::Itertools;
-use metrics_cloudwatch::metrics;
-use step_ingestooor_sdk::dooot::{
-    AccountMetadata, ClickhouseDoootTrait, Dooot, DoootTrait, NativeStakeEventDooot,
+use lapin::{
+    options::{BasicAckOptions, BasicConsumeOptions, BasicNackOptions},
+    types::FieldTable,
 };
+use metrics_cloudwatch::metrics;
+use serde::{de::DeserializeOwned, Serialize};
+use step_ingestooor_sdk::dooot::{ClickhouseDoootTrait, DoootTrait};
 use strum::IntoEnumIterator;
 use tokio::time::sleep;
 use tokio_postgres::{types::ToSql, NoTls};
@@ -174,48 +178,98 @@ impl DataReader {
     }
 }
 
+/// Lives on main thread
 pub struct ClickhouseDataWriter {
-    connection: clickhouse::Client,
-    /// K = dooot name, V = inserter
-    inserters: HashMap<String, WrappedInserter<Box<dyn ClickhouseDoootTrait>>>,
+    pub connection: clickhouse::Client,
 }
 
 impl ClickhouseDataWriter {
-    pub fn new(connection: clickhouse::Client) -> Result<Self> {
-        let ch_list = Dooot::iter();
+    // pub fn new(connection: clickhouse::Client) {}
 
-        let mut inserters = HashMap::new();
-        for dooot in ch_list {
-            let Some(table_name) = dooot.get_table_name() else {
-                continue;
-            };
-            let Some(queue_name) = dooot.get_queue_name() else {
-                continue;
-            };
-            let dooot_name = dooot.get_dooot_name();
+    pub fn make_inserter_task<
+        T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static,
+    >(
+        &self,
+        amqp_channel: lapin::Channel,
+    ) -> Result<tokio::task::JoinHandle<()>> {
+        let def = T::default();
+        let table_name = def.get_table_name().context("table name not found")?;
+        let queue_name = def.get_queue_name().context("queue name not found")?;
+        let flush_ms = def.get_flush_ms();
+        let mut inserter = self
+            .connection
+            .inserter::<T>(table_name)?
+            .with_period(Some(Duration::from_millis(flush_ms)));
+        let inserter_task = tokio::spawn(async move {
+            let consumer_tag = format!("inserter-{}", queue_name);
+            let mut consumer = amqp_channel
+                .basic_consume(
+                    queue_name,
+                    &consumer_tag,
+                    BasicConsumeOptions::default(),
+                    FieldTable::default(),
+                )
+                .await
+                .unwrap();
+            while let Some(delivery) = consumer.next().await {
+                match delivery {
+                    Ok(delivery) => {
+                        let parsed_dooots: Result<Vec<T>, _> = delivery
+                            .data
+                            .split(|b| *b == b'\n')
+                            .map(|d| serde_json::from_slice::<T>(d))
+                            .collect();
 
-            let inserter = connection.inserter(table_name)?;
-            let wrapped_inserter = WrappedInserter {
-                inserter,
-                amqp_consumer: None,
-                table_name: table_name.to_string(),
-                queue_name: queue_name.to_string(),
-            };
-            inserters.insert(dooot_name.to_string(), wrapped_inserter);
-        }
+                        match parsed_dooots {
+                            Ok(pd) => {
+                                // Stream to the inserter, and commit
+                                for dooot in pd.into_iter() {
+                                    inserter.write(&dooot).unwrap();
+                                }
+                                match inserter.commit().await {
+                                    Ok(_) => {
+                                        delivery
+                                            .ack(BasicAckOptions::default())
+                                            .await
+                                            .context(format!("Could not ack in {}", consumer_tag))
+                                            .unwrap();
+                                    }
+                                    Err(e) => {
+                                        log::error!("error committing dooots: {:?}", e);
+                                        delivery
+                                            .nack(BasicNackOptions::default())
+                                            .await
+                                            .context(format!("Could not nack in {}", consumer_tag))
+                                            .unwrap();
+                                    }
+                                }
+                            }
+                            Err(e) => {
+                                log::error!("error parsing dooot: {:?}", e);
+                                delivery
+                                    .nack(BasicNackOptions::default())
+                                    .await
+                                    .context(format!("Could not nack in {}", consumer_tag))
+                                    .unwrap();
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        panic!("{consumer_tag} - Error getting delivery {e}");
+                    }
+                }
+            }
+        });
 
-        let account_metadata = connection.inserter::<AccountMetadata>("account_metadata")?;
-
-        Ok(Self {
-            connection,
-            inserters,
-        })
+        Ok(inserter_task)
     }
 }
 
-pub struct WrappedInserter<T> {
-    inserter: clickhouse::inserter::Inserter<T>,
-    table_name: String,
-    queue_name: String,
-    amqp_consumer: Option<lapin::Consumer>,
-}
+// Thread has:
+// 1. Inserter
+// 2. AMQP consumer
+// 3. Channel to receive messages from the main thread
+
+// Main thread has
+// 1. Channel to send messages to the thread
+// 2. Mapping to Dooot -> Channel

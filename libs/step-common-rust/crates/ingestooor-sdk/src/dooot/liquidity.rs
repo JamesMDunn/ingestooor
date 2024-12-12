@@ -22,7 +22,11 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_vault_balances")]
 #[dooot(name = "VaultBalances", proc = "indexer.fn_insert_vault_balances")]
-#[clickhouse(table = "time_vault_balances", queue = "vault_balances")]
+#[clickhouse(
+    table = "time_vault_balances",
+    queue = "vault_balances",
+    flush_ms = 5000
+)]
 pub struct VaultBalancesDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
@@ -50,7 +54,8 @@ pub struct VaultBalancesDooot {
 )]
 #[clickhouse(
     table = "time_liquidity_change_event",
-    queue = "liquidity_change_event"
+    queue = "liquidity_change_event",
+    flush_ms = 5000
 )]
 pub struct LiquidityChangeEventDooot {
     pub time: NaiveDateTime,
@@ -78,7 +83,11 @@ pub struct LiquidityChangeEventDooot {
     name = "LPInfoGState",
     proc = "indexer.fn_insert_lookup_liquidity_pool_info"
 )]
-#[clickhouse(table = "lookup_lp_info_gstate", queue = "lp_info_gstate")]
+#[clickhouse(
+    table = "lookup_lp_info_gstate",
+    queue = "lp_info_gstate",
+    flush_ms = 5000
+)]
 pub struct LPInfoGStateDooot {
     pub pool: String,
     pub program: String,

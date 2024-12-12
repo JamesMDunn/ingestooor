@@ -20,7 +20,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_sol_balance")]
 #[dooot(name = "SolBalance", proc = "indexer.fn_insert_time_sol_balance")]
-#[clickhouse(table = "time_sol_balance", queue = "sol_balance")]
+#[clickhouse(table = "time_sol_balance", queue = "sol_balance", flush_ms = 2000)]
 pub struct SolBalanceDooot {
     pub time: NaiveDateTime,
     #[topic]

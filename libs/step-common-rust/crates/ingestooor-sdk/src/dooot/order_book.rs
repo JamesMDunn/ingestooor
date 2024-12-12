@@ -21,7 +21,11 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_global_order_book")]
 #[dooot(name = "OrderBook", proc = "indexer.fn_insert_time_global_order_book")]
-#[clickhouse(table = "time_global_order_book", queue = "order_book")]
+#[clickhouse(
+    table = "time_global_order_book",
+    queue = "order_book",
+    flush_ms = 5000
+)]
 pub struct OrderBookGStateDooot {
     pub time: NaiveDateTime,
     #[topic]

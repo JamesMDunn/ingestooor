@@ -21,7 +21,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_insert_dlmm_parts")]
 #[dooot(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
-#[clickhouse(table = "time_dlmm_parts", queue = "dlmm_parts")]
+#[clickhouse(table = "time_dlmm_parts", queue = "dlmm_parts", flush_ms = 5000)]
 pub struct DlmmBinArrayDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
@@ -81,7 +81,11 @@ impl From<DLMMPart> for ValueWrapper {
 )]
 #[postgres(name = "type_user_dlmm_position")]
 #[dooot(name = "LpUserDlmmPosition", proc = "indexer.fn_insert_dlmm_positions")]
-#[clickhouse(table = "time_user_dlmm_position", queue = "user_dlmm_position")]
+#[clickhouse(
+    table = "time_user_dlmm_position",
+    queue = "user_dlmm_position",
+    flush_ms = 2000
+)]
 pub struct LpUserDlmmPositionDooot {
     pub time: NaiveDateTime,
     pub lower_part_account_pubkey: String,

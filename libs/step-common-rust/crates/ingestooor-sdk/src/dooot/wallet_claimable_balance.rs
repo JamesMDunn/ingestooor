@@ -25,9 +25,10 @@ use ts_rs::TS;
 )]
 #[clickhouse(
     table = "time_wallet_claimable_balance",
-    queue = "wallet_claimable_balance"
+    queue = "wallet_claimable_balance",
+    flush_ms = 5000
 )]
-pub struct WalletClaimableBalance {
+pub struct WalletClaimableBalanceDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub program: String,

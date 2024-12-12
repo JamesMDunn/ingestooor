@@ -22,7 +22,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_sol_transfer")]
 #[dooot(name = "SolTransfer", proc = "indexer.fn_insert_time_sol_transfer")]
-#[clickhouse(table = "time_sol_transfer", queue = "sol_transfer")]
+#[clickhouse(table = "time_sol_transfer", queue = "sol_transfer", flush_ms = 5000)]
 pub struct SolTransferDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
@@ -52,7 +52,7 @@ pub struct SolTransferDooot {
 )]
 #[postgres(name = "type_time_token_transfer")]
 #[dooot(name = "SplTransfer", proc = "indexer.fn_insert_time_token_transfer")]
-#[clickhouse(table = "time_spl_transfer", queue = "spl_transfer")]
+#[clickhouse(table = "time_spl_transfer", queue = "spl_transfer", flush_ms = 5000)]
 pub struct SplTransferDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
@@ -93,7 +93,7 @@ pub struct SplTransferDooot {
     name = "SplTokenBalance",
     proc = "indexer.fn_insert_time_token_balance"
 )]
-#[clickhouse(table = "time_token_balance", queue = "token_balance")]
+#[clickhouse(table = "time_token_balance", queue = "token_balance", flush_ms = 2000)]
 pub struct SplTokenBalanceDooot {
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
@@ -126,7 +126,7 @@ pub struct SplTokenBalanceDooot {
 )]
 #[postgres(name = "type_mint_supply_data")]
 #[dooot(name = "Supply", proc = "indexer.fn_insert_time_mint_supply")]
-#[clickhouse(table = "time_mint_supply", queue = "mint_supply")]
+#[clickhouse(table = "time_mint_supply", queue = "mint_supply", flush_ms = 1000)]
 pub struct SupplyDooot {
     pub block_time: NaiveDateTime,
     /// This field is exposed as a topic

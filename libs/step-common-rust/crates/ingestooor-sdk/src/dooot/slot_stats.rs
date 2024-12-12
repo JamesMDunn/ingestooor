@@ -21,7 +21,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_slot_stats")]
 #[dooot(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
-#[clickhouse(table = "time_slot_stats", queue = "slot_stats")]
+#[clickhouse(table = "time_slot_stats", queue = "slot_stats", flush_ms = 5000)]
 pub struct SlotStatsDooot {
     pub time: chrono::NaiveDateTime,
     pub slot: i64,
