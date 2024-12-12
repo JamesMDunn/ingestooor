@@ -8,7 +8,18 @@ use ts_rs::TS;
 //This dooot is used by tx hist to track incoming token xfers without the owner in the accounts.
 //it's not published to topics
 #[doc(hidden)]
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_wallet_incoming_token_without_owner")]
 #[dooot(
     name = "TokenMissingOwner",

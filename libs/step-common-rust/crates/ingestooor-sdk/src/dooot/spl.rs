@@ -8,7 +8,18 @@ use ts_rs::TS;
 
 /// This dooot represents a Solana transfer.
 /// The topic prefix is `SolTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_sol_transfer")]
 #[dooot(name = "SolTransfer", proc = "indexer.fn_insert_time_sol_transfer")]
 #[clickhouse(table = "time_sol_transfer", queue = "sol_transfer")]
@@ -27,7 +38,18 @@ pub struct SolTransferDooot {
 
 /// This dooot represents a Solana token transfer.
 /// The topic prefix is `SplTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_token_transfer")]
 #[dooot(name = "SplTransfer", proc = "indexer.fn_insert_time_token_transfer")]
 #[clickhouse(table = "time_spl_transfer", queue = "spl_transfer")]
@@ -54,7 +76,18 @@ pub struct SplTransferDooot {
 
 /// This dooot represents a Solana token account balance change.
 /// The topic prefix is `SplTokenBalance`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_token_balance")]
 #[dooot(
     name = "SplTokenBalance",
@@ -79,7 +112,18 @@ pub struct SplTokenBalanceDooot {
 
 /// This dooot represents a Solana mint supply change.
 /// The topic prefix is `SplTokenSupply`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_mint_supply_data")]
 #[dooot(name = "Supply", proc = "indexer.fn_insert_time_mint_supply")]
 #[clickhouse(table = "time_mint_supply", queue = "mint_supply")]

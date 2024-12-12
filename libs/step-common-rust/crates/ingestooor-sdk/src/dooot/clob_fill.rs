@@ -1,4 +1,5 @@
 use chrono::NaiveDateTime;
+use clickhouse::Row;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
@@ -7,7 +8,18 @@ use ts_rs::TS;
 
 /// This dooot represents a central limit order book fill.
 /// The topic prefix is `ClobFill`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_clob_fill")]
 #[dooot(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill")]
 #[clickhouse(table = "time_clob_fill", queue = "clob_fill")]

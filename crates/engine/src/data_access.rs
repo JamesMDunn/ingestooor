@@ -1,22 +1,26 @@
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use anyhow::{Context, Result};
+use clickhouse::{inserter::Inserter, Row};
 use deadpool_postgres::{Config, GenericClient, Object, Pool, Runtime, Transaction};
 use itertools::Itertools;
 use metrics_cloudwatch::metrics;
-use step_ingestooor_sdk::dooot::DoootTrait;
+use step_ingestooor_sdk::dooot::{
+    AccountMetadata, ClickhouseDoootTrait, Dooot, DoootTrait, NativeStakeEventDooot,
+};
+use strum::IntoEnumIterator;
 use tokio::time::sleep;
 use tokio_postgres::{types::ToSql, NoTls};
 
 const DEADLOCK_ERR_CODE: &str = "40P01";
 
 #[derive(Clone)]
-pub struct DataWriter {
+pub struct PGDataWriter {
     connection_pool: Pool,
     deadlock_retries: u8,
 }
 
-impl DataWriter {
+impl PGDataWriter {
     pub async fn new(config: Config, deadlock_retries: u8) -> Result<Self> {
         let connection_pool = config.create_pool(Some(Runtime::Tokio1), NoTls)?;
 
@@ -168,4 +172,50 @@ impl DataReader {
         let client = self.connection_pool.get().await?;
         Ok(client)
     }
+}
+
+pub struct ClickhouseDataWriter {
+    connection: clickhouse::Client,
+    /// K = dooot name, V = inserter
+    inserters: HashMap<String, WrappedInserter<Box<dyn ClickhouseDoootTrait>>>,
+}
+
+impl ClickhouseDataWriter {
+    pub fn new(connection: clickhouse::Client) -> Result<Self> {
+        let ch_list = Dooot::iter();
+
+        let mut inserters = HashMap::new();
+        for dooot in ch_list {
+            let Some(table_name) = dooot.get_table_name() else {
+                continue;
+            };
+            let Some(queue_name) = dooot.get_queue_name() else {
+                continue;
+            };
+            let dooot_name = dooot.get_dooot_name();
+
+            let inserter = connection.inserter(table_name)?;
+            let wrapped_inserter = WrappedInserter {
+                inserter,
+                amqp_consumer: None,
+                table_name: table_name.to_string(),
+                queue_name: queue_name.to_string(),
+            };
+            inserters.insert(dooot_name.to_string(), wrapped_inserter);
+        }
+
+        let account_metadata = connection.inserter::<AccountMetadata>("account_metadata")?;
+
+        Ok(Self {
+            connection,
+            inserters,
+        })
+    }
+}
+
+pub struct WrappedInserter<T> {
+    inserter: clickhouse::inserter::Inserter<T>,
+    table_name: String,
+    queue_name: String,
+    amqp_consumer: Option<lapin::Consumer>,
 }

@@ -7,7 +7,18 @@ use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_global_clmm_state")]
 #[dooot(name = "GlobalCLMMState", proc = "indexer.fn_insert_global_clmm_state")]
 #[clickhouse(table = "time_global_clmm_state", queue = "global_clmm_state")]
@@ -19,7 +30,18 @@ pub struct GlobalCLMMStateDooot {
     pub current_price: Decimal,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_user_clmm_state")]
 #[dooot(name = "UserCLMMState", proc = "indexer.fn_insert_user_clmm_state")]
 #[clickhouse(table = "time_user_clmm_state", queue = "user_clmm_state")]

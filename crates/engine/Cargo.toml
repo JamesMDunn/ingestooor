@@ -69,3 +69,4 @@ rand = { workspace = true }
 async-trait = { workspace = true }
 rust_decimal = { workspace = true }
 thiserror = { workspace = true }
+clickhouse = { workspace = true }

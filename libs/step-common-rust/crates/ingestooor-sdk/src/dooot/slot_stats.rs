@@ -7,7 +7,18 @@ use ts_rs::TS;
 /// This dooot represents slot stats.
 /// The topic prefix is `SlotStats`.
 /// The dooot is exposed as a general topic `SlotStats` and has no other field level topics.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_slot_stats")]
 #[dooot(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
 #[clickhouse(table = "time_slot_stats", queue = "slot_stats")]

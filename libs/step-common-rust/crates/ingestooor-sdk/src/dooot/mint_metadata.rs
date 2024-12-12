@@ -7,7 +7,18 @@ use ts_rs::TS;
 
 /// This dooot represents mint metadata being created or updated.
 /// The topic prefix is `MintMetadata`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_lookup_mint_metadata")]
 #[dooot(name = "MintMetadata", proc = "indexer.fn_update_mint_metadata")]
 #[clickhouse(table = "lookup_mint_metadata", queue = "mint_metadata")]

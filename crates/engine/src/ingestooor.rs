@@ -34,7 +34,7 @@ use tokio::sync::mpsc::Receiver;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
 
-use crate::data_access::DataWriter;
+use crate::data_access::PGDataWriter;
 use crate::rabbit_factory::UserRabbitQueueInfo;
 use crate::ts_cache_manager::CacheInstance;
 
@@ -44,7 +44,7 @@ pub struct Ingestooor {
     rabbit: lapin::Connection,
     cache_manager: CacheInstance,
     queue_info: UserRabbitQueueInfo,
-    data_writer: Option<DataWriter>,
+    data_writer: Option<PGDataWriter>,
     debug_user: Option<String>,
     prefetch: u16,
     step_utils: Rc<StepUtils>,
@@ -58,7 +58,7 @@ impl Ingestooor {
         rabbit: lapin::Connection,
         cache_manager: CacheInstance,
         queue_info: UserRabbitQueueInfo,
-        data_writer: Option<DataWriter>,
+        data_writer: Option<PGDataWriter>,
         debug_user: Option<String>,
         prefetch: u16,
         step_utils: Rc<StepUtils>,
@@ -478,6 +478,11 @@ impl Ingestooor {
             .into_future();
         read_task.await;
         log::info!("dooot consumer has ended");
+        Ok(())
+    }
+
+    async fn create_clickhouse_doooot_consumer(&self) -> Result<()> {
+        loop {}
         Ok(())
     }
 

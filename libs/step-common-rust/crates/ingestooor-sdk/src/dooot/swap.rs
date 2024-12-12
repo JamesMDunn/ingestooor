@@ -9,7 +9,18 @@ use ts_rs::TS;
 /// This dooot represents a swap. Swaps can be nested, so the parent_amm_program_pubkey
 /// is used to track the parent swap.
 /// The topic prefix is `Swap`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_swap")]
 #[dooot(name = "Swap", proc = "indexer.fn_insert_time_swap")]
 #[clickhouse(table = "time_swap", queue = "swap")]

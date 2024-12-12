@@ -8,7 +8,18 @@ use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_vault_balances")]
 #[dooot(name = "VaultBalances", proc = "indexer.fn_insert_vault_balances")]
 #[clickhouse(table = "time_vault_balances", queue = "vault_balances")]
@@ -20,7 +31,18 @@ pub struct VaultBalancesDooot {
 }
 
 /// This dooot represents an Orca Liquidity changes.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_liquidity_pool_changes")]
 #[dooot(
     name = "LiquidityChangeEvent",
@@ -39,7 +61,18 @@ pub struct LiquidityChangeEventDooot {
     pub amounts: Vec<Decimal>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_liquidity_pool_info")]
 #[dooot(
     name = "LPInfoGState",

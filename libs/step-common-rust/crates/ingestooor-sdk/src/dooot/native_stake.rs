@@ -8,7 +8,7 @@ use step_ingestooor_derive::Dooot;
 use strum_macros::Display;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, clickhouse::Row)]
 #[postgres(name = "type_time_native_stake_event")]
 #[dooot(
     name = "NativeStakeEvent",

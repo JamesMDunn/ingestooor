@@ -21,7 +21,18 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
 }
 
 /// lookup_farm_info
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_farm_info")]
 #[dooot(name = "FarmInfo", proc = "indexer.fn_insert_lookup_farm_info")]
 #[clickhouse(table = "lookup_farm_info", queue = "farm_info")]
@@ -32,7 +43,18 @@ pub struct FarmInfoDooot {
     pub reward_token_vaults: Vec<FarmInfoUnderlyingMintVault>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_global_farm_state")]
 #[dooot(name = "GFarmState", proc = "indexer.fn_insert_time_global_farm_state")]
 #[clickhouse(table = "time_global_farm_state", queue = "global_farm_state")]
@@ -46,7 +68,18 @@ pub struct GFarmStateDooot {
     pub reward_tokens_per_token_stored: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS, ClickhouseDooot)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_user_farm_state")]
 #[dooot(name = "UFarmState", proc = "indexer.fn_insert_time_user_farm_state")]
 #[clickhouse(table = "time_user_farm_state", queue = "user_farm_state")]
