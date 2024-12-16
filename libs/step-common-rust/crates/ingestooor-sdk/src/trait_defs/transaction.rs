@@ -42,6 +42,7 @@ pub struct AccountDatumIterItem<'a> {
     pub owner_program: Option<&'a str>,
     pub pre_datum: Option<&'a str>,
     pub post_datum: Option<&'a str>,
+    pub was_created: bool,
 }
 
 impl<'a> AccountDatumIterItem<'a> {
@@ -616,13 +617,14 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-
+                let was_created = pre_datum.is_none() && post_datum.is_some();
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
                     post_datum,
                     owner_program: owner,
                     datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
+                    was_created,
                 }
             });
 
