@@ -8,10 +8,11 @@ repository = "https://github.com/step-finance/step-common-rust"
 homepage = "https://step.finance/"
 edition = "2021"
 
-
 # update this if there are Dooot changes!
 version = "0.4.1"
 
+[workspace.lints]
+clippy.unwrap_used = "deny"
 
 [workspace.dependencies]
 proc-macro2 = "1"
