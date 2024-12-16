@@ -27,7 +27,7 @@ use crate::spl::tokens::TokenTransfer;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, MeteoraAMM, MeteoraVaults};
+use crate::{AtrixAmmV1, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -48,6 +48,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(MeteoraVaults),
             StateSourcingParser::from(OrcaWhirlies),
             StateSourcingParser::from(RaydiumCLMM),
+            StateSourcingParser::from(MeteoraFarms),
             StateSourcingParser::from(KaminoLend),
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
@@ -96,6 +97,7 @@ pub enum StateSourcingParser {
     MeteoraAMM,
     MeteoraVaults,
     OrcaWhirlies,
+    MeteoraFarms,
     KaminoLend,
     TokenTransfer,
     OpenbookV2,

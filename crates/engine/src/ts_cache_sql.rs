@@ -50,10 +50,24 @@ impl CacheSql {
             ORDER BY tsm.time DESC 
             LIMIT 1;";
 
-    pub const GET_TOKEN_ACCOUNT_BALANCE: &'static str = "SELECT ttb.balance 
-            FROM indexer.time_token_balances ttb 
-            INNER JOIN indexer.lookup_account la ON la.account_id = ttb.token_account_id
-            WHERE la.account_pubkey = $1 and ttb.time <= $2
-            ORDER BY ttb.time desc 
-            LIMIT 1;";
+    pub const GET_TOKEN_ACCOUNT_BALANCE: &'static str = "WITH old_count AS (
+        SELECT ttb.balance 
+        FROM indexer.time_token_balances ttb 
+        INNER JOIN indexer.lookup_account la ON la.account_id = ttb.token_account_id
+        WHERE la.account_pubkey = $1 and ttb.time <= $2
+        ORDER BY ttb.time desc 
+        LIMIT 1
+    ), new_count AS (
+        SELECT ttb.balance 
+        FROM indexer.time_token_balances_bigint ttb 
+        LEFT JOIN indexer.lookup_account la ON la.account_id = ttb.token_account_id AND la.account_pubkey = $1
+        LEFT JOIN indexer.lookup_account_bigint lab ON lab.account_id = ttb.token_account_id AND lab.account_pubkey = $1
+        WHERE ttb.time <= $2
+        ORDER BY ttb.time desc 
+        LIMIT 1
+    )
+    SELECT COALESCE(
+        (SELECT * FROM old_count),
+        (SELECT * FROM new_count)
+    ) as balance";
 }

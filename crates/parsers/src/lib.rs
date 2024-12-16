@@ -1,5 +1,6 @@
 pub mod amm;
 pub mod dex;
+pub mod farms;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
@@ -37,6 +38,7 @@ pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::drift::Drift;
@@ -93,6 +95,7 @@ pub enum TransactionParser {
     RaydiumV5,
     RaydiumV6,
     MeteoraVaults,
+    MeteoraFarms,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -133,6 +136,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::MeteoraFarms(_) => TransactionParser::MeteoraFarms(MeteoraFarms {}),
             TransactionParser::RaydiumV5(_) => TransactionParser::RaydiumV5(RaydiumV5 {}),
             TransactionParser::RaydiumV6(_) => TransactionParser::RaydiumV6(RaydiumV6 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
@@ -184,6 +188,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),
+        TransactionParser::from(MeteoraFarms),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
