@@ -38,7 +38,7 @@ impl TransactionParserTrait for MeteoraFarms {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _cache: &impl TimeSeriesCacheLike,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -145,7 +145,7 @@ impl StateSource for MeteoraFarms {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let program_accounts =
