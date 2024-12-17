@@ -432,10 +432,10 @@ fn group_and_isolate_swaps() {
         grouped[0].involved_instructions.iter().all(|ix| {
             let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-            match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
-                Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
-                _ => false,
-            }
+            matches!(
+                serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()),
+                Ok(TokenParsedInstruction::TokenTransfer(_))
+            )
         });
 
     assert!(all_complete_swap_inners_are_transfers);
@@ -444,10 +444,10 @@ fn group_and_isolate_swaps() {
         grouped[1].involved_instructions.iter().all(|ix| {
             let parsed = get_parsed_variant(ix.instruction).unwrap();
 
-            match serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()) {
-                Ok(TokenParsedInstruction::TokenTransfer(_)) => true,
-                _ => false,
-            }
+            matches!(
+                serde_json::from_value::<TokenParsedInstruction>(parsed.parsed.clone()),
+                Ok(TokenParsedInstruction::TokenTransfer(_))
+            )
         });
 
     assert!(all_incomplete_swap_inners_are_transfers);

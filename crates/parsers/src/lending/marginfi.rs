@@ -91,7 +91,7 @@ impl TransactionParserTrait for Marginfi {
         }
 
         // Emit all global dooots
-        for (_, (bank, changed)) in &banks {
+        for (bank, changed) in banks.values() {
             if !changed {
                 continue;
             }
@@ -123,7 +123,7 @@ impl TransactionParserTrait for Marginfi {
         }
 
         // Emit all user doots
-        for (_, (pre_user, post_user)) in &user_accounts {
+        for (pre_user, post_user) in user_accounts.values() {
             let mut checked_banks = HashSet::new();
             for balance in &post_user.lending_account.balances {
                 if !balance.active {
