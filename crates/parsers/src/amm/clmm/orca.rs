@@ -1084,11 +1084,18 @@ impl StateSource for OrcaWhirlies {
                             println!("token_account_pubkey: {}", token_account_pubkey);
                             println!("token_acc_owner: {}", token_acc_owner);
                             if token_account_pubkey.to_string()
-                                == position.clone().ok_or(anyhow!("Position is None"))?.position_mint.to_string()
+                                == position
+                                    .clone()
+                                    .ok_or(anyhow!("Position is None"))?
+                                    .position_mint
+                                    .to_string()
                             {
                                 println!(
                                     "position_mint matched: {}",
-                                    position.clone().ok_or(anyhow!("Position is None"))?.position_mint
+                                    position
+                                        .clone()
+                                        .ok_or(anyhow!("Position is None"))?
+                                        .position_mint
                                 );
                                 println!("token_account_pubkey: {}", token_account_pubkey);
                                 println!("token_acc_owner: {}", token_acc_owner);
