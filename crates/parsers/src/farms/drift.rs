@@ -92,11 +92,9 @@ impl TransactionParserTrait for Drift {
             let pre_spot_market = spot_market_datum.unpack_pre_datum()?;
 
             if spot_market_datum.was_created || pre_spot_market.is_some() {
-                let pre_vault = decoded_transaction
-                    .get_account_data_before(&post_spot_market.insurance_fund.vault.to_string())?;
                 let post_vault = decoded_transaction
                     .get_account_data_after(&post_spot_market.insurance_fund.vault.to_string())?
-                    .ok_or(anyhow::anyhow!("Vault token account not found"))?;
+                    .ok_or(anyhow::anyhow!("Vault post token account not found"))?;
                 let vault_balance = u64::from_le_bytes(post_vault[64..72].try_into()?) as u128;
 
                 // Check if we should emit GFarmState
@@ -104,10 +102,14 @@ impl TransactionParserTrait for Drift {
                     true // Always emit for new markets
                 } else if let Some(pre_data) = pre_spot_market {
                     // Emit only if shares or vault balance changed
+                    let pre_vault = decoded_transaction
+                        .get_account_data_before(
+                            &post_spot_market.insurance_fund.vault.to_string(),
+                        )?
+                        .ok_or(anyhow::anyhow!("Vault pre token account not found"))?;
                     let pre_spot_market = SpotMarket::deserialize(&mut &pre_data[8..])?;
-                    let pre_vault_balance = pre_vault
-                        .map(|v| u64::from_le_bytes(v[64..72].try_into().unwrap()) as u128)
-                        .unwrap_or(0);
+                    let pre_vault_balance =
+                        u64::from_le_bytes(pre_vault[64..72].try_into()?) as u128;
                     let post_vault_balance =
                         u64::from_le_bytes(post_vault[64..72].try_into()?) as u128;
                     post_spot_market.insurance_fund.total_shares

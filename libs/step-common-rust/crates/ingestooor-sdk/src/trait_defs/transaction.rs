@@ -619,7 +619,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let was_created = pre_datum.is_none()
                     && post_datum.is_some()
-                    && post_datum.as_ref().map_or(false, |d| d.len() > 0);
+                    && post_datum.as_ref().map_or(false, |d| !d.is_empty());
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
