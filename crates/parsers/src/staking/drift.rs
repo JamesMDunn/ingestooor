@@ -1,20 +1,25 @@
+use std::collections::{HashMap, HashSet};
+
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::anyhow;
-use anyhow::Context;
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
+use solana_sdk::account::ReadableAccount;
+use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::drift_gen::InsuranceFundStake;
 use step_ingestooor_idl_gens::drift_gen::SpotMarket;
+use step_ingestooor_sdk::dooot::Dooot;
 use step_ingestooor_sdk::dooot::FarmInfoDooot;
 use step_ingestooor_sdk::dooot::FarmInfoUnderlyingMintVault;
 use step_ingestooor_sdk::dooot::GFarmStateDooot;
 use step_ingestooor_sdk::dooot::UFarmStateDooot;
-use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::AccountDatumIterItem;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
+use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 
 pub struct Drift;
 
@@ -44,69 +49,83 @@ impl TransactionParserTrait for Drift {
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
-        let mut accounts = decoded_transaction
+        let accounts = decoded_transaction
             .iter_accounts_filtered(|a| a.pubkey == DRIFT_PROGRAM_ID)
             .filter(|a| a.datum_changed);
-
-        let mut global: Vec<Dooot> = vec![];
-        let mut user: Vec<Dooot> = vec![];
 
         let mut spot_market_datum: Option<AccountDatumIterItem<'_>> = None;
         let mut insurance_fund_stake_datum: Option<AccountDatumIterItem<'_>> = None;
 
         for account in accounts {
             let Some(post) = account.unpack_post_datum()? else {
-                log::warn!("Drift post datum empty");
+                log::warn!("Drift post datum empty for account: {:?}", account.pubkey);
                 continue;
             };
             let discriminator = &post[0..8];
-
             if discriminator == SPOT_MARKET_DISCRIMINATOR {
                 spot_market_datum = Some(account);
             } else if discriminator == INSURANCE_FUND_STAKE_DISCRIMINATOR {
-                println!("found insurance fund stake");
                 insurance_fund_stake_datum = Some(account);
-            }
-
-            if spot_market_datum.is_some() && insurance_fund_stake_datum.is_some() {
-                println!("found both");
-                break;
             }
         }
 
         if let Some(spot_market_datum) = spot_market_datum {
             let Some(post) = spot_market_datum.unpack_post_datum()? else {
-                log::warn!("Drift post datum empty");
-                return Ok(());
+                log::warn!("Drift post datum empty for spot market");
+                return Err(anyhow::anyhow!("Drift spot_market_datum post datum empty"));
             };
-            let spot_market = SpotMarket::deserialize(&mut &post[8..])?;
+            let post_spot_market = SpotMarket::deserialize(&mut &post[8..])?;
             if spot_market_datum.was_created {
                 let farm_doot = FarmInfoDooot {
-                    farm_pubkey: spot_market.pubkey.to_string(),
+                    farm_pubkey: post_spot_market.pubkey.to_string(),
                     program_pubkey: DRIFT_PROGRAM_ID.to_string(),
                     deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                        mint: spot_market.mint.to_string(),
-                        vault: spot_market.insurance_fund.vault.to_string(),
+                        mint: post_spot_market.mint.to_string(),
+                        vault: post_spot_market.insurance_fund.vault.to_string(),
                     }],
-                    reward_token_vaults: vec![], // TODO figure this out
+                    reward_token_vaults: vec![],
                 };
-                global.push(Dooot::FarmInfo(farm_doot));
+                dooot.push(Dooot::FarmInfo(farm_doot));
             }
 
-            if spot_market_datum.datum_changed {
-                let farm_gstate_doot = GFarmStateDooot {
-                    time,
-                    farm_pubkey: spot_market.pubkey.to_string(),
-                    last_updated_slot: Some(Decimal::from(
-                        spot_market.insurance_fund.last_revenue_settle_ts, // todo: check if this is correct?
-                    )),
-                    reward_rates: vec![Decimal::from(
-                        spot_market.insurance_fund.total_shares
-                            / spot_market.insurance_fund.user_shares,
-                    )],
-                    reward_tokens_per_token_stored: vec![],
+            //unpack pre datum but it can be empty
+            let pre_spot_market = spot_market_datum.unpack_pre_datum()?;
+
+            if spot_market_datum.was_created || pre_spot_market.is_some() {
+                let vault = decoded_transaction
+                    .get_account_data_after(&post_spot_market.insurance_fund.vault.to_string())?
+                    .ok_or(anyhow::anyhow!("Vault token account not found"))?;
+                let vault_balance = u64::from_le_bytes(vault[64..72].try_into()?) as u128;
+
+                // Check if we should emit GFarmState
+                let should_emit = if spot_market_datum.was_created {
+                    true // Always emit for new markets
+                } else if let Some(pre_data) = pre_spot_market {
+                    // Emit only if shares changed for the farm. This is to avoid over-emitting
+                    // as this account shares with other things
+                    let pre_spot_market = SpotMarket::deserialize(&mut &pre_data[8..])?;
+                    post_spot_market.insurance_fund.total_shares
+                        != pre_spot_market.insurance_fund.total_shares
+                } else {
+                    return Err(anyhow::anyhow!(
+                        "Unreachable: Drift pre spot market datum empty for spot market"
+                    ));
                 };
-                global.push(Dooot::GFarmState(farm_gstate_doot));
+
+                // diff the insurance fund shares. Since spot market is used for many things,
+                // we only care about the insurance fund shares here
+                if should_emit {
+                    let farm_gstate_doot = GFarmStateDooot {
+                        time,
+                        farm_pubkey: post_spot_market.pubkey.to_string(),
+                        last_updated_slot: None,
+                        reward_rates: vec![Decimal::from(
+                            vault_balance / post_spot_market.insurance_fund.total_shares,
+                        )],
+                        reward_tokens_per_token_stored: vec![],
+                    };
+                    dooot.push(Dooot::GFarmState(farm_gstate_doot));
+                }
             }
 
             if let Some(insurance_fund_stake_datum) = insurance_fund_stake_datum {
@@ -118,13 +137,13 @@ impl TransactionParserTrait for Drift {
                 let user_doot = UFarmStateDooot {
                     time,
                     user_pubkey: insurance_fund_stake_datum.pubkey.to_string(),
-                    farm_pubkey: spot_market.pubkey.to_string(),
-                    last_updated_slot: Some(Decimal::from(insurance_fund_stake.last_valid_ts)),
+                    farm_pubkey: post_spot_market.pubkey.to_string(),
+                    last_updated_slot: None,
                     token_deposits: vec![Decimal::from(insurance_fund_stake.if_shares)],
-                    reward_tokens_pending: vec![], // TODO figure this out
+                    reward_tokens_pending: vec![],
                     reward_tokens_complete: vec![],
                 };
-                user.push(Dooot::UFarmState(user_doot));
+                dooot.push(Dooot::UFarmState(user_doot));
             }
         }
 
@@ -132,30 +151,110 @@ impl TransactionParserTrait for Drift {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
+impl StateSource for Drift {
+    fn get_name(&self) -> &'static str {
+        "Drift"
+    }
 
-    use super::*;
-    use std::{fs, rc::Rc};
-    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
-    use TransactionParserTrait;
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
+        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+        let drift_pk = DRIFT_PROGRAM_ID.parse::<Pubkey>()?;
+        let drift_accounts = acct_provider.program_accounts(drift_pk, None);
+        let mut vault_accounts_set = HashSet::new();
+        let mut vault_accounts = HashMap::new();
+        let mut spot_market_accounts = HashMap::new();
 
-    // #[tokio::test]
-    // async fn invoke_test() {
-    //     let cache = SimpleMemCache::new(None).await;
-    //     let path = "./tests/marinade/txn_marinade_2LUunymVvw83ZvPtFjxnoyECaR8SEj8M6zoRus2mYVDNvSBSSRMHpBybYU5xVSd5AkNrnPBBGq7PhehZSSPNqH7Y.json";
-    //     let message_json = fs::read_to_string(path).unwrap();
-    //     let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
-    //     let step_utils = Rc::new(StepUtils::new(None));
-    //     let mut dooot = vec![];
-    //     let parser: Drift = Drift;
-    //     parser
-    //         .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
-    //         .await
-    //         .unwrap();
-    //     assert_eq!(dooot.len(), 1);
+        let mut gstate_dooots = vec![];
+        let mut user_dooots = vec![];
+        // grouped by market index
+        let mut insurance_fund_stake_accounts = HashMap::new();
+        for account in drift_accounts {
+            let data = account.account.data();
+            let Some(discrim) = data.get(..8) else {
+                continue;
+            };
+            if discrim == SPOT_MARKET_DISCRIMINATOR {
+                let spot_market = SpotMarket::deserialize(&mut &data[8..])?;
+                vault_accounts_set.insert(spot_market.insurance_fund.vault.to_string());
+                spot_market_accounts.insert(account.pubkey, spot_market);
+            } else if discrim == INSURANCE_FUND_STAKE_DISCRIMINATOR {
+                let insurance_fund_stake = InsuranceFundStake::deserialize(&mut &data[8..])?;
+                // vec this
+                insurance_fund_stake_accounts
+                    .entry(insurance_fund_stake.market_index)
+                    .or_insert(vec![])
+                    .push(insurance_fund_stake);
+            }
+        }
 
-    //     let dooot = dooot.first().unwrap();
-    // }
+        for account in acct_provider.all_accounts() {
+            if vault_accounts_set.contains(&account.pubkey.to_string()) {
+                let data = account.account.data();
+                let balance_bytes = &data[64..72].try_into()?;
+                let balance = u64::from_le_bytes(*balance_bytes) as u128;
+                vault_accounts.insert(account.pubkey, balance);
+            };
+        }
+
+        for (spot_market_key, spot_market) in spot_market_accounts {
+            let farm_doot = FarmInfoDooot {
+                farm_pubkey: spot_market_key.to_string(),
+                program_pubkey: DRIFT_PROGRAM_ID.to_string(),
+                deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
+                    mint: spot_market.mint.to_string(),
+                    vault: spot_market.insurance_fund.vault.to_string(),
+                }],
+                reward_token_vaults: vec![],
+            };
+            tx.send(Dooot::FarmInfo(farm_doot))?;
+
+            let vault_balance = vault_accounts
+                .get(&spot_market.insurance_fund.vault)
+                .expect("vault balance not found");
+
+            let farm_gstate_doot = GFarmStateDooot {
+                time,
+                farm_pubkey: spot_market_key.to_string(),
+                last_updated_slot: None,
+                reward_rates: vec![Decimal::from(
+                    vault_balance / spot_market.insurance_fund.total_shares,
+                )],
+                reward_tokens_per_token_stored: vec![],
+            };
+            gstate_dooots.push(Dooot::GFarmState(farm_gstate_doot));
+
+            let insurance_fund_stake_accounts =
+                insurance_fund_stake_accounts.get(&spot_market.market_index);
+            if let Some(insurance_fund_stake_accounts) = insurance_fund_stake_accounts {
+                for insurance_fund_stake in insurance_fund_stake_accounts {
+                    let user_doot = UFarmStateDooot {
+                        time,
+                        user_pubkey: insurance_fund_stake.authority.to_string(),
+                        farm_pubkey: spot_market_key.to_string(),
+                        last_updated_slot: None,
+                        token_deposits: vec![Decimal::from(insurance_fund_stake.if_shares)],
+                        reward_tokens_pending: vec![],
+                        reward_tokens_complete: vec![],
+                    };
+                    user_dooots.push(Dooot::UFarmState(user_doot));
+                }
+            }
+        }
+
+        for dooot in gstate_dooots {
+            tx.send(dooot)?;
+        }
+
+        for dooot in user_dooots {
+            tx.send(dooot)?;
+        }
+
+        Ok(())
+    }
 }

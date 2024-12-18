@@ -30,7 +30,7 @@ use super::{
     typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost},
 };
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct AccountDatumIterItem<'a> {
     pub pubkey: &'a str,
     /// Strictly is if `pre_datum != post_datum`.
