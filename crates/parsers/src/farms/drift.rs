@@ -92,28 +92,33 @@ impl TransactionParserTrait for Drift {
             let pre_spot_market = spot_market_datum.unpack_pre_datum()?;
 
             if spot_market_datum.was_created || pre_spot_market.is_some() {
-                let vault = decoded_transaction
+                let pre_vault = decoded_transaction
+                    .get_account_data_before(&post_spot_market.insurance_fund.vault.to_string())?;
+                let post_vault = decoded_transaction
                     .get_account_data_after(&post_spot_market.insurance_fund.vault.to_string())?
                     .ok_or(anyhow::anyhow!("Vault token account not found"))?;
-                let vault_balance = u64::from_le_bytes(vault[64..72].try_into()?) as u128;
+                let vault_balance = u64::from_le_bytes(post_vault[64..72].try_into()?) as u128;
 
                 // Check if we should emit GFarmState
                 let should_emit = if spot_market_datum.was_created {
                     true // Always emit for new markets
                 } else if let Some(pre_data) = pre_spot_market {
-                    // Emit only if shares changed for the farm. This is to avoid over-emitting
-                    // as this account shares with other things
+                    // Emit only if shares or vault balance changed
                     let pre_spot_market = SpotMarket::deserialize(&mut &pre_data[8..])?;
+                    let pre_vault_balance = pre_vault
+                        .map(|v| u64::from_le_bytes(v[64..72].try_into().unwrap()) as u128)
+                        .unwrap_or(0);
+                    let post_vault_balance =
+                        u64::from_le_bytes(post_vault[64..72].try_into()?) as u128;
                     post_spot_market.insurance_fund.total_shares
                         != pre_spot_market.insurance_fund.total_shares
+                        || pre_vault_balance != post_vault_balance
                 } else {
                     return Err(anyhow::anyhow!(
                         "Unreachable: Drift pre spot market datum empty for spot market"
                     ));
                 };
 
-                // diff the insurance fund shares. Since spot market is used for many things,
-                // we only care about the insurance fund shares here
                 if should_emit {
                     let farm_gstate_doot = GFarmStateDooot {
                         time,

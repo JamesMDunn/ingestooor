@@ -86,7 +86,5 @@ pub mod drift_gen {
             SpotMarket,
             InsuranceFund,
         ),
-        // zero_copy_unsafe(InsuranceFundStake, SpotMarket, InsuranceFund, PoolBalance),
-        // c_representation(InsuranceFundStake, SpotMarket, InsuranceFund, PoolBalance),
     );
 }
