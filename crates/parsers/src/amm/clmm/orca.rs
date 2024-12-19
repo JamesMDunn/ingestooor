@@ -287,6 +287,7 @@ impl OrcaWhirlies {
 
         right
     }
+
 }
 
 #[async_trait]
@@ -1095,9 +1096,9 @@ impl StateSource for OrcaWhirlies {
         // Now that we have all positions, we want to find which user owns each position.
         // The user that owns the position holds exactly one token of the `position.position_mint`.
         // We'll scan all accounts again to find a token account that matches `position_mint`.
-        for position_opt in map.values().flatten() {
+        for acct in acct_provider.all_accounts() {
             // For each position, find the token account with `mint == position.position_mint` and `amount == 1`.
-            for acct in acct_provider.all_accounts() {
+            for position_opt in map.values().flatten() {
                 let data = acct.account.data();
                 // Token accounts are 165 bytes (but multisig also 165, so we'll try unpacking as a token account).
                 if data.len() == 165 {
