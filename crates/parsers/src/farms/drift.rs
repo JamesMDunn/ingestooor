@@ -225,10 +225,9 @@ impl StateSource for Drift {
             };
             tx.send(Dooot::FarmInfo(farm_doot))?;
 
-            let vault_balance = vault_accounts
+            let vault_balance = *vault_accounts
                 .get(&spot_market.insurance_fund.vault)
-                .expect("vault balance not found")
-                .clone();
+                .expect("vault balance not found");
 
             let reward_rate = if spot_market.insurance_fund.total_shares > 0 {
                 Decimal::from(vault_balance)
