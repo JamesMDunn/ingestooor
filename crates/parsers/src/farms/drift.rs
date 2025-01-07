@@ -122,13 +122,17 @@ impl TransactionParserTrait for Drift {
                 };
 
                 if should_emit {
+                    let reward_rate = if post_spot_market.insurance_fund.total_shares > 0 {
+                        Decimal::from(vault_balance)
+                            / Decimal::from(post_spot_market.insurance_fund.total_shares)
+                    } else {
+                        Decimal::from(0)
+                    };
                     let farm_gstate_doot = GFarmStateDooot {
                         time,
                         farm_pubkey: post_spot_market.pubkey.to_string(),
                         last_updated_slot: None,
-                        reward_rates: vec![Decimal::from(
-                            vault_balance / post_spot_market.insurance_fund.total_shares,
-                        )],
+                        reward_rates: vec![reward_rate],
                         reward_tokens_per_token_stored: vec![],
                     };
                     dooot.push(Dooot::GFarmState(farm_gstate_doot));
@@ -223,15 +227,21 @@ impl StateSource for Drift {
 
             let vault_balance = vault_accounts
                 .get(&spot_market.insurance_fund.vault)
-                .expect("vault balance not found");
+                .expect("vault balance not found")
+                .clone();
+
+            let reward_rate = if spot_market.insurance_fund.total_shares > 0 {
+                Decimal::from(vault_balance)
+                    / Decimal::from(spot_market.insurance_fund.total_shares)
+            } else {
+                Decimal::from(0)
+            };
 
             let farm_gstate_doot = GFarmStateDooot {
                 time,
                 farm_pubkey: spot_market_key.to_string(),
                 last_updated_slot: None,
-                reward_rates: vec![Decimal::from(
-                    vault_balance / spot_market.insurance_fund.total_shares,
-                )],
+                reward_rates: vec![reward_rate],
                 reward_tokens_per_token_stored: vec![],
             };
             gstate_dooots.push(Dooot::GFarmState(farm_gstate_doot));
