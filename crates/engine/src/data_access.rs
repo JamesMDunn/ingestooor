@@ -240,13 +240,11 @@ impl ClickhouseDataWriter {
             format!("ch.{queue_name}")
         };
 
+        let dlq_name = format!("{full_queue_name}.dead-letter");
+
         let is_debug = debug_user.is_some();
         let auto_delete = *auto_delete;
-        let dlx_name = if let Some(debug_user) = debug_user {
-            format!("{ch_dlx_name}.debug.{debug_user}")
-        } else {
-            ch_dlx_name.clone()
-        };
+        let dlx_name = ch_dlx_name.clone();
 
         let inserter_task = tokio::spawn(
             #[allow(clippy::unwrap_used)]
@@ -255,8 +253,10 @@ impl ClickhouseDataWriter {
                 let mut queue_args = FieldTable::default();
                 queue_args.insert(
                     "x-dead-letter-exchange".into(),
-                    AMQPValue::ShortString(dlx_name.into()),
+                    AMQPValue::LongString(dlx_name.clone().into()),
                 );
+                // Declare the queue
+                log::info!("Declaring queue: {full_queue_name}");
                 amqp_channel
                     .queue_declare(
                         &full_queue_name,
@@ -271,7 +271,37 @@ impl ClickhouseDataWriter {
                     .await
                     .unwrap();
 
-                // Bind to CH_EXCHANGE
+                // Declare the DLQ
+                log::info!("Declaring DLQ: {dlq_name}");
+                amqp_channel
+                    .queue_declare(
+                        &dlq_name,
+                        QueueDeclareOptions {
+                            durable: !is_debug,
+                            auto_delete,
+                            exclusive: auto_delete,
+                            ..Default::default()
+                        },
+                        FieldTable::default(),
+                    )
+                    .await
+                    .unwrap();
+
+                // Bind the DLQ to the DLX
+                log::info!("Binding DLQ to DLX: {dlq_name} -> {dlx_name}");
+                amqp_channel
+                    .queue_bind(
+                        &dlq_name,
+                        &dlx_name,
+                        dooot_name,
+                        QueueBindOptions::default(),
+                        FieldTable::default(),
+                    )
+                    .await
+                    .unwrap();
+
+                // Bind queue to CH_EXCHANGE
+                log::info!("Binding queue to CH_EXCHANGE: {full_queue_name} -> {ch_exchange_name}");
                 amqp_channel
                     .queue_bind(
                         &full_queue_name,
@@ -283,6 +313,8 @@ impl ClickhouseDataWriter {
                     .await
                     .unwrap();
 
+                // Create consumer
+                log::info!("Creating consumer: {consumer_tag}");
                 let mut consumer = amqp_channel
                     .basic_consume(
                         &full_queue_name,

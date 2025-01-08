@@ -153,6 +153,7 @@ pub async fn assert_amqp_topology<'a>(
         dooot_dlq_name,
         queue_options,
         ch_exchange_name,
+        ch_dlx_name,
         ..
     } = queue_info;
 
@@ -306,6 +307,17 @@ pub async fn assert_amqp_topology<'a>(
             FieldTable::default(),
         )
         .await?;
+
+    // Declare CH DLX
+    log::info!("Declaring CH DLX: {ch_dlx_name}");
+    declaration_channel
+        .exchange_declare(
+            ch_dlx_name,
+            ExchangeKind::Topic,
+            *dooot_dlx_options,
+            FieldTable::default(),
+        )
+    .await?;
 
     // Bind ingestooor.dooot EXCHANGE -> CH_EXCHANGE
     log::info!("Binding ingestooor.dooot EXCHANGE -> CH_EXCHANGE: {dooot_queue_name} -> {ch_exchange_name}");
