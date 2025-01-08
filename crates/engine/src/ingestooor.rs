@@ -59,6 +59,7 @@ pub struct Ingestooor {
     step_utils: Rc<StepUtils>,
     term_signal_incoming: Arc<AtomicBool>,
     term_signal_dooot: Arc<AtomicBool>,
+    term_signal_ch: Arc<AtomicBool>,
 }
 
 impl Ingestooor {
@@ -74,6 +75,7 @@ impl Ingestooor {
         step_utils: Rc<StepUtils>,
         term_signal_incoming: Arc<AtomicBool>,
         term_signal_dooot: Arc<AtomicBool>,
+        term_signal_ch: Arc<AtomicBool>,
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
@@ -86,12 +88,13 @@ impl Ingestooor {
             step_utils,
             term_signal_incoming,
             term_signal_dooot,
+            term_signal_ch,
         };
 
         Ok(ingestooor)
     }
 
-    pub async fn run(&self, consume_parse: bool, write_db: bool) -> Result<()> {
+    pub async fn run(&self, consume_parse: bool, write_pg: bool, write_ch: bool) -> Result<()> {
         debug!("running ingestooor with prefetch {}", self.prefetch);
 
         //these are futures that are actively waited on
@@ -116,6 +119,7 @@ impl Ingestooor {
         //and close the rabbit connection
         let term_signal_incoming_setter = self.term_signal_incoming.clone();
         let term_signal_dooot_setter = self.term_signal_dooot.clone();
+        let term_signal_ch_setter = self.term_signal_ch.clone();
         let signal_task = tokio::spawn(
             #[allow(clippy::unwrap_used)]
             async move {
@@ -146,6 +150,7 @@ impl Ingestooor {
                 //for whatever reason, this wont stop our dooot consumer task
                 //leaving here to display intent
                 term_signal_dooot_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+                term_signal_ch_setter.store(true, std::sync::atomic::Ordering::Relaxed);
                 //the dooot writer task will wait for the rabbit to close before stopping
                 //so its a bit wonky here but the point is that we need something to interrupt the
                 //dooot consumer task which is hanging on for_each_concurrent
@@ -161,7 +166,7 @@ impl Ingestooor {
             futures.push(Box::pin(consumer_task));
             futures.push(Box::pin(dooot_writer_task));
         }
-        if write_db {
+        if write_pg {
             if self.data_writer.is_some() {
                 let db_writer_task = self.create_dooot_consumer();
                 info!("created db writer task");
@@ -169,6 +174,12 @@ impl Ingestooor {
             } else {
                 info!("no db writer task created as no PG_HOST is defined");
             }
+        }
+
+        if write_ch {
+            let ch_writer_task = self.create_clickhouse_doooot_consumer();
+            info!("created clickhouse writer task");
+            futures.push(Box::pin(ch_writer_task));
         }
         let r = futures::future::try_join_all(futures).await;
         //this is an err if any of the futures fail, otherwise if Ok it means all futures completed successfully
@@ -501,148 +512,214 @@ impl Ingestooor {
             connection: ch_client.clone(), // ok to clone. `Client` is actually a pool
         };
 
+        let amqp_settings = &self.queue_info;
+
         // Grossness
         let channel = self.rabbit.create_channel().await?;
-        let native_stake_event_task =
-            ch_data_writer.make_inserter_task::<NativeStakeEventDooot>(channel.clone())?;
-        let sol_transfer_task =
-            ch_data_writer.make_inserter_task::<SolTransferDooot>(channel.clone())?;
-        let spl_transfer_task =
-            ch_data_writer.make_inserter_task::<SplTransferDooot>(channel.clone())?;
-        let spl_token_balance_task =
-            ch_data_writer.make_inserter_task::<SplTokenBalanceDooot>(channel.clone())?;
-        let supply_change_task =
-            ch_data_writer.make_inserter_task::<SupplyDooot>(channel.clone())?;
-        let mint_underlyings_task =
-            ch_data_writer.make_inserter_task::<MintUnderlyingDooot>(channel.clone())?;
-        let swap_task = ch_data_writer.make_inserter_task::<SwapDooot>(channel.clone())?;
-        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillDooot>(channel.clone())?;
-        let slot_stats_task =
-            ch_data_writer.make_inserter_task::<SlotStatsDooot>(channel.clone())?;
-        let token_missing_owner_task =
-            ch_data_writer.make_inserter_task::<TokenMissingOwnerDooot>(channel.clone())?;
-        let mint_metadata_task =
-            ch_data_writer.make_inserter_task::<MintMetadataDooot>(channel.clone())?;
-        let account_metadata_task =
-            ch_data_writer.make_inserter_task::<AccountMetadataDooot>(channel.clone())?;
-        // No NftActivity task
-        let order_book_gstate_task =
-            ch_data_writer.make_inserter_task::<OrderBookGStateDooot>(channel.clone())?;
-        let open_order_ustate_task =
-            ch_data_writer.make_inserter_task::<OpenOrderUStateDooot>(channel.clone())?;
-        let lending_gstate_task =
-            ch_data_writer.make_inserter_task::<LendingGStateDooot>(channel.clone())?;
-        let lending_ustate_task =
-            ch_data_writer.make_inserter_task::<LendingUStateDooot>(channel.clone())?;
-        let wallet_claimable_balance_task =
-            ch_data_writer.make_inserter_task::<WalletClaimableBalanceDooot>(channel.clone())?;
-        let global_clmm_state_task =
-            ch_data_writer.make_inserter_task::<GlobalCLMMStateDooot>(channel.clone())?;
-        let user_clmm_state_task =
-            ch_data_writer.make_inserter_task::<UserCLMMStateDooot>(channel.clone())?;
-        let sol_balance_task =
-            ch_data_writer.make_inserter_task::<SolBalanceDooot>(channel.clone())?;
-        let liquidity_change_event_task =
-            ch_data_writer.make_inserter_task::<LiquidityChangeEventDooot>(channel.clone())?;
-        let lp_info_gstate_task =
-            ch_data_writer.make_inserter_task::<LPInfoGStateDooot>(channel.clone())?;
-        let vault_balances_task =
-            ch_data_writer.make_inserter_task::<VaultBalancesDooot>(channel.clone())?;
-        let dlmm_bin_array_task =
-            ch_data_writer.make_inserter_task::<DlmmBinArrayDooot>(channel.clone())?;
-        let lp_user_dlmm_position_task =
-            ch_data_writer.make_inserter_task::<LpUserDlmmPositionDooot>(channel.clone())?;
-        let farm_info_task = ch_data_writer.make_inserter_task::<FarmInfoDooot>(channel.clone())?;
-        let gfarm_state_task =
-            ch_data_writer.make_inserter_task::<GFarmStateDooot>(channel.clone())?;
-        let ufarm_state_task =
-            ch_data_writer.make_inserter_task::<UFarmStateDooot>(channel.clone())?;
+        // let native_stake_event_task = ch_data_writer.make_inserter_task::<NativeStakeEventDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        let sol_transfer_task = ch_data_writer.make_inserter_task::<SolTransferDooot>(
+            channel.clone(),
+            amqp_settings,
+            self.term_signal_ch.clone(),
+        )?;
+        // let spl_transfer_task = ch_data_writer   
+        //     .make_inserter_task::<SplTransferDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
+        // let spl_token_balance_task = ch_data_writer.make_inserter_task::<SplTokenBalanceDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let supply_change_task = ch_data_writer
+        //     .make_inserter_task::<SupplyDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
+        // let mint_underlyings_task = ch_data_writer.make_inserter_task::<MintUnderlyingDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let swap_task = ch_data_writer
+        //     .make_inserter_task::<SwapDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
+        // let clob_fill_task = ch_data_writer
+        //     .make_inserter_task::<ClobFillDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
+        // let slot_stats_task = ch_data_writer
+        //     .make_inserter_task::<SlotStatsDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
+        // let token_missing_owner_task = ch_data_writer
+        //     .make_inserter_task::<TokenMissingOwnerDooot>(
+        //         channel.clone(),
+        //         amqp_settings,
+        //         self.term_signal_ch.clone(),
+        //     )?;
+        // let mint_metadata_task = ch_data_writer.make_inserter_task::<MintMetadataDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let account_metadata_task = ch_data_writer.make_inserter_task::<AccountMetadataDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // // No NftActivity task
+        // let order_book_gstate_task = ch_data_writer.make_inserter_task::<OrderBookGStateDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let open_order_ustate_task = ch_data_writer.make_inserter_task::<OpenOrderUStateDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGStateDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUStateDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let wallet_claimable_balance_task = ch_data_writer
+        //     .make_inserter_task::<WalletClaimableBalanceDooot>(
+        //         channel.clone(),
+        //         amqp_settings,
+        //         self.term_signal_ch.clone(),
+        //     )?;
+        // let global_clmm_state_task = ch_data_writer.make_inserter_task::<GlobalCLMMStateDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let user_clmm_state_task = ch_data_writer.make_inserter_task::<UserCLMMStateDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let sol_balance_task = ch_data_writer
+        //     .make_inserter_task::<SolBalanceDooot>(channel.clone(), self.term_signal_ch.clone())?;
+        // let liquidity_change_event_task = ch_data_writer
+        //     .make_inserter_task::<LiquidityChangeEventDooot>(
+        //         channel.clone(),
+        //         amqp_settings,
+        //         self.term_signal_ch.clone(),
+        //     )?;
+        // let lp_info_gstate_task = ch_data_writer.make_inserter_task::<LPInfoGStateDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let vault_balances_task = ch_data_writer.make_inserter_task::<VaultBalancesDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmBinArrayDooot>(
+        //     channel.clone(),
+        //     amqp_settings,
+        //     self.term_signal_ch.clone(),
+        // )?;
+        // let lp_user_dlmm_position_task = ch_data_writer
+        //     .make_inserter_task::<LpUserDlmmPositionDooot>(
+        //         channel.clone(),
+        //         amqp_settings,
+        //         self.term_signal_ch.clone(),
+        //     )?;
+        // let farm_info_task = ch_data_writer
+        //     .make_inserter_task::<FarmInfoDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
+        // let gfarm_state_task = ch_data_writer
+        //     .make_inserter_task::<GFarmStateDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
+        // let ufarm_state_task = ch_data_writer
+        //     .make_inserter_task::<UFarmStateDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
 
         tokio::select! {
-            _ = native_stake_event_task => {
-                log::info!("Native stake event task finished");
-            }
+            // _ = native_stake_event_task => {
+            //     log::info!("Native stake event task finished");
+            // }
             _ = sol_transfer_task => {
                 log::info!("Sol transfer task finished");
             }
-            _ = spl_transfer_task => {
-                log::info!("Spl transfer task finished");
-            }
-            _ = spl_token_balance_task => {
-                log::info!("Spl token balance task finished");
-            }
-            _ = supply_change_task => {
-                log::info!("Supply change task finished");
-            }
-            _ = mint_underlyings_task => {
-                log::info!("Mint underlyings task finished");
-            }
-            _ = swap_task => {
-                log::info!("Swap task finished");
-            }
-            _ = clob_fill_task => {
-                log::info!("Clob fill task finished");
-            }
-            _ = slot_stats_task => {
-                log::info!("Slot stats task finished");
-            }
-            _ = token_missing_owner_task => {
-                log::info!("Token missing owner task finished");
-            }
-            _ = mint_metadata_task => {
-                log::info!("Mint metadata task finished");
-            }
-            _ = account_metadata_task => {
-                log::info!("Account metadata task finished");
-            }
-            _ = order_book_gstate_task => {
-                log::info!("Order book gstate task finished");
-            }
-            _ = open_order_ustate_task => {
-                log::info!("Open order ustate task finished");
-            }
-            _ = lending_gstate_task => {
-                log::info!("Lending gstate task finished");
-            }
-            _ = lending_ustate_task => {
-                log::info!("Lending ustate task finished");
-            }
-            _ = wallet_claimable_balance_task => {
-                log::info!("Wallet claimable balance task finished");
-            }
-            _ = global_clmm_state_task => {
-                log::info!("Global clmm state task finished");
-            }
-            _ = user_clmm_state_task => {
-                log::info!("User clmm state task finished");
-            }
-            _ = sol_balance_task => {
-                log::info!("Sol balance task finished");
-            }
-            _ = liquidity_change_event_task => {
-                log::info!("Liquidity change event task finished");
-            }
-            _ = lp_info_gstate_task => {
-                log::info!("Lp info gstate task finished");
-            }
-            _ = vault_balances_task => {
-                log::info!("Vault balances task finished");
-            }
-            _ = dlmm_bin_array_task => {
-                log::info!("Dlmm bin array task finished");
-            }
-            _ = lp_user_dlmm_position_task => {
-                log::info!("Lp user dlmm position task finished");
-            }
-            _ = farm_info_task => {
-                log::info!("Farm info task finished");
-            }
-            _ = gfarm_state_task => {
-                log::info!("GFarm state task finished");
-            }
-            _ = ufarm_state_task => {
-                log::info!("UFarm state task finished");
-            }
+            // _ = spl_transfer_task => {
+            //     log::info!("Spl transfer task finished");
+            // }
+            // _ = spl_token_balance_task => {
+            //     log::info!("Spl token balance task finished");
+            // }
+            // _ = supply_change_task => {
+            //     log::info!("Supply change task finished");
+            // }
+            // _ = mint_underlyings_task => {
+            //     log::info!("Mint underlyings task finished");
+            // }
+            // _ = swap_task => {
+            //     log::info!("Swap task finished");
+            // }
+            // _ = clob_fill_task => {
+            //     log::info!("Clob fill task finished");
+            // }
+            // _ = slot_stats_task => {
+            //     log::info!("Slot stats task finished");
+            // }
+            // _ = token_missing_owner_task => {
+            //     log::info!("Token missing owner task finished");
+            // }
+            // _ = mint_metadata_task => {
+            //     log::info!("Mint metadata task finished");
+            // }
+            // _ = account_metadata_task => {
+            //     log::info!("Account metadata task finished");
+            // }
+            // _ = order_book_gstate_task => {
+            //     log::info!("Order book gstate task finished");
+            // }
+            // _ = open_order_ustate_task => {
+            //     log::info!("Open order ustate task finished");
+            // }
+            // _ = lending_gstate_task => {
+            //     log::info!("Lending gstate task finished");
+            // }
+            // _ = lending_ustate_task => {
+            //     log::info!("Lending ustate task finished");
+            // }
+            // _ = wallet_claimable_balance_task => {
+            //     log::info!("Wallet claimable balance task finished");
+            // }
+            // _ = global_clmm_state_task => {
+            //     log::info!("Global clmm state task finished");
+            // }
+            // _ = user_clmm_state_task => {
+            //     log::info!("User clmm state task finished");
+            // }
+            // _ = sol_balance_task => {
+            //     log::info!("Sol balance task finished");
+            // }
+            // _ = liquidity_change_event_task => {
+            //     log::info!("Liquidity change event task finished");
+            // }
+            // _ = lp_info_gstate_task => {
+            //     log::info!("Lp info gstate task finished");
+            // }
+            // _ = vault_balances_task => {
+            //     log::info!("Vault balances task finished");
+            // }
+            // _ = dlmm_bin_array_task => {
+            //     log::info!("Dlmm bin array task finished");
+            // }
+            // _ = lp_user_dlmm_position_task => {
+            //     log::info!("Lp user dlmm position task finished");
+            // }
+            // _ = farm_info_task => {
+            //     log::info!("Farm info task finished");
+            // }
+            // _ = gfarm_state_task => {
+            //     log::info!("GFarm state task finished");
+            // }
+            // _ = ufarm_state_task => {
+            //     log::info!("UFarm state task finished");
+            // }
         };
 
         Ok(())

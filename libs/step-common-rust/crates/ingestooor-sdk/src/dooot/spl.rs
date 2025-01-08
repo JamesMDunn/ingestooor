@@ -22,8 +22,12 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_sol_transfer")]
 #[dooot(name = "SolTransfer", proc = "indexer.fn_insert_time_sol_transfer")]
-#[clickhouse(table = "time_sol_transfer", queue = "sol_transfer", flush_ms = 5000)]
+#[clickhouse(table = "reader_sol_transfer", queue = "sol_transfer", flush_ms = 5000)]
 pub struct SolTransferDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]

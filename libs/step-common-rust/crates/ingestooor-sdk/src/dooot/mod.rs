@@ -1,6 +1,5 @@
 use bytes::BytesMut;
 use enum_dispatch::enum_dispatch;
-use itertools::Itertools;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
@@ -79,6 +78,7 @@ pub trait ClickhouseDoootTrait: DoootTrait + Default {
 #[enum_dispatch]
 pub trait DoootTrait {
     fn get_proc_name(&self) -> Option<&'static str>;
+    /// The name of the dooot STRUCT, used for binding to the CH_EXCHANGE
     fn get_dooot_name(&self) -> &'static str;
     fn get_topics(&self) -> Vec<String>;
     fn get_expr_context(&self) -> evalexpr::HashMapContext;

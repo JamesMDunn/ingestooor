@@ -1,4 +1,7 @@
-use std::time::Duration;
+use std::{
+    sync::{atomic::AtomicBool, Arc},
+    time::Duration,
+};
 
 use anyhow::{Context, Result};
 use clickhouse::{
@@ -10,15 +13,19 @@ use futures::StreamExt;
 use itertools::Itertools;
 use lapin::{
     message::Delivery,
-    options::{BasicAckOptions, BasicConsumeOptions, BasicNackOptions, QueueDeclareOptions},
+    options::{
+        BasicAckOptions, BasicConsumeOptions, BasicNackOptions, QueueBindOptions,
+        QueueDeclareOptions,
+    },
     types::{AMQPValue, FieldTable},
 };
 use metrics_cloudwatch::metrics;
 use serde::{de::DeserializeOwned, Serialize};
 use step_ingestooor_sdk::dooot::{ClickhouseDoootTrait, DoootTrait};
-use strum::IntoEnumIterator;
 use tokio::time::sleep;
 use tokio_postgres::{types::ToSql, NoTls};
+
+use crate::rabbit_factory::UserRabbitQueueInfo;
 
 const DEADLOCK_ERR_CODE: &str = "40P01";
 
@@ -193,6 +200,8 @@ impl ClickhouseDataWriter {
     >(
         &self,
         amqp_channel: lapin::Channel,
+        amqp_settings: &UserRabbitQueueInfo,
+        term_signal_ch: Arc<AtomicBool>,
     ) -> Result<tokio::task::JoinHandle<()>> {
         let def = T::default();
         let dooot_name = def.get_dooot_name();
@@ -212,23 +221,49 @@ impl ClickhouseDataWriter {
             consumer_tag: consumer_tag.clone(),
         };
 
+        // For testing (VERY DANGEROUS)
+        // let full_queue_name = format!("ch.{queue_name}");
+
+        let UserRabbitQueueInfo {
+            debug_user,
+            ch_dlx_name,
+            ch_exchange_name,
+            auto_delete,
+            ..
+        } = amqp_settings;
+
+        let ch_exchange_name = ch_exchange_name.clone();
+
+        let full_queue_name = if let Some(debug_user) = debug_user {
+            format!("ch.{queue_name}.debug.{debug_user}")
+        } else {
+            format!("ch.{queue_name}")
+        };
+
+        let is_debug = debug_user.is_some();
+        let auto_delete = *auto_delete;
+        let dlx_name = if let Some(debug_user) = debug_user {
+            format!("{ch_dlx_name}.debug.{debug_user}")
+        } else {
+            ch_dlx_name.clone()
+        };
+
         let inserter_task = tokio::spawn(
             #[allow(clippy::unwrap_used)]
             async move {
                 // Declare the queue
-                let full_queue_name = format!("ch.{}", queue_name);
-                let full_dlx_name = format!("{}.dead_letter", full_queue_name);
                 let mut queue_args = FieldTable::default();
                 queue_args.insert(
                     "x-dead-letter-exchange".into(),
-                    AMQPValue::ShortString(full_dlx_name.into()),
+                    AMQPValue::ShortString(dlx_name.into()),
                 );
                 amqp_channel
                     .queue_declare(
                         &full_queue_name,
                         QueueDeclareOptions {
-                            passive: true,
-                            durable: true,
+                            durable: !is_debug,
+                            auto_delete,
+                            exclusive: auto_delete,
                             ..Default::default()
                         },
                         queue_args,
@@ -236,9 +271,21 @@ impl ClickhouseDataWriter {
                     .await
                     .unwrap();
 
+                // Bind to CH_EXCHANGE
+                amqp_channel
+                    .queue_bind(
+                        &full_queue_name,
+                        &ch_exchange_name,
+                        dooot_name,
+                        QueueBindOptions::default(),
+                        FieldTable::default(),
+                    )
+                    .await
+                    .unwrap();
+
                 let mut consumer = amqp_channel
                     .basic_consume(
-                        queue_name,
+                        &full_queue_name,
                         &consumer_tag,
                         BasicConsumeOptions::default(),
                         FieldTable::default(),
@@ -246,22 +293,27 @@ impl ClickhouseDataWriter {
                     .await
                     .unwrap();
 
+                log::info!("Starting {dooot_name} consumer");
+
                 while let Some(delivery) = consumer.next().await {
                     match delivery {
                         Ok(delivery) => {
                             let parsed_dooots: Result<Vec<T>, _> = delivery
                                 .data
                                 .split(|b| *b == b'\n')
-                                .map(|d| serde_json::from_slice::<T>(d))
+                                .map(serde_json::from_slice)
                                 .collect();
 
                             match parsed_dooots {
                                 Ok(pd) => {
-                                    wrapped_inserter.push_message(delivery, pd);
-                                    wrapped_inserter.commit_and_flush().await.unwrap();
+                                    wrapped_inserter
+                                        .push_message(delivery, pd)
+                                        .context("Failed to push message into WrappedInserter")
+                                        .unwrap();
+                                    wrapped_inserter.commit_and_flush().await;
                                 }
                                 Err(e) => {
-                                    log::error!("error parsing dooot: {:?}", e);
+                                    log::error!("error parsing dooots: {:?}", e);
                                     delivery
                                         .nack(BasicNackOptions::default())
                                         .await
@@ -273,6 +325,12 @@ impl ClickhouseDataWriter {
                         Err(e) => {
                             panic!("{consumer_tag} - Error getting delivery {e}");
                         }
+                    }
+
+                    // Check if the termination signal is set
+                    if term_signal_ch.load(std::sync::atomic::Ordering::Relaxed) {
+                        log::info!("Termination signal received, stopping {dooot_name} consumer");
+                        break;
                     }
                 }
             },
@@ -291,55 +349,56 @@ struct WrappedInserter<T: Row + Serialize> {
 impl<T: Row + Serialize> WrappedInserter<T> {
     #[allow(clippy::unwrap_used)]
     /// Commit the inserter and flush the messages if the inserter has written any rows
-    async fn commit_and_flush(&mut self) -> Result<()> {
+    async fn commit_and_flush(&mut self) {
         match self.inserter.commit().await {
             Ok(qtys) => {
                 if qtys == Quantities::ZERO {
                     // Supposedly nothing to commit/ack, but sanity check if there's messages to ack
                     // If so, nack all messages
-                    if !self.amqp_messages.is_empty() {
-                        log::error!(
-                            "No rows written, but there are {} messages to ack. Nacking all messages",
-                            self.amqp_messages.len()
-                        );
-                        for delivery in self.amqp_messages.drain(..) {
-                            delivery
-                                .nack(BasicNackOptions::default())
-                                .await
-                                .context(format!("Could not nack in {}", self.consumer_tag))
-                                .unwrap();
-                        }
-                    }
-                    return Ok(());
+                    // if !self.amqp_messages.is_empty() {
+                    //     log::error!(
+                    //         "No rows written, but there are {} messages to ack. Nacking all messages",
+                    //         self.amqp_messages.len()
+                    //     );
+                    //     for delivery in self.amqp_messages.drain(..) {
+                    //         delivery.nack(BasicNackOptions::default()).await.expect(
+                    //             format!("Could not nack in {}", self.consumer_tag).as_str(),
+                    //         );
+                    //     }
+                    // }
+                    return;
                 }
 
+                log::info!("Acking {} messages", self.amqp_messages.len());
                 for delivery in self.amqp_messages.drain(..) {
                     delivery
                         .ack(BasicAckOptions::default())
                         .await
-                        .context(format!("Could not ack in {}", self.consumer_tag))
-                        .unwrap();
+                        .expect(format!("Could not ack in {}", self.consumer_tag).as_str());
                 }
             }
             Err(e) => {
                 log::error!("error committing dooots: {:?}", e);
+                log::error!(
+                    "nacking {} messages due to previous error",
+                    self.amqp_messages.len()
+                );
                 for delivery in self.amqp_messages.drain(..) {
                     delivery
                         .nack(BasicNackOptions::default())
                         .await
-                        .context(format!("Could not nack in {}", self.consumer_tag))
-                        .unwrap();
+                        .expect(format!("Could not nack in {}", self.consumer_tag).as_str());
                 }
             }
         }
-
-        Ok(())
     }
 
-    pub fn push_message(&mut self, message: Delivery, dooots: Vec<T>) {
+    pub fn push_message(&mut self, message: Delivery, dooots: Vec<T>) -> Result<()> {
         for dooot in dooots.into_iter() {
-            self.inserter.write(&dooot).unwrap();
+            self.inserter.write(&dooot)?;
         }
         self.amqp_messages.push(message);
+
+        Ok(())
     }
 }

@@ -29,7 +29,10 @@ pub struct IngestooorArgs {
     pub enable_parsing: bool,
 
     #[clap(long, env, parse(try_from_str), default_value = "true")]
-    pub enable_db_writes: bool,
+    pub enable_pg_writes: bool,
+
+    #[clap(long, env, parse(try_from_str), default_value = "true")]
+    pub enable_clickhouse_writes: bool,
 
     #[clap(long, env)]
     pub ipfs_url: Option<String>,
@@ -145,7 +148,7 @@ async fn main() -> Result<()> {
     let rabbit_connection = rabbit_factory::connect_to_rabbit(&amqp_params.rabbitmq_url).await?;
     //build up the names of queues and such
     //assert the dooot on the rabbit server (creates exchanges, queues, and bindings)
-    rabbit_factory::assert_rabbit_dooot(&rabbit_connection, &queue_info).await?;
+    rabbit_factory::assert_amqp_topology(&rabbit_connection, &queue_info).await?;
 
     // setup step utils
     let step_utils = Rc::new(StepUtils::new(args.ipfs_url));
@@ -192,8 +195,8 @@ async fn main() -> Result<()> {
 
     let cache_manager = Arc::new(TsCacheManager::new(cache_pg_client).await);
 
-    // Setup clickhouse, don't connect if db_writes is false;
-    let clickhouse_client = if args.enable_db_writes {
+    // Setup clickhouse, don't connect if clickhouse_writes is false;
+    let clickhouse_client = if args.enable_clickhouse_writes {
         let clickhouse_params = args.clickhouse_params;
         let mut client = clickhouse::Client::default()
             .with_url(clickhouse_params.clickhouse_url)
@@ -207,10 +210,9 @@ async fn main() -> Result<()> {
         None
     };
 
-    // let ch_writer =
-
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));
+    let term_signal_clickhouse = Arc::new(AtomicBool::new(false));
 
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
@@ -224,10 +226,21 @@ async fn main() -> Result<()> {
         step_utils,
         term_signal_incoming,
         term_signal_dooot,
+        term_signal_clickhouse,
     )?;
+
     log::info!("Enable parsing: {}", args.enable_parsing);
-    log::info!("Enable db writes: {}", args.enable_db_writes);
-    let fut_ingestooor = ingestooor.run(args.enable_parsing, args.enable_db_writes);
+    log::info!("Enable db writes: {}", args.enable_pg_writes);
+    log::info!(
+        "Enable clickhouse writes: {}",
+        args.enable_clickhouse_writes
+    );
+
+    let fut_ingestooor = ingestooor.run(
+        args.enable_parsing,
+        args.enable_pg_writes,
+        args.enable_clickhouse_writes,
+    );
 
     //run the ingestooor!
     fut_ingestooor.await?;
