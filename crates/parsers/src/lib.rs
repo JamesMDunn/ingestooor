@@ -38,6 +38,7 @@ pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use farms::drift::Drift;
 pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
@@ -116,6 +117,7 @@ pub enum TransactionParser {
     Saros,
     Solend,
     RaydiumStaking,
+    Drift,
 }
 
 impl Clone for TransactionParser {
@@ -173,6 +175,7 @@ impl Clone for TransactionParser {
             TransactionParser::RaydiumStaking(_) => {
                 TransactionParser::RaydiumStaking(RaydiumStaking {})
             }
+            TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
         }
     }
 }
@@ -213,5 +216,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Saros),
         TransactionParser::from(Solend),
         TransactionParser::from(RaydiumStaking),
+        TransactionParser::from(Drift),
     ]
 }
