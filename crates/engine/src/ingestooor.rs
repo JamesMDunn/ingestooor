@@ -526,7 +526,7 @@ impl Ingestooor {
             amqp_settings,
             self.term_signal_ch.clone(),
         )?;
-        // let spl_transfer_task = ch_data_writer   
+        // let spl_transfer_task = ch_data_writer
         //     .make_inserter_task::<SplTransferDooot>(channel.clone(), amqp_settings, self.term_signal_ch.clone())?;
         // let spl_token_balance_task = ch_data_writer.make_inserter_task::<SplTokenBalanceDooot>(
         //     channel.clone(),

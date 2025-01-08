@@ -374,7 +374,7 @@ impl<T: Row + Serialize> WrappedInserter<T> {
                     delivery
                         .ack(BasicAckOptions::default())
                         .await
-                        .expect(format!("Could not ack in {}", self.consumer_tag).as_str());
+                        .unwrap_or_else(|_| panic!("Could not ack in {}", self.consumer_tag));
                 }
             }
             Err(e) => {
@@ -387,7 +387,7 @@ impl<T: Row + Serialize> WrappedInserter<T> {
                     delivery
                         .nack(BasicNackOptions::default())
                         .await
-                        .expect(format!("Could not nack in {}", self.consumer_tag).as_str());
+                        .unwrap_or_else(|_| panic!("Could not nack in {}", self.consumer_tag));
                 }
             }
         }
