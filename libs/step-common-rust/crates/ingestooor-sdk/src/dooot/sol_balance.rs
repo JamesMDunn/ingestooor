@@ -26,6 +26,10 @@ use ts_rs::TS;
     flush_ms = 2000
 )]
 pub struct SolBalanceUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub account_pubkey: String,

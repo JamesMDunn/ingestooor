@@ -107,6 +107,10 @@ pub struct DlmmUserDooot {
     pub shares: Vec<String>,
     pub position_mint_pubkey: Option<String>,
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub fees_claimed: Vec<Decimal>,
     pub lower_inner_id: i32,
     pub upper_inner_id: i32,

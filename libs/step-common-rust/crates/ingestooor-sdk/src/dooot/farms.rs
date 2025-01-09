@@ -67,17 +67,26 @@ pub struct FarmInfoDooot {
     flush_ms = 5000
 )]
 pub struct FarmGlobalDooot {
-    #[serde(
-        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
-        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
-    )]
     pub time: NaiveDateTime,
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
+    )]
     pub last_updated_slot: Option<Decimal>,
     pub farm_pubkey: String,
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub reward_rates: Vec<Decimal>,
-    pub reward_tokens_per_token_stored: Vec<String>,
+    #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
+    pub reward_tokens_per_token_stored: Vec<Decimal>,
 }
 
 #[derive(

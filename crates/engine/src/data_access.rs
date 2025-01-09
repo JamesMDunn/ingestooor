@@ -395,7 +395,7 @@ impl<T: Row + Serialize> WrappedInserter<T> {
                 }
             }
             Err(e) => {
-                log::error!("error committing dooots: {:?}", e);
+                log::error!("error committing dooots for {}: {:?}", self.consumer_tag, e);
                 log::error!(
                     "nacking {} messages due to previous error",
                     self.amqp_messages.len()

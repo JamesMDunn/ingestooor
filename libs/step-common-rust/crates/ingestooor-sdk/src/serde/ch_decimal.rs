@@ -1,0 +1,63 @@
+use rust_decimal::Decimal;
+use serde::{
+    de::Error as DeError, ser::Error as SerError, Deserialize, Deserializer, Serialize, Serializer,
+};
+
+pub fn serialize_ch_decimal_u64<S: Serializer>(
+    value: &Decimal,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let val_u64: u64 = (*value)
+        .try_into()
+        .map_err(|_| S::Error::custom("Failed to convert Decimal to u64"))?;
+    val_u64.serialize(serializer)
+}
+
+pub fn deserialize_ch_decimal_u64<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Decimal, D::Error> {
+    let val_u64: u64 = u64::deserialize(deserializer)?;
+    Ok(Decimal::from(val_u64))
+}
+
+pub fn serialize_ch_decimal_u64_opt<S: Serializer>(
+    value: &Option<Decimal>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let val_opt_u64: Option<u64> = value
+        .map(|v| {
+            v.try_into()
+                .map_err(|_| S::Error::custom("Failed to convert Decimal to u64"))
+        })
+        .transpose()?;
+
+    val_opt_u64.serialize(serializer)
+}
+
+pub fn deserialize_ch_decimal_u64_opt<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Decimal>, D::Error> {
+    let val_opt_u64: Option<u64> = Option::deserialize(deserializer)?;
+    Ok(val_opt_u64.map(Decimal::from))
+}
+
+pub fn serialize_ch_decimal_vec_u64<S: Serializer>(
+    value: &Vec<Decimal>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let vec_u64: Vec<u64> = value
+        .iter()
+        .map(|v| {
+            (*v).try_into()
+                .map_err(|_| S::Error::custom("Failed to convert Decimal to u64"))
+        })
+        .collect::<Result<Vec<u64>, S::Error>>()?;
+    vec_u64.serialize(serializer)
+}
+
+pub fn deserialize_ch_decimal_vec_u64<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<Decimal>, D::Error> {
+    let vec_u64: Vec<u64> = Vec::deserialize(deserializer)?;
+    Ok(vec_u64.iter().map(|v| Decimal::from(*v)).collect())
+}
