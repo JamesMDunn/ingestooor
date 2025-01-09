@@ -21,8 +21,12 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_clob_fill")]
 #[dooot(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill")]
-#[clickhouse(table = "time_clob_fill", queue = "clob_fill", flush_ms = 5000)]
-pub struct ClobFillDooot {
+#[clickhouse(
+    table = "incoming_clob_fill_global_dooot",
+    queue = "clob_fill_global_dooot",
+    flush_ms = 5000
+)]
+pub struct ClobFillGlobalDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub program_id: String,

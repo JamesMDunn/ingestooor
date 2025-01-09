@@ -21,13 +21,12 @@ use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
 use step_ingestooor_sdk::dooot::{
-    AccountMetadataDooot, ClobFillDooot, DlmmBinArrayDooot, DoootTrait, FarmInfoDooot,
-    GFarmStateDooot, GlobalCLMMStateDooot, LPInfoGStateDooot, LendingGStateDooot,
+    AccountMetadataDooot, ClmmGlobalDooot, ClmmUserDooot, ClobFillGlobalDooot, DlmmGlobalDooot,
+    DoootTrait, FarmInfoDooot, GFarmStateDooot, LPInfoGStateDooot, LendingGStateDooot,
     LendingUStateDooot, LiquidityChangeEventDooot, LpUserDlmmPositionDooot, MintMetadataDooot,
     MintUnderlyingDooot, NativeStakeEventDooot, OpenOrderUStateDooot, OrderBookGStateDooot,
     SlotStatsDooot, SolBalanceDooot, SolTransferDooot, SplTokenBalanceDooot, SplTransferDooot,
-    SupplyDooot, SwapDooot, TokenMissingOwnerDooot, UFarmStateDooot, UserCLMMStateDooot,
-    WalletClaimableBalanceDooot,
+    SupplyDooot, SwapDooot, TokenMissingOwnerDooot, UFarmStateDooot, WalletClaimableBalanceDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -551,7 +550,7 @@ impl Ingestooor {
             amqp_settings,
             self.term_signal_ch.clone(),
         )?;
-        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillDooot>(
+        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>(
             channel.clone(),
             amqp_settings,
             self.term_signal_ch.clone(),
@@ -604,12 +603,12 @@ impl Ingestooor {
                 amqp_settings,
                 self.term_signal_ch.clone(),
             )?;
-        let global_clmm_state_task = ch_data_writer.make_inserter_task::<GlobalCLMMStateDooot>(
+        let global_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmGlobalDooot>(
             channel.clone(),
             amqp_settings,
             self.term_signal_ch.clone(),
         )?;
-        let user_clmm_state_task = ch_data_writer.make_inserter_task::<UserCLMMStateDooot>(
+        let user_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmUserDooot>(
             channel.clone(),
             amqp_settings,
             self.term_signal_ch.clone(),
@@ -630,7 +629,7 @@ impl Ingestooor {
             amqp_settings,
             self.term_signal_ch.clone(),
         )?;
-        let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmBinArrayDooot>(
+        let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmGlobalDooot>(
             channel.clone(),
             amqp_settings,
             self.term_signal_ch.clone(),

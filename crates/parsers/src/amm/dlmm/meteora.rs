@@ -8,7 +8,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
 use step_ingestooor_sdk::{
     dooot::{
-        CurveType, DLMMPart, DlmmBinArrayDooot, Dooot, LPInfoGStateDooot,
+        CurveType, DLMMPart, DlmmGlobalDooot, Dooot, LPInfoGStateDooot,
         LPInfoUnderlyingMintVault, LpUserDlmmPositionDooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
@@ -119,7 +119,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
 
                 // make pool parts dooots FIRST, or else sql will insert out of order and possibly break
-                let lower_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
+                let lower_parts_dooot = Dooot::DlmmBinArray(DlmmGlobalDooot {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: lower_pk.to_string(),
@@ -127,7 +127,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                     parts: lower_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 });
 
-                let upper_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
+                let upper_parts_dooot = Dooot::DlmmBinArray(DlmmGlobalDooot {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: upper_pk.to_string(),
@@ -232,7 +232,7 @@ impl StateSource for MeteoraDLMM {
 
         for (pk, bin_array) in bin_arrays.iter() {
             let bin_array = BinArray::from_bytes(bin_array).map_err(|e| anyhow!(e))?;
-            let bin_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
+            let bin_dooot = Dooot::DlmmBinArray(DlmmGlobalDooot {
                 time: blocktime,
                 part_index: bin_array.index as i32,
                 parts: bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect(),

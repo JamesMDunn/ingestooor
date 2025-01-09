@@ -6,7 +6,7 @@ use rust_decimal::prelude::ToPrimitive;
 use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::{
-    dooot::{ClobFillDooot, Dooot},
+    dooot::{ClobFillGlobalDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
@@ -147,7 +147,7 @@ impl TransactionParserTrait for Manifest {
                     price * 10u64.pow(dec_diff.unsigned_abs() as u32) as f64
                 } / 10u64.pow(18u32) as f64;
 
-                dooot.push(Dooot::ClobFill(ClobFillDooot {
+                dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
                     time: txn.get_block_time(),
                     market_pubkey: market_pubkey.clone(),
                     base_mint_pubkey: base_mint_pubkey.clone(),
@@ -206,7 +206,7 @@ mod tests {
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.first().unwrap();
         match dooot {
-            Dooot::ClobFill(fill) => {
+            Dooot::ClobFillGlobal(fill) => {
                 assert_eq!(
                     fill.program_id,
                     "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"
@@ -261,7 +261,7 @@ mod tests {
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.first().unwrap();
         match dooot {
-            Dooot::ClobFill(fill) => {
+            Dooot::ClobFillGlobal(fill) => {
                 assert_eq!(
                     fill.program_id,
                     "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"

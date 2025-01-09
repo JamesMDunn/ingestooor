@@ -22,11 +22,15 @@ use ts_rs::TS;
 #[postgres(name = "type_global_clmm_state")]
 #[dooot(name = "GlobalCLMMState", proc = "indexer.fn_insert_global_clmm_state")]
 #[clickhouse(
-    table = "time_global_clmm_state",
-    queue = "global_clmm_state",
+    table = "incoming_clmm_global_dooot",
+    queue = "clmm_global_dooot",
     flush_ms = 5000
 )]
-pub struct GlobalCLMMStateDooot {
+pub struct ClmmGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub total_liquidity_shares: Option<String>,
@@ -49,11 +53,15 @@ pub struct GlobalCLMMStateDooot {
 #[postgres(name = "type_user_clmm_state")]
 #[dooot(name = "UserCLMMState", proc = "indexer.fn_insert_user_clmm_state")]
 #[clickhouse(
-    table = "time_user_clmm_state",
-    queue = "user_clmm_state",
+    table = "incoming_clmm_user_dooot",
+    queue = "clmm_user_dooot",
     flush_ms = 2000
 )]
-pub struct UserCLMMStateDooot {
+pub struct ClmmUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub user_pubkey: String,

@@ -3,7 +3,7 @@ use enum_dispatch::enum_dispatch;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 
-pub mod account_metadata;
+pub mod account_info;
 pub mod clmm;
 pub mod clob_fill;
 pub mod dlmm;
@@ -23,7 +23,7 @@ pub mod swap;
 pub mod token_missing_owner;
 pub mod wallet_claimable_balance;
 
-pub use account_metadata::*;
+pub use account_info::*;
 #[doc(inline)]
 pub use clmm::*;
 #[doc(inline)]
@@ -88,6 +88,7 @@ pub trait DoootTrait {
 #[derive(Serialize, Deserialize, Debug, Clone, EnumIter, TS)]
 #[serde(tag = "t")]
 pub enum Dooot {
+    AccountMetadata(AccountMetadataDooot),
     NativeStakeEvent(NativeStakeEventDooot),
     SolTransfer(SolTransferDooot),
     SplTransfer(SplTransferDooot),
@@ -95,23 +96,22 @@ pub enum Dooot {
     SupplyChange(SupplyDooot),
     MintUnderlyings(MintUnderlyingDooot),
     Swap(SwapDooot),
-    ClobFill(ClobFillDooot),
+    ClobFillGlobal(ClobFillGlobalDooot),
     SlotStats(SlotStatsDooot),
     TokenMissingOwner(TokenMissingOwnerDooot),
     MintMetadata(MintMetadataDooot),
-    AccountMetadata(AccountMetadataDooot),
     NftActivity(NftActivityDooot),
     OrderBook(OrderBookGStateDooot),
     OpenOrder(OpenOrderUStateDooot),
     LendingGState(LendingGStateDooot),
     LendingUState(LendingUStateDooot),
     WalletClaimableBalance(WalletClaimableBalanceDooot),
-    GlobalCLMMState(GlobalCLMMStateDooot),
-    UserCLMMState(UserCLMMStateDooot),
+    ClmmGlobal(ClmmGlobalDooot),
+    ClmmUser(ClmmUserDooot),
     SolBalance(SolBalanceDooot),
     LiquidityChangeEvent(LiquidityChangeEventDooot),
     LPInfoGState(LPInfoGStateDooot),
-    DlmmBinArray(DlmmBinArrayDooot),
+    DlmmBinArray(DlmmGlobalDooot),
     LpUserDlmmPosition(LpUserDlmmPositionDooot),
     FarmInfo(FarmInfoDooot),
     GFarmState(GFarmStateDooot),
@@ -141,7 +141,7 @@ impl ToSql for Dooot {
             Dooot::SupplyChange(s) => s.to_sql(ty, out),
             Dooot::MintUnderlyings(s) => s.to_sql(ty, out),
             Dooot::Swap(s) => s.to_sql(ty, out),
-            Dooot::ClobFill(s) => s.to_sql(ty, out),
+            Dooot::ClobFillGlobal(s) => s.to_sql(ty, out),
             Dooot::SlotStats(s) => s.to_sql(ty, out),
             Dooot::TokenMissingOwner(s) => s.to_sql(ty, out),
             Dooot::MintMetadata(s) => s.to_sql(ty, out),
@@ -152,8 +152,8 @@ impl ToSql for Dooot {
             Dooot::LendingGState(s) => s.to_sql(ty, out),
             Dooot::LendingUState(s) => s.to_sql(ty, out),
             Dooot::WalletClaimableBalance(s) => s.to_sql(ty, out),
-            Dooot::GlobalCLMMState(s) => s.to_sql(ty, out),
-            Dooot::UserCLMMState(s) => s.to_sql(ty, out),
+            Dooot::ClmmGlobal(s) => s.to_sql(ty, out),
+            Dooot::ClmmUser(s) => s.to_sql(ty, out),
             Dooot::SolBalance(s) => s.to_sql(ty, out),
             Dooot::LiquidityChangeEvent(s) => s.to_sql(ty, out),
             Dooot::LPInfoGState(s) => s.to_sql(ty, out),
@@ -188,7 +188,7 @@ impl ToSql for Dooot {
             Dooot::SupplyChange(s) => s.to_sql_checked(ty, out),
             Dooot::MintUnderlyings(s) => s.to_sql_checked(ty, out),
             Dooot::Swap(s) => s.to_sql_checked(ty, out),
-            Dooot::ClobFill(s) => s.to_sql_checked(ty, out),
+            Dooot::ClobFillGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::SlotStats(s) => s.to_sql_checked(ty, out),
             Dooot::TokenMissingOwner(s) => s.to_sql_checked(ty, out),
             Dooot::MintMetadata(s) => s.to_sql_checked(ty, out),
@@ -199,8 +199,8 @@ impl ToSql for Dooot {
             Dooot::LendingGState(s) => s.to_sql_checked(ty, out),
             Dooot::LendingUState(s) => s.to_sql_checked(ty, out),
             Dooot::WalletClaimableBalance(s) => s.to_sql(ty, out),
-            Dooot::GlobalCLMMState(s) => s.to_sql_checked(ty, out),
-            Dooot::UserCLMMState(s) => s.to_sql_checked(ty, out),
+            Dooot::ClmmGlobal(s) => s.to_sql_checked(ty, out),
+            Dooot::ClmmUser(s) => s.to_sql_checked(ty, out),
             Dooot::SolBalance(s) => s.to_sql_checked(ty, out),
             Dooot::LiquidityChangeEvent(s) => s.to_sql_checked(ty, out),
             Dooot::LPInfoGState(s) => s.to_sql_checked(ty, out),

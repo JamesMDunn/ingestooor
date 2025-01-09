@@ -317,7 +317,7 @@ pub async fn assert_amqp_topology<'a>(
             *dooot_dlx_options,
             FieldTable::default(),
         )
-    .await?;
+        .await?;
 
     // Bind ingestooor.dooot EXCHANGE -> CH_EXCHANGE
     log::info!("Binding ingestooor.dooot EXCHANGE -> CH_EXCHANGE: {dooot_queue_name} -> {ch_exchange_name}");

@@ -21,8 +21,12 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_insert_dlmm_parts")]
 #[dooot(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
-#[clickhouse(table = "time_dlmm_parts", queue = "dlmm_parts", flush_ms = 5000)]
-pub struct DlmmBinArrayDooot {
+#[clickhouse(
+    table = "incoming_dlmm_global_dooot",
+    queue = "dlmm_global_dooot",
+    flush_ms = 5000
+)]
+pub struct DlmmGlobalDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub parts_account_pubkey: String,

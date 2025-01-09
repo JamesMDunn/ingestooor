@@ -22,8 +22,8 @@ use ts_rs::TS;
     proc = "indexer.fn_insert_lookup_account_metadata"
 )]
 #[clickhouse(
-    table = "lookup_account_metadata",
-    queue = "account_metadata",
+    table = "incoming_lookup_account_info_dooot",
+    queue = "account_metadata_dooot",
     flush_ms = 5000
 )]
 pub struct AccountMetadataDooot {

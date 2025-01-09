@@ -14,7 +14,7 @@ use step_ingestooor_idl_gens::openbook_v2_gen::{
 };
 use step_ingestooor_sdk::{
     dooot::{
-        ClobFillDooot, Dooot, OpenOrderUStateDooot, OrderBookDoootEntry, OrderBookGStateDooot,
+        ClobFillGlobalDooot, Dooot, OpenOrderUStateDooot, OrderBookDoootEntry, OrderBookGStateDooot,
         WalletClaimableBalanceDooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
@@ -116,7 +116,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let maker_fee = fill.maker_fee as f64 / 100000.0;
             let taker_fee = fill.taker_fee_ceil as f64 / 100000.0;
 
-            let clob = ClobFillDooot {
+            let clob = ClobFillGlobalDooot {
                 price,
                 base_qty: converted_quantity,
                 maker_fee,
@@ -132,7 +132,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 time,
                 referrer_pubkey: None,
             };
-            dooot.push(Dooot::ClobFill(clob));
+            dooot.push(Dooot::ClobFillGlobal(clob));
         }
 
         for ix in decoded_transaction.get_flattened_ixs() {
@@ -881,7 +881,7 @@ mod tests {
         // first event
         let first_event = dooot.first().unwrap();
         match first_event {
-            Dooot::ClobFill(clob) => {
+            Dooot::ClobFillGlobal(clob) => {
                 assert_eq!(clob.base_qty, 27508.82);
                 assert_eq!(clob.price, 0.0022);
                 assert!(clob.buy_side);
