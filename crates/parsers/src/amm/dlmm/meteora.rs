@@ -4,13 +4,12 @@ use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
-use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
 use step_ingestooor_sdk::{
     dooot::{
         CurveType, DLMMPart, DlmmBinArrayDooot, Dooot, LPInfoGStateDooot,
-        LPInfoUnderlyingMintVault, LpUserDlmmPositionDooot, VaultBalancesDooot,
+        LPInfoUnderlyingMintVault, LpUserDlmmPositionDooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
@@ -52,7 +51,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             .collect::<Result<HashMap<_, _>>>()?;
 
         let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.is_changed && pool.post_bytes_exist() {
+            if pool.post_bytes_exist() {
                 Some(key)
             } else {
                 None
@@ -77,19 +76,6 @@ impl TransactionParserTrait for MeteoraDLMM {
             let token_y = pool.token_y_mint.to_string();
             let vault_x = pool.reserve_x.to_string();
             let vault_y = pool.reserve_y.to_string();
-
-            let x_balance = txn.get_post_token_account_balance(&vault_x);
-            let y_balance = txn.get_post_token_account_balance(&vault_y);
-
-            if let (Ok(Some(x_balance)), Ok(Some(y_balance))) = (x_balance, y_balance) {
-                let vault_balance_dooot = Dooot::VaultBalances(VaultBalancesDooot {
-                    pool_pubkey: pool_key.to_string(),
-                    time,
-                    vault_balances: vec![Decimal::from(x_balance), Decimal::from(y_balance)],
-                });
-
-                dooot.push(vault_balance_dooot);
-            }
 
             let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 curve_type: CurveType::DynamicLiquidity,

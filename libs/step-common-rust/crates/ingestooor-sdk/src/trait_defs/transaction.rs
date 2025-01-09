@@ -30,7 +30,7 @@ use super::{
     typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost},
 };
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct AccountDatumIterItem<'a> {
     pub pubkey: &'a str,
     /// Strictly is if `pre_datum != post_datum`.
@@ -42,6 +42,7 @@ pub struct AccountDatumIterItem<'a> {
     pub owner_program: Option<&'a str>,
     pub pre_datum: Option<&'a str>,
     pub post_datum: Option<&'a str>,
+    pub was_created: bool,
 }
 
 impl<'a> AccountDatumIterItem<'a> {
@@ -105,9 +106,9 @@ impl DirectionalTransferAmounts {
         let out_amount = self.out_amount;
 
         if in_amount > out_amount {
-            TransferDirection::Receive
-        } else if out_amount > in_amount {
             TransferDirection::Send
+        } else if out_amount > in_amount {
+            TransferDirection::Receive
         } else {
             TransferDirection::Zero
         }
@@ -616,13 +617,16 @@ pub trait TransactionLike: Send + Sync + Serialize {
                 let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-
+                let was_created = pre_datum.is_none()
+                    && post_datum.is_some()
+                    && post_datum.as_ref().map_or(false, |d| !d.is_empty());
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
                     post_datum,
                     owner_program: owner,
                     datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
+                    was_created,
                 }
             });
 
