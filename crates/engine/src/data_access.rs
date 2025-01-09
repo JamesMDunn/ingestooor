@@ -221,9 +221,6 @@ impl ClickhouseDataWriter {
             consumer_tag: consumer_tag.clone(),
         };
 
-        // For testing (VERY DANGEROUS)
-        // let full_queue_name = format!("ch.{queue_name}");
-
         let UserRabbitQueueInfo {
             debug_user,
             ch_dlx_name,
@@ -385,19 +382,7 @@ impl<T: Row + Serialize> WrappedInserter<T> {
         match self.inserter.commit().await {
             Ok(qtys) => {
                 if qtys == Quantities::ZERO {
-                    // Supposedly nothing to commit/ack, but sanity check if there's messages to ack
-                    // If so, nack all messages
-                    // if !self.amqp_messages.is_empty() {
-                    //     log::error!(
-                    //         "No rows written, but there are {} messages to ack. Nacking all messages",
-                    //         self.amqp_messages.len()
-                    //     );
-                    //     for delivery in self.amqp_messages.drain(..) {
-                    //         delivery.nack(BasicNackOptions::default()).await.expect(
-                    //             format!("Could not nack in {}", self.consumer_tag).as_str(),
-                    //         );
-                    //     }
-                    // }
+                    // No rows written, nothing to commit/ack
                     return;
                 }
 

@@ -22,7 +22,7 @@ use ts_rs::TS;
     clickhouse::Row,
 )]
 #[postgres(name = "type_time_swap")]
-#[dooot(name = "Swap", proc = "indexer.fn_insert_time_swap")]
+#[dooot(name = "Swap", proc = "indexer.fn_insert_time_token_swaps")]
 #[clickhouse(table = "time_swap", queue = "swap", flush_ms = 5000)]
 pub struct SwapDooot {
     pub time: NaiveDateTime,

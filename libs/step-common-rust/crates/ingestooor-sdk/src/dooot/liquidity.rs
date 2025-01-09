@@ -8,32 +8,6 @@ use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
-)]
-#[postgres(name = "type_vault_balances")]
-#[dooot(name = "VaultBalances", proc = "indexer.fn_insert_vault_balances")]
-#[clickhouse(
-    table = "time_vault_balances",
-    queue = "vault_balances",
-    flush_ms = 5000
-)]
-pub struct VaultBalancesDooot {
-    pub time: NaiveDateTime,
-    pub pool_pubkey: String,
-    #[ts(type = "number[]")]
-    pub vault_balances: Vec<Decimal>,
-}
-
 /// This dooot represents an Orca Liquidity changes.
 #[derive(
     Serialize,
