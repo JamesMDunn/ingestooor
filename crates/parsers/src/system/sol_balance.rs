@@ -96,7 +96,7 @@ mod tests {
 
     #[tokio::test]
     async fn parser_invoke() {
-        let mut cache = SimpleMemCache::new(None).await;
+        let cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/sol_balance/sol_balance.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -105,7 +105,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = SolBalance;
         parser
-            .invoke(&decoded_txn, &mut dooot, &mut cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 

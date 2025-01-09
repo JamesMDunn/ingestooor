@@ -176,6 +176,13 @@ impl TransactionParserTrait for TokenTransfer {
                 // Already guaranteed to be Some above
                 continue;
             };
+
+            if let Some(data) = acct.post_datum {
+                if data.is_empty() {
+                    continue;
+                }
+            }
+
             let post_info = acct.unpack_post_datum()?.and_then(|bytes| {
                 let acct_type = check_token_account_type(owner_program, &bytes)?;
                 Some((acct_type, bytes))

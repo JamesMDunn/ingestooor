@@ -880,35 +880,32 @@ mod tests {
         assert_eq!(dooot.len(), 1);
         // first event
         let first_event = dooot.first().unwrap();
-        match first_event {
-            Dooot::ClobFillGlobal(clob) => {
-                assert_eq!(clob.base_qty, 27508.82);
-                assert_eq!(clob.price, 0.0022);
-                assert!(clob.buy_side);
-                assert_eq!(
-                    clob.base_mint_pubkey,
-                    "PRSMNsEPqhGVCH1TtWiJqPjJyh2cKrLostPZTNy1o5x"
-                );
-                assert_eq!(
-                    clob.quote_mint_pubkey,
-                    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-                );
-                assert_eq!(
-                    clob.taker_pubkey,
-                    "benRLpbWCL8P8t51ufYt522419hGF5zif3CqgWGbEUm"
-                );
-                assert_eq!(
-                    clob.maker_pubkey,
-                    "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
-                );
-                assert_eq!(clob.program_id, OPENBOOK_V2_PROGRAM.to_string());
-                assert_eq!(
-                    clob.market_pubkey,
-                    "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
-                );
-                assert_eq!(clob.referrer_pubkey, None);
-            }
-            _ => (),
+        if let Dooot::ClobFillGlobal(clob) = first_event {
+            assert_eq!(clob.base_qty, 27508.82);
+            assert_eq!(clob.price, 0.0022);
+            assert!(clob.buy_side);
+            assert_eq!(
+                clob.base_mint_pubkey,
+                "PRSMNsEPqhGVCH1TtWiJqPjJyh2cKrLostPZTNy1o5x"
+            );
+            assert_eq!(
+                clob.quote_mint_pubkey,
+                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+            );
+            assert_eq!(
+                clob.taker_pubkey,
+                "benRLpbWCL8P8t51ufYt522419hGF5zif3CqgWGbEUm"
+            );
+            assert_eq!(
+                clob.maker_pubkey,
+                "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
+            );
+            assert_eq!(clob.program_id, OPENBOOK_V2_PROGRAM.to_string());
+            assert_eq!(
+                clob.market_pubkey,
+                "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
+            );
+            assert_eq!(clob.referrer_pubkey, None);
         }
     }
 
