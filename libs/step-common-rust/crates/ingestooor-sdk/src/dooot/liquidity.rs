@@ -27,16 +27,21 @@ use ts_rs::TS;
     proc = "indexer.fn_insert_time_liquidity_pool_change"
 )]
 #[clickhouse(
-    table = "time_liquidity_change_event",
-    queue = "liquidity_change_event",
+    table = "incoming_liquidity_change_event_dooot",
+    queue = "liquidity_change_event_dooot",
     flush_ms = 5000
 )]
 pub struct LiquidityChangeEventDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub owner: String,
     pub pool: String,
     pub mints: Vec<String>,
     #[ts(type = "number[]")]
+    /// i128
     pub amounts: Vec<Decimal>,
 }
 
@@ -53,16 +58,13 @@ pub struct LiquidityChangeEventDooot {
     clickhouse::Row,
 )]
 #[postgres(name = "type_liquidity_pool_info")]
-#[dooot(
-    name = "LPInfoGState",
-    proc = "indexer.fn_insert_lookup_liquidity_pool_info"
-)]
+#[dooot(name = "LPInfo", proc = "indexer.fn_insert_lookup_liquidity_pool_info")]
 #[clickhouse(
-    table = "lookup_lp_info_gstate",
-    queue = "lp_info_gstate",
+    table = "incoming_lookup_lp_info_dooot",
+    queue = "lookup_lp_info_dooot",
     flush_ms = 5000
 )]
-pub struct LPInfoGStateDooot {
+pub struct LPInfoDooot {
     pub pool: String,
     pub program: String,
     //can be None on pools that dont share a common mint (ex. clmm)

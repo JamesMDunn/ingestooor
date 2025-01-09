@@ -35,7 +35,11 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
 )]
 #[postgres(name = "type_farm_info")]
 #[dooot(name = "FarmInfo", proc = "indexer.fn_insert_lookup_farm_info")]
-#[clickhouse(table = "lookup_farm_info", queue = "farm_info", flush_ms = 5000)]
+#[clickhouse(
+    table = "incoming_lookup_farm_info_dooot",
+    queue = "lookup_farm_info_dooot",
+    flush_ms = 5000
+)]
 pub struct FarmInfoDooot {
     pub farm_pubkey: String,
     pub program_pubkey: String,
@@ -56,13 +60,17 @@ pub struct FarmInfoDooot {
     clickhouse::Row,
 )]
 #[postgres(name = "type_global_farm_state")]
-#[dooot(name = "GFarmState", proc = "indexer.fn_insert_time_global_farm_state")]
+#[dooot(name = "FarmGlobal", proc = "indexer.fn_insert_time_global_farm_state")]
 #[clickhouse(
-    table = "time_global_farm_state",
-    queue = "global_farm_state",
+    table = "incoming_farm_global_dooot",
+    queue = "farm_global_dooot",
     flush_ms = 5000
 )]
-pub struct GFarmStateDooot {
+pub struct FarmGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[ts(type = "number")]
     pub last_updated_slot: Option<Decimal>,
@@ -85,13 +93,17 @@ pub struct GFarmStateDooot {
     clickhouse::Row,
 )]
 #[postgres(name = "type_user_farm_state")]
-#[dooot(name = "UFarmState", proc = "indexer.fn_insert_time_user_farm_state")]
+#[dooot(name = "FarmUser", proc = "indexer.fn_insert_time_user_farm_state")]
 #[clickhouse(
-    table = "time_user_farm_state",
-    queue = "user_farm_state",
+    table = "incoming_farm_user_dooot",
+    queue = "farm_user_dooot",
     flush_ms = 2000
 )]
-pub struct UFarmStateDooot {
+pub struct FarmUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[ts(type = "number")]
     pub last_updated_slot: Option<Decimal>,

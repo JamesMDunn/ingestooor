@@ -14,8 +14,8 @@ use step_ingestooor_idl_gens::openbook_v2_gen::{
 };
 use step_ingestooor_sdk::{
     dooot::{
-        ClobFillGlobalDooot, Dooot, OpenOrderUStateDooot, OrderBookDoootEntry, OrderBookGStateDooot,
-        WalletClaimableBalanceDooot,
+        ClaimableBalanceUserDooot, ClobFillGlobalDooot, ClobOrderBookGlobalDooot, ClobUserDooot,
+        Dooot, OrderBookDoootEntry,
     },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
@@ -261,7 +261,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 // existance and writing?
                 ts_cache.basic_set(key, &owner, time).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
-                let wc_base = WalletClaimableBalanceDooot {
+                let wc_base = ClaimableBalanceUserDooot {
                     time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -272,7 +272,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 };
                 self.submit_wallet_claimable(dooot, oo.0.clone(), wc_base, &mut processed_cache)?;
                 let quote_amount: Decimal = oo.1.position.quote_free_native.into();
-                let wc_quote = WalletClaimableBalanceDooot {
+                let wc_quote = ClaimableBalanceUserDooot {
                     time: decoded_transaction.get_block_time(),
                     owner: owner.clone(),
                     program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -353,7 +353,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 asks = self.merge_orders(order_side_one);
             }
 
-            let global_dooot = OrderBookGStateDooot {
+            let global_dooot = ClobOrderBookGlobalDooot {
                 time: decoded_transaction.get_block_time(),
                 program: OPENBOOK_V2_PROGRAM.to_string(),
                 market: market_pubkey.to_string(),
@@ -485,7 +485,7 @@ impl OpenbookV2 {
                             self.calculate_price_and_quantity(after_order, market)?;
                         global_order.push(OrderBookDoootEntry { price, quantity });
                         let key = after_order.key;
-                        let oo = OpenOrderUStateDooot {
+                        let oo = ClobUserDooot {
                             time,
                             program: OPENBOOK_V2_PROGRAM.to_string(),
                             owner,
@@ -508,7 +508,7 @@ impl OpenbookV2 {
                     let owner = self.read_from_cache(ts_cache, &oo_acc).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
                     let key = before_order.key;
-                    let oo = OpenOrderUStateDooot {
+                    let oo = ClobUserDooot {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         owner,
@@ -533,7 +533,7 @@ impl OpenbookV2 {
                         self.calculate_price_and_quantity(after_order, market)?;
                     global_order.push(OrderBookDoootEntry { price, quantity });
                     let key = after_order.key;
-                    let oo = OpenOrderUStateDooot {
+                    let oo = ClobUserDooot {
                         time,
                         program: OPENBOOK_V2_PROGRAM.to_string(),
                         owner,
@@ -583,7 +583,7 @@ impl OpenbookV2 {
     pub fn submit_global_book(
         &self,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        global_book: OrderBookGStateDooot,
+        global_book: ClobOrderBookGlobalDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
         if cache.contains_key(&global_book.market) {
@@ -591,14 +591,14 @@ impl OpenbookV2 {
         }
         cache.insert(global_book.market.to_owned(), true);
 
-        dooot.push(Dooot::OrderBook(global_book));
+        dooot.push(Dooot::ClobOrderBookGlobal(global_book));
         Ok(())
     }
 
     pub fn submit_user_order(
         &self,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        open_order: OpenOrderUStateDooot,
+        open_order: ClobUserDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
         let processed_key = format!(
@@ -609,7 +609,7 @@ impl OpenbookV2 {
             return Ok(());
         }
         cache.insert(processed_key, true);
-        dooot.push(Dooot::OpenOrder(open_order));
+        dooot.push(Dooot::ClobUser(open_order));
         Ok(())
     }
 
@@ -617,7 +617,7 @@ impl OpenbookV2 {
         &self,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         oo_acc: String,
-        claimbable: WalletClaimableBalanceDooot,
+        claimbable: ClaimableBalanceUserDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
         let processed_key = format!("{}-{}", oo_acc, claimbable.mint);
@@ -625,7 +625,7 @@ impl OpenbookV2 {
             return Ok(());
         }
         cache.insert(processed_key, true);
-        dooot.push(Dooot::WalletClaimableBalance(claimbable));
+        dooot.push(Dooot::ClaimableBalanceUser(claimbable));
         Ok(())
     }
 
@@ -741,7 +741,7 @@ impl StateSource for OpenbookV2 {
                 oo_to_owner_cache.insert(cache_key, owner);
 
                 let base_amount: Decimal = open_order.position.base_free_native.into();
-                let claimable_base = WalletClaimableBalanceDooot {
+                let claimable_base = ClaimableBalanceUserDooot {
                     time,
                     mint: base_mint.to_string(),
                     owner: open_order.owner.to_string(),
@@ -751,7 +751,7 @@ impl StateSource for OpenbookV2 {
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                 };
                 let quote_amount: Decimal = open_order.position.quote_free_native.into();
-                let claimable_quote = WalletClaimableBalanceDooot {
+                let claimable_quote = ClaimableBalanceUserDooot {
                     time,
                     mint: quote_mint.to_string(),
                     owner: open_order.owner.to_string(),
@@ -761,8 +761,8 @@ impl StateSource for OpenbookV2 {
                     program: OPENBOOK_V2_PROGRAM.to_string(),
                 };
 
-                tx.send(Dooot::WalletClaimableBalance(claimable_base))?;
-                tx.send(Dooot::WalletClaimableBalance(claimable_quote))?;
+                tx.send(Dooot::ClaimableBalanceUser(claimable_base))?;
+                tx.send(Dooot::ClaimableBalanceUser(claimable_quote))?;
 
                 for bid in bids.iter_valid(now_ts, None)? {
                     let leaf = bid.node;
@@ -771,7 +771,7 @@ impl StateSource for OpenbookV2 {
                         .expect("expected to have price, qty");
                     let key = leaf.key;
                     if leaf.owner.to_string() == *open_order_key {
-                        let oo = OpenOrderUStateDooot {
+                        let oo = ClobUserDooot {
                             time,
                             price,
                             unfilled_qty: quantity,
@@ -784,7 +784,7 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                         };
-                        tx.send(Dooot::OpenOrder(oo))?;
+                        tx.send(Dooot::ClobUser(oo))?;
                     }
                     if !submitted_g_state {
                         g_bids.push(OrderBookDoootEntry { price, quantity });
@@ -798,7 +798,7 @@ impl StateSource for OpenbookV2 {
                         .expect("expected to have price, qty");
                     let key = leaf.key;
                     if leaf.owner.to_string() == *open_order_key {
-                        let oo = OpenOrderUStateDooot {
+                        let oo = ClobUserDooot {
                             time,
                             price,
                             unfilled_qty: quantity,
@@ -811,14 +811,14 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                         };
-                        tx.send(Dooot::OpenOrder(oo))?;
+                        tx.send(Dooot::ClobUser(oo))?;
                     }
                     if !submitted_g_state {
                         g_asks.push(OrderBookDoootEntry { price, quantity });
                     }
                 }
                 if !submitted_g_state {
-                    let global = OrderBookGStateDooot {
+                    let global = ClobOrderBookGlobalDooot {
                         quote_mint: quote_mint.to_string(),
                         base_mint: base_mint.to_string(),
                         program: OPENBOOK_V2_PROGRAM.to_string(),
@@ -827,7 +827,7 @@ impl StateSource for OpenbookV2 {
                         bids: g_bids.clone(), // only cloned once, should be fine
                         asks: g_asks.clone(),
                     };
-                    tx.send(Dooot::OrderBook(global))?;
+                    tx.send(Dooot::ClobOrderBookGlobal(global))?;
                     submitted_g_state = true;
                 }
             }
@@ -951,7 +951,7 @@ mod tests {
 
         let wc = &dooot[0];
         let is_wallet_claimable = match wc {
-            Dooot::WalletClaimableBalance(wc) => {
+            Dooot::ClaimableBalanceUser(wc) => {
                 assert_eq!(wc.amount.to_string(), "55.95");
                 assert_eq!(wc.mint, "StepAscQoEioFxxWGnh2sLBDFp9d8rvKz2Yp39iDpyT");
                 assert_eq!(wc.relates_to_type, "m");
@@ -993,7 +993,7 @@ mod tests {
         let oo_dooot = &dooot[2];
 
         let oo_dooot = match oo_dooot {
-            Dooot::OpenOrder(oo) => {
+            Dooot::ClobUser(oo) => {
                 assert_eq!(oo.price.to_string(), "0.0830");
                 assert!(!oo.is_buy);
                 true

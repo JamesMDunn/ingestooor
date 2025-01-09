@@ -20,15 +20,19 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_global_lending_state")]
 #[dooot(
-    name = "LendingGState",
+    name = "LendingGlobal",
     proc = "indexer.fn_insert_time_global_lending_state"
 )]
 #[clickhouse(
-    table = "time_global_lending_state",
-    queue = "global_lending_state",
+    table = "incoming_lending_global_dooot",
+    queue = "lending_global_dooot",
     flush_ms = 5000
 )]
-pub struct LendingGStateDooot {
+pub struct LendingGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub mint: String,
@@ -61,15 +65,19 @@ pub struct LendingGStateDooot {
 )]
 #[postgres(name = "type_user_lending_state")]
 #[dooot(
-    name = "LendingUState",
+    name = "LendingUser",
     proc = "indexer.fn_insert_time_user_lending_state"
 )]
 #[clickhouse(
-    table = "time_user_lending_state",
-    queue = "user_lending_state",
+    table = "incoming_lending_user_dooot",
+    queue = "lending_user_dooot",
     flush_ms = 2000
 )]
-pub struct LendingUStateDooot {
+pub struct LendingUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub mint: String,

@@ -18,7 +18,7 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_account_metadata")]
 #[dooot(
-    name = "AccountMetadata",
+    name = "AccountInfo",
     proc = "indexer.fn_insert_lookup_account_metadata"
 )]
 #[clickhouse(
@@ -26,7 +26,7 @@ use ts_rs::TS;
     queue = "account_metadata_dooot",
     flush_ms = 5000
 )]
-pub struct AccountMetadataDooot {
+pub struct AccountInfoDooot {
     //key
     pub account_pubkey: String,
 

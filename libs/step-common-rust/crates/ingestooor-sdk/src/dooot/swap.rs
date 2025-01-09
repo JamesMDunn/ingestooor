@@ -22,9 +22,17 @@ use ts_rs::TS;
     clickhouse::Row,
 )]
 #[postgres(name = "type_time_swap")]
-#[dooot(name = "Swap", proc = "indexer.fn_insert_time_token_swaps")]
-#[clickhouse(table = "time_swap", queue = "swap", flush_ms = 5000)]
-pub struct SwapDooot {
+#[dooot(name = "SwapEvent", proc = "indexer.fn_insert_time_token_swaps")]
+#[clickhouse(
+    table = "incoming_swap_event_dooot",
+    queue = "swap_event_dooot",
+    flush_ms = 5000
+)]
+pub struct SwapEventDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]

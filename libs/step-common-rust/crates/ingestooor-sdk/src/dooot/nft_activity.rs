@@ -19,9 +19,13 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[dooot(name = "NftActivity", topic)]
-pub struct NftActivityDooot {
+#[dooot(name = "NftEvent", topic)]
+pub struct NftEventDooot {
     pub signature: String,
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]

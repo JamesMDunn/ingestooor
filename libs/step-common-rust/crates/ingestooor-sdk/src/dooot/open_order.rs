@@ -19,9 +19,17 @@ use ts_rs::TS;
     clickhouse::Row,
 )]
 #[postgres(name = "type_time_user_open_order")]
-#[dooot(name = "OpenOrder", proc = "indexer.fn_insert_time_user_open_order")]
-#[clickhouse(table = "time_user_open_order", queue = "open_order", flush_ms = 2000)]
-pub struct OpenOrderUStateDooot {
+#[dooot(name = "ClobUser", proc = "indexer.fn_insert_time_user_open_order")]
+#[clickhouse(
+    table = "incoming_clob_user_dooot",
+    queue = "clob_user_dooot",
+    flush_ms = 2000
+)]
+pub struct ClobUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub program: String,

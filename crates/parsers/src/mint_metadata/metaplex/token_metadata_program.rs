@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use solana_sdk::account::ReadableAccount;
 use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintMetadataDooot, SupplyDooot},
+    dooot::{Dooot, MintInfoDooot, MintSupplyGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -153,7 +153,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 None
             };
 
-            let metadata_dooot = Dooot::MintMetadata(MintMetadataDooot {
+            let metadata_dooot = Dooot::MintInfo(MintInfoDooot {
                 mint,
                 name,
                 symbol,
@@ -383,7 +383,7 @@ impl StateSource for MetaplexTokenMetadata {
                     let spl_version = get_spl_version_from_program_id(&owner);
 
                     let dec_supply: Decimal = supply.into();
-                    let supply = SupplyDooot {
+                    let supply = MintSupplyGlobalDooot {
                         block_time: converted_bt_time,
                         mint: mint.clone(),
                         total_supply: dec_supply,
@@ -392,7 +392,7 @@ impl StateSource for MetaplexTokenMetadata {
                     };
                     // Submit a dooot here just for decimals?
                     // Will have another dooot for same mint if it has metadata
-                    let mint_metadata = MintMetadataDooot {
+                    let mint_metadata = MintInfoDooot {
                         mint,
                         decimals: Some(decimals),
                         spl_version: Some(spl_version),
@@ -400,8 +400,8 @@ impl StateSource for MetaplexTokenMetadata {
                         ..Default::default()
                     };
 
-                    tx.send(Dooot::SupplyChange(supply))?;
-                    tx.send(Dooot::MintMetadata(mint_metadata))?;
+                    tx.send(Dooot::MintSupplyGlobal(supply))?;
+                    tx.send(Dooot::MintInfo(mint_metadata))?;
                 }
             } else if owner == MPL_TOKEN_METADATA_PROGRAM || owner == TOKEN_2022_METADATA_PROGRAM {
                 let mut data = acc.account.data();
@@ -418,7 +418,7 @@ impl StateSource for MetaplexTokenMetadata {
                     let token_standard = data.token_standard.map(|s| s as i16);
                     let metadata_uri = data.uri.replace('\0', "");
 
-                    let metadata = MintMetadataDooot {
+                    let metadata = MintInfoDooot {
                         mint,
                         name,
                         symbol,
@@ -432,7 +432,7 @@ impl StateSource for MetaplexTokenMetadata {
                         metadata_fetch_success: None,
                     };
 
-                    tx.send(Dooot::MintMetadata(metadata))?;
+                    tx.send(Dooot::MintInfo(metadata))?;
                 }
             }
         }

@@ -11,7 +11,7 @@ use crate::{state_source::StateSource, TransactionParserFilter, TransactionParse
 use async_trait::async_trait;
 use step_ingestooor_sdk::{
     dooot::{
-        lending::{LendingGStateDooot, LendingUStateDooot},
+        lending::{LendingGlobalDooot, LendingUserDooot},
         Dooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
@@ -99,7 +99,7 @@ impl TransactionParserTrait for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
-                let deposit_dooot = Dooot::LendingUState(LendingUStateDooot {
+                let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
                     borrows: Decimal::ZERO,
                     deposits: token_amount,
                     mint,
@@ -124,7 +124,7 @@ impl TransactionParserTrait for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = amt.to_num::<u64>().into();
 
-                let borrow_dooot = Dooot::LendingUState(LendingUStateDooot {
+                let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
                     borrows: token_amount,
                     deposits: Decimal::ZERO,
                     mint,
@@ -155,7 +155,7 @@ impl TransactionParserTrait for KaminoLend {
             let total_borrows =
                 Decimal::from(reserve.liquidity.total_borrows().floor().to_num::<u64>());
 
-            let g_dooot = Dooot::LendingGState(LendingGStateDooot {
+            let g_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
                 borrow_apr,
                 supply_apr,
                 mint,
@@ -238,7 +238,7 @@ impl StateSource for KaminoLend {
             let total_borrows =
                 Decimal::from(reserve.liquidity.total_borrows().floor().to_num::<u64>());
 
-            let g_dooot = Dooot::LendingGState(LendingGStateDooot {
+            let g_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
                 borrow_apr,
                 supply_apr,
                 mint,
@@ -272,7 +272,7 @@ impl StateSource for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = reserve.collateral_to_liquidity(amt);
 
-                let deposit_dooot = Dooot::LendingUState(LendingUStateDooot {
+                let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
                     borrows: Decimal::ZERO,
                     deposits: token_amount,
                     mint,
@@ -298,7 +298,7 @@ impl StateSource for KaminoLend {
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = amt.to_num::<u64>().into();
 
-                let borrow_dooot = Dooot::LendingUState(LendingUStateDooot {
+                let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
                     borrows: token_amount,
                     deposits: Decimal::ZERO,
                     mint,

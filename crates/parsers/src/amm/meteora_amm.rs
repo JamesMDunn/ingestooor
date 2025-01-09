@@ -16,8 +16,8 @@ use step_ingestooor_idl_gens::{
 };
 use step_ingestooor_sdk::{
     dooot::{
-        self, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingDooot, SupplyDooot, SwapDooot,
+        self, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+        MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, SwapEventDooot,
     },
     trait_defs::{
         cache::TimeSeriesCacheLike,
@@ -158,7 +158,7 @@ impl TransactionParserTrait for MeteoraAMM {
                     MeteoraVaults::derive_vault_ata_pk(&Pubkey::from_str(&pool.vault_a)?);
                 let vault_ata_underlying_b =
                     MeteoraVaults::derive_vault_ata_pk(&Pubkey::from_str(&pool.vault_b)?);
-                let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                     curve_type: pool.curve_type.clone(),
                     lp_mint: Some(pool.lp_mint.clone()),
                     pool: pk.to_string(),
@@ -201,7 +201,7 @@ impl TransactionParserTrait for MeteoraAMM {
                 (amt_a_per_parent, amt_b_per_parent)
             };
 
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 mint_pubkey: pool.lp_mint.clone(),
                 platform_program_pubkey: METEORA_AMM_PROGRAM_ID.to_string(),
                 mints: vec![vault_a_mint.clone(), vault_b_mint.clone()],
@@ -335,7 +335,7 @@ impl TransactionParserTrait for MeteoraAMM {
                         continue;
                     }
 
-                    let swap_dooot = Dooot::Swap(SwapDooot {
+                    let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                         time,
                         in_amount: in_amount.into(),
                         in_mint_pubkey: in_mint.clone(),
@@ -476,7 +476,7 @@ impl StateSource for MeteoraAMM {
         // just do a supply for each lp mint
         for (lp_mint_pk, (owner, supply)) in &lp_supplies {
             let spl_version = get_spl_version_from_program_id(owner);
-            let mint_supply_dooot = Dooot::SupplyChange(SupplyDooot {
+            let mint_supply_dooot = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                 block_time: blocktime,
                 mint: lp_mint_pk.to_string(),
                 total_supply: (*supply).into(),
@@ -489,7 +489,7 @@ impl StateSource for MeteoraAMM {
         // Get all dooots from pools
         for (pk, pool) in pools {
             // GState first
-            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+            let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                 curve_type: pool.curve_type,
                 lp_mint: Some(pool.lp_mint.to_string()),
                 pool: pk.to_string(),
@@ -536,7 +536,7 @@ impl StateSource for MeteoraAMM {
                 .context("Missing vToken vault mint b")?
                 .to_string();
 
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 mint_pubkey: pool.lp_mint.to_string(),
                 platform_program_pubkey: METEORA_AMM_PROGRAM_ID.to_string(),
                 mints: vec![vault_vtoken_mint_a, vault_vtoken_mint_b],

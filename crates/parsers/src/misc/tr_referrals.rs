@@ -17,7 +17,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use spl_token::solana_program::program_pack::Pack;
 use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
 use step_ingestooor_sdk::{
-    dooot::{AccountMetadataDooot, Dooot},
+    dooot::{AccountInfoDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -62,7 +62,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
 
             let new_dooot = match decoded {
                 InstructionUnion::InitializeProject(a) => {
-                    Some(Dooot::AccountMetadata(AccountMetadataDooot {
+                    Some(Dooot::AccountMetadata(AccountInfoDooot {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_name: Some(a.params.name),
                         ..Default::default()
@@ -76,7 +76,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                         .ok_or_else(|| anyhow!("project data not found"))?;
                     let p = Project::deserialize(&mut &p_data[8..])?;
                     //the metadata dooot
-                    Some(Dooot::AccountMetadata(AccountMetadataDooot {
+                    Some(Dooot::AccountMetadata(AccountInfoDooot {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_key: Some(p_key.clone()),
                         tr_project_name: Some(p.name),
@@ -92,7 +92,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                         .ok_or_else(|| anyhow!("project data not found"))?;
                     let p = Project::deserialize(&mut &p_data[8..])?;
                     //the metadata dooot
-                    Some(Dooot::AccountMetadata(AccountMetadataDooot {
+                    Some(Dooot::AccountMetadata(AccountInfoDooot {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_key: Some(part_dec.accounts[2].clone()),
                         tr_project_name: Some(p.name),
@@ -114,7 +114,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                         .ok_or_else(|| anyhow!("referral account data not found"))?;
                     let r = ReferralAccount::deserialize(&mut &r_data[8..])?;
                     // Publish a dooot for the token account
-                    Some(Dooot::AccountMetadata(AccountMetadataDooot {
+                    Some(Dooot::AccountMetadata(AccountInfoDooot {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_key: Some(p_key.clone()),
                         tr_project_name: Some(p.name),
@@ -178,7 +178,7 @@ impl StateSource for TeamRaccoonsReferrals {
 
         //simple dooot for each project
         let project_dooots = projects.iter().map(|(key, project)| {
-            Dooot::AccountMetadata(AccountMetadataDooot {
+            Dooot::AccountMetadata(AccountInfoDooot {
                 account_pubkey: key.to_string(),
                 tr_project_name: Some(project.name.clone()),
                 ..Default::default()
@@ -218,7 +218,7 @@ impl StateSource for TeamRaccoonsReferrals {
         debug!("there are {} referrers", referrers.len());
 
         let referrer_dooots = referrers.iter().map(|(key, referrer, project)| {
-            Dooot::AccountMetadata(AccountMetadataDooot {
+            Dooot::AccountMetadata(AccountInfoDooot {
                 account_pubkey: key.to_string(),
                 tr_project_key: Some(referrer.project.to_string()),
                 tr_project_name: Some(project.name.clone()),
@@ -271,7 +271,7 @@ impl StateSource for TeamRaccoonsReferrals {
         //create token account dooots
         let token_account_dooots =
             referrer_token_accounts.map(|(token_account_key, (key, referrer, project))| {
-                Dooot::AccountMetadata(AccountMetadataDooot {
+                Dooot::AccountMetadata(AccountInfoDooot {
                     account_pubkey: token_account_key.to_string(),
                     tr_project_key: Some(referrer.project.to_string()),
                     tr_project_name: Some(project.name.clone()),

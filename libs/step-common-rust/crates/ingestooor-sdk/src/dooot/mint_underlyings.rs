@@ -23,15 +23,19 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_mint_underlyings")]
 #[dooot(
-    name = "MintUnderlyings",
+    name = "MintUnderlyingsGlobal",
     proc = "indexer.fn_insert_time_mint_underlyings"
 )]
 #[clickhouse(
-    table = "time_mint_underlyings",
-    queue = "mint_underlyings",
+    table = "incoming_mint_underlyings_global_dooot",
+    queue = "mint_underlyings_global_dooot",
     flush_ms = 5000
 )]
-pub struct MintUnderlyingDooot {
+pub struct MintUnderlyingsGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]

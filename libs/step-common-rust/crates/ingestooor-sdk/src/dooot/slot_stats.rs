@@ -21,8 +21,16 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_slot_stats")]
 #[dooot(name = "SlotStats", proc = "indexer.fn_insert_time_slot_stats", topic)]
-#[clickhouse(table = "time_slot_stats", queue = "slot_stats", flush_ms = 5000)]
+#[clickhouse(
+    table = "incoming_slot_stats_dooot",
+    queue = "slot_stats_dooot",
+    flush_ms = 5000
+)]
 pub struct SlotStatsDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: chrono::NaiveDateTime,
     pub slot: i64,
     pub tx_success_count: i32,

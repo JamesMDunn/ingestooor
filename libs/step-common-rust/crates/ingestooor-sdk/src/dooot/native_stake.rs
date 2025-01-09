@@ -26,11 +26,15 @@ use ts_rs::TS;
     proc = "indexer.fn_insert_time_native_stake_event"
 )]
 #[clickhouse(
-    table = "time_native_stake_event",
-    queue = "native_stake_event",
+    table = "incoming_native_stake_event_dooot",
+    queue = "native_stake_event_dooot",
     flush_ms = 5000
 )]
 pub struct NativeStakeEventDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub tx_id: String,
@@ -52,7 +56,18 @@ pub struct NativeStakeEventDooot {
 }
 
 #[repr(u8)]
-#[derive(Serialize, Deserialize, Display, Debug, Clone, ToSql, Default, TS, PartialEq, Eq)]
+#[derive(
+    serde_repr::Serialize_repr,
+    serde_repr::Deserialize_repr,
+    Display,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    TS,
+    PartialEq,
+    Eq,
+)]
 #[postgres(name = "type_native_stake_event_type")]
 pub enum NativeStakeEventType {
     #[default]

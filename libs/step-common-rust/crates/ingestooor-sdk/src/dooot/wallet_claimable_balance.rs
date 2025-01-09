@@ -20,15 +20,19 @@ use ts_rs::TS;
 )]
 #[postgres(name = "type_time_wallet_claimable_balance")]
 #[dooot(
-    name = "WalletClaimableBalance",
+    name = "ClaimableBalanceUser",
     proc = "indexer.fn_insert_time_wallet_claimable_balance"
 )]
 #[clickhouse(
-    table = "time_wallet_claimable_balance",
-    queue = "wallet_claimable_balance",
+    table = "incoming_claimable_balance_user_dooot",
+    queue = "claimable_balance_user_dooot",
     flush_ms = 5000
 )]
-pub struct WalletClaimableBalanceDooot {
+pub struct ClaimableBalanceUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub program: String,

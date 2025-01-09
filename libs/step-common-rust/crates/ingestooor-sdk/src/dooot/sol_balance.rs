@@ -19,9 +19,13 @@ use ts_rs::TS;
     clickhouse::Row,
 )]
 #[postgres(name = "type_time_sol_balance")]
-#[dooot(name = "SolBalance", proc = "indexer.fn_insert_time_sol_balance")]
-#[clickhouse(table = "time_sol_balance", queue = "sol_balance", flush_ms = 2000)]
-pub struct SolBalanceDooot {
+#[dooot(name = "SolBalanceUser", proc = "indexer.fn_insert_time_sol_balance")]
+#[clickhouse(
+    table = "incoming_sol_balance_user_dooot",
+    queue = "sol_balance_user_dooot",
+    flush_ms = 2000
+)]
+pub struct SolBalanceUserDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub account_pubkey: String,

@@ -20,7 +20,7 @@ use ts_rs::TS;
     clickhouse::Row,
 )]
 #[postgres(name = "type_global_clmm_state")]
-#[dooot(name = "GlobalCLMMState", proc = "indexer.fn_insert_global_clmm_state")]
+#[dooot(name = "ClmmGlobal", proc = "indexer.fn_insert_global_clmm_state")]
 #[clickhouse(
     table = "incoming_clmm_global_dooot",
     queue = "clmm_global_dooot",
@@ -51,7 +51,7 @@ pub struct ClmmGlobalDooot {
     clickhouse::Row,
 )]
 #[postgres(name = "type_user_clmm_state")]
-#[dooot(name = "UserCLMMState", proc = "indexer.fn_insert_user_clmm_state")]
+#[dooot(name = "ClmmUser", proc = "indexer.fn_insert_user_clmm_state")]
 #[clickhouse(
     table = "incoming_clmm_user_dooot",
     queue = "clmm_user_dooot",

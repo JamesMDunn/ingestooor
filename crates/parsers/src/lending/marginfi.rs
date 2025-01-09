@@ -9,7 +9,7 @@ use rust_decimal::{prelude::Zero, Decimal};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
 use step_ingestooor_sdk::{
-    dooot::{lending::LendingGStateDooot, Dooot, LendingUStateDooot},
+    dooot::{lending::LendingGlobalDooot, Dooot, LendingUserDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -119,7 +119,7 @@ impl TransactionParserTrait for Marginfi {
 
             let market = bank_acct.group.to_string();
 
-            let global_lending_state = Dooot::LendingGState(LendingGStateDooot {
+            let global_lending_state = Dooot::LendingGlobal(LendingGlobalDooot {
                 mint: mint.clone(),
                 platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                 time: blocktime,
@@ -147,7 +147,7 @@ impl TransactionParserTrait for Marginfi {
                 .map(|bal| bal.asset_shares.try_into())
                 .transpose()?;
 
-            let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
+            let user_lending_state = Dooot::LendingUser(LendingUserDooot {
                 borrows: user_borrows,
                 deposits: user_deposits,
                 time: blocktime,
@@ -273,7 +273,7 @@ impl StateSource for Marginfi {
 
                 let market = bank.group.to_string();
 
-                let global_lending_state = Dooot::LendingGState(LendingGStateDooot {
+                let global_lending_state = Dooot::LendingGlobal(LendingGlobalDooot {
                     mint: mint.clone(),
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                     time: blocktime,
@@ -315,7 +315,7 @@ impl StateSource for Marginfi {
                     let deposit_shares = balance.asset_shares.try_into().ok();
                     let borrow_shares = balance.liability_shares.try_into().ok();
 
-                    let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
+                    let user_lending_state = Dooot::LendingUser(LendingUserDooot {
                         borrows: user_borrows,
                         deposits: user_deposits,
                         time: blocktime,
@@ -350,7 +350,7 @@ impl StateSource for Marginfi {
                 let deposit_shares = balance.asset_shares.try_into().ok();
                 let borrow_shares = balance.liability_shares.try_into().ok();
 
-                let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
+                let user_lending_state = Dooot::LendingUser(LendingUserDooot {
                     borrows: user_borrows,
                     deposits: user_deposits,
                     time: blocktime,

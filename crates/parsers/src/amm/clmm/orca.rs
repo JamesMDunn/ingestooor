@@ -14,8 +14,8 @@ use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::dooot::{
-    CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-    SwapDooot,
+    CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+    SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -377,7 +377,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     //the orca market pubkey is the authority of the pool token accounts, so we grab from there
                     let market_pubkey = t_out.get_authority()?.clone();
 
-                    dooot.push(Dooot::Swap(SwapDooot {
+                    dooot.push(Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: in_mint,
                         out_mint_pubkey: out_mint,
                         in_amount: Decimal::from(in_amount),
@@ -435,7 +435,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         market_pubkey.clone_from(t_out.get_authority()?)
                     }
 
-                    let swap_sec = Dooot::Swap(SwapDooot {
+                    let swap_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: in_mint,
                         out_mint_pubkey: out_mint,
                         in_amount,
@@ -496,7 +496,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         //the orca market pubkey is the authority of the pool token accounts, so we grab from there
                         let market_pubkey = t_out.get_authority()?;
 
-                        dooot.push(Dooot::Swap(SwapDooot {
+                        dooot.push(Dooot::SwapEvent(SwapEventDooot {
                             in_mint_pubkey: in_mint.clone(),
                             out_mint_pubkey: out_mint.clone(),
                             in_amount: Decimal::from(in_amount),
@@ -522,7 +522,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     }
 
                     //now do the routed swap
-                    dooot.push(Dooot::Swap(SwapDooot {
+                    dooot.push(Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: routed_in_mint.context("missing routed in mint")?,
                         out_mint_pubkey: routed_out_mint.context("missing routed out mint")?,
                         in_amount: Decimal::from(
@@ -579,7 +579,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         market_pubkey_hop_swap.clone_from(t_intermediate.get_authority()?)
                     }
                     //first
-                    let dooot_sec = Dooot::Swap(SwapDooot {
+                    let dooot_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: token_input.to_string(),
                         out_mint_pubkey: token_intermediate.to_string(),
                         in_amount: amount_input,
@@ -600,7 +600,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         market_pubkey_hop_swap.clone_from(t_out.get_authority()?)
                     }
 
-                    let dooot_sec = Dooot::Swap(SwapDooot {
+                    let dooot_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: token_intermediate.to_string(),
                         out_mint_pubkey: token_output.to_string(),
                         in_amount: amount_intermediate,
@@ -616,7 +616,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     dooot.push(dooot_sec);
 
                     //routed
-                    let dooot_sec = Dooot::Swap(SwapDooot {
+                    let dooot_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: token_input.to_string(),
                         out_mint_pubkey: token_output.to_string(),
                         in_amount: amount_input,
@@ -639,7 +639,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     token_vault_b = &swap_decoded_ix.accounts[6];
                     let pool_addr = &swap_decoded_ix.accounts[4];
 
-                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                         pool: pool_addr.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -664,7 +664,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     token_vault_b = &swap_decoded_ix.accounts[8];
                     let pool_addr = &swap_decoded_ix.accounts[6];
 
-                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                         pool: pool_addr.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -945,7 +945,7 @@ impl StateSource for OrcaWhirlies {
                 //whirlpool acc
                 let pool = Whirlpool::try_from_slice(&data[8..]);
                 if let Ok(pool_data) = pool {
-                    let dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    let dooot = Dooot::LPInfo(LPInfoDooot {
                         pool: acct.pubkey.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -1005,7 +1005,7 @@ mod tests {
         assert_eq!(dooot.len(), 7);
 
         //standalone swap
-        let Dooot::Swap(route_ix) = &dooot[0] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1038,7 +1038,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //first leg of first 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[1] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[1] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1075,7 +1075,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //second leg of first 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[2] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[2] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1112,7 +1112,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //routed swap for first 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[3] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[3] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1141,7 +1141,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //first leg of second 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[4] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[4] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1178,7 +1178,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //second leg of second 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[5] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[5] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1212,7 +1212,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //routed swap for second 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[6] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[6] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1337,7 +1337,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        let Dooot::LPInfoGState(lp_info) = &dooot[0] else {
+        let Dooot::LPInfo(lp_info) = &dooot[0] else {
             panic!("Expected a LPInfoGState dooot");
         };
 
@@ -1381,7 +1381,7 @@ mod tests {
             .await
             .unwrap();
 
-        let Dooot::Swap(swap) = &dooot[0] else {
+        let Dooot::SwapEvent(swap) = &dooot[0] else {
             panic!("Expected a Swap dooot");
         };
 

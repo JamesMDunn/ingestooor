@@ -20,13 +20,17 @@ use ts_rs::TS;
     clickhouse::Row,
 )]
 #[postgres(name = "type_insert_dlmm_parts")]
-#[dooot(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
+#[dooot(name = "DlmmGlobal", proc = "indexer.fn_insert_dlmm_parts")]
 #[clickhouse(
     table = "incoming_dlmm_global_dooot",
     queue = "dlmm_global_dooot",
     flush_ms = 5000
 )]
 pub struct DlmmGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub parts_account_pubkey: String,
@@ -84,13 +88,17 @@ impl From<DLMMPart> for ValueWrapper {
     clickhouse::Row,
 )]
 #[postgres(name = "type_user_dlmm_position")]
-#[dooot(name = "LpUserDlmmPosition", proc = "indexer.fn_insert_dlmm_positions")]
+#[dooot(name = "DlmmUser", proc = "indexer.fn_insert_dlmm_positions")]
 #[clickhouse(
-    table = "time_user_dlmm_position",
-    queue = "user_dlmm_position",
+    table = "incoming_dlmm_user_dooot",
+    queue = "dlmm_user_dooot",
     flush_ms = 2000
 )]
-pub struct LpUserDlmmPositionDooot {
+pub struct DlmmUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub lower_part_account_pubkey: String,
     pub upper_part_account_pubkey: String,

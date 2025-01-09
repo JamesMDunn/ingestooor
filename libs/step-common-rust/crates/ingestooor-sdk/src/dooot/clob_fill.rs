@@ -20,13 +20,17 @@ use ts_rs::TS;
     clickhouse::Row,
 )]
 #[postgres(name = "type_time_clob_fill")]
-#[dooot(name = "ClobFill", proc = "indexer.fn_insert_time_clob_fill")]
+#[dooot(name = "ClobFillGlobal", proc = "indexer.fn_insert_time_clob_fill")]
 #[clickhouse(
     table = "incoming_clob_fill_global_dooot",
     queue = "clob_fill_global_dooot",
     flush_ms = 5000
 )]
 pub struct ClobFillGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub program_id: String,
