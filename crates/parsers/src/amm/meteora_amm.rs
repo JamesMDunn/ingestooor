@@ -299,8 +299,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     // get_in_amount will be either positive or negative depending on the direction
                     // This is relative to the `user`, but can also be flipped to be relative to the pool
                     // Deposit => positive change, Withdraw => negative change
-                    let change_amt_a = txfer_amounts.get_in_amount_i128(token_a_mint, user);
-                    let change_amt_b = txfer_amounts.get_in_amount_i128(token_b_mint, user);
+                    let change_amt_a = txfer_amounts.get_total_in_amount_i128(token_a_mint);
+                    let change_amt_b = txfer_amounts.get_total_in_amount_i128(token_b_mint);
                     if change_amt_a == 0 && change_amt_b == 0 {
                         continue;
                     }
@@ -320,8 +320,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     let mut in_mint = token_a_mint;
                     let mut out_mint = token_b_mint;
 
-                    let mut in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
-                    let mut out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
+                    let mut in_amount = txfer_amounts.get_total_in_amount_i128(in_mint);
+                    let mut out_amount = txfer_amounts.get_total_out_amount_i128(out_mint);
 
                     // Either `in` or `out` can be negative, but we only need to check one
                     // to see if the swap is in the opposite direction
@@ -607,10 +607,10 @@ mod tests {
 
         // println!("{:?}", amts);
 
-        let amt_in_pos = amts.get_in_amount_i128(in_mint, user) > 0;
-        let amt_out_pos = amts.get_out_amount_i128(out_mint, user) > 0;
-        let amt_lp_zero = amts.get_in_amount_i128(lp_mint, user) == 0
-            && amts.get_out_amount_i128(lp_mint, user) == 0;
+        let amt_in_pos = amts.get_total_in_amount_i128(in_mint) > 0;
+        let amt_out_pos = amts.get_total_out_amount_i128(out_mint) > 0;
+        let amt_lp_zero = amts.get_total_in_amount_i128(lp_mint) == 0
+            && amts.get_total_out_amount_i128(lp_mint) == 0;
 
         assert!(amt_in_pos);
         assert!(amt_out_pos);
