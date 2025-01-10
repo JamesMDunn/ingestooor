@@ -132,28 +132,28 @@ impl TransactionParserTrait for RaydiumStaking {
                             ],
                             reward_tokens_complete: vec![],
                         };
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
                         dooot.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     // V5
                     224 => {
-                        let farm = RaydiumFarmLedgerV5_2::deserialize(&mut &data[..])
+                        let farm = RaydiumFarmStateV5::deserialize(&mut &data[..])
                             .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
                         let user_farm_dooot = UFarmStateDooot {
                             time,
-                            last_updated_slot: Some(Decimal::from(farm.state)),
-                            farm_pubkey: farm.id.to_string(),
+                            last_updated_slot: None,
+                            farm_pubkey: acct.pubkey.to_string(),
                             user_pubkey: farm.owner.to_string(),
-                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            token_deposits: vec![
+                                Decimal::from(farm.per_share_reward_a),
+                                Decimal::from(farm.per_share_reward_b),
+                            ],
                             reward_tokens_pending: vec![
-                                Decimal::from(farm.reward_debts[0]),
-                                Decimal::from(farm.reward_debts[1]),
+                                Decimal::from(farm.total_reward_a),
+                                Decimal::from(farm.total_reward_b),
                             ],
                             reward_tokens_complete: vec![],
                         };
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
+
                         dooot.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     // V5_2
@@ -172,8 +172,6 @@ impl TransactionParserTrait for RaydiumStaking {
                             ],
                             reward_tokens_complete: vec![],
                         };
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
                         dooot.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     // V6_1
@@ -195,8 +193,6 @@ impl TransactionParserTrait for RaydiumStaking {
                             ],
                             reward_tokens_complete: vec![],
                         };
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
                         dooot.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     // V6
@@ -216,8 +212,6 @@ impl TransactionParserTrait for RaydiumStaking {
                                 farm.reward_infos[0].reward_claimed,
                             )],
                         };
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
                         dooot.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     _ => {
@@ -241,9 +235,9 @@ impl StateSource for RaydiumStaking {
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let program_ids = vec![
-            // RAYDIUM_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
+            RAYDIUM_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
             RAYDIUM_FARM_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
-            // RAYDIUM_ECOSYSTEM_FARMS_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
+            RAYDIUM_ECOSYSTEM_FARMS_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
         ];
         for program_id in program_ids {
             let raydium_accts_iter = acct_provider.program_accounts(program_id, None);
@@ -318,7 +312,6 @@ impl StateSource for RaydiumStaking {
                             reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
                             reward_tokens_complete: vec![],
                         });
-
                         user_dooots.push(user_farm_dooot);
                     }
                     //V5_1
@@ -337,31 +330,32 @@ impl StateSource for RaydiumStaking {
                             ],
                             reward_tokens_complete: vec![],
                         };
-                        println!("RaydiumFarmLedgerV5_1");
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
                         user_dooots.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     // V5
                     224 => {
-                        let farm = RaydiumFarmLedgerV5_2::deserialize(&mut &data[..])
+                        println!("data: {:?}", data);
+                        let farm = RaydiumFarmStateV5::deserialize(&mut &data[..])
                             .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
                         let user_farm_dooot = UFarmStateDooot {
                             time,
-                            last_updated_slot: Some(Decimal::from(farm.state)),
-                            farm_pubkey: farm.id.to_string(),
+                            last_updated_slot: None,
+                            farm_pubkey: acct.pubkey.to_string(),
                             user_pubkey: farm.owner.to_string(),
-                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            token_deposits: vec![
+                                Decimal::from(farm.per_share_reward_a),
+                                Decimal::from(farm.per_share_reward_b),
+                            ],
                             reward_tokens_pending: vec![
-                                Decimal::from(farm.reward_debts[0]),
-                                Decimal::from(farm.reward_debts[1]),
+                                Decimal::from(farm.total_reward_a),
+                                Decimal::from(farm.total_reward_b),
                             ],
                             reward_tokens_complete: vec![],
                         };
-                        println!("RaydiumFarmLedgerV5_2");
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
-                        user_dooots.push(Dooot::UFarmState(user_farm_dooot));
+                        println!("UFarmStateDooot: {:#?}", user_farm_dooot);
+                        user_dooots.push(step_ingestooor_sdk::dooot::Dooot::UFarmState(
+                            user_farm_dooot,
+                        ));
                     }
                     // V5_2
                     248 => {
@@ -380,8 +374,8 @@ impl StateSource for RaydiumStaking {
                             reward_tokens_complete: vec![],
                         };
                         println!("RaydiumFarmLedgerV5_2");
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
+                        println!("{:?}", user_farm_dooot);
+                        println!("{:?}", farm);
                         user_dooots.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     // V6_1
@@ -403,9 +397,6 @@ impl StateSource for RaydiumStaking {
                             ],
                             reward_tokens_complete: vec![],
                         };
-                        println!("RaydiumFarmLedgerV6_1");
-                        println!("{:#?}", user_farm_dooot);
-                        println!("{:#?}", farm);
                         user_dooots.push(Dooot::UFarmState(user_farm_dooot));
                     }
                     // V6
