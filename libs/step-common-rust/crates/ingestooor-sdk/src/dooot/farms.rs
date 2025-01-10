@@ -67,6 +67,10 @@ pub struct FarmInfoDooot {
     flush_ms = 5000
 )]
 pub struct FarmGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// u64
     #[ts(type = "number")]

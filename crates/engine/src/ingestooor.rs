@@ -405,7 +405,10 @@ impl Ingestooor {
                     //we do a newline seperated json for clickhouse's JsonEachRow format
                     let bytes = dooot
                         .iter()
-                        .map(|a| serde_json::to_string(a).expect("failed to serialize dooot"))
+                        .map(|a| {
+                            serde_json::to_string(a)
+                                .expect(format!("failed to serialize dooot {:?}", a).as_str())
+                        })
                         .join("\n")
                         .into_bytes();
                     let send_result = send_channel

@@ -7,9 +7,9 @@ pub fn serialize_ch_decimal_u64<S: Serializer>(
     value: &Decimal,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    let val_u64: u64 = (*value)
-        .try_into()
-        .map_err(|_| S::Error::custom("Failed to convert Decimal to u64"))?;
+    let val_u64: u64 = (*value).try_into().map_err(|_| {
+        S::Error::custom(format!("Failed to convert Decimal to u64, got {}", value))
+    })?;
     val_u64.serialize(serializer)
 }
 
@@ -26,8 +26,9 @@ pub fn serialize_ch_decimal_u64_opt<S: Serializer>(
 ) -> Result<S::Ok, S::Error> {
     let val_opt_u64: Option<u64> = value
         .map(|v| {
-            v.try_into()
-                .map_err(|_| S::Error::custom("Failed to convert Decimal to u64"))
+            v.try_into().map_err(|_| {
+                S::Error::custom(format!("Failed to convert opt Decimal to u64, got {}", v))
+            })
         })
         .transpose()?;
 
@@ -48,8 +49,9 @@ pub fn serialize_ch_decimal_vec_u64<S: Serializer>(
     let vec_u64: Vec<u64> = value
         .iter()
         .map(|v| {
-            (*v).try_into()
-                .map_err(|_| S::Error::custom("Failed to convert Decimal to u64"))
+            (*v).try_into().map_err(|_| {
+                S::Error::custom(format!("Failed to convert vec Decimal to u64, got {}", v))
+            })
         })
         .collect::<Result<Vec<u64>, S::Error>>()?;
     vec_u64.serialize(serializer)
@@ -69,8 +71,9 @@ pub fn serialize_ch_decimal_vec_i128<S: Serializer>(
     let vec_i128: Vec<i128> = value
         .iter()
         .map(|v| {
-            (*v).try_into()
-                .map_err(|_| S::Error::custom("Failed to convert Decimal to i128"))
+            (*v).try_into().map_err(|_| {
+                S::Error::custom(format!("Failed to convert vec Decimal to i128, got {}", v))
+            })
         })
         .collect::<Result<Vec<i128>, S::Error>>()?;
     vec_i128.serialize(serializer)
@@ -87,9 +90,9 @@ pub fn serialize_ch_decimal_f64<S: Serializer>(
     value: &Decimal,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    let val_f64: f64 = (*value)
-        .try_into()
-        .map_err(|_| S::Error::custom("Failed to convert Decimal to f64"))?;
+    let val_f64: f64 = (*value).try_into().map_err(|_| {
+        S::Error::custom(format!("Failed to convert Decimal to f64, got {}", value))
+    })?;
     val_f64.serialize(serializer)
 }
 
@@ -97,6 +100,10 @@ pub fn deserialize_ch_decimal_f64<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Decimal, D::Error> {
     let val_f64: f64 = f64::deserialize(deserializer)?;
-    Decimal::from_f64(val_f64)
-        .ok_or_else(|| D::Error::custom("Bad f64 passed to deserialize Decimal"))
+    Decimal::from_f64(val_f64).ok_or_else(|| {
+        D::Error::custom(format!(
+            "Bad f64 passed to deserialize Decimal, got {}",
+            val_f64
+        ))
+    })
 }
