@@ -250,10 +250,6 @@ impl StateSource for RaydiumStaking {
                     continue;
                 }
 
-                println!(
-                    "Accoutn size : {:?}, of the account : {:?}",
-                    account_size, acct.pubkey
-                );
                 let mut gstate_dooots = vec![];
                 let mut user_dooots = vec![];
 
