@@ -957,11 +957,14 @@ impl TransactionParserTrait for OrcaWhirlies {
 
             if data[..8] == POSITION_DISC {
                 let position = Position::try_from_slice(&data[8..])?;
-
+                println!("position: {:#?}", position);
+                let post_balances = decoded_transaction.get_post_balances();
+                
                 if let Some(owner) = decoded_transaction
                     .get_token_account_data_by_key(&position.position_mint.to_string())?
                     .owner
                 {
+                    println!("owner: {:?}", owner);
                     let upper_price_sqrt =
                         Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
                     let lower_price_sqrt =
@@ -1503,5 +1506,23 @@ mod tests {
         assert_eq!(actual_out_amount, expected_out_amount);
         assert_eq!(*actual_parent_amm, expected_parent_amm);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn position_parser() {
+        let cache = SimpleMemCache::new(None).await;
+
+        // Load test txn json
+        let message_json = fs::read_to_string("./tests/orca/position.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        println!("{:?}", dooot);
+
     }
 }
