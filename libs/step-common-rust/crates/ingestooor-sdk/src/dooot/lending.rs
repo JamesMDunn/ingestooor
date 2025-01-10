@@ -38,14 +38,26 @@ pub struct LendingGlobalDooot {
     pub mint: String,
     #[topic]
     pub platform_program_pubkey: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub total_deposits: Decimal,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub total_borrows: Decimal,
     pub supply_apr: f64,
     pub borrow_apr: f64,
+    /// Decimal
     #[ts(type = "number")]
     pub supply_value_ratio: Option<Decimal>,
+    /// Decimal
     #[ts(type = "number")]
     pub borrow_value_ratio: Option<Decimal>,
     pub pool_pubkey: Option<String>,

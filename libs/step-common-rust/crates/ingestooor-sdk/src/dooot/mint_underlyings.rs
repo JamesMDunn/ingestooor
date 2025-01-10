@@ -46,6 +46,11 @@ pub struct MintUnderlyingsGlobalDooot {
     pub mints: Vec<String>,
     #[ts(type = "Array<number>")]
     pub mints_qty_per_one_parent: Vec<f64>,
+    /// u64s
     #[ts(type = "Array<number>")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub total_underlying_amounts: Vec<Decimal>,
 }

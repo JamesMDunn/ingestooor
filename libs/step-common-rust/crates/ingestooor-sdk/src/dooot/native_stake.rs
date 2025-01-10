@@ -51,7 +51,12 @@ pub struct NativeStakeEventDooot {
     #[topic]
     #[ts(optional)]
     pub stake_auth_pubkey: Option<String>,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub amount: Decimal,
 }
 

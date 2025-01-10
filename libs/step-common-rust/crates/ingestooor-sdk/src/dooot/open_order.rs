@@ -41,12 +41,18 @@ pub struct ClobUserDooot {
     //owner = user wallet
     #[topic]
     pub owner: String,
-    // a u128 stringified
+    // Actual String
     pub order_id: String,
     pub is_buy: bool,
+    /// Decimal
     #[ts(type = "number")]
     pub price: Decimal,
+    /// Float64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_f64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_f64"
+    )]
     pub unfilled_qty: Decimal,
     #[topic]
     pub base_mint: String,

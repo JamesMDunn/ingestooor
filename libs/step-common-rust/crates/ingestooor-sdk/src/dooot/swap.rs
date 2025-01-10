@@ -46,15 +46,30 @@ pub struct SwapEventDooot {
     /// This field is exposed as a topic
     #[topic]
     pub out_mint_pubkey: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub in_amount: Decimal,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub out_amount: Decimal,
     /// This field is exposed as a topic
     #[topic]
     #[ts(optional)]
     pub referring_platform_account_pubkey: Option<String>,
+    /// u64
     #[ts(type = "number", optional)]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
+    )]
     pub platform_referral_fee: Option<Decimal>,
     #[ts(optional)]
     pub parent_amm_program_pubkey: Option<String>,
