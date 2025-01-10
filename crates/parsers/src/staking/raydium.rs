@@ -576,7 +576,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
+        // println!("{:#?}", dooot);
 
         if let Dooot::GFarmState(farm_gstate) = &dooot[0] {
             let expected_farm_pubkey = "4EwbZo8BZXP5313z5A2H11MRBP15M5n6YxfmkjXESKAW";
