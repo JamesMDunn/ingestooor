@@ -66,9 +66,13 @@ pub struct ClmmUserDooot {
     pub pool_pubkey: String,
     pub user_pubkey: String,
     pub position_mint: Option<String>,
+    /// u128
     #[ts(type = "number")]
-    pub upper_price: Decimal,
+    pub upper_price: String,
+    /// u128
     #[ts(type = "number")]
-    pub lower_price: Decimal,
+    pub lower_price: String,
+    /// u128
+    #[ts(type = "number")]
     pub liquidity_shares: String,
 }

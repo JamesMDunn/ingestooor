@@ -68,6 +68,7 @@ pub struct FarmInfoDooot {
 )]
 pub struct FarmGlobalDooot {
     pub time: NaiveDateTime,
+    /// u64
     #[ts(type = "number")]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
@@ -75,18 +76,16 @@ pub struct FarmGlobalDooot {
     )]
     pub last_updated_slot: Option<Decimal>,
     pub farm_pubkey: String,
+    /// u64s
     #[ts(type = "number[]")]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
     )]
     pub reward_rates: Vec<Decimal>,
+    /// u128s
     #[ts(type = "number[]")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
-    )]
-    pub reward_tokens_per_token_stored: Vec<Decimal>,
+    pub reward_tokens_per_token_stored: Vec<String>,
 }
 
 #[derive(
@@ -114,14 +113,34 @@ pub struct FarmUserDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
+    )]
     pub last_updated_slot: Option<Decimal>,
     pub farm_pubkey: String,
     pub user_pubkey: String,
+    /// u64s
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub token_deposits: Vec<Decimal>,
+    /// u64s
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub reward_tokens_pending: Vec<Decimal>,
+    /// u64s
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub reward_tokens_complete: Vec<Decimal>,
 }

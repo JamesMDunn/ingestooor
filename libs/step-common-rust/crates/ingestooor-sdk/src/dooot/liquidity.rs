@@ -40,8 +40,12 @@ pub struct LiquidityChangeEventDooot {
     pub owner: String,
     pub pool: String,
     pub mints: Vec<String>,
+    /// i128s
     #[ts(type = "number[]")]
-    /// i128
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_i128",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_i128"
+    )]
     pub amounts: Vec<Decimal>,
 }
 

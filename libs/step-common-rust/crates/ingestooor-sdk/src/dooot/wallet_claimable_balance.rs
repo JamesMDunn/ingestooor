@@ -45,6 +45,11 @@ pub struct ClaimableBalanceUserDooot {
     pub relates_to_type: String,
     #[topic]
     pub mint: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub amount: Decimal,
 }

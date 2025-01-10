@@ -34,19 +34,14 @@ pub struct ClobFillGlobalDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub program_id: String,
-    /// This field is exposed as a topic
     #[topic]
     pub market_pubkey: String,
-    /// This field is exposed as a topic
     #[topic]
     pub base_mint_pubkey: String,
-    /// This field is exposed as a topic
     #[topic]
     pub quote_mint_pubkey: String,
-    /// This field is exposed as a topic
     #[topic]
     pub taker_pubkey: String,
-    /// This field is exposed as a topic
     #[topic]
     pub maker_pubkey: String,
     pub buy_side: bool,
@@ -54,7 +49,6 @@ pub struct ClobFillGlobalDooot {
     pub price: f64,
     pub taker_fee: f64,
     pub maker_fee: f64,
-    /// This field is exposed as a topic
     #[topic]
     #[ts(optional)]
     pub referrer_pubkey: Option<String>,

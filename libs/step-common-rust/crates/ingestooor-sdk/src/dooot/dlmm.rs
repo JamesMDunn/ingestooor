@@ -41,12 +41,20 @@ pub struct DlmmGlobalDooot {
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
 pub struct DLMMPart {
     #[ts(type = "number")]
-    /// u128 stringified
+    /// u128
     pub shares: String,
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     /// vec of u64
     pub token_amounts: Vec<Decimal>,
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     /// vec of u64
     pub fee_amounts: Vec<Decimal>,
 }
@@ -103,9 +111,11 @@ pub struct DlmmUserDooot {
     pub lower_part_account_pubkey: String,
     pub upper_part_account_pubkey: String,
     pub user_pubkey: String,
+    /// u128s
     #[ts(type = "number[]")]
     pub shares: Vec<String>,
     pub position_mint_pubkey: Option<String>,
+    /// u64s
     #[ts(type = "number[]")]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",

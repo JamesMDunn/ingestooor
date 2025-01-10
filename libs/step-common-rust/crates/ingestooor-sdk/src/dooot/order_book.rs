@@ -52,9 +52,15 @@ pub struct ClobOrderBookGlobalDooot {
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
 #[postgres(name = "type_time_global_order_book_entry")]
 pub struct OrderBookDoootEntry {
+    /// Decimal
     #[ts(type = "number")]
     pub price: Decimal,
+    /// Float64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_f64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_f64"
+    )]
     pub quantity: Decimal,
 }
 
