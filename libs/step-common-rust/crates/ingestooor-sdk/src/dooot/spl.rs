@@ -88,7 +88,12 @@ pub struct TokenTransferEventDooot {
     /// This field is exposed as a topic
     #[topic]
     pub mint_pubkey: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub amount: Decimal,
     #[ts(optional)]
     pub parent_program: Option<String>,
@@ -135,7 +140,12 @@ pub struct TokenBalanceUserDooot {
     /// This field is exposed as a topic
     #[topic]
     pub mint_pubkey: String,
+    // u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub balance: Decimal,
     pub spl_version: i16,
 }
@@ -170,9 +180,12 @@ pub struct MintSupplyGlobalDooot {
     /// This field is exposed as a topic
     #[topic]
     pub mint: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub total_supply: Decimal,
-    #[ts(type = "number", optional)]
-    pub circulating_supply: Option<Decimal>,
     pub spl_version: i16,
 }

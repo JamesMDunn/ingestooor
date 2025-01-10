@@ -387,7 +387,6 @@ impl StateSource for MetaplexTokenMetadata {
                         block_time: converted_bt_time,
                         mint: mint.clone(),
                         total_supply: dec_supply,
-                        circulating_supply: None,
                         spl_version,
                     };
                     // Submit a dooot here just for decimals?

@@ -23,7 +23,7 @@ use ts_rs::TS;
 )]
 #[clickhouse(
     table = "incoming_lookup_account_info_dooot",
-    queue = "account_metadata_dooot",
+    queue = "account_info_dooot",
     flush_ms = 5000
 )]
 pub struct AccountInfoDooot {

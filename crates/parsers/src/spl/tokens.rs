@@ -219,7 +219,6 @@ impl TransactionParserTrait for TokenTransfer {
                             let spl_version = get_spl_version_from_program_id(owner_program);
                             let supply_dooot = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                                 block_time: time,
-                                circulating_supply: None,
                                 mint: mint.to_string(),
                                 total_supply: supply_u64.into(),
                                 spl_version,
@@ -243,7 +242,6 @@ impl TransactionParserTrait for TokenTransfer {
                         let spl_version = get_spl_version_from_program_id(owner_program);
                         let supply_dooot = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                             block_time: time,
-                            circulating_supply: None,
                             mint: mint.to_string(),
                             total_supply: Decimal::ZERO,
                             spl_version,
@@ -567,7 +565,6 @@ impl StateSource for TokenTransfer {
 
                     let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                         block_time: time_stamp,
-                        circulating_supply: None,
                         mint: account_pubkey.clone(),
                         spl_version,
                         total_supply: supply.into(),
