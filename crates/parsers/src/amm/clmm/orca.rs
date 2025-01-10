@@ -32,6 +32,8 @@ use step_ingestooor_sdk::utils::util_fns::{
 pub struct OrcaWhirlies;
 
 pub const ORCA_WHIRLPOOL_PROGRAM: &str = "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc";
+pub const POSITION_DISC: [u8; 8] = [170, 188, 143, 228, 122, 64, 247, 208];
+pub const WHIRLPOOL_DISC: [u8; 8] = [63, 149, 209, 12, 225, 128, 99, 9];
 
 impl OrcaWhirlies {
     #[inline]
@@ -261,28 +263,6 @@ impl OrcaWhirlies {
         }
 
         ratio
-    }
-
-    fn int_sqrt(x: u128) -> u128 {
-        let mut left: u128 = 1;
-        let mut right: u128 = x / 2;
-
-        while left <= right {
-            let mid = (left + right) >> 1;
-            match mid.checked_mul(mid) {
-                Some(sq) if sq == x => {
-                    return mid;
-                }
-                Some(sq) if sq < x => {
-                    left = mid + 1;
-                }
-                _ => {
-                    right = mid - 1;
-                }
-            }
-        }
-
-        right
     }
 }
 
@@ -964,34 +944,40 @@ impl TransactionParserTrait for OrcaWhirlies {
                 .get_account_data_after(acc.pubkey)?
                 .context(anyhow!("Error getting post token account data"))?;
 
-            if data.len() == 653 {
-                let whirlpool_data = Whirlpool::try_from_slice(&data[8..])?;
-                let price = Self::int_sqrt(whirlpool_data.sqrt_price);
-
+            if data[..8] == WHIRLPOOL_DISC {
+                let whirlpool = Whirlpool::try_from_slice(&data[8..])?;
                 let global_clmm_state = Dooot::GlobalCLMMState(GlobalCLMMStateDooot {
                     time: decoded_transaction.get_block_time(),
                     pool_pubkey: acc.pubkey.to_string(),
-                    total_liquidity_shares: Some(whirlpool_data.liquidity.to_string()),
-                    current_price: Decimal::from(price),
+                    total_liquidity_shares: Some(whirlpool.liquidity.to_string()),
+                    current_price: Decimal::from(whirlpool.sqrt_price),
                 });
                 dooot.push(global_clmm_state);
             }
-            if data.len() == 216 {
-                let position = Position::try_from_slice(&data[8..])?;
-                let signer = decoded_transaction
-                    .get_first_signer()
-                    .context(anyhow!("Error getting first signer"))?;
 
-                let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
-                    time: decoded_transaction.get_block_time(),
-                    pool_pubkey: position.whirlpool.to_string(),
-                    user_pubkey: signer.to_string(),
-                    position_mint: Some(position.position_mint.to_string()),
-                    upper_price: Decimal::from(position.tick_upper_index),
-                    lower_price: Decimal::from(position.tick_lower_index),
-                    liquidity_shares: position.liquidity.to_string(),
-                });
-                dooot.push(user_clmm_state);
+            if data[..8] == POSITION_DISC {
+                let position = Position::try_from_slice(&data[8..])?;
+
+                if let Some(owner) = decoded_transaction
+                    .get_token_account_data_by_key(&position.position_mint.to_string())?
+                    .owner
+                {
+                    let upper_price_sqrt =
+                        Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
+                    let lower_price_sqrt =
+                        Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
+
+                    let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
+                        time: decoded_transaction.get_block_time(),
+                        pool_pubkey: position.whirlpool.to_string(),
+                        user_pubkey: owner,
+                        position_mint: Some(position.position_mint.to_string()),
+                        upper_price: Decimal::from(upper_price_sqrt),
+                        lower_price: Decimal::from(lower_price_sqrt),
+                        liquidity_shares: position.liquidity.to_string(),
+                    });
+                    dooot.push(user_clmm_state);
+                }
             }
         }
         Ok(())
@@ -1011,8 +997,7 @@ impl StateSource for OrcaWhirlies {
         let mut positions: HashMap<String, Position> = HashMap::new();
         for acct in acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into()?, None) {
             let data = acct.account.data();
-            let whirlpool_discriminator: [u8; 8] = [63, 149, 209, 12, 225, 128, 99, 9];
-            if data[..8] == whirlpool_discriminator {
+            if data[..8] == WHIRLPOOL_DISC {
                 if let Ok(pool_data) = Whirlpool::try_from_slice(&data[8..]) {
                     let dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                         pool: acct.pubkey.to_string(),
@@ -1035,14 +1020,13 @@ impl StateSource for OrcaWhirlies {
                         time,
                         pool_pubkey: acct.pubkey.to_string(),
                         total_liquidity_shares: Some(pool_data.liquidity.to_string()),
-                        current_price: Decimal::from(Self::int_sqrt(pool_data.sqrt_price)),
+                        current_price: Decimal::from(pool_data.sqrt_price),
                     });
                     let _ = tx.send(global_clmm_state);
                 }
             }
 
-            let position_data_discriminator: [u8; 8] = [170, 188, 143, 228, 122, 64, 247, 208];
-            if data[..8] == position_data_discriminator {
+            if data[..8] == POSITION_DISC {
                 if let Ok(position) = Position::try_from_slice(&data[8..]) {
                     positions.insert(position.position_mint.to_string(), position);
                 }
@@ -1059,17 +1043,15 @@ impl StateSource for OrcaWhirlies {
                         let owner = Pubkey::try_from(&data[32..64])?.to_string();
                         let upper_price_sqrt =
                             Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
-                        let upper_price = Self::int_sqrt(upper_price_sqrt);
                         let lower_price_sqrt =
                             Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
-                        let lower_price = Self::int_sqrt(lower_price_sqrt);
                         let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
                             time,
                             pool_pubkey: position.whirlpool.to_string(),
                             user_pubkey: owner.to_string(),
                             position_mint: Some(position.position_mint.to_string()),
-                            upper_price: Decimal::from(upper_price),
-                            lower_price: Decimal::from(lower_price),
+                            upper_price: Decimal::from(upper_price_sqrt),
+                            lower_price: Decimal::from(lower_price_sqrt),
                             liquidity_shares: position.liquidity.to_string(),
                         });
                         tx.send(user_clmm_state)?;
