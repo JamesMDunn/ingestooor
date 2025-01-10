@@ -1535,7 +1535,7 @@ mod tests {
         let Dooot::LiquidityChangeEvent(liquidity_event) = &dooot[0] else {
             panic!("Expected a LiquidityChangeEvent dooot");
         };
-    
+
         let expected_owner = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
         let expected_pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
         let expected_mints = vec![
@@ -1543,36 +1543,40 @@ mod tests {
             "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
         ];
         let expected_amounts = vec![Decimal::from(714046813), Decimal::from(128324770)];
-    
+
         assert_eq!(liquidity_event.owner, expected_owner);
         assert_eq!(liquidity_event.pool, expected_pool);
         assert_eq!(liquidity_event.mints, expected_mints);
         assert_eq!(liquidity_event.amounts, expected_amounts);
-    
+
         // Test GlobalCLMMState
         let Dooot::GlobalCLMMState(global_state) = &dooot[1] else {
             panic!("Expected a GlobalCLMMState dooot");
         };
-    
+
         let expected_pool_pubkey = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
         let expected_total_liquidity_shares = Some("460785553701896".to_string());
         let expected_current_price = Decimal::from(8056209755388915043u64);
-    
+
         assert_eq!(global_state.pool_pubkey, expected_pool_pubkey);
-        assert_eq!(global_state.total_liquidity_shares, expected_total_liquidity_shares);
+        assert_eq!(
+            global_state.total_liquidity_shares,
+            expected_total_liquidity_shares
+        );
         assert_eq!(global_state.current_price, expected_current_price);
-    
+
         // Test UserCLMMState
         let Dooot::UserCLMMState(user_state) = &dooot[2] else {
             panic!("Expected a UserCLMMState dooot");
         };
-    
+
         let expected_user_pubkey = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
-        let expected_position_mint = Some("2ZnjPYxY8L7PWehPLzUbmWkzrJvXS6ZUQgWESuD9csvt".to_string());
+        let expected_position_mint =
+            Some("2ZnjPYxY8L7PWehPLzUbmWkzrJvXS6ZUQgWESuD9csvt".to_string());
         let expected_upper_price = Decimal::from(8163954235021617342u64);
         let expected_lower_price = Decimal::from(7956028388242727239u64);
         let expected_liquidity_shares = "56709805344".to_string();
-    
+
         assert_eq!(user_state.user_pubkey, expected_user_pubkey);
         assert_eq!(user_state.position_mint, expected_position_mint);
         assert_eq!(user_state.upper_price, expected_upper_price);
