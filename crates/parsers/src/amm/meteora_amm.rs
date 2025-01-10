@@ -1,5 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
+    ops::Neg,
     str::FromStr,
 };
 
@@ -315,41 +316,58 @@ impl TransactionParserTrait for MeteoraAMM {
 
                     doots.push(liq_change_dooot);
                 }
-                (TransferDirection::Zero, _, _) => {
-                    // No LP tokens moved, but underlying tokens did, this is a Swap
+                (TransferDirection::Zero, dir_a, dir_b) => {
+                    // No LP tokens moved, but underlying tokens did, this is a Swap, or a Fee Claim
                     let mut in_mint = token_a_mint;
                     let mut out_mint = token_b_mint;
 
                     let mut in_amount = txfer_amounts.get_total_in_amount_i128(in_mint);
                     let mut out_amount = txfer_amounts.get_total_out_amount_i128(out_mint);
 
-                    // Either `in` or `out` can be negative, but we only need to check one
-                    // to see if the swap is in the opposite direction
-                    if in_amount < 0 {
-                        // Swap is in the opposite direction, swap the mints and amounts, and flip signs
-                        std::mem::swap(&mut in_mint, &mut out_mint);
-                        std::mem::swap(&mut in_amount, &mut out_amount);
-                        in_amount = -in_amount;
-                        out_amount = -out_amount;
-                    } else if in_amount == 0 && out_amount == 0 {
-                        continue;
+                    if dir_a == dir_b && dir_a == TransferDirection::Receive {
+                        // Fee Claim, emit liq change for both mints
+                        let liq_change_dooot =
+                            Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                amounts: vec![
+                                    in_amount.abs().neg().into(),
+                                    out_amount.abs().neg().into(),
+                                ],
+                                mints: vec![token_a_mint.clone(), token_b_mint.clone()],
+                                owner: user.to_string(),
+                                pool: pool_pk,
+                                time,
+                            });
+
+                        doots.push(liq_change_dooot);
+                    } else {
+                        // Either `in` or `out` can be negative, but we only need to check one
+                        // to see if the swap is in the opposite direction
+                        if in_amount < 0 {
+                            // Swap is in the opposite direction, swap the mints and amounts, and flip signs
+                            std::mem::swap(&mut in_mint, &mut out_mint);
+                            std::mem::swap(&mut in_amount, &mut out_amount);
+                            in_amount = -in_amount;
+                            out_amount = -out_amount;
+                        } else if in_amount == 0 && out_amount == 0 {
+                            continue;
+                        }
+
+                        let swap_dooot = Dooot::Swap(SwapDooot {
+                            time,
+                            in_amount: in_amount.into(),
+                            in_mint_pubkey: in_mint.clone(),
+                            out_amount: out_amount.into(),
+                            out_mint_pubkey: out_mint.clone(),
+                            program_pubkey: METEORA_AMM_PROGRAM_ID.to_string(),
+                            swap_auth_pubkey: user.to_string(),
+                            market_pubkey: Some(pool_pk.to_string()),
+                            parent_amm_program_pubkey: parent_program_id,
+                            referring_platform_account_pubkey: None,
+                            platform_referral_fee: None,
+                        });
+
+                        doots.push(swap_dooot);
                     }
-
-                    let swap_dooot = Dooot::Swap(SwapDooot {
-                        time,
-                        in_amount: in_amount.into(),
-                        in_mint_pubkey: in_mint.clone(),
-                        out_amount: out_amount.into(),
-                        out_mint_pubkey: out_mint.clone(),
-                        program_pubkey: METEORA_AMM_PROGRAM_ID.to_string(),
-                        swap_auth_pubkey: user.to_string(),
-                        market_pubkey: Some(pool_pk.to_string()),
-                        parent_amm_program_pubkey: parent_program_id,
-                        referring_platform_account_pubkey: None,
-                        platform_referral_fee: None,
-                    });
-
-                    doots.push(swap_dooot);
                 }
             }
         }

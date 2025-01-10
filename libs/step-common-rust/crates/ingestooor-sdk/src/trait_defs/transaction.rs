@@ -84,6 +84,7 @@ pub struct TokenAccountInfo {
     pub owner: Option<String>,
 }
 
+#[derive(PartialEq)]
 pub enum TransferDirection {
     Send,
     Receive,
