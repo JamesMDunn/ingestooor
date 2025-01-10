@@ -480,7 +480,6 @@ impl StateSource for MeteoraAMM {
                 block_time: blocktime,
                 mint: lp_mint_pk.to_string(),
                 total_supply: (*supply).into(),
-                circulating_supply: None,
                 spl_version,
             });
             tx.send(mint_supply_dooot)?;
