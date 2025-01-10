@@ -27,7 +27,7 @@ use crate::spl::tokens::TokenTransfer;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, MeteoraAMM, MeteoraFarms, MeteoraVaults};
+use crate::{AtrixAmmV1, Drift, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -54,10 +54,12 @@ impl StateSourceParserManager {
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
             StateSourcingParser::from(AtrixAmmV1),
+            StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Solend),
             StateSourcingParser::from(RaydiumStaking),
+            StateSourcingParser::from(Drift),
         ]
     }
 
@@ -105,10 +107,11 @@ pub enum StateSourcingParser {
     MeteoraDLMM,
     SaberPools,
     AtrixAmmV1,
-    Saros,
     RaydiumAmmV4,
     Solend,
+    Saros,
     RaydiumStaking,
+    Drift,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

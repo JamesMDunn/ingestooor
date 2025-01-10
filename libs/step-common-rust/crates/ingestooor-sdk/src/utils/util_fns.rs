@@ -4,6 +4,7 @@ use anyhow::{anyhow, Result};
 use base64::prelude::*;
 use bytemuck::{Pod, Zeroable};
 use chrono::{DateTime, NaiveDateTime};
+use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{
     parse_instruction::ParsedInstruction, UiInstruction, UiParsedInstruction,
     UiPartiallyDecodedInstruction,
@@ -174,4 +175,20 @@ pub fn convert_blocktime_to_micros(
     let datetime_with_index = DateTime::from_timestamp_micros(adjusted_bt_with_index)
         .ok_or(anyhow!("Failed to convert blocktime to datetime"))?;
     Ok(datetime_with_index.naive_utc())
+}
+
+pub fn get_associated_token_address(
+    wallet_address: &Pubkey,
+    token_mint_address: &Pubkey,
+    program_id: &Pubkey,
+    token_program_id: &Pubkey,
+) -> (Pubkey, u8) {
+    Pubkey::find_program_address(
+        &[
+            &wallet_address.to_bytes(),
+            &token_program_id.to_bytes(),
+            &token_mint_address.to_bytes(),
+        ],
+        program_id,
+    )
 }

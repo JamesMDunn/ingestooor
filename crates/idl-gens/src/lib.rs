@@ -19,6 +19,16 @@ pub mod step_staking_gen {
     anchor_gen::generate_cpi_crate!(idl_path = "./step_staking.json");
 }
 
+pub mod solayer_avs_gen {
+    declare_id!("endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT");
+    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_avs.json");
+}
+
+pub mod solayer_restake_gen {
+    declare_id!("sSo1iU21jBrU9VaJ8PJib1MtorefUV4fzC9GURa2KNn");
+    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_restake.json");
+}
+
 pub mod tr_referrals_gen {
     declare_id!("REFER4ZgmyYx9c6He5XfaTMiGfdLwRnkV4RPp9t9iF3");
     anchor_gen::generate_cpi_crate!(idl_path = "./tr_referrals.json");
@@ -70,4 +80,21 @@ pub mod raydium_v6_gen {
 pub mod marinade_finance_gen {
     declare_id!("MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD");
     anchor_gen::generate_cpi_crate!(idl_path = "./marinade_finance.json");
+}
+
+pub mod drift_gen {
+    declare_id!("dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH");
+    anchor_gen::generate_cpi_crate!(
+        idl_path = "./drift.json",
+        borsh(
+            OracleSource,
+            MarketStatus,
+            HistoricalOracleData,
+            HistoricalIndexData,
+            PoolBalance,
+            InsuranceFundStake,
+            SpotMarket,
+            InsuranceFund,
+        ),
+    );
 }
