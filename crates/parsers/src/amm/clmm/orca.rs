@@ -10,6 +10,7 @@ use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
+use solana_transaction_status::option_serializer::OptionSerializer;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -957,29 +958,38 @@ impl TransactionParserTrait for OrcaWhirlies {
 
             if data[..8] == POSITION_DISC {
                 let position = Position::try_from_slice(&data[8..])?;
-                println!("position: {:#?}", position);
-                let post_balances = decoded_transaction.get_post_balances();
-                
-                if let Some(owner) = decoded_transaction
-                    .get_token_account_data_by_key(&position.position_mint.to_string())?
-                    .owner
-                {
-                    println!("owner: {:?}", owner);
-                    let upper_price_sqrt =
-                        Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
-                    let lower_price_sqrt =
-                        Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
 
-                    let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
-                        time: decoded_transaction.get_block_time(),
-                        pool_pubkey: position.whirlpool.to_string(),
-                        user_pubkey: owner,
-                        position_mint: Some(position.position_mint.to_string()),
-                        upper_price: Decimal::from(upper_price_sqrt),
-                        lower_price: Decimal::from(lower_price_sqrt),
-                        liquidity_shares: position.liquidity.to_string(),
-                    });
-                    dooot.push(user_clmm_state);
+                if let OptionSerializer::Some(post_balances) =
+                    decoded_transaction.get_post_token_balances()
+                {
+                    if let Some(balance) = post_balances
+                        .iter()
+                        .find(|balance| balance.mint == position.position_mint.to_string())
+                    {
+                        println!("Matching mint: {:?}", balance.mint);
+                        println!("Owner: {:?}", balance.owner);
+                        let ui_token_amount = balance.ui_token_amount.clone();
+                        if ui_token_amount.ui_amount == Some(0.0) {
+                            continue;
+                        }
+                        if let OptionSerializer::Some(owner) = &balance.owner {
+                            let upper_price_sqrt =
+                                Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
+                            let lower_price_sqrt =
+                                Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
+
+                            let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
+                                time: decoded_transaction.get_block_time(),
+                                pool_pubkey: position.whirlpool.to_string(),
+                                user_pubkey: owner.to_string(),
+                                position_mint: Some(position.position_mint.to_string()),
+                                upper_price: Decimal::from(upper_price_sqrt),
+                                lower_price: Decimal::from(lower_price_sqrt),
+                                liquidity_shares: position.liquidity.to_string(),
+                            });
+                            dooot.push(user_clmm_state);
+                        }
+                    }
                 }
             }
         }
@@ -1522,7 +1532,51 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:?}", dooot);
-
+        let Dooot::LiquidityChangeEvent(liquidity_event) = &dooot[0] else {
+            panic!("Expected a LiquidityChangeEvent dooot");
+        };
+    
+        let expected_owner = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
+        let expected_pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+        let expected_mints = vec![
+            "So11111111111111111111111111111111111111112",
+            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        ];
+        let expected_amounts = vec![Decimal::from(714046813), Decimal::from(128324770)];
+    
+        assert_eq!(liquidity_event.owner, expected_owner);
+        assert_eq!(liquidity_event.pool, expected_pool);
+        assert_eq!(liquidity_event.mints, expected_mints);
+        assert_eq!(liquidity_event.amounts, expected_amounts);
+    
+        // Test GlobalCLMMState
+        let Dooot::GlobalCLMMState(global_state) = &dooot[1] else {
+            panic!("Expected a GlobalCLMMState dooot");
+        };
+    
+        let expected_pool_pubkey = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+        let expected_total_liquidity_shares = Some("460785553701896".to_string());
+        let expected_current_price = Decimal::from(8056209755388915043u64);
+    
+        assert_eq!(global_state.pool_pubkey, expected_pool_pubkey);
+        assert_eq!(global_state.total_liquidity_shares, expected_total_liquidity_shares);
+        assert_eq!(global_state.current_price, expected_current_price);
+    
+        // Test UserCLMMState
+        let Dooot::UserCLMMState(user_state) = &dooot[2] else {
+            panic!("Expected a UserCLMMState dooot");
+        };
+    
+        let expected_user_pubkey = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
+        let expected_position_mint = Some("2ZnjPYxY8L7PWehPLzUbmWkzrJvXS6ZUQgWESuD9csvt".to_string());
+        let expected_upper_price = Decimal::from(8163954235021617342u64);
+        let expected_lower_price = Decimal::from(7956028388242727239u64);
+        let expected_liquidity_shares = "56709805344".to_string();
+    
+        assert_eq!(user_state.user_pubkey, expected_user_pubkey);
+        assert_eq!(user_state.position_mint, expected_position_mint);
+        assert_eq!(user_state.upper_price, expected_upper_price);
+        assert_eq!(user_state.lower_price, expected_lower_price);
+        assert_eq!(user_state.liquidity_shares, expected_liquidity_shares);
     }
 }
