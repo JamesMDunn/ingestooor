@@ -40,22 +40,22 @@ pub struct DlmmGlobalDooot {
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
 pub struct DLMMPart {
-    #[ts(type = "number")]
     /// u128
+    #[ts(type = "number")]
     pub shares: String,
+    /// vec of u64
     #[ts(type = "number[]")]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
     )]
-    /// vec of u64
     pub token_amounts: Vec<Decimal>,
+    /// vec of u64
     #[ts(type = "number[]")]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
     )]
-    /// vec of u64
     pub fee_amounts: Vec<Decimal>,
 }
 
