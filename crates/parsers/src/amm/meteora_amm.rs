@@ -345,10 +345,6 @@ impl TransactionParserTrait for MeteoraAMM {
 
                         doots.push(liq_change_dooot);
                     } else {
-                        println!("in_amount: {}", in_amount);
-                        println!("out_amount: {}", out_amount);
-                        println!("dir_a: {:?}", dir_a);
-                        println!("dir_b: {:?}", dir_b);
                         // Either `in` or `out` can be negative, but we only need to check one
                         // to see if the swap is in the opposite direction
                         if in_amount < 0 {
@@ -634,8 +630,6 @@ mod tests {
                 &[lp_mint, in_mint, out_mint],
             )
             .unwrap();
-
-        // println!("{:?}", amts);
 
         let amt_in_pos = amts.get_in_amount_i128(in_mint, user) > 0;
         let amt_out_pos = amts.get_out_amount_i128(out_mint, user) > 0;
