@@ -407,7 +407,7 @@ impl Ingestooor {
                         .iter()
                         .map(|a| {
                             serde_json::to_string(a)
-                                .expect(format!("failed to serialize dooot {:?}", a).as_str())
+                                .unwrap_or_else(|_| panic!("failed to serialize dooot {:?}", a))
                         })
                         .join("\n")
                         .into_bytes();
