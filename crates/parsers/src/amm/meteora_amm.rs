@@ -135,23 +135,6 @@ impl TransactionParserTrait for MeteoraAMM {
                 continue;
             };
 
-            // PartialEq check on UiTransactionTokenBalance
-            let a_changed = post_a.is_some() && pre_a != post_a;
-            let b_changed = post_b.is_some() && pre_b != post_b;
-
-            // Avoiding `unwrap`s even though we've checked for Some above
-            let vault_a = post_a.context(
-                "UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)",
-            )?;
-            let vault_b = post_b.context(
-                "UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)",
-            )?;
-
-            let vault_a_mint = &vault_a.mint;
-            let vault_b_mint = &vault_b.mint;
-            vault_ata_infos.insert(vault_ata_a, vault_a_mint.clone());
-            vault_ata_infos.insert(vault_ata_b, vault_b_mint.clone());
-
             // Grab GState info before we check for mintunderlying info
             if pool.was_created {
                 let vault_ata_underlying =
@@ -178,9 +161,26 @@ impl TransactionParserTrait for MeteoraAMM {
                 doots.push(lp_info_dooot);
             }
 
+            // PartialEq check on UiTransactionTokenBalance
+            let a_changed = post_a.is_some() && pre_a != post_a;
+            let b_changed = post_b.is_some() && pre_b != post_b;
+
             if !a_changed && !b_changed {
                 continue;
             }
+
+            // Avoiding `unwrap`s even though we've checked for Some above
+            let vault_a = post_a.context(
+                "UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)",
+            )?;
+            let vault_b = post_b.context(
+                "UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)",
+            )?;
+
+            let vault_a_mint = &vault_a.mint;
+            let vault_b_mint = &vault_b.mint;
+            vault_ata_infos.insert(vault_ata_a, vault_a_mint.clone());
+            vault_ata_infos.insert(vault_ata_b, vault_b_mint.clone());
 
             let vault_a_amount = vault_a.ui_token_amount.amount.parse::<u64>()?;
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
