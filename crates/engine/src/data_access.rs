@@ -246,7 +246,6 @@ impl ClickhouseDataWriter {
         let inserter_task = tokio::spawn(
             #[allow(clippy::unwrap_used)]
             async move {
-                // Declare the queue
                 let mut queue_args = FieldTable::default();
                 queue_args.insert(
                     "x-dead-letter-exchange".into(),
@@ -386,7 +385,7 @@ impl<T: Row + Serialize> WrappedInserter<T> {
                     return;
                 }
 
-                log::info!("Acking {} messages", self.amqp_messages.len());
+                log::debug!("Acking {} messages", self.amqp_messages.len());
                 for delivery in self.amqp_messages.drain(..) {
                     delivery
                         .ack(BasicAckOptions::default())
