@@ -217,7 +217,7 @@ impl CHDataWriter {
 
         let mut wrapped_inserter = WrappedInserter {
             inserter,
-            amqp_messages: vec![],
+            amqp_messages: Vec::with_capacity(5000),
             consumer_tag: consumer_tag.clone(),
         };
 
@@ -394,9 +394,10 @@ impl<T: Row + Serialize> WrappedInserter<T> {
                 }
             }
             Err(e) => {
-                log::error!("error committing dooots for {}: {:?}", self.consumer_tag, e);
                 log::error!(
-                    "nacking {} messages due to previous error",
+                    "error committing dooots for {}: {:?}. Nacking {} messages",
+                    self.consumer_tag,
+                    e,
                     self.amqp_messages.len()
                 );
                 for delivery in self.amqp_messages.drain(..) {
