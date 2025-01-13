@@ -35,7 +35,7 @@ impl BookSide {
         &self,
         now_ts: u64,
         oracle_price_lots: Option<i64>,
-    ) -> BookSideIter {
+    ) -> Result<BookSideIter> {
         BookSideIter::new(self, now_ts, oracle_price_lots)
     }
 }
