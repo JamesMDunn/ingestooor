@@ -299,8 +299,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     // get_in_amount will be either positive or negative depending on the direction
                     // This is relative to the `user`, but can also be flipped to be relative to the pool
                     // Deposit => positive change, Withdraw => negative change
-                    let change_amt_a = txfer_amounts.get_total_in_amount_i128(token_a_mint);
-                    let change_amt_b = txfer_amounts.get_total_in_amount_i128(token_b_mint);
+                    let change_amt_a = txfer_amounts.get_in_amount_i128(token_a_mint, user);
+                    let change_amt_b = txfer_amounts.get_in_amount_i128(token_b_mint, user);
                     if change_amt_a == 0 && change_amt_b == 0 {
                         continue;
                     }
@@ -320,16 +320,16 @@ impl TransactionParserTrait for MeteoraAMM {
                     let mut in_mint = token_a_mint;
                     let mut out_mint = token_b_mint;
 
-                    let mut in_amount = txfer_amounts.get_total_in_amount_i128(in_mint);
-                    let mut out_amount = txfer_amounts.get_total_out_amount_i128(out_mint);
+                    let mut in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
+                    let mut out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
 
                     if dir_a == dir_b {
                         // Fee Claim, emit liq change for both mints
                         let abs_in = in_amount.abs();
                         let abs_out = out_amount.abs();
                         let sign = match dir_a {
-                            TransferDirection::Receive => 1,
-                            TransferDirection::Send => -1,
+                            TransferDirection::Receive => -1,
+                            TransferDirection::Send => 1,
                             TransferDirection::Zero => 0,
                         };
                         let amt_a = abs_in * sign;
