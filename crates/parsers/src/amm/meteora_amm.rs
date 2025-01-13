@@ -328,8 +328,8 @@ impl TransactionParserTrait for MeteoraAMM {
                         let abs_in = in_amount.abs();
                         let abs_out = out_amount.abs();
                         let sign = match dir_a {
-                            TransferDirection::Receive => 1,
-                            TransferDirection::Send => -1,
+                            TransferDirection::Receive => -1,
+                            TransferDirection::Send => 1,
                             TransferDirection::Zero => 0,
                         };
                         let amt_a = abs_in * sign;
