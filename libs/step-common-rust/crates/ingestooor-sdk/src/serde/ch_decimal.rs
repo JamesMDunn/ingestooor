@@ -43,7 +43,7 @@ pub fn deserialize_ch_decimal_u64_opt<'de, D: Deserializer<'de>>(
 }
 
 pub fn serialize_ch_decimal_vec_u64<S: Serializer>(
-    value: &Vec<Decimal>,
+    value: &[Decimal],
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     let vec_u64: Vec<u64> = value
