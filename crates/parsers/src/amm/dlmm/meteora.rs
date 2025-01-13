@@ -51,7 +51,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             .collect::<Result<HashMap<_, _>>>()?;
 
         let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.is_changed && pool.post_bytes_exist() {
+            if pool.post_bytes_exist() {
                 Some(key)
             } else {
                 None

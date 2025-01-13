@@ -169,6 +169,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 InstructionUnion::CloseOpenOrdersIndexer(_) => continue,
                 InstructionUnion::SweepFees(_) => continue,
                 InstructionUnion::SetMarketExpired(_) => continue,
+                InstructionUnion::CloseMarket(_) => continue,
                 InstructionUnion::StubOracleCreate(_) => continue,
                 InstructionUnion::StubOracleClose(_) => continue,
                 InstructionUnion::StubOracleSet(_) => continue,
