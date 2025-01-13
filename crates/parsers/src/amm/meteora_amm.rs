@@ -1,6 +1,5 @@
 use std::{
     collections::{HashMap, HashSet},
-    ops::Neg,
     str::FromStr,
 };
 
@@ -300,8 +299,8 @@ impl TransactionParserTrait for MeteoraAMM {
                     // get_in_amount will be either positive or negative depending on the direction
                     // This is relative to the `user`, but can also be flipped to be relative to the pool
                     // Deposit => positive change, Withdraw => negative change
-                    let change_amt_a = txfer_amounts.get_total_in_amount_i128(token_a_mint);
-                    let change_amt_b = txfer_amounts.get_total_in_amount_i128(token_b_mint);
+                    let change_amt_a = txfer_amounts.get_in_amount_i128(token_a_mint, user);
+                    let change_amt_b = txfer_amounts.get_in_amount_i128(token_b_mint, user);
                     if change_amt_a == 0 && change_amt_b == 0 {
                         continue;
                     }
@@ -321,17 +320,23 @@ impl TransactionParserTrait for MeteoraAMM {
                     let mut in_mint = token_a_mint;
                     let mut out_mint = token_b_mint;
 
-                    let mut in_amount = txfer_amounts.get_total_in_amount_i128(in_mint);
-                    let mut out_amount = txfer_amounts.get_total_out_amount_i128(out_mint);
+                    let mut in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
+                    let mut out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
 
-                    if dir_a == dir_b && dir_a == TransferDirection::Receive {
+                    if dir_a == dir_b {
                         // Fee Claim, emit liq change for both mints
+                        let abs_in = in_amount.abs();
+                        let abs_out = out_amount.abs();
+                        let sign = match dir_a {
+                            TransferDirection::Receive => -1,
+                            TransferDirection::Send => 1,
+                            TransferDirection::Zero => 0,
+                        };
+                        let amt_a = abs_in * sign;
+                        let amt_b = abs_out * sign;
                         let liq_change_dooot =
                             Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-                                amounts: vec![
-                                    in_amount.abs().neg().into(),
-                                    out_amount.abs().neg().into(),
-                                ],
+                                amounts: vec![amt_a.into(), amt_b.into()],
                                 mints: vec![token_a_mint.clone(), token_b_mint.clone()],
                                 owner: user.to_string(),
                                 pool: pool_pk,
@@ -589,8 +594,11 @@ pub struct MeteoraAMMPoolInfo {
 mod tests {
     use std::fs;
 
+    use rust_decimal::Decimal;
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, trait_defs::transaction::TransactionLike,
+        decoded_transaction::DecodedTransaction,
+        dooot::{Dooot, LiquidityChangeEventDooot},
+        trait_defs::transaction::TransactionLike,
         utils::test_utils::init_test_extras_bare,
     };
 
@@ -622,8 +630,6 @@ mod tests {
             )
             .unwrap();
 
-        // println!("{:?}", amts);
-
         let amt_in_pos = amts.get_total_in_amount_i128(in_mint) > 0;
         let amt_out_pos = amts.get_total_out_amount_i128(out_mint) > 0;
         let amt_lp_zero = amts.get_total_in_amount_i128(lp_mint) == 0
@@ -646,5 +652,30 @@ mod tests {
             .invoke(&txn, &mut vec![], &cache, &step_utils)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn swap_neg() {
+        let file = fs::read_to_string("./tests/meteora_amm/meteora_swap_neg.json").unwrap();
+        let txn = serde_json::from_str::<DecodedTransaction>(&file).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooots = vec![];
+
+        parser
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        let dooot = dooots.pop().unwrap();
+
+        if let Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot { amounts, .. }) = dooot {
+            let amt_a = amounts[0];
+            let amt_b = amounts[1];
+            assert!(amt_a < Decimal::ZERO);
+            assert!(amt_b < Decimal::ZERO);
+        } else {
+            panic!("dooot is not a LiquidityChangeEventDooot");
+        }
     }
 }
