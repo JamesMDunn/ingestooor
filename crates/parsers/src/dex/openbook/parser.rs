@@ -1,25 +1,21 @@
-use std::sync::Arc;
-
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
 
+use chrono::NaiveDateTime;
+use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{ClobFillSchema, Schema},
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{
-        events::get_program_events_from_logs, step_utils::StepUtils, types::RedisValueBorshWrapper,
-        util_fns::get_mint,
-    },
+    dooot::{ClobFillDooot, Dooot},
+    structs::ts_cache_error::TsCacheError,
+    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    utils::step_utils::StepUtils,
 };
-use tokio::sync::Mutex;
 
 pub struct Openbook;
 
 pub const OPENBOOK_PROGRAM: &str = "srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX";
-#[derive(BorshDeserialize, BorshSerialize, Clone, Debug)]
+#[derive(BorshDeserialize, BorshSerialize, Clone, Debug, Serialize, Deserialize)]
 pub struct OBMarket {
     what: [u8; 5],
     pub account_flags: u64,
@@ -45,7 +41,7 @@ pub struct OBMarket {
 
 const MARKET_LEN: usize = 5 + 8 * 10 + 32 * 9;
 
-#[derive(BorshDeserialize, BorshSerialize, Clone, Debug)]
+#[derive(BorshDeserialize, BorshSerialize, Clone, Debug, Deserialize, Serialize)]
 pub struct OBFillEvent {
     discriminator: [u8; 8],
     pub market: Pubkey,
@@ -80,18 +76,18 @@ impl crate::TransactionParserTrait for Openbook {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<step_ingestooor_sdk::schema::Schema>,
-        cache: Arc<Mutex<impl CacheLike>>,
-        connection: RpcInstance,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
+        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let events = get_program_events_from_logs(decoded_transaction.get_logs(), OPENBOOK_PROGRAM)
+        let block_time = decoded_transaction.get_block_time();
+        let events = decoded_transaction
+            .get_program_events_from_logs(OPENBOOK_PROGRAM)
             .iter()
             .filter_map(|e| OBFillEvent::try_from_slice(e).ok())
             .collect::<Vec<OBFillEvent>>();
-        let pairs = Openbook::get_buy_sell_pairs(events, cache.clone()).await?;
+        let pairs = Openbook::get_buy_sell_pairs(events, ts_cache, block_time).await?;
 
-        let mut cache = cache.lock().await;
         for (buy, sell) in pairs {
             let taker = (if buy.maker {
                 sell.open_orders_owner
@@ -108,32 +104,26 @@ impl crate::TransactionParserTrait for Openbook {
 
             let market_key = buy.market.to_string();
             let market_cache_key = format!("openbook:market:{}", market_key);
-            let market: OBMarket = cache
+            let market: OBMarket = ts_cache
                 .get_or_set(
                     &market_cache_key,
-                    decoded_transaction.get_block_time().and_utc().timestamp(),
+                    decoded_transaction.get_block_time(),
                     None,
                     || async {
                         let market_data = decoded_transaction
                             .get_account_data_after(&market_key)?
                             .ok_or_else(|| anyhow!("Market data not found: {}", market_key))?;
                         let market_slice = &market_data[..];
-                        Ok(RedisValueBorshWrapper(OBMarket::try_from_slice(
-                            &market_slice[..MARKET_LEN],
-                        )?))
+                        let market = OBMarket::try_from_slice(&market_slice[..MARKET_LEN])?;
+                        Ok(market)
                     },
                 )
-                .await?
-                .0;
+                .await?;
 
             let base_mint = market.base_mint;
             let quote_mint = market.quote_mint;
-            let base_decimals = get_mint(&base_mint, &mut cache, &connection)
-                .await?
-                .decimals;
-            let quote_decimals = get_mint(&quote_mint, &mut cache, &connection)
-                .await?
-                .decimals;
+            let base_decimals = ts_cache.get_mint_decimals(&base_mint.to_string()).await?;
+            let quote_decimals = ts_cache.get_mint_decimals(&quote_mint.to_string()).await?;
 
             let base_divisor = 10u64.pow(base_decimals as u32) as f64;
             let quote_divisor = 10u64.pow(quote_decimals as u32) as f64;
@@ -164,7 +154,7 @@ impl crate::TransactionParserTrait for Openbook {
             };
             let referrer_fee = referrer_fee_native as f64 / quote_divisor;
 
-            schema.push(Schema::ClobFill(ClobFillSchema {
+            dooot.push(Dooot::ClobFill(ClobFillDooot {
                 program_id: OPENBOOK_PROGRAM.to_string(),
                 market_pubkey: market_key,
                 base_mint_pubkey: base_mint.to_string(),
@@ -190,7 +180,8 @@ impl Openbook {
     // Not taking a MutexGuard here because it is possible to not even need the cache
     pub async fn get_buy_sell_pairs(
         events: Vec<OBFillEvent>,
-        cache: Arc<Mutex<impl CacheLike + Send>>,
+        ts_cache: &impl TimeSeriesCacheLike,
+        block_time: NaiveDateTime,
     ) -> Result<OBFillEventPairs> {
         let mut events = events;
         let mut curr_len = events.len();
@@ -227,7 +218,6 @@ impl Openbook {
                     other_event = Some(event.clone());
                     idxs_to_remove.push(other_side_idx);
                 } else {
-                    let mut cache_lock = cache.lock().await;
                     let market = this_event.market.to_string();
                     let maker_taker = if this_event.maker { "taker" } else { "maker" };
                     let side = if this_event.bid { "ask" } else { "bid" };
@@ -238,12 +228,18 @@ impl Openbook {
                     };
                     let other_side_cache_key =
                         format!("openbook:fill:{market}:{maker_taker}:{side}:{qty}");
-                    let wrapped: Option<RedisValueBorshWrapper<OBFillEvent>> =
-                        cache_lock.get(&other_side_cache_key).await?;
+                    let wrapped: Option<OBFillEvent> = match ts_cache
+                        .get(&other_side_cache_key, Some(block_time), Some(30))
+                        .await
+                    {
+                        Ok(wrapped) => wrapped,
+                        Err(TsCacheError::NoValueFound(_, _)) => None,
+                        Err(e) => return Err(e.into()),
+                    };
                     if let Some(wrapped) = wrapped {
-                        other_event = Some(wrapped.0);
+                        other_event = Some(wrapped);
                         // delete from cache
-                        cache_lock.del(&other_side_cache_key).await?;
+                        ts_cache.del(&other_side_cache_key).await?;
                     } else {
                         // New cache key, but flipped to our side
                         let maker_taker = if this_event.maker { "maker" } else { "taker" };
@@ -252,10 +248,11 @@ impl Openbook {
                         let this_side_cache_key =
                             format!("openbook:fill:{market}:{maker_taker}:{side}:{qty}");
                         // store in cache
-                        cache_lock
-                            .basic_set(
+                        ts_cache
+                            .set(
                                 &this_side_cache_key,
-                                RedisValueBorshWrapper((*this_event).clone()),
+                                this_event.clone(),
+                                block_time,
                                 FILL_EVENT_EXPIRATION_SECS,
                             )
                             .await?;
@@ -289,10 +286,9 @@ impl Openbook {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use chrono::Utc;
 
     use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
-    use tokio::sync::Mutex;
 
     use super::*;
 
@@ -340,8 +336,8 @@ mod tests {
         (event_1, event_2)
     }
 
-    async fn get_cache() -> Arc<Mutex<impl CacheLike>> {
-        Arc::new(Mutex::new(SimpleMemCache::new("".into()).await))
+    async fn get_cache() -> impl TimeSeriesCacheLike {
+        SimpleMemCache::new(None).await
     }
 
     /// Finds fill pairs within the same transaction
@@ -350,7 +346,10 @@ mod tests {
         let cache = get_cache().await;
         let (event_1, event_2) = make_two_fills();
         let events = vec![event_1.clone(), event_2.clone()];
-        let pairs = Openbook::get_buy_sell_pairs(events, cache).await.unwrap();
+        let time = NaiveDateTime::and_utc(&Utc::now().naive_utc()).naive_utc();
+        let pairs = Openbook::get_buy_sell_pairs(events, &cache, time)
+            .await
+            .unwrap();
         assert_eq!(pairs.len(), 1);
     }
 
@@ -358,17 +357,18 @@ mod tests {
     #[tokio::test]
     async fn different_txs() {
         let cache = get_cache().await;
+        let time = NaiveDateTime::and_utc(&Utc::now().naive_utc()).naive_utc();
         let (event_1, event_2) = make_two_fills();
 
         let v1 = vec![event_1.clone()];
         let v2 = vec![event_2.clone()];
 
-        let pairs_none = Openbook::get_buy_sell_pairs(v1, cache.clone())
+        let pairs_none = Openbook::get_buy_sell_pairs(v1, &cache, time)
             .await
             .unwrap();
         assert_eq!(pairs_none.len(), 0);
 
-        let pairs_one = Openbook::get_buy_sell_pairs(v2, cache.clone())
+        let pairs_one = Openbook::get_buy_sell_pairs(v2, &cache, time)
             .await
             .unwrap();
         assert_eq!(pairs_one.len(), 1);

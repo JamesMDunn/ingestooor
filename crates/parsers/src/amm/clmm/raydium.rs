@@ -1,24 +1,26 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use primitive_types::U256;
+use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+
 use std::sync::mpsc::SyncSender;
-use std::sync::Arc;
+
 use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
 };
-use step_ingestooor_sdk::rpc::RpcInstance;
-use step_ingestooor_sdk::schema::{
-    CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, Schema,
+use step_ingestooor_sdk::dooot::{
+    CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+    SwapDooot,
 };
-use step_ingestooor_sdk::trait_defs::cache::CacheLike;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
-use tokio::sync::Mutex;
+use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};
 
 pub struct RaydiumCLMM;
 
@@ -208,18 +210,25 @@ impl TransactionParserTrait for RaydiumCLMM {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
-        for ix in txn.get_flattened_ixs() {
-            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+        let ix_tree = txn.get_ix_tree()?;
+        let root = ix_tree.root().context("No root in ix tree")?;
+        let ix_iter = root.traverse_level_order().skip(1);
+        for node in ix_iter {
+            let part_dec = node.data();
+            let Some(part_dec) = part_dec.and_then(get_partially_decoded_variant) else {
                 continue;
             };
+
             if part_dec.program_id != RAYDIUM_CLMM_PROGRAM_ID {
                 continue;
             };
+
+            let ixs_scan = node.children().filter_map(|kid| *kid.data());
+
             let bytes = bs58::decode(&part_dec.data).into_vec()?;
             let decoded_ix = match InstructionUnion::try_from_slice(&bytes) {
                 Ok(union) => union,
@@ -241,7 +250,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                     let token_vault_a = &part_dec.accounts[5];
                     let token_vault_b = &part_dec.accounts[6];
 
-                    let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                         pool: pool.to_string(),
                         program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                         lp_mint: None,
@@ -257,7 +266,226 @@ impl TransactionParserTrait for RaydiumCLMM {
                         ],
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
-                    schema.push(lp_info_schema);
+                    dooot.push(lp_info_dooot);
+                }
+                InstructionUnion::IncreaseLiquidityV2(_) => {
+                    let owner = &part_dec.accounts[0];
+                    let pool_addr = &part_dec.accounts[2];
+                    let pool_data = txn
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
+
+                    let token_mint_a = pool_state.token_mint0;
+                    let token_mint_b = pool_state.token_mint1;
+
+                    let token_vault_a = &part_dec.accounts[9];
+                    let token_vault_b = &part_dec.accounts[10];
+
+                    let vault_a_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_a_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = *vault_a_balance_post as i128 - *vault_a_balance_pre as i128;
+                    let vault_b_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = *vault_b_balance_post as i128 - *vault_b_balance_pre as i128;
+                    let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                        time: txn.get_block_time(),
+                        owner: owner.parse()?,
+                        pool: pool_addr.to_string(),
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![Decimal::from(change_a), Decimal::from(change_b)],
+                    });
+                    dooot.push(liq_change);
+                }
+                InstructionUnion::DecreaseLiquidityV2(_) => {
+                    let owner = &part_dec.accounts[0];
+                    let pool_addr = &part_dec.accounts[3];
+                    let pool_data = txn
+                        .get_account_data_after(pool_addr)
+                        .map_err(|e| {
+                            anyhow!(
+                                "Failed to get account data for pool address: {}: {:?}",
+                                pool_addr,
+                                e
+                            )
+                        })?
+                        .ok_or_else(|| {
+                            anyhow!("Missing pool post datum for address: {}", pool_addr)
+                        })?;
+                    let pool_state = PoolState::try_from_slice(&pool_data[8..])?;
+
+                    let token_mint_a = pool_state.token_mint0;
+                    let token_mint_b = pool_state.token_mint1;
+
+                    let token_vault_a = &part_dec.accounts[5];
+                    let token_vault_b = &part_dec.accounts[6];
+
+                    let vault_a_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_a_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_a)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_a = *vault_a_balance_pre as i128 - *vault_a_balance_post as i128;
+
+                    let vault_b_balance_pre = &txn
+                        .get_pre_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let vault_b_balance_post = &txn
+                        .get_post_token_account_balance(token_vault_b)?
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "Missing post token account balance for address: {}",
+                                token_vault_a
+                            )
+                        })?;
+                    let change_b = *vault_b_balance_pre as i128 - *vault_b_balance_post as i128;
+                    let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                        time: txn.get_block_time(),
+                        owner: owner.parse()?,
+                        pool: pool_addr.to_string(),
+                        mints: vec![token_mint_a.to_string(), token_mint_b.to_string()],
+                        amounts: vec![
+                            Decimal::from(change_a) * Decimal::NEGATIVE_ONE,
+                            Decimal::from(change_b) * Decimal::NEGATIVE_ONE,
+                        ],
+                    });
+                    dooot.push(liq_change);
+                }
+                InstructionUnion::Swap(_) => {
+                    let pool = &part_dec.accounts[2];
+                    let in_mint_acc = &part_dec.accounts[3];
+                    let in_mint = txn.get_token_account_data_by_key(in_mint_acc)?.mint;
+                    let out_mint_acc = &part_dec.accounts[4];
+                    let out_mint = txn.get_token_account_data_by_key(out_mint_acc)?.mint;
+                    let auth = &part_dec.accounts[0];
+                    let parent_amm = node
+                        .parent()
+                        .and_then(|p| *p.data())
+                        .and_then(get_program_id_of_ix);
+
+                    let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                        ixs_scan,
+                        &[auth],
+                        &[&in_mint.to_string()],
+                        &[&out_mint.to_string()],
+                    )?;
+
+                    let in_amount =
+                        Decimal::from(txfer_amounts.get_in_amount_u64(&in_mint.to_string(), auth));
+                    let out_amount = Decimal::from(
+                        txfer_amounts.get_out_amount_u64(&out_mint.to_string(), auth),
+                    );
+
+                    let swap_dooot = Dooot::Swap(SwapDooot {
+                        time: txn.get_block_time(),
+                        program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        swap_auth_pubkey: auth.to_string(),
+                        in_mint_pubkey: in_mint.to_string(),
+                        out_mint_pubkey: out_mint.to_string(),
+                        in_amount,
+                        out_amount,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: parent_amm,
+                        market_pubkey: Some(pool.to_string()),
+                    });
+                    dooot.push(swap_dooot);
+                }
+                InstructionUnion::SwapV2(_) => {
+                    let pool = &part_dec.accounts[2];
+                    let in_mint = &part_dec.accounts[11];
+                    let out_mint = &part_dec.accounts[12];
+                    let out_token_acc = &part_dec.accounts[4];
+                    let auth_owner = txn
+                        .get_token_account_data_by_key(out_token_acc)?
+                        .owner
+                        .context("Failed to get owner of out token account")?;
+                    let auth = &part_dec.accounts[0];
+                    let parent_amm = node
+                        .parent()
+                        .and_then(|p| *p.data())
+                        .and_then(get_program_id_of_ix);
+
+                    let txfer_amounts = txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
+                        ixs_scan,
+                        &[&auth_owner, auth],
+                        &[&in_mint.to_string()],
+                        &[&out_mint.to_string()],
+                    )?;
+
+                    let in_amount =
+                        Decimal::from(txfer_amounts.get_total_in_amount_u64(&in_mint.to_string()));
+                    let out_amount = Decimal::from(
+                        txfer_amounts.get_total_out_amount_u64(&out_mint.to_string()),
+                    );
+
+                    let swap_v2_dooot = Dooot::Swap(SwapDooot {
+                        time: txn.get_block_time(),
+                        program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        swap_auth_pubkey: auth.to_string(),
+                        in_mint_pubkey: in_mint.to_string(),
+                        out_mint_pubkey: out_mint.to_string(),
+                        in_amount,
+                        out_amount,
+                        referring_platform_account_pubkey: None,
+                        platform_referral_fee: None,
+                        parent_amm_program_pubkey: parent_amm,
+                        market_pubkey: Some(pool.to_string()),
+                    });
+                    dooot.push(swap_v2_dooot);
                 }
                 _ => {
                     continue;
@@ -273,15 +501,15 @@ impl StateSource for RaydiumCLMM {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
-    ) {
-        let all_acs =
-            acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into().unwrap(), None);
+        tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
+        let all_acs = acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into()?, None);
         for acct in all_acs {
             let data = acct.account.data();
             if data.len() == 1544 {
-                let pool = PoolState::try_from_slice(&data[8..]).unwrap();
-                let lp_info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+                let pool = PoolState::try_from_slice(&data[8..])?;
+                let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                     pool: acct.pubkey.to_string(),
                     program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                     lp_mint: None,
@@ -297,11 +525,230 @@ impl StateSource for RaydiumCLMM {
                     ],
                     curve_type: CurveType::ConcentratedLiquidity,
                 });
-                tx.send(lp_info_schema).unwrap();
+                tx.send(lp_info_dooot)?;
             }
         }
+
+        Ok(())
     }
     fn get_name(&self) -> &'static str {
         "RaydiumCLMM"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, rc::Rc};
+
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
+
+    use super::*;
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+
+    #[tokio::test]
+    async fn invoke_increase_liq() {
+        let cache = SimpleMemCache::new(None).await;
+        let txn_json = fs::read_to_string("tests/raydium/txn_increase_liquidity_3z7WC7PfXcCLaQP3eLMSLZjd5WmpkGcWVnrK6UDXr7AGgkH36zmaxV5Dp97UFwY4zV8rzAwv8TDZP9pMSiHZFGuv.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(schema.len(), 1);
+        let Dooot::LiquidityChangeEvent(liq_change) = &schema[0] else {
+            panic!("Expected a liquidity change dooot");
+        };
+        let expected_owner = "9cgv1eY5Yj9j8zCYqeot2p6K9WQC7Z3zWt6ogEnfjJno";
+        let expected_pool = "3BVNZ9vzUZ9ohoXbvwZXbmkv76vvbZSBSQjNK38YAFJp";
+        let expected_mints = vec![
+            "So11111111111111111111111111111111111111112",
+            "5LafQUrVco6o7KMz42eqVEJ9LW31StPyGjeeu5sKoMtA",
+        ];
+        let expected_amounts = vec![
+            Decimal::from(1701812970u64),
+            Decimal::from(3535124014552u64),
+        ];
+        let actual_owner = &liq_change.owner;
+        let actual_pool = &liq_change.pool;
+        let actual_mints = &liq_change.mints;
+        let actual_amounts = &liq_change.amounts;
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(*actual_mints, *expected_mints);
+        assert_eq!(*actual_amounts, *expected_amounts);
+    }
+    #[tokio::test]
+    async fn invoke_decrease_liq() {
+        let cache = SimpleMemCache::new(None).await;
+        let txn_json = fs::read_to_string("tests/raydium/txn_decrease_liquidity_3oZutjeSzMMUZpJ7YsPC8Dyfjr4JjEcuHABDpZgijbwAHZ7SboEDzDKphv1wwmWfRt4atJDLqmdrg1TTFKodcQ8y.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut schema = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(schema.len(), 1);
+        let Dooot::LiquidityChangeEvent(liq_change) = &schema[0] else {
+            panic!("Expected a liquidity change dooot");
+        };
+
+        let expected_owner = "DDsVVof9vHURHutsgJEUkFhTFuJscpt81b5DxKEUt6YS";
+        let expected_pool = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
+        let expected_mints = vec![
+            "So11111111111111111111111111111111111111112",
+            "ZEUS1aR7aX8DFFJf5QjWj2ftDDdNTroMNGo8YoQm3Gq",
+        ];
+        let expected_amounts = vec![Decimal::from(-3699310752i64), Decimal::from(-4521266i64)];
+        let actual_owner = &liq_change.owner;
+        let actual_pool = &liq_change.pool;
+        let actual_mints = &liq_change.mints;
+        let actual_amounts = &liq_change.amounts;
+        assert_eq!(actual_owner, expected_owner);
+        assert_eq!(actual_pool, expected_pool);
+        assert_eq!(*actual_mints, *expected_mints);
+        assert_eq!(*actual_amounts, *expected_amounts);
+    }
+    #[tokio::test]
+    async fn invoke_swap() {
+        let cache = SimpleMemCache::new(None).await;
+        let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_nMno3Sw1M9NPvcwCPc7aawnQr1A9DY9heHB1fotbTEWRgToePawcR3NLtdWGJyoCABraBW4dXU6KuJquDxzSZb3.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        assert_eq!(dooot.len(), 1);
+
+        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+            panic!("Expected a swap dooot");
+        };
+        let expected_swap_auth_pubkey = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
+        let expected_in_mint_pubkey = "So11111111111111111111111111111111111111112";
+        let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_in_amount = Decimal::from(84183497u64);
+        let expected_out_amount = Decimal::from(12288681u64);
+        let expected_parent_amm_program_pubkey =
+            Some("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4".to_string());
+        let expected_market_pubkey =
+            Some("2QdhepnKRTLjjSqPL1PtKNwqrUkoLee5Gqs8bvZhRdMv".to_string());
+        let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
+        let actual_in_mint_pubkey = &swap_dooot.in_mint_pubkey;
+        let actual_out_mint_pubkey = &swap_dooot.out_mint_pubkey;
+        let actual_in_amount = &swap_dooot.in_amount;
+        let actual_out_amount = &swap_dooot.out_amount;
+        let actual_parent_amm_program_pubkey = &swap_dooot.parent_amm_program_pubkey;
+        let actual_market_pubkey = &swap_dooot.market_pubkey;
+        assert_eq!(actual_swap_auth_pubkey, expected_swap_auth_pubkey);
+        assert_eq!(actual_in_mint_pubkey, expected_in_mint_pubkey);
+        assert_eq!(actual_out_mint_pubkey, expected_out_mint_pubkey);
+        assert_eq!(*actual_in_amount, expected_in_amount);
+        assert_eq!(*actual_out_amount, expected_out_amount);
+        assert_eq!(
+            *actual_parent_amm_program_pubkey,
+            expected_parent_amm_program_pubkey
+        );
+        assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+    #[tokio::test]
+    async fn invoke_swap_v2() {
+        let cache = SimpleMemCache::new(None).await;
+        let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_4nycrrYq3T5QyzBmdBCaR8DhSGTCsqATiRKjdA7x5wBrNV9RZuwbiNnckQTvDp1LHPA9VZRJ9UbtwsrwDG92mTS3.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+
+        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+            panic!("Expected a swap dooot");
+        };
+        let expected_swap_auth_pubkey = "MfDuWeqSHEqTFVYZ7LoexgAK9dxk7cy4DFJWjWMGVWa";
+        let expected_in_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_out_mint_pubkey = "So11111111111111111111111111111111111111112";
+        let expected_in_amount = Decimal::from(744750901u64);
+        let expected_out_amount = Decimal::from(5100957214u64);
+        let expected_parent_amm_program_pubkey = None;
+        let expected_market_pubkey =
+            Some("8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj".to_string());
+        let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
+        let actual_in_mint_pubkey = &swap_dooot.in_mint_pubkey;
+        let actual_out_mint_pubkey = &swap_dooot.out_mint_pubkey;
+        let actual_in_amount = &swap_dooot.in_amount;
+        let actual_out_amount = &swap_dooot.out_amount;
+        let actual_parent_amm_program_pubkey = &swap_dooot.parent_amm_program_pubkey;
+        let actual_market_pubkey = &swap_dooot.market_pubkey;
+        assert_eq!(actual_swap_auth_pubkey, expected_swap_auth_pubkey);
+        assert_eq!(actual_in_mint_pubkey, expected_in_mint_pubkey);
+        assert_eq!(actual_out_mint_pubkey, expected_out_mint_pubkey);
+        assert_eq!(*actual_in_amount, expected_in_amount);
+        assert_eq!(*actual_out_amount, expected_out_amount);
+        assert_eq!(
+            *actual_parent_amm_program_pubkey,
+            expected_parent_amm_program_pubkey
+        );
+        assert_eq!(*actual_market_pubkey, expected_market_pubkey);
+    }
+
+    #[tokio::test]
+    async fn invoke_swap_v2_zero_amount() {
+        let cache = SimpleMemCache::new(None).await;
+        let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_3btmrMCFSbzkxNe525ZBeFjwLKPNqZFti2ZUYCsRVKZwLJisPKKhEVkyChVLAMTcaNc7nqcQq7a4eW262ZuLeyUD.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+
+        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+            panic!("Expected a swap dooot");
+        };
+        let expected_swap_auth_pubkey = "J99nkSn8AMnVgeHYR3N8s1tcb9s2g2mw8cNimvq3mu7q";
+        let expected_in_mint_pubkey = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+        let expected_out_mint_pubkey = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        let expected_in_amount = Decimal::from(400000000u64);
+        let expected_out_amount = Decimal::from(399924384u64);
+        let expected_parent_amm_program_pubkey =
+            Some("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4".to_string());
+        let expected_market_pubkey =
+            Some("H6fxtvWLFYSJ66mPJqoz7cg6tk32Pcgc9vXrywu4LEWk".to_string());
+        let actual_swap_auth_pubkey = &swap_dooot.swap_auth_pubkey;
+        let actual_in_mint_pubkey = &swap_dooot.in_mint_pubkey;
+        let actual_out_mint_pubkey = &swap_dooot.out_mint_pubkey;
+        let actual_in_amount = &swap_dooot.in_amount;
+        let actual_out_amount = &swap_dooot.out_amount;
+        let actual_parent_amm_program_pubkey = &swap_dooot.parent_amm_program_pubkey;
+        let actual_market_pubkey = &swap_dooot.market_pubkey;
+        assert_eq!(actual_swap_auth_pubkey, expected_swap_auth_pubkey);
+        assert_eq!(actual_in_mint_pubkey, expected_in_mint_pubkey);
+        assert_eq!(actual_out_mint_pubkey, expected_out_mint_pubkey);
+        assert_eq!(*actual_in_amount, expected_in_amount);
+        assert_eq!(*actual_out_amount, expected_out_amount);
+        assert_eq!(
+            *actual_parent_amm_program_pubkey,
+            expected_parent_amm_program_pubkey
+        );
+        assert_eq!(*actual_market_pubkey, expected_market_pubkey);
     }
 }

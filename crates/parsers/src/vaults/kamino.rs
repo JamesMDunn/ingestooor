@@ -1,0 +1,355 @@
+use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
+use anyhow::{anyhow, Result};
+use async_trait::async_trait;
+use borsh::BorshDeserialize;
+use rust_decimal::{prelude::ToPrimitive, Decimal};
+use step_ingestooor_idl_gens::{
+    kamino_vaults_gen::{self},
+    meteora_dlmm_gen,
+    orca_whirlies_gen::{self},
+    raydium_clmm_gen,
+};
+use step_ingestooor_sdk::{
+    dooot::{Dooot, MintUnderlyingDooot},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
+    utils::{step_utils::StepUtils, util_fns::unpack_mint_any_size},
+};
+
+pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
+pub const KAMINO_VAULTS_STRATEGY_DISCRIMINATOR: &[u8] =
+    &[0xbe, 0xb2, 0xe7, 0xb8, 0x31, 0xba, 0x67, 0x0d];
+
+pub struct KaminoVaults;
+
+#[async_trait]
+impl TransactionParserTrait for KaminoVaults {
+    fn get_name(&self) -> &'static str {
+        "Kamino Vaults"
+    }
+
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        vec![TransactionParserFilter::ProgramId(
+            KAMINO_VAULTS_PROGRAM_ID.into(),
+        )]
+    }
+
+    async fn invoke(
+        &self,
+        txn: &impl TransactionLike,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+        _step_utils: &StepUtils,
+    ) -> Result<()> {
+        let accts = txn
+            .iter_accounts()
+            .filter(|a| a.datum_changed && a.owner_program == Some(KAMINO_VAULTS_PROGRAM_ID));
+        for acct in accts {
+            let Some(data) = acct.unpack_post_datum()? else {
+                log::warn!("KAMINO VAULTS: Missing post datum (could be closed)");
+                continue;
+            };
+
+            if !data.starts_with(KAMINO_VAULTS_STRATEGY_DISCRIMINATOR) {
+                // this is not a strategy account
+                continue;
+            }
+
+            let strategy = kamino_vaults_gen::WhirlpoolStrategy::deserialize(&mut &data[8..])?;
+
+            let pool_addr = strategy.pool;
+            let position_addr = strategy.position;
+            let token_a_mint = strategy.token_a_mint;
+            let token_b_mint = strategy.token_b_mint;
+            let vault_a_addr = strategy.token_a_vault;
+            let vault_b_addr = strategy.token_b_vault;
+            let shares_mint = strategy.shares_mint;
+            let tick_array_lower = strategy.tick_array_lower;
+            let tick_array_upper = strategy.tick_array_upper;
+
+            let Some(pool_data) = txn
+                .get_account_data_after(&pool_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                // missing pool data, not involved in this txn
+                continue;
+            };
+
+            let Some(position_data) = txn
+                .get_account_data_after(&position_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                // missing position data, not involved in this txn
+                continue;
+            };
+
+            let mut mint_underlying_rows = MintUnderlyingDooot {
+                mint_pubkey: shares_mint.to_string(),
+                platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
+                mints: vec![],
+                mints_qty_per_one_parent: vec![],
+                time: txn.get_block_time(),
+                total_underlying_amounts: vec![],
+            };
+
+            let Some(vault_a_post_balance) = txn
+                .get_post_token_account_balance(&vault_a_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                continue;
+            };
+            let Some(vault_b_post_balance) = txn
+                .get_post_token_account_balance(&vault_b_addr.to_string())
+                .ok()
+                .flatten()
+            else {
+                continue;
+            };
+
+            let mut total_a: u64 = vault_a_post_balance;
+            let mut total_b: u64 = vault_b_post_balance;
+
+            let Some(shares_mint_data) = txn
+                .get_account_data_after(&shares_mint.to_string())
+                .ok()
+                .flatten()
+            else {
+                continue;
+            };
+            let ktoken_supply = unpack_mint_any_size(&shares_mint_data)?.supply;
+
+            let kamino_underlying_info =
+                KaminoUnderlyingPlatformInfo::try_pool_and_position_from_slice(
+                    &pool_data[8..],
+                    &position_data[8..],
+                )?;
+
+            match kamino_underlying_info {
+                KaminoUnderlyingPlatformInfo::MeteoraInfo(position) => {
+                    let Some(lower_bin_array_data) =
+                        txn.get_account_data_after(&tick_array_lower.to_string())?
+                    else {
+                        log::warn!(
+                            "KAMINO VAULTS: Missing lower bin array for sig: {}",
+                            txn.get_signature()
+                        );
+                        continue;
+                    };
+
+                    let lower_bin_array =
+                        meteora_dlmm_gen::BinArray::from_bytes(&lower_bin_array_data[8..])
+                            .map_err(|e| anyhow!(e))?;
+
+                    let Some(upper_bin_array_data) =
+                        txn.get_account_data_after(&tick_array_upper.to_string())?
+                    else {
+                        log::warn!(
+                            "KAMINO VAULTS: Missing upper bin array for sig: {}",
+                            txn.get_signature()
+                        );
+                        continue;
+                    };
+
+                    let upper_bin_array =
+                        meteora_dlmm_gen::BinArray::from_bytes(&upper_bin_array_data[8..])
+                            .map_err(|e| anyhow!(e))?;
+
+                    let bin_arrays = vec![lower_bin_array, upper_bin_array];
+
+                    let (token_a, token_b) =
+                        MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, position);
+
+                    total_a += token_a;
+                    total_b += token_b;
+                }
+                KaminoUnderlyingPlatformInfo::OrcaInfo(boxed_state) => {
+                    let position = &boxed_state.1;
+                    let position_mint = position.position_mint.to_string();
+                    let position_qty = Decimal::ONE;
+
+                    mint_underlying_rows.mints.push(position_mint);
+
+                    let pos_qty_per_parent = if ktoken_supply == 0 {
+                        0.0
+                    } else {
+                        (position_qty / Decimal::from(ktoken_supply))
+                            .to_f64()
+                            .ok_or_else(|| anyhow!("Failed to convert position qty to f64"))?
+                    };
+
+                    mint_underlying_rows
+                        .mints_qty_per_one_parent
+                        .push(pos_qty_per_parent);
+                    mint_underlying_rows
+                        .total_underlying_amounts
+                        .push(position_qty);
+                }
+                KaminoUnderlyingPlatformInfo::RaydiumInfo(boxed_state) => {
+                    let position = &boxed_state.1;
+                    let position_mint = position.nft_mint.to_string();
+                    let position_qty = Decimal::ONE;
+
+                    mint_underlying_rows.mints.push(position_mint);
+
+                    let pos_qty_per_parent = if ktoken_supply == 0 {
+                        0.0
+                    } else {
+                        (position_qty / Decimal::from(ktoken_supply))
+                            .to_f64()
+                            .ok_or_else(|| anyhow!("Failed to convert position qty to f64"))?
+                    };
+
+                    mint_underlying_rows
+                        .mints_qty_per_one_parent
+                        .push(pos_qty_per_parent);
+                    mint_underlying_rows
+                        .total_underlying_amounts
+                        .push(position_qty);
+                }
+            }
+
+            mint_underlying_rows.mints.push(token_a_mint.to_string());
+            mint_underlying_rows.mints.push(token_b_mint.to_string());
+
+            let (amt_token_a_per_parent, amt_token_b_per_parent) = if ktoken_supply == 0 {
+                (0.0, 0.0)
+            } else {
+                (
+                    (total_a as f64) / (ktoken_supply as f64),
+                    (total_b as f64) / (ktoken_supply as f64),
+                )
+            };
+
+            mint_underlying_rows
+                .mints_qty_per_one_parent
+                .push(amt_token_a_per_parent);
+            mint_underlying_rows
+                .mints_qty_per_one_parent
+                .push(amt_token_b_per_parent);
+
+            mint_underlying_rows
+                .total_underlying_amounts
+                .push(Decimal::from(total_a));
+            mint_underlying_rows
+                .total_underlying_amounts
+                .push(Decimal::from(total_b));
+
+            dooot.push(Dooot::MintUnderlyings(mint_underlying_rows));
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug)]
+pub enum KaminoUnderlyingPlatformInfo<'a> {
+    MeteoraInfo(&'a meteora_dlmm_gen::PositionV2),
+    OrcaInfo(Box<(orca_whirlies_gen::Whirlpool, orca_whirlies_gen::Position)>),
+    RaydiumInfo(
+        Box<(
+            raydium_clmm_gen::PoolState,
+            raydium_clmm_gen::PersonalPositionState,
+        )>,
+    ),
+}
+
+impl<'a> KaminoUnderlyingPlatformInfo<'a> {
+    pub fn try_pool_and_position_from_slice(
+        pool_bytes: &[u8],
+        position_bytes: &'a [u8],
+    ) -> Result<Self> {
+        // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
+        let meteora_position =
+            bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_bytes);
+        if let Ok(meteora_position) = meteora_position {
+            return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
+        }
+
+        let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes);
+        let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes);
+        if let (Ok(orca_pool), Ok(orca_position)) = (orca_pool, orca_position) {
+            return Ok(KaminoUnderlyingPlatformInfo::OrcaInfo(Box::new((
+                orca_pool,
+                orca_position,
+            ))));
+        }
+
+        let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_bytes);
+        let raydium_position =
+            raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes);
+        if let (Ok(raydium_pool), Ok(raydium_position)) = (raydium_pool, raydium_position) {
+            return Ok(KaminoUnderlyingPlatformInfo::RaydiumInfo(Box::new((
+                raydium_pool,
+                raydium_position,
+            ))));
+        }
+
+        Err(anyhow!(
+            "Unknown Kamino platform variant. Perhaps Kamino now supports a new type of CLMM?"
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
+    };
+
+    use super::*;
+
+    #[tokio::test]
+    async fn try_closed_strategy() {
+        let txn_file = fs::read_to_string("tests/kamino/closed_strategy.json").unwrap();
+        let json = serde_json::from_str(&txn_file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        let kamino_vaults = KaminoVaults;
+        let mut dooot = vec![];
+        kamino_vaults
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn try_strategy_swap() {
+        let txn_file = fs::read_to_string("tests/kamino/strategy_swap.json").unwrap();
+        let json = serde_json::from_str(&txn_file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        let kamino_vaults = KaminoVaults;
+        let mut dooot = vec![];
+        kamino_vaults
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn try_deposit() {
+        let txn_file = fs::read_to_string("tests/kamino/deposit.json").unwrap();
+        let json = serde_json::from_str(&txn_file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        let kamino_vaults = KaminoVaults;
+        let mut dooot = vec![];
+        kamino_vaults
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        assert_eq!(dooot.len(), 1);
+    }
+}

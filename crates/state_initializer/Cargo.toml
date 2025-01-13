@@ -6,6 +6,9 @@ repository.workspace = true
 homepage.workspace = true
 edition.workspace = true
 
+[lints]
+workspace = true
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
@@ -15,7 +18,6 @@ deadpool-postgres = { workspace = true }
 dotenv = { workspace = true }
 env_logger = { workspace = true }
 log = { workspace = true }
-redis = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
@@ -34,6 +36,6 @@ solana-snapshot-etl = { workspace = true }
 solana-sdk = { workspace = true }
 regex = { workspace = true }
 
-step-ingestooor-sdk = { path = "../sdk" }
+step-ingestooor-sdk = { workspace = true }
 step-ingestooor-parsers = { path = "../parsers" }
 step-ingestooor-engine = { path = "../engine" }

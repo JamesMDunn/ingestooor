@@ -1,31 +1,33 @@
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::time::Duration;
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use async_trait::async_trait;
 
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
+use itertools::Itertools;
+use metrics_cloudwatch::metrics;
 use mpl_token_metadata::{
     accounts::Metadata,
     types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
 };
-use reqwest::Client;
+use reqwest::{Client, Url};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
+use solana_sdk::account::ReadableAccount;
+use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{MintMetadataSchema, Schema, SupplySchema},
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    dooot::{Dooot, MintMetadataDooot, SupplyDooot},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
         util_fns::{
-            check_token_account_type, convert_blocktime_to_micros, get_partially_decoded_variant,
-            get_spl_version_from_program_id, TokenAccountType,
+            check_token_account_type, convert_blocktime_to_micros, get_spl_version_from_program_id,
+            unpack_mint_any_size, TokenAccountType,
         },
     },
 };
-use tokio::sync::Mutex;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
@@ -33,7 +35,7 @@ pub struct MetaplexTokenMetadata;
 
 const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
 const TOKEN_2022_METADATA_PROGRAM: &str = "META4s4fSmpkTbZoUsgC1oBnWB31vQcmnN8giPw51Zu";
-const METADATA_FETCH_TIMEOUT_MS: u64 = 5000;
+const METADATA_FETCH_TIMEOUT_MS: u64 = 15000;
 
 /// All fields are optional here since anyone can upload anything as metadata,
 /// and it may or may not conform to the standard.
@@ -74,180 +76,98 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
-        let metadata_addresses = txn
-            .get_flattened_ixs()
-            .filter_map(|ix| {
-                let part_deco = get_partially_decoded_variant(ix.instruction)?;
-
-                if part_deco.program_id != MPL_TOKEN_METADATA_PROGRAM
-                    && part_deco.program_id != TOKEN_2022_METADATA_PROGRAM
-                {
-                    return None;
-                }
-
-                let ix_discrim = bs58::decode(&part_deco.data).into_vec().ok()?[0];
-
-                let address = match ix_discrim {
-                    11 | 14 | 15 | 29 | 33 | 35 | 37 | 42 | 55 => {
-                        // MintNewEditionFromMasterEditionViaToken
-                        // PuffMetadata
-                        // UpdateMetadataAccountV2
-                        // BurnNft
-                        // CreateMetadataAccountV3
-                        // SetTokenStandard
-                        // BurnEditionNft
-                        // Create
-                        // Print
-                        part_deco.accounts.first()
-                    }
-                    17 => {
-                        // CreateMasterEditionV3
-                        part_deco.accounts.get(5)
-                    }
-                    41 => {
-                        // Burn (New as of April 2024)
-                        part_deco.accounts.get(2)
-                    }
-                    50 => {
-                        // Update
-                        part_deco.accounts.get(4)
-                    }
-                    _ => return None,
-                };
-
-                address
+        let changed_accounts = txn
+            .iter_accounts()
+            .filter(|a| {
+                a.datum_changed
+                    && (a.owner_program == Some(MPL_TOKEN_METADATA_PROGRAM)
+                        || a.owner_program == Some(TOKEN_2022_METADATA_PROGRAM))
             })
-            .collect::<HashSet<_>>(); // Dedupe
+            .collect_vec();
 
-        let http_client = Client::new();
+        let http_client = &step_utils.json_metadata_http_client;
+        for acct in changed_accounts {
+            let Some(post_data) = acct.unpack_post_datum()? else {
+                continue;
+            };
 
-        for address in metadata_addresses {
-            let pre_metadata = txn
-                .get_account_data_before(address)?
-                .and_then(|bytes| {
-                    if Self::metadata_is_empty_or_uninitialized(&bytes) {
-                        return None;
-                    }
+            let Some(key_byte) = post_data.first() else {
+                // Data is empty and therefore uninitialized, skip
+                continue;
+            };
 
-                    Some(bytes)
-                })
-                .map(|d| MetaplexTokenMetadata::meta_deser_unchecked(&mut &*d));
-            let post_metadata = txn
-                .get_account_data_after(address)?
-                .and_then(|bytes| {
-                    if Self::metadata_is_empty_or_uninitialized(&bytes) {
-                        return None;
-                    }
+            if *key_byte != mpl_token_metadata::types::Key::MetadataV1 as u8 {
+                // Not a valid metadata account, skip
+                continue;
+            }
 
-                    Some(bytes)
-                })
-                .map(|d| MetaplexTokenMetadata::meta_deser_unchecked(&mut &*d));
+            let Ok(metadata_account) =
+                MetaplexTokenMetadata::meta_deser_unchecked(&mut &post_data[..])
+            else {
+                // Corrupted metadata, skip
+                log::warn!("Possibly corrupted metadata at addr {}", acct.pubkey);
+                continue;
+            };
 
-            let mint;
-            let mut name;
-            let mut symbol;
-            let token_standard;
+            let mint = metadata_account.mint.to_string();
+            let on_chain_name_trimmed = Self::trim_padding_bytes(metadata_account.name);
+            let on_chain_name = Self::none_if_empty(Some(on_chain_name_trimmed));
+            let on_chain_symbol_trimmed = Self::trim_padding_bytes(metadata_account.symbol);
+            let on_chain_symbol = Self::none_if_empty(Some(on_chain_symbol_trimmed));
+            let token_standard = metadata_account.token_standard.map(|s| s as i16);
+            let uri = Self::trim_padding_bytes(metadata_account.uri);
 
-            let uri;
-            let mut logouri = None;
-            let mut description = None;
+            let fetch_result = Self::fetch_json_metadata(&uri, http_client, step_utils).await;
+            let fetch_success = fetch_result.is_some();
+            let json_metadata = fetch_result.unwrap_or_default().as_trimmed();
 
-            match (pre_metadata, post_metadata) {
-                (Some(Ok(pre)), Some(Ok(post))) => {
-                    mint = post.mint.to_string();
-                    // Both accounts exist, so we can compare them
-                    if pre.name != post.name {
-                        name = Some(Self::trim_padding_bytes(post.name));
-                    } else {
-                        name = None;
-                    }
+            let logouri = json_metadata.image;
+            let description = json_metadata.description;
+            let off_chain_name = Self::none_if_empty(json_metadata.name);
+            let off_chain_symbol = Self::none_if_empty(json_metadata.symbol);
 
-                    if pre.symbol != post.symbol {
-                        symbol = Some(Self::trim_padding_bytes(post.symbol));
-                    } else {
-                        symbol = None;
-                    }
+            let name = off_chain_name.or(on_chain_name);
+            let symbol = off_chain_symbol.or(on_chain_symbol);
 
-                    if pre.uri != post.uri {
-                        uri = Some(Self::trim_padding_bytes(post.uri));
-                    } else {
-                        uri = None;
-                    }
-
-                    if pre.token_standard != post.token_standard {
-                        token_standard = post.token_standard.map(|s| s as i16);
-                    } else {
-                        token_standard = None;
-                    }
-                }
-                (None, Some(Ok(post))) => {
-                    mint = post.mint.to_string();
-                    // Account was created, add all data to DB
-                    name = Some(Self::trim_padding_bytes(post.name));
-                    symbol = Some(Self::trim_padding_bytes(post.symbol));
-
-                    uri = Some(Self::trim_padding_bytes(post.uri));
-                    token_standard = post.token_standard.map(|s| s as i16);
-                }
-                (_, None) => {
-                    // Burned or closed. We should remove this from the DB?
-                    continue;
-                }
-                (Some(Err(e_pre)), _) => {
-                    return Err(anyhow!("Error deserializing pre-data: {:?}", e_pre));
-                }
-                (_, Some(Err(e_post))) => {
-                    return Err(anyhow!("Error deserializing post-data: {:?}", e_post));
+            // Get info from mint account
+            let mut decimals = None;
+            let mut spl_version = None;
+            let mut mint_authority = None;
+            if let Ok(Some(mint_data)) = txn.get_account_data_after(&mint) {
+                let mint_acct = unpack_mint_any_size(&mint_data)?;
+                decimals = Some(mint_acct.decimals as i16);
+                mint_authority = mint_acct.mint_authority.map(|a| a.to_string()).into();
+                if let Some(owner) = txn.get_account_owner(&mint) {
+                    spl_version = get_spl_version_from_program_id(owner).into();
                 }
             }
 
-            if let Some(uri) = &uri {
-                let metadata = Self::fetch_json_metadata(uri, &http_client, step_utils)
-                    .await
-                    .unwrap_or_default()
-                    .as_trimmed();
-
-                // logouri = metadata.image;
-                if let Some(image) = metadata.image {
-                    logouri = Some(Self::trim_padding_bytes(image));
-                };
-
-                if let Some(desc) = metadata.description {
-                    description = Some(Self::trim_padding_bytes(desc));
-                }
-
-                // Use the name and symbol from the metadata if it exists
-                if let Some(m_name) = metadata.name {
-                    name = Some(Self::trim_padding_bytes(m_name));
-                }
-
-                if let Some(m_symbol) = metadata.symbol {
-                    symbol = Some(Self::trim_padding_bytes(m_symbol));
-                }
+            // Don't set to `false`, indexer will do that after a few retries
+            let metadata_fetch_success = if fetch_success {
+                txn.get_block_time().into()
             } else {
-                logouri = None;
-                description = None;
-            }
+                None
+            };
 
-            let row = Schema::MintMetadata(MintMetadataSchema {
+            let metadata_dooot = Dooot::MintMetadata(MintMetadataDooot {
                 mint,
                 name,
                 symbol,
                 description,
                 logouri,
                 token_standard,
-                decimals: None,
-                spl_version: None,
-                mint_authority: None,
-                metadata_uri: uri,
+                decimals,
+                spl_version,
+                mint_authority,
+                metadata_uri: Some(uri),
+                metadata_fetch_success,
             });
 
-            schema.push(row);
+            dooot.push(metadata_dooot);
         }
 
         Ok(())
@@ -258,6 +178,14 @@ impl MetaplexTokenMetadata {
     #[inline]
     pub fn trim_padding_bytes(string: String) -> String {
         string.replace('\0', "")
+    }
+
+    #[inline]
+    pub fn none_if_empty(string: Option<String>) -> Option<String> {
+        match string {
+            Some(s) if s.trim().is_empty() => None,
+            other => other,
+        }
     }
 
     /// See [the MPL Token Metadata Program](https://github.com/metaplex-foundation/mpl-token-metadata/blob/main/programs/token-metadata/program/src/utils/mod.rs#L243-L251)
@@ -277,6 +205,12 @@ impl MetaplexTokenMetadata {
         // Use the transformed URI if it exists, else use the original URI
         let uri_to_use = transformed_uri.as_ref().unwrap_or(uri);
 
+        let Ok(parsed_uri) = Url::parse(uri_to_use) else {
+            metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => "InvalidUri", "ErrorType" => "ParseError");
+            return None;
+        };
+        let base_uri = format!("{}://{}", parsed_uri.scheme(), parsed_uri.host_str()?);
+
         let resp = match client
             .get(uri_to_use)
             .timeout(Duration::from_millis(METADATA_FETCH_TIMEOUT_MS))
@@ -285,11 +219,23 @@ impl MetaplexTokenMetadata {
         {
             Ok(resp) => resp,
             Err(e) => {
-                let timed_out = e.is_timeout();
+                // log::error!(
+                //     "Error fetching metadata from uri {}: {:?} original uri: {}",
+                //     uri_to_use,
+                //     e,
+                //     uri
+                // );
                 // Something went wrong with the request itself
-                log::warn!(
-                    "Error with URI request to transformed: {uri_to_use} original {uri} : {e}. Timed out?: {timed_out}"
-                );
+                let error_type = if e.is_request() {
+                    "RequestError"
+                } else if e.is_connect() {
+                    "ConnectError"
+                } else if e.is_timeout() {
+                    "TimeoutError"
+                } else {
+                    "OtherError"
+                };
+                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
                 return None;
             }
         };
@@ -297,8 +243,21 @@ impl MetaplexTokenMetadata {
         match resp.json::<MetaplexJSONMetadata>().await {
             Ok(metadata) => Some(metadata),
             Err(e) => {
+                // log::error!(
+                //     "Error fetching metadata from uri {}: {:?} original uri: {}",
+                //     uri_to_use,
+                //     e,
+                //     uri
+                // );
                 // Something else went wrong
-                log::warn!("Error with JSON parsing URI {uri}: {e}");
+                let error_type = if e.is_decode() {
+                    "DecodeError"
+                } else if e.is_status() {
+                    "StatusError"
+                } else {
+                    "OtherError"
+                };
+                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
                 None
             }
         }
@@ -389,10 +348,11 @@ impl StateSource for MetaplexTokenMetadata {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
-    ) {
+        tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
         let block_time = acct_provider.get_block_time();
-        let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None).unwrap();
+        let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None)?;
 
         for acc in acct_provider.all_accounts() {
             let owner = acc.account.owner().to_string();
@@ -416,23 +376,23 @@ impl StateSource for MetaplexTokenMetadata {
                     || token_account == TokenAccountType::TokenT22MintWithExtensions
                 {
                     let mint = acc.pubkey.to_string();
-                    let supply = u64::from_le_bytes(data[36..44].try_into().unwrap());
+                    let supply = u64::from_le_bytes(data[36..44].try_into()?);
                     let mint_authority =
-                        Pubkey::new_from_array(data[4..36].try_into().unwrap()).to_string();
+                        Pubkey::new_from_array(data[4..36].try_into()?).to_string();
                     let decimals = data[44] as i16;
                     let spl_version = get_spl_version_from_program_id(&owner);
 
                     let dec_supply: Decimal = supply.into();
-                    let supply = SupplySchema {
+                    let supply = SupplyDooot {
                         block_time: converted_bt_time,
                         mint: mint.clone(),
                         total_supply: dec_supply,
                         circulating_supply: None,
                         spl_version,
                     };
-                    // Submit a schema here just for decimals?
-                    // Will have another schema for same mint if it has metadata
-                    let mint_metadata = MintMetadataSchema {
+                    // Submit a dooot here just for decimals?
+                    // Will have another dooot for same mint if it has metadata
+                    let mint_metadata = MintMetadataDooot {
                         mint,
                         decimals: Some(decimals),
                         spl_version: Some(spl_version),
@@ -440,14 +400,14 @@ impl StateSource for MetaplexTokenMetadata {
                         ..Default::default()
                     };
 
-                    tx.send(Schema::SupplyChange(supply)).unwrap();
-                    tx.send(Schema::MintMetadata(mint_metadata)).unwrap();
+                    tx.send(Dooot::SupplyChange(supply))?;
+                    tx.send(Dooot::MintMetadata(mint_metadata))?;
                 }
             } else if owner == MPL_TOKEN_METADATA_PROGRAM || owner == TOKEN_2022_METADATA_PROGRAM {
                 let mut data = acc.account.data();
                 //04 is MetadataV1
-                if data[0] == 0x04 {
-                    let mint = Pubkey::new_from_array(data[33..65].try_into().unwrap()).to_string();
+                if data[0] == Key::MetadataV1 as u8 {
+                    let mint = Pubkey::new_from_array(data[33..65].try_into()?).to_string();
                     let Ok(data) = MetaplexTokenMetadata::meta_deser_unchecked(&mut data) else {
                         // Corrupted metadata. Even fails meta_deser_unchecked. so skipping this
                         log::warn!("Corrupted metadata for mint: {}", mint);
@@ -458,7 +418,7 @@ impl StateSource for MetaplexTokenMetadata {
                     let token_standard = data.token_standard.map(|s| s as i16);
                     let metadata_uri = data.uri.replace('\0', "");
 
-                    let metadata = MintMetadataSchema {
+                    let metadata = MintMetadataDooot {
                         mint,
                         name,
                         symbol,
@@ -469,12 +429,15 @@ impl StateSource for MetaplexTokenMetadata {
                         mint_authority: None,
                         spl_version: Some(get_spl_version_from_program_id(&owner)),
                         metadata_uri: Some(metadata_uri),
+                        metadata_fetch_success: None,
                     };
 
-                    tx.send(Schema::MintMetadata(metadata)).unwrap();
+                    tx.send(Dooot::MintMetadata(metadata))?;
                 }
             }
         }
+
+        Ok(())
     }
 }
 

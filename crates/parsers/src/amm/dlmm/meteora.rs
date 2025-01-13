@@ -1,26 +1,20 @@
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{collections::HashMap, str::FromStr};
 
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 
-use rust_decimal::Decimal;
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::{
-    meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2},
-    RefFromByteRef,
-};
+use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{
-        CurveType, LPInfoGStateSchema, LPInfoUnderlyingMintVault, LPPoolPartsSchema,
-        LPUserPoolPartPositionSchema, PoolPart, Schema, VaultBalancesSchema,
+    dooot::{
+        CurveType, DLMMPart, DlmmBinArrayDooot, Dooot, LPInfoGStateDooot,
+        LPInfoUnderlyingMintVault, LpUserDlmmPositionDooot,
     },
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const METEORA_DLMM_PROGRAM: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 pub const METEORA_DLMM_PROGRAM_PK: Pubkey = Pubkey::new_from_array([
@@ -46,9 +40,8 @@ impl TransactionParserTrait for MeteoraDLMM {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let (pools, pos) = txn.get_accounts_typed_2::<LbPair, PositionV2>()?;
@@ -58,7 +51,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             .collect::<Result<HashMap<_, _>>>()?;
 
         let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.is_changed && pool.post_bytes_exist() {
+            if pool.post_bytes_exist() {
                 Some(key)
             } else {
                 None
@@ -84,20 +77,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             let vault_x = pool.reserve_x.to_string();
             let vault_y = pool.reserve_y.to_string();
 
-            let x_balance = txn.get_post_token_account_balance(&vault_x);
-            let y_balance = txn.get_post_token_account_balance(&vault_y);
-
-            if let (Ok(Some(x_balance)), Ok(Some(y_balance))) = (x_balance, y_balance) {
-                let vault_balance_schema = Schema::VaultBalances(VaultBalancesSchema {
-                    pool_pubkey: pool_key.to_string(),
-                    time,
-                    vault_balances: vec![Decimal::from(x_balance), Decimal::from(y_balance)],
-                });
-
-                schema.push(vault_balance_schema);
-            }
-
-            let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+            let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 curve_type: CurveType::DynamicLiquidity,
                 lp_mint: None,
                 pool: pool_key.to_string(),
@@ -114,7 +94,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 ],
             });
 
-            schema.push(info_schema);
+            dooot.push(info_dooot);
         }
 
         for pos in changed_positions {
@@ -138,34 +118,35 @@ impl TransactionParserTrait for MeteoraDLMM {
                 let lower_bin = BinArray::from_bytes(&lower_bin[8..]).map_err(|e| anyhow!(e))?;
                 let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
 
-                // make pool parts schemas FIRST, or else sql will insert out of order and possibly break
-                let lower_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+                // make pool parts dooots FIRST, or else sql will insert out of order and possibly break
+                let lower_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: lower_pk.to_string(),
                     part_index: lower_bin.index as i32,
-                    parts: lower_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
+                    parts: lower_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 });
 
-                let upper_parts_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+                let upper_parts_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
                     time,
                     pool_pubkey: pool_pubkey.clone(),
                     parts_account_pubkey: upper_pk.to_string(),
                     part_index: upper_bin.index as i32,
-                    parts: upper_bin.bins.iter().map(Self::bin_to_pool_part).collect(),
+                    parts: upper_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 });
 
-                schema.push(lower_parts_schema);
-                schema.push(upper_parts_schema);
+                dooot.push(lower_parts_dooot);
+                dooot.push(upper_parts_dooot);
             } else {
                 // skip because position can change but bin arrays might not, and won't be in the txn
                 continue;
             };
 
-            // Now create user position schema to insert
-            let user_lower_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
+            // Now create user position dooot to insert
+            let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
                 time,
-                pool_part_pubkey: lower_pk.to_string(),
+                lower_part_account_pubkey: lower_pk.to_string(),
+                upper_part_account_pubkey: upper_pk.to_string(),
                 user_pubkey: user_pubkey.clone(),
                 shares: pos_data
                     .liquidity_shares
@@ -178,23 +159,11 @@ impl TransactionParserTrait for MeteoraDLMM {
                     pos_data.total_claimed_fee_x_amount.into(),
                     pos_data.total_claimed_fee_y_amount.into(),
                 ],
+                lower_inner_id: pos_data.lower_bin_id,
+                upper_inner_id: pos_data.upper_bin_id,
             });
 
-            let user_upper_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
-                time,
-                pool_part_pubkey: upper_pk.to_string(),
-                user_pubkey: user_pubkey.clone(),
-                shares: pos_data
-                    .liquidity_shares
-                    .into_iter()
-                    .map(|x| x.to_string())
-                    .collect(),
-                position_mint_pubkey: None,
-                fees_claimed: vec![Decimal::ZERO, Decimal::ZERO],
-            });
-
-            schema.push(user_lower_schema);
-            schema.push(user_upper_schema);
+            dooot.push(dlmm_position_dooot);
         }
 
         Ok(())
@@ -210,10 +179,10 @@ impl StateSource for MeteoraDLMM {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
-    ) {
-        let blocktime =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None).unwrap();
+        tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
+        let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
         let accts = acct_provider.program_accounts(METEORA_DLMM_PROGRAM_PK, None);
 
@@ -240,8 +209,8 @@ impl StateSource for MeteoraDLMM {
         }
 
         for (pk, pool) in pools {
-            let pool = LbPair::from_bytes(&pool).unwrap();
-            let info_schema = Schema::LPInfoGState(LPInfoGStateSchema {
+            let pool = LbPair::from_bytes(&pool).map_err(|e| anyhow!(e))?;
+            let info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
                 curve_type: CurveType::DynamicLiquidity,
                 lp_mint: None,
                 pool: pk.to_string(),
@@ -258,29 +227,31 @@ impl StateSource for MeteoraDLMM {
                 ],
             });
 
-            tx.send(info_schema).unwrap();
+            tx.send(info_dooot)?;
         }
 
         for (pk, bin_array) in bin_arrays.iter() {
-            let bin_array = BinArray::from_bytes(bin_array).unwrap();
-            let bin_schema = Schema::LPPoolParts(LPPoolPartsSchema {
+            let bin_array = BinArray::from_bytes(bin_array).map_err(|e| anyhow!(e))?;
+            let bin_dooot = Dooot::DlmmBinArray(DlmmBinArrayDooot {
                 time: blocktime,
                 part_index: bin_array.index as i32,
-                parts: bin_array.bins.iter().map(Self::bin_to_pool_part).collect(),
+                parts: bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 parts_account_pubkey: pk.to_string(),
                 pool_pubkey: bin_array.lb_pair.to_string(),
             });
 
-            tx.send(bin_schema).unwrap();
+            tx.send(bin_dooot)?;
         }
 
         for position in positions {
-            let position = PositionV2::from_bytes(&position).unwrap();
+            let position = PositionV2::from_bytes(&position).map_err(|e| anyhow!(e))?;
+
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(position);
 
-            let lower_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
+            let dlmm_position_dooot = Dooot::LpUserDlmmPosition(LpUserDlmmPositionDooot {
                 time: blocktime,
-                pool_part_pubkey: lower_pk.to_string(),
+                lower_part_account_pubkey: lower_pk.to_string(),
+                upper_part_account_pubkey: upper_pk.to_string(),
                 user_pubkey: position.owner.to_string(),
                 shares: position
                     .liquidity_shares
@@ -292,24 +263,14 @@ impl StateSource for MeteoraDLMM {
                     position.total_claimed_fee_x_amount.into(),
                     position.total_claimed_fee_y_amount.into(),
                 ],
+                lower_inner_id: position.lower_bin_id,
+                upper_inner_id: position.upper_bin_id,
             });
 
-            let upper_schema = Schema::LPUserPoolPartPosition(LPUserPoolPartPositionSchema {
-                time: blocktime,
-                pool_part_pubkey: upper_pk.to_string(),
-                user_pubkey: position.owner.to_string(),
-                shares: position
-                    .liquidity_shares
-                    .into_iter()
-                    .map(|x| x.to_string())
-                    .collect(),
-                position_mint_pubkey: None,
-                fees_claimed: vec![Decimal::ZERO, Decimal::ZERO],
-            });
-
-            tx.send(lower_schema).unwrap();
-            tx.send(upper_schema).unwrap();
+            tx.send(dlmm_position_dooot)?;
         }
+
+        Ok(())
     }
 }
 
@@ -318,7 +279,7 @@ impl MeteoraDLMM {
     pub const SCALE_OFFSET: u8 = 64;
 
     #[inline]
-    pub fn bin_to_pool_part(bin: &Bin) -> PoolPart {
+    pub fn bin_to_dlmm_part(bin: &Bin) -> DLMMPart {
         let fee_per_x = bin.fee_amount_x_per_token_stored;
         let fee_per_y = bin.fee_amount_y_per_token_stored;
         let liq = bin.liquidity_supply;
@@ -326,7 +287,7 @@ impl MeteoraDLMM {
         let fees_x = ((liq_sh * fee_per_x) >> Self::SCALE_OFFSET) as u64;
         let fees_y = ((liq_sh * fee_per_y) >> Self::SCALE_OFFSET) as u64;
 
-        PoolPart {
+        DLMMPart {
             shares: liq.to_string(),
             token_amounts: vec![bin.amount_x.into(), bin.amount_y.into()],
             fee_amounts: vec![fees_x.into(), fees_y.into()],

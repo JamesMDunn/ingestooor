@@ -6,11 +6,15 @@ repository.workspace = true
 homepage.workspace = true
 edition.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 
 #local
-step-ingestooor-sdk = { path = "../sdk" }
 step-ingestooor-parsers = { path = "../parsers" }
+step-ingestooor-sdk = { workspace = true }
+step-common-rust = { workspace = true }
 
 #step external
 indexer_rabbitmq = { workspace = true, features = [
@@ -55,7 +59,6 @@ thread_local = { workspace = true }
 itertools = { workspace = true }
 tokio-postgres = { workspace = true }
 strum = { workspace = true }
-redis = { workspace = true }
 deadpool-postgres = { workspace = true }
 postgres-types = { workspace = true, features = ["derive"] }
 chrono = { workspace = true }
@@ -63,4 +66,6 @@ solana-client = { workspace = true }
 metrics_cloudwatch = { workspace = true }
 reqwest = { workspace = true }
 rand = { workspace = true }
-step-common-rust = { workspace = true }
+async-trait = { workspace = true }
+rust_decimal = { workspace = true }
+thiserror = { workspace = true }

@@ -1,23 +1,18 @@
-use std::{
-    ops::{Div, Mul},
-    sync::Arc,
-};
+use std::ops::{Div, Mul};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
+use crate::dex::phoenix::events::PhoenixMarketEvent;
 use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{ClobFillSchema, Schema},
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
+    dooot::{ClobFillDooot, Dooot},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
-use tokio::sync::Mutex;
-
-use crate::dex::phoenix::events::PhoenixMarketEvent;
 
 use super::{events::FillEvent, markets::PhoenixMarket};
 
@@ -41,9 +36,8 @@ impl crate::TransactionParserTrait for PhoenixV1 {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let fill_events = self.get_fill_events(txn)?;
@@ -80,7 +74,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .div(10000.0);
                 let buy_side = fill_event.order_sequence_number.to_le_bytes()[0] == 1;
 
-                schema.push(Schema::ClobFill(ClobFillSchema {
+                dooot.push(Dooot::ClobFill(ClobFillDooot {
                     time: txn.get_block_time(),
                     program_id: PHOENIX_V1_PROGRAM.to_string(),
                     market_pubkey: group.market.clone(),

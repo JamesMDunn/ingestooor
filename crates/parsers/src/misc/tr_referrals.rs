@@ -1,29 +1,28 @@
 use std::{
     collections::{HashMap, HashSet},
     str::FromStr,
-    sync::{mpsc::SyncSender, Arc},
+    sync::mpsc::SyncSender,
 };
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
-use log::{debug, info, warn};
-use solana_sdk::{account::ReadableAccount, program_pack::Pack, pubkey::Pubkey};
-use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
-use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{AccountMetadata, Schema},
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{
-        constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,
-    },
-};
-use tokio::sync::Mutex;
-
 use crate::{
     state_source::{AccountProvider, StateSource},
     TransactionParserFilter, TransactionParserTrait,
+};
+use log::{debug, info, warn};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
+use spl_token::solana_program::program_pack::Pack;
+use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
+use step_ingestooor_sdk::{
+    dooot::{AccountMetadata, Dooot},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
+    utils::{
+        constants::TOKEN_PROGRAM_ID, step_utils::StepUtils, util_fns::get_partially_decoded_variant,
+    },
 };
 
 pub struct TeamRaccoonsReferrals;
@@ -45,14 +44,10 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schemas: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        dooots: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let mut redis_pipe = redis::pipe();
-        redis_pipe.atomic();
-
         for ix in txn.get_flattened_ixs() {
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
                 continue;
@@ -65,9 +60,9 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
             let ix_bytes = bs58::decode(&part_dec.data).into_vec()?;
             let decoded = InstructionUnion::try_from_slice(&ix_bytes)?;
 
-            let new_schema = match decoded {
+            let new_dooot = match decoded {
                 InstructionUnion::InitializeProject(a) => {
-                    Some(Schema::AccountMetadata(AccountMetadata {
+                    Some(Dooot::AccountMetadata(AccountMetadata {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_name: Some(a.params.name),
                         ..Default::default()
@@ -80,8 +75,8 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                         .get_account_data_after(p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
                     let p = Project::deserialize(&mut &p_data[8..])?;
-                    //the metadata schema
-                    Some(Schema::AccountMetadata(AccountMetadata {
+                    //the metadata dooot
+                    Some(Dooot::AccountMetadata(AccountMetadata {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_key: Some(p_key.clone()),
                         tr_project_name: Some(p.name),
@@ -96,8 +91,8 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                         .get_account_data_after(&p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
                     let p = Project::deserialize(&mut &p_data[8..])?;
-                    //the metadata schema
-                    Some(Schema::AccountMetadata(AccountMetadata {
+                    //the metadata dooot
+                    Some(Dooot::AccountMetadata(AccountMetadata {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_key: Some(part_dec.accounts[2].clone()),
                         tr_project_name: Some(p.name),
@@ -118,8 +113,8 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                         .get_account_data_after(r_key)?
                         .ok_or_else(|| anyhow!("referral account data not found"))?;
                     let r = ReferralAccount::deserialize(&mut &r_data[8..])?;
-                    // Publish a schema for the token account
-                    Some(Schema::AccountMetadata(AccountMetadata {
+                    // Publish a dooot for the token account
+                    Some(Dooot::AccountMetadata(AccountMetadata {
                         account_pubkey: part_dec.accounts[3].clone(),
                         tr_project_key: Some(p_key.clone()),
                         tr_project_name: Some(p.name),
@@ -129,8 +124,8 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                 }
                 _ => None,
             };
-            if let Some(new_schema) = new_schema {
-                schemas.push(new_schema);
+            if let Some(new_dooot) = new_dooot {
+                dooots.push(new_dooot);
             }
         }
 
@@ -147,15 +142,16 @@ impl StateSource for TeamRaccoonsReferrals {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Schema>,
-    ) {
+        tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
         info!("begin get state for team raccoons referrals");
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];
         debug!("project disc is {:?}", disc_project);
         let disc_referral =
             &solana_sdk::hash::hash("account:ReferralAccount".as_bytes()).to_bytes()[0..8];
         debug!("referral disc is {:?}", disc_referral);
-        let program_id = Pubkey::from_str(REFERRAL_PROGRAM_ID).unwrap();
+        let program_id = Pubkey::from_str(REFERRAL_PROGRAM_ID)?;
 
         //get all projects; doing a collect because I know this isn't too many (< 5k)
         let all_accounts: Vec<_> = acct_provider.program_accounts(program_id, None).collect();
@@ -180,17 +176,17 @@ impl StateSource for TeamRaccoonsReferrals {
             .collect::<HashMap<_, _>>();
         debug!("there are {} projects", projects.len());
 
-        //simple schema for each project
-        let project_schemas = projects.iter().map(|(key, project)| {
-            Schema::AccountMetadata(AccountMetadata {
+        //simple dooot for each project
+        let project_dooots = projects.iter().map(|(key, project)| {
+            Dooot::AccountMetadata(AccountMetadata {
                 account_pubkey: key.to_string(),
                 tr_project_name: Some(project.name.clone()),
                 ..Default::default()
             })
         });
-        //send the schemas
-        for p in project_schemas {
-            tx.send(p).unwrap();
+        //send the dooots
+        for p in project_dooots {
+            tx.send(p)?;
         }
 
         //now grab all referrers
@@ -221,8 +217,8 @@ impl StateSource for TeamRaccoonsReferrals {
             .collect::<Vec<_>>();
         debug!("there are {} referrers", referrers.len());
 
-        let referrer_schemas = referrers.iter().map(|(key, referrer, project)| {
-            Schema::AccountMetadata(AccountMetadata {
+        let referrer_dooots = referrers.iter().map(|(key, referrer, project)| {
+            Dooot::AccountMetadata(AccountMetadata {
                 account_pubkey: key.to_string(),
                 tr_project_key: Some(referrer.project.to_string()),
                 tr_project_name: Some(project.name.clone()),
@@ -230,9 +226,9 @@ impl StateSource for TeamRaccoonsReferrals {
                 ..Default::default()
             })
         });
-        //send the referrer schemas
-        for r in referrer_schemas {
-            tx.send(r).unwrap();
+        //send the referrer dooots
+        for r in referrer_dooots {
+            tx.send(r)?;
         }
 
         let project_keys: HashSet<_> = projects.keys().map(|a| a.to_bytes()).collect();
@@ -241,7 +237,7 @@ impl StateSource for TeamRaccoonsReferrals {
             project_keys.len()
         );
         let mut project_token_accounts = acct_provider
-            .program_accounts(Pubkey::from_str(TOKEN_PROGRAM_ID).unwrap(), None)
+            .program_accounts(Pubkey::from_str(TOKEN_PROGRAM_ID)?, None)
             .filter_map(|a| {
                 let data = a.account.data();
                 if data.len() == 165 && project_keys.contains(&data[32..64]) {
@@ -272,10 +268,10 @@ impl StateSource for TeamRaccoonsReferrals {
             Some((token_account_key, a.1))
         });
 
-        //create token account schemas
-        let token_account_schemas =
+        //create token account dooots
+        let token_account_dooots =
             referrer_token_accounts.map(|(token_account_key, (key, referrer, project))| {
-                Schema::AccountMetadata(AccountMetadata {
+                Dooot::AccountMetadata(AccountMetadata {
                     account_pubkey: token_account_key.to_string(),
                     tr_project_key: Some(referrer.project.to_string()),
                     tr_project_name: Some(project.name.clone()),
@@ -284,10 +280,10 @@ impl StateSource for TeamRaccoonsReferrals {
                 })
             });
 
-        debug!("sending schemas");
-        //send the token account schemas
-        for t in token_account_schemas {
-            tx.send(t).unwrap();
+        debug!("sending dooots");
+        //send the token account dooots
+        for t in token_account_dooots {
+            tx.send(t)?;
         }
 
         debug!(
@@ -304,5 +300,7 @@ impl StateSource for TeamRaccoonsReferrals {
             );
         }
         debug!("done with state source!");
+
+        Ok(())
     }
 }

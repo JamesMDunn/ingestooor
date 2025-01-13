@@ -1,31 +1,35 @@
-use std::collections::HashSet;
-use std::sync::Arc;
+use anyhow::{anyhow, Context, Result};
+use solana_transaction_status::option_serializer::OptionSerializer;
+use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
-use anyhow::{anyhow, Result};
+use std::collections::{HashMap, HashSet};
+use std::sync::mpsc::SyncSender;
 
 use async_trait::async_trait;
+
 use rust_decimal::Decimal;
+use solana_sdk::account::ReadableAccount;
+use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
-use step_ingestooor_sdk::schema::{MintMetadataSchema, SchemaTrait};
+use crate::state_source::{AccountProvider, StateSource};
+use crate::{TransactionParserFilter, TransactionParserTrait};
+use step_ingestooor_sdk::dooot::{DoootTrait, MintMetadataDooot};
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
+
+use step_ingestooor_sdk::utils::util_fns::{
+    check_token_account_type, convert_blocktime_to_micros, TokenAccountType,
+};
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{
-        Schema, SplTokenBalanceSchema, SplTransferSchema, SupplySchema, TokenMissingOwnerSchema,
-    },
-    trait_defs::cache::CacheLike,
+    dooot::{Dooot, SplTokenBalanceDooot, SplTransferDooot, SupplyDooot, TokenMissingOwnerDooot},
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         spl_ixs::TokenParsedInstruction,
-        util_fns::{get_program_id_of_ix, get_spl_version_from_program_id, unpack_mint_any_size},
+        util_fns::{get_program_id_of_ix, get_spl_version_from_program_id},
     },
 };
-use tokio::sync::Mutex;
-
-use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub struct TokenTransfer;
 
@@ -43,22 +47,221 @@ impl TransactionParserTrait for TokenTransfer {
 
     async fn invoke(
         &self,
-        decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        txn: &impl TransactionLike,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let time = txn.get_block_time();
+        let account_keys = txn.get_account_keys();
         //put account keys in a map to check for missing owners
-        let all_accts_in_tx: HashSet<String> = decoded_transaction
-            .get_account_keys()
-            .iter()
-            .map(|a| a.pubkey.clone())
+        let all_accts_in_tx: HashSet<String> =
+            account_keys.iter().map(|a| a.pubkey.clone()).collect();
+
+        let mut local_dooot = Vec::new();
+
+        // Iterate through all token accounts and get changed balances
+
+        let placeholder_vec = Vec::new();
+        let pre_balances = match txn.get_pre_token_balances() {
+            OptionSerializer::Some(v) => v,
+            _ => &placeholder_vec,
+        };
+        let post_balances = match txn.get_post_token_balances() {
+            OptionSerializer::Some(v) => v,
+            _ => &placeholder_vec,
+        };
+        // Create lookup maps for faster access
+        let pre_balance_map: HashMap<_, _> =
+            pre_balances.iter().map(|b| (b.account_index, b)).collect();
+        let post_balance_map: HashMap<_, _> =
+            post_balances.iter().map(|b| (b.account_index, b)).collect();
+
+        let account_indicies: HashSet<_> = pre_balance_map
+            .keys()
+            .chain(post_balance_map.keys())
             .collect();
 
-        let mut local_schema = Vec::new();
+        for acct_idx in account_indicies {
+            let acct = account_keys
+                .get(*acct_idx as usize)
+                .context("UNREACHABLE - Account should have a valid index in this case")?;
+            let pk = &acct.pubkey;
+            let pre_balance = pre_balance_map.get(acct_idx);
+            let post_balance = post_balance_map.get(acct_idx);
 
-        for ix in decoded_transaction.get_flattened_ixs() {
+            // if post balance = None, Balance = 0, using pre info
+            match (pre_balance, post_balance) {
+                (pre_balance_info, Some(post_balance)) => {
+                    let balance_changed = match pre_balance_info {
+                        Some(info) => {
+                            // Pre balance exists, check if balance changed
+                            let pre_balance = &info.ui_token_amount.amount;
+                            let post_balance = &post_balance.ui_token_amount.amount;
+                            pre_balance != post_balance
+                        }
+                        None => {
+                            // Pre balance doesn't exist, balance "changed" in this case,
+                            // From nothing to something
+                            true
+                        }
+                    };
+
+                    if !balance_changed {
+                        continue;
+                    }
+
+                    let balance_u64 = post_balance.ui_token_amount.amount.parse::<u64>()?;
+                    let mint = &post_balance.mint;
+                    let OptionSerializer::Some(ref pid) = post_balance.program_id else {
+                        continue;
+                    };
+                    let OptionSerializer::Some(ref owner) = post_balance.owner else {
+                        continue;
+                    };
+
+                    let balance_dooot = Dooot::SplTokenBalance(SplTokenBalanceDooot {
+                        balance: balance_u64.into(),
+                        mint_pubkey: mint.clone(),
+                        owner_pubkey: owner.clone(),
+                        token_account_pubkey: pk.to_string(),
+                        time,
+                        spl_version: get_spl_version_from_program_id(pid),
+                    });
+
+                    local_dooot.push(balance_dooot);
+                }
+                (Some(pre_balance), None) => {
+                    // Account was closed, balance = 0
+                    let mint = &pre_balance.mint;
+                    let OptionSerializer::Some(ref pid) = pre_balance.program_id else {
+                        continue;
+                    };
+                    let OptionSerializer::Some(ref owner) = pre_balance.owner else {
+                        continue;
+                    };
+
+                    let balance_dooot = Dooot::SplTokenBalance(SplTokenBalanceDooot {
+                        balance: Decimal::ZERO,
+                        mint_pubkey: mint.clone(),
+                        owner_pubkey: owner.clone(),
+                        token_account_pubkey: pk.to_string(),
+                        time,
+                        spl_version: get_spl_version_from_program_id(pid),
+                    });
+
+                    local_dooot.push(balance_dooot);
+                }
+                (None, None) => {
+                    // Created then deleted in same tx
+                    // Not needed
+                    continue;
+                }
+            }
+        }
+
+        // Then, get all mints with changed supplies
+        let acct_iter = txn.iter_accounts().filter(|a| {
+            let Some(owner) = a.owner_program else {
+                return false;
+            };
+
+            owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID
+        });
+        for acct in acct_iter {
+            let Some(owner_program) = acct.owner_program else {
+                // Already guaranteed to be Some above
+                continue;
+            };
+
+            if let Some(data) = acct.post_datum {
+                if data.is_empty() {
+                    continue;
+                }
+            }
+
+            let post_info = acct.unpack_post_datum()?.and_then(|bytes| {
+                let acct_type = check_token_account_type(owner_program, &bytes)?;
+                Some((acct_type, bytes))
+            });
+            let pre_info = acct.unpack_pre_datum()?.and_then(|bytes| {
+                let acct_type = check_token_account_type(owner_program, &bytes)?;
+                Some((acct_type, bytes))
+            });
+
+            // If post mint = None, Supply = 0, using pre info
+            match (pre_info, post_info) {
+                (pre, Some((acct_type, post_bytes))) => {
+                    // Post data exists, write if supply changed
+                    match acct_type {
+                        TokenAccountType::TokenKegMint
+                        | TokenAccountType::TokenT22MintWithExtensions
+                        | TokenAccountType::TokenT22Mint => {
+                            let mint = acct.pubkey;
+                            let supply_changed = match pre {
+                                Some((_, pre_bytes)) => {
+                                    let pre_supply_bytes = &pre_bytes[36..44];
+                                    let post_supply_bytes = &post_bytes[36..44];
+
+                                    pre_supply_bytes != post_supply_bytes
+                                }
+                                None => true,
+                            };
+
+                            if !supply_changed {
+                                continue;
+                            }
+
+                            let supply_u64 = u64::from_le_bytes(post_bytes[36..44].try_into()?);
+                            let spl_version = get_spl_version_from_program_id(owner_program);
+                            let supply_dooot = Dooot::SupplyChange(SupplyDooot {
+                                block_time: time,
+                                circulating_supply: None,
+                                mint: mint.to_string(),
+                                total_supply: supply_u64.into(),
+                                spl_version,
+                            });
+
+                            local_dooot.push(supply_dooot);
+                        }
+                        _ => {
+                            // Ignore non-mint accounts
+                            continue;
+                        }
+                    }
+                }
+                (Some((acct_type, _)), None) => match acct_type {
+                    // Pre data exists but not post,
+                    // Acct was closed, emut supply = 0 dooot
+                    TokenAccountType::TokenKegMint
+                    | TokenAccountType::TokenT22MintWithExtensions
+                    | TokenAccountType::TokenT22Mint => {
+                        let mint = acct.pubkey;
+                        let spl_version = get_spl_version_from_program_id(owner_program);
+                        let supply_dooot = Dooot::SupplyChange(SupplyDooot {
+                            block_time: time,
+                            circulating_supply: None,
+                            mint: mint.to_string(),
+                            total_supply: Decimal::ZERO,
+                            spl_version,
+                        });
+
+                        local_dooot.push(supply_dooot);
+                    }
+                    _ => {
+                        // Ignore non-mint accounts
+                        continue;
+                    }
+                },
+                (None, None) => {
+                    // Created then deleted in same tx
+                    // Not needed
+                    continue;
+                }
+            }
+        }
+
+        for ix in txn.get_flattened_ixs() {
             if let UiInstruction::Parsed(UiParsedInstruction::Parsed(parsed)) = ix.instruction {
                 if parsed.program_id != TOKEN_PROGRAM_ID
                     && parsed.program_id != TOKEN_2022_PROGRAM_ID
@@ -71,8 +274,6 @@ impl TransactionParserTrait for TokenTransfer {
 
                 // Transfer values
                 let amount: Decimal;
-                let source_ata: Option<&String>;
-                let destination_ata: Option<&String>;
                 let source: Option<String>;
                 let destination: Option<String>;
                 let mint: String;
@@ -85,7 +286,7 @@ impl TransactionParserTrait for TokenTransfer {
                     let mint_authority = init_ix.mint_authority.clone();
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
 
-                    let metadata_row = Schema::MintMetadata(MintMetadataSchema {
+                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
                         mint: new_mint.clone(),
                         symbol: None,
                         name: None,
@@ -96,18 +297,80 @@ impl TransactionParserTrait for TokenTransfer {
                         spl_version: Some(spl_version),
                         mint_authority: Some(mint_authority),
                         metadata_uri: None,
+                        metadata_fetch_success: None,
                     });
 
-                    //push these to the real schema vec so they are always first
-                    schema.push(metadata_row);
+                    //push these to the real dooot vec so they are always first
+                    dooot.push(metadata_row);
+                }
+                if let TokenParsedInstruction::TokenInitializeTokenMetadata(init_ix) = &des_ix {
+                    let new_mint = init_ix.mint.clone();
+                    let symbol = init_ix.symbol.clone();
+                    let name = init_ix.name.clone();
+                    let uri = init_ix.uri.clone();
+                    let mint_authority = init_ix.mint_authority.clone();
+                    let spl_version = get_spl_version_from_program_id(&parsed.program_id);
+                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                        mint: new_mint.clone(),
+                        symbol: Some(symbol.replace('\0', "")),
+                        name: Some(name.replace('\0', "")),
+                        description: None,
+                        logouri: None,
+                        token_standard: None,
+                        decimals: None,
+                        spl_version: Some(spl_version),
+                        mint_authority,
+                        metadata_uri: Some(uri.replace('\0', "")),
+                        metadata_fetch_success: None,
+                    });
+                    dooot.push(metadata_row);
+                }
+                if let TokenParsedInstruction::TokenUpdateField(update_ix) = &des_ix {
+                    let field = update_ix.field.clone();
+                    let mut description = None;
+                    let mut name = None;
+                    let mut symbol = None;
+                    let mut uri = None;
+                    // confirm mint is the same as the one in the metadata https://github.com/solana-labs/solana-program-library/blob/master/token/program-2022/src/extension/token_metadata/processor.rs#L61
+                    let mint = update_ix.metadata.clone();
+                    // can be more keys but for now we only care about these
+                    match field.as_str() {
+                        "description" => {
+                            description = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        "name" => {
+                            name = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        "uri" => {
+                            uri = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        "symbol" => {
+                            symbol = Some(update_ix.value.clone().replace('\0', ""));
+                        }
+                        _ => {}
+                    };
+
+                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                        mint,
+                        symbol,
+                        name,
+                        description,
+                        logouri: None,
+                        token_standard: None,
+                        decimals: None,
+                        spl_version: None,
+                        mint_authority: None,
+                        metadata_uri: uri,
+                        metadata_fetch_success: None,
+                    });
+                    dooot.push(metadata_row);
                 }
 
                 match &des_ix {
                     TokenParsedInstruction::TokenTransfer(transfer_ix) => {
-                        destination_ata = Some(&transfer_ix.destination);
-                        source_ata = Some(&transfer_ix.source);
-                        let token_account_data = decoded_transaction
-                            .get_token_account_data_by_key(destination_ata.unwrap())?;
+                        let destination_acct = &transfer_ix.destination;
+                        let token_account_data =
+                            txn.get_token_account_data_by_key(destination_acct)?;
                         let destination_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
@@ -117,10 +380,9 @@ impl TransactionParserTrait for TokenTransfer {
                         mint = token_account_data.mint;
                     }
                     TokenParsedInstruction::TokenTransferChecked(transfer_ix) => {
-                        destination_ata = Some(&transfer_ix.destination);
-                        source_ata = Some(&transfer_ix.source);
-                        let token_account_data = decoded_transaction
-                            .get_token_account_data_by_key(destination_ata.unwrap())?;
+                        let destination_acct = &transfer_ix.destination;
+                        let token_account_data =
+                            txn.get_token_account_data_by_key(destination_acct)?;
                         let destination_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
@@ -130,10 +392,9 @@ impl TransactionParserTrait for TokenTransfer {
                         mint = token_account_data.mint;
                     }
                     TokenParsedInstruction::TokenTransferCheckedWithFee(transfer_ix) => {
-                        destination_ata = Some(&transfer_ix.destination);
-                        source_ata = Some(&transfer_ix.source);
-                        let token_account_data = decoded_transaction
-                            .get_token_account_data_by_key(destination_ata.unwrap())?;
+                        let destination_acct = &transfer_ix.destination;
+                        let token_account_data =
+                            txn.get_token_account_data_by_key(destination_acct)?;
                         let destination_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
@@ -143,10 +404,9 @@ impl TransactionParserTrait for TokenTransfer {
                         mint = token_account_data.mint;
                     }
                     TokenParsedInstruction::TokenMintTo(mint_ix) => {
-                        destination_ata = Some(&mint_ix.account);
-                        source_ata = None;
-                        let token_account_data = decoded_transaction
-                            .get_token_account_data_by_key(destination_ata.unwrap())?;
+                        let destination_acct = &mint_ix.account;
+                        let token_account_data =
+                            txn.get_token_account_data_by_key(destination_acct)?;
                         let destination_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
@@ -156,10 +416,9 @@ impl TransactionParserTrait for TokenTransfer {
                         mint = mint_ix.mint.clone();
                     }
                     TokenParsedInstruction::TokenMintToChecked(mint_checked) => {
-                        destination_ata = Some(&mint_checked.account);
-                        source_ata = None;
-                        let token_account_data = decoded_transaction
-                            .get_token_account_data_by_key(destination_ata.unwrap())?;
+                        let destination_acct = &mint_checked.account;
+                        let token_account_data =
+                            txn.get_token_account_data_by_key(destination_acct)?;
                         let destination_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
@@ -169,10 +428,8 @@ impl TransactionParserTrait for TokenTransfer {
                         mint = mint_checked.mint.clone();
                     }
                     TokenParsedInstruction::TokenBurn(burn_ix) => {
-                        source_ata = Some(&burn_ix.account);
-                        destination_ata = None;
-                        let token_account_data = decoded_transaction
-                            .get_token_account_data_by_key(source_ata.unwrap())?;
+                        let source_acct = &burn_ix.account;
+                        let token_account_data = txn.get_token_account_data_by_key(source_acct)?;
                         let source_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
@@ -182,10 +439,8 @@ impl TransactionParserTrait for TokenTransfer {
                         mint = burn_ix.mint.clone();
                     }
                     TokenParsedInstruction::TokenBurnChecked(burn_ix) => {
-                        source_ata = Some(&burn_ix.account);
-                        destination_ata = None;
-                        let token_account_data = decoded_transaction
-                            .get_token_account_data_by_key(source_ata.unwrap())?;
+                        let source_acct = &burn_ix.account;
+                        let token_account_data = txn.get_token_account_data_by_key(source_acct)?;
                         let source_auth = token_account_data
                             .owner
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
@@ -201,9 +456,7 @@ impl TransactionParserTrait for TokenTransfer {
 
                 // Assign `parent_program` if inner
                 if ix.is_inner {
-                    let parent_ix = decoded_transaction
-                        .get_outer_instructions()
-                        .get(ix.index as usize);
+                    let parent_ix = txn.get_outer_instructions().get(ix.index as usize);
                     if let Some(p_ix) = parent_ix {
                         parent_program = get_program_id_of_ix(p_ix);
                     } else {
@@ -214,106 +467,155 @@ impl TransactionParserTrait for TokenTransfer {
                 }
 
                 //if token is sent to a wallet but that wallet is not in the accounts for
-                //this transaction, add a schema row for it in a place that tx history looks
+                //this transaction, add a dooot row for it in a place that tx history looks
                 if let Some(dest_auth) = destination.clone() {
                     if !all_accts_in_tx.contains(&dest_auth) {
-                        local_schema.push(Schema::TokenMissingOwner(TokenMissingOwnerSchema {
-                            time: decoded_transaction.get_block_time(),
+                        local_dooot.push(Dooot::TokenMissingOwner(TokenMissingOwnerDooot {
+                            time,
                             owner_pubkey: dest_auth,
-                            signature: decoded_transaction.get_signature().to_owned(),
+                            signature: txn.get_signature().to_owned(),
                         }))
                     }
                 }
 
                 let spl_version = get_spl_version_from_program_id(&parsed.program_id);
-                let transfer_schema_rows = Schema::SplTransfer(SplTransferSchema {
+                let transfer_dooot_rows = Dooot::SplTransfer(SplTransferDooot {
                     amount,
                     source_pubkey: source.clone(),
                     destination_pubkey: destination.clone(),
                     mint_pubkey: mint.clone(),
                     parent_program,
                     spl_version,
-                    tx_id: decoded_transaction.get_signature().to_owned(),
-                    time: decoded_transaction.get_block_time(),
+                    tx_id: txn.get_signature().to_owned(),
+                    time,
                 });
 
-                local_schema.push(transfer_schema_rows);
-
-                // Record balance values
-                if let (Some(ata), Some(owner)) = (source_ata, source) {
-                    let balance: Decimal = decoded_transaction
-                        .get_post_token_account_balance(ata)?
-                        .unwrap_or(0)
-                        .into();
-
-                    let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
-                        balance,
-                        time: decoded_transaction.get_block_time(),
-                        mint_pubkey: mint.clone(),
-                        owner_pubkey: owner,
-                        token_account_pubkey: ata.clone(),
-                        spl_version,
-                    });
-
-                    local_schema.push(balance_schema_rows);
-                }
-
-                if let (Some(ata), Some(owner)) = (destination_ata, destination) {
-                    let balance: Decimal = decoded_transaction
-                        .get_post_token_account_balance(ata)?
-                        .unwrap_or(0)
-                        .into();
-
-                    let balance_schema_rows = Schema::SplTokenBalance(SplTokenBalanceSchema {
-                        balance,
-                        time: decoded_transaction.get_block_time(),
-                        mint_pubkey: mint.clone(),
-                        owner_pubkey: owner,
-                        token_account_pubkey: ata.clone(),
-                        spl_version,
-                    });
-
-                    local_schema.push(balance_schema_rows);
-                }
-
-                // Do supply change checks
-                match &des_ix {
-                    TokenParsedInstruction::TokenBurn(_)
-                    | TokenParsedInstruction::TokenBurnChecked(_)
-                    | TokenParsedInstruction::TokenMintTo(_)
-                    | TokenParsedInstruction::TokenMintToChecked(_) => {
-                        let total_supply: Decimal;
-                        let circulating_supply: Option<Decimal> = None; // None for now, will be calculated later
-
-                        let mint_account_data =
-                            decoded_transaction.get_account_data_after(&mint)?;
-                        if let Some(account_data) = mint_account_data {
-                            let mint_data = unpack_mint_any_size(&account_data)?;
-                            total_supply = mint_data.supply.into();
-                        } else {
-                            // account_data is null by end of txn. Mint was closed most likely. Set supply to 0
-                            total_supply = Decimal::from(0);
-                        }
-
-                        let supply_schema_rows = Schema::SupplyChange(SupplySchema {
-                            mint,
-                            total_supply,
-                            circulating_supply,
-                            spl_version,
-                            block_time: decoded_transaction.get_block_time(),
-                        });
-
-                        local_schema.push(supply_schema_rows);
-                    }
-                    _ => {}
-                };
+                local_dooot.push(transfer_dooot_rows);
             }
         }
 
-        //order the schemas by type to optimize the message count
-        local_schema.sort_unstable_by_key(|a| a.get_schema_name());
-        schema.append(&mut local_schema);
+        //order the dooots by type to optimize the message count
+        local_dooot.sort_unstable_by_key(|a| a.get_dooot_name());
+        dooot.append(&mut local_dooot);
 
         Ok(())
+    }
+}
+
+impl StateSource for TokenTransfer {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
+        let time = acct_provider.get_block_time();
+        let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
+
+        let accs_iter = acct_provider.all_accounts().filter_map(|acc| {
+            let acc_data = acc.account.data();
+            let owner_id = acc.account.owner().to_string();
+            if let Some(token_account_type) = check_token_account_type(&owner_id, acc_data) {
+                if matches!(
+                    token_account_type,
+                    TokenAccountType::TokenKegTokenAccount
+                        | TokenAccountType::TokenT22TokenAccount
+                        | TokenAccountType::TokenT22TokenAccountWithExtensions
+                        | TokenAccountType::TokenKegMint
+                        | TokenAccountType::TokenT22Mint
+                        | TokenAccountType::TokenT22MintWithExtensions
+                ) {
+                    return Some((acc, token_account_type));
+                }
+            }
+            None
+        });
+
+        // process accounts in parallel
+        for (a, acct_type) in accs_iter {
+            let account_pubkey = a.pubkey.to_string();
+            let acc_data = a.account.data();
+            let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
+
+            match acct_type {
+                TokenAccountType::TokenKegTokenAccount
+                | TokenAccountType::TokenT22TokenAccount
+                | TokenAccountType::TokenT22TokenAccountWithExtensions => {
+                    let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into()?);
+                    if balance == 0 {
+                        continue;
+                    }
+
+                    let balance_dooot_rows = Dooot::SplTokenBalance(SplTokenBalanceDooot {
+                        balance: Decimal::from(balance),
+                        time: time_stamp,
+                        mint_pubkey: Pubkey::try_from(&acc_data[0..32])?.to_string(),
+                        owner_pubkey: Pubkey::try_from(&acc_data[32..64])?.to_string(),
+                        token_account_pubkey: account_pubkey.clone(),
+                        spl_version,
+                    });
+                    tx.send(balance_dooot_rows)?;
+                }
+                TokenAccountType::TokenKegMint
+                | TokenAccountType::TokenT22Mint
+                | TokenAccountType::TokenT22MintWithExtensions => {
+                    let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
+
+                    let supply_row = Dooot::SupplyChange(SupplyDooot {
+                        block_time: time_stamp,
+                        circulating_supply: None,
+                        mint: account_pubkey.clone(),
+                        spl_version,
+                        total_supply: supply.into(),
+                    });
+
+                    tx.send(supply_row)?;
+                }
+                _ => continue,
+            }
+        }
+
+        Ok(())
+    }
+
+    fn get_name(&self) -> &'static str {
+        "TokenTransfer"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+    use std::{fs, rc::Rc};
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+        utils::step_utils::StepUtils,
+    };
+
+    use super::*;
+    use crate::TokenTransfer;
+    #[tokio::test]
+    async fn update_field() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let message_json = fs::read_to_string("./tests/spl/update-field.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        // 4 total dooots
+        // 3 mint metadata rows, 1 initalize mint for dec, 1 for metadata, 1 for update description
+        // 1 supply change for mint (init from None to Some(0))
+        assert_eq!(dooot.len(), 4);
     }
 }

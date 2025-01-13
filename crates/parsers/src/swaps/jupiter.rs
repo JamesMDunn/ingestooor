@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 
 use rust_decimal::Decimal;
@@ -8,20 +6,12 @@ use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
-
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{Schema, SwapSchema},
-    trait_defs::{
-        cache::CacheLike,
-        transaction::{
-            get_grouped_instructions, get_total_transfer_amounts_for_pubkey, FlattenedIxWithIndex,
-            TransactionLike, TransferDirection,
-        },
-    },
+    dooot::{Dooot, SwapDooot},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
-use tokio::sync::Mutex;
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
@@ -42,13 +32,12 @@ impl TransactionParserTrait for JupV6 {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _connection: RpcInstance,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
-            get_grouped_instructions(decoded_transaction, |ix| match ix.instruction {
+            decoded_transaction.get_grouped_instructions(|ix| match ix.instruction {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ix)) => {
                     if ix.program_id != JUP_V6_PROGRAM {
                         return false;
@@ -112,7 +101,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = auth_ata_data.owner.unwrap();
+                    swapper = auth_ata_data.owner.context("Missing owner")?;
                     in_mint = in_ata_data.mint;
                     out_mint = swap_decoded_ix.accounts[5].clone();
                     referring_platform = swap_decoded_ix.accounts[6].clone();
@@ -140,7 +129,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = auth_ata_data.owner.unwrap();
+                    swapper = auth_ata_data.owner.context("Missing owner")?;
                     in_mint = in_ata_data.mint;
                     out_mint = swap_decoded_ix.accounts[5].clone();
                     referring_platform = swap_decoded_ix.accounts[6].clone();
@@ -166,7 +155,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
                     referring_platform = swap_decoded_ix.accounts[9].clone();
@@ -192,7 +181,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
                     referring_platform = swap_decoded_ix.accounts[9].clone();
@@ -218,7 +207,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[5].clone();
                     out_mint = swap_decoded_ix.accounts[6].clone();
                     referring_platform = swap_decoded_ix.accounts[7].clone();
@@ -244,7 +233,7 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
-                    swapper = destination_acct_data.owner.unwrap();
+                    swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
                     referring_platform = swap_decoded_ix.accounts[9].clone();
@@ -263,24 +252,22 @@ impl TransactionParserTrait for JupV6 {
                 }
             };
 
-            let in_amount = get_total_transfer_amounts_for_pubkey(
-                decoded_transaction,
-                &grouped_ix.involved_instructions,
-                transfer_signer,
-                &in_mint,
-                &TransferDirection::Send,
-            )?
-            .into();
-            let out_amount = get_total_transfer_amounts_for_pubkey(
-                decoded_transaction,
-                &grouped_ix.involved_instructions,
-                &swapper,
-                &out_mint,
-                &TransferDirection::Receive,
-            )?
-            .into();
+            let txfer_amounts = decoded_transaction
+                .get_total_transfer_amounts_for_pubkey_flattened_ixs(
+                    grouped_ix.involved_instructions.iter(),
+                    &[transfer_signer.as_str()],
+                    &[&in_mint],
+                    &[&out_mint],
+                )?;
 
-            let swap_schema = Schema::Swap(SwapSchema {
+            let in_amount = txfer_amounts
+                .get_in_amount_u64(&in_mint, transfer_signer)
+                .into();
+            let out_amount = txfer_amounts
+                .get_out_amount_u64(&out_mint, transfer_signer)
+                .into();
+
+            let swap_dooot = Dooot::Swap(SwapDooot {
                 in_amount,
                 in_mint_pubkey: in_mint,
                 out_amount,
@@ -294,7 +281,7 @@ impl TransactionParserTrait for JupV6 {
                 market_pubkey: None,
             });
 
-            schema.push(swap_schema);
+            dooot.push(swap_dooot);
         }
 
         Ok(())
@@ -334,39 +321,34 @@ mod tests {
     use std::{fs, rc::Rc};
 
     use serde_json::Value;
-    use solana_client::nonblocking::rpc_client::RpcClient;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        trait_defs::cache::CacheLike,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+
+    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
 
     #[tokio::test]
     async fn parser_invoke() {
-        let rpc = RpcInstance::new(RpcClient::new(
-            "https://api.mainnet-beta.solana.com/".into(),
-        ));
-        let cache = Arc::new(Mutex::new(SimpleMemCache::new("".into()).await));
+        let cache = SimpleMemCache::new(None).await;
 
         // Load test txn json
         let message_json = fs::read_to_string("./tests/jupiter/missing_ata.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = JupV6;
         parser
-            .invoke(&decoded_txn, &mut schema, cache, rpc, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
 
-        assert_eq!(schema.len(), 2);
+        assert_eq!(dooot.len(), 2);
 
         let expected_swapper = "CsWqRAhVyvQKbi8mPbkskLwBEgtsgZ4GUtmRd8B9DFEo";
 
-        let Schema::Swap(route_ix) = &schema[0] else {
-            panic!("Expected a swap schema");
+        let Dooot::Swap(route_ix) = &dooot[0] else {
+            panic!("Expected a swap dooot");
         };
         // First ix was WSOL -> WIF
         let expected_in_amount = Decimal::from(1000000); // WSOL
@@ -385,8 +367,8 @@ mod tests {
         assert_eq!(expected_out_mint, actual_out_mint);
         assert_eq!(expected_swapper, &route_ix.swap_auth_pubkey);
 
-        let Schema::Swap(route_with_tl_ix) = &schema[1] else {
-            panic!("Expected a swap schema");
+        let Dooot::Swap(route_with_tl_ix) = &dooot[1] else {
+            panic!("Expected a swap dooot");
         };
         // Second ix was WIF -> WSOL
         let expected_in_amount = Decimal::from(77399); // WIF

@@ -6,6 +6,9 @@ repository.workspace = true
 homepage.workspace = true
 edition.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 anchor-gen = { workspace = true }
 anchor-lang = { workspace = true }
@@ -13,3 +16,5 @@ anyhow = { workspace = true }
 fixed = { workspace = true }
 bytemuck = { workspace = true }
 rust_decimal = { workspace = true }
+
+step-ingestooor-sdk = { workspace = true }

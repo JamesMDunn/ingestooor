@@ -1,26 +1,26 @@
-use std::{collections::HashMap, str::FromStr, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+};
 
-use anyhow::{anyhow, Result};
+use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use fixed::types::I80F48;
-use rust_decimal::{prelude::Zero, Decimal};
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, InstructionUnion, MarginfiAccount};
+use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, MarginfiAccount};
 use step_ingestooor_sdk::{
-    rpc::RpcInstance,
-    schema::{lending::LendingGStateSchema, LendingUStateSchema, Schema},
-    trait_defs::{cache::CacheLike, transaction::TransactionLike},
-    utils::{
-        step_utils::StepUtils,
-        util_fns::{convert_blocktime_to_micros, get_partially_decoded_variant},
-    },
+    dooot::{lending::LendingGStateDooot, Dooot, LendingUStateDooot},
+    trait_defs::cache::TimeSeriesCacheLike,
+    trait_defs::transaction::TransactionLike,
+    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use tokio::sync::Mutex;
-
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
 pub const MARGINFI_PROGRAM: &str = "MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA";
+pub const MARGINFI_ACCOUNT_DISCRIMINATOR: &[u8] = &[0x43, 0xb2, 0x82, 0x6d, 0x7e, 0x72, 0x1c, 0x2a];
+pub const MARGINFI_BANK_DISCRIMINATOR: &[u8] = &[0x8e, 0x31, 0xa6, 0xf2, 0x32, 0x42, 0x61, 0xbc];
 
 pub struct Marginfi;
 
@@ -39,115 +39,165 @@ impl TransactionParserTrait for Marginfi {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        schema: &mut Vec<Schema>,
-        _cache: Arc<Mutex<impl CacheLike>>,
-        _rpc_client: RpcInstance,
+        dooot: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        for ix in txn.get_flattened_ixs() {
-            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
+        let time = txn.get_block_time();
+        let accts_iter = txn
+            .iter_accounts()
+            .filter(|a| a.owner_program == Some(MARGINFI_PROGRAM));
+
+        // K = pubkey, V = (BankAccount, changed?)
+        let mut banks = HashMap::new();
+        let mut user_accounts = HashMap::new();
+
+        for acct in accts_iter {
+            let Some(post) = acct.unpack_post_datum()? else {
+                log::warn!(
+                    "No post datum for MarginFi acct {}, may be closed",
+                    acct.pubkey
+                );
                 continue;
             };
 
-            if part_dec.program_id != MARGINFI_PROGRAM {
+            let Some(disc) = post.get(..8) else {
+                continue;
+            };
+
+            match disc {
+                MARGINFI_BANK_DISCRIMINATOR => {
+                    // Record all banks
+                    let bank = Bank::deserialize(&mut &post[8..])?;
+                    banks.insert(acct.pubkey, (bank, acct.datum_changed));
+                }
+                MARGINFI_ACCOUNT_DISCRIMINATOR => {
+                    // Record only changed user accounts
+                    if !acct.datum_changed {
+                        continue;
+                    }
+                    let pre = acct.unpack_pre_datum()?;
+                    let post_user = MarginfiAccount::deserialize(&mut &post[8..])?;
+                    let pre_user = pre
+                        .map(|d| MarginfiAccount::deserialize(&mut &d[8..]))
+                        .transpose()?;
+                    user_accounts.insert(acct.pubkey, (pre_user, post_user));
+                }
+                _ => {
+                    //unknown, don't care
+                    continue;
+                }
+            }
+        }
+
+        // Emit all global dooots
+        for (bank, changed) in banks.values() {
+            if !changed {
                 continue;
             }
 
-            let ix_bytes_decoded = bs58::decode(&part_dec.data).into_vec()?;
-            let ix_decoded = InstructionUnion::try_from_slice(&ix_bytes_decoded)?;
+            let (total_deposits, total_borrows) = Self::get_bank_token_totals(bank);
+            let mint = bank.mint.to_string();
 
-            let user_account_addr: &str;
-            let bank_addr: &str;
+            let (supply_apr, borrow_apr, ..) = bank.get_rates().unwrap_or_default();
 
-            match ix_decoded {
-                InstructionUnion::LendingAccountDeposit(_) => {
-                    user_account_addr = &part_dec.accounts[1];
-                    bank_addr = &part_dec.accounts[3];
-                }
-                InstructionUnion::LendingAccountBorrow(_) => {
-                    user_account_addr = &part_dec.accounts[1];
-                    bank_addr = &part_dec.accounts[3];
-                }
-                InstructionUnion::LendingAccountLiquidate(_) => {
-                    user_account_addr = &part_dec.accounts[5];
-                    bank_addr = &part_dec.accounts[2];
-                }
-                InstructionUnion::LendingAccountRepay(_) => {
-                    user_account_addr = &part_dec.accounts[1];
-                    bank_addr = &part_dec.accounts[3];
-                }
-                InstructionUnion::LendingAccountWithdraw(_) => {
-                    user_account_addr = &part_dec.accounts[1];
-                    bank_addr = &part_dec.accounts[3];
-                }
-                _ => continue,
-            }
-
-            let lending_acct = txn
-                .get_account_data_after(user_account_addr)?
-                .map(|bytes| MarginfiAccount::try_from_slice(&bytes[8..]))
-                .transpose()?
-                .ok_or_else(|| anyhow!("Missing lending account post datum"))?;
-
-            let bank_acct = txn
-                .get_account_data_after(bank_addr)?
-                .map(|bytes| Bank::try_from_slice(&bytes[8..]))
-                .transpose()?
-                .ok_or_else(|| anyhow!("Missing bank account post datum"))?;
-
-            // One day these will work :( ....
-            // let lending_acct = bytemuck::try_from_bytes::<MarginfiAccount>(&lending_acct_data[8..])
-            //     .map_err(|err| {
-            //         anyhow!("Failed to deserialize lending account post datum ({err:?})")
-            //     })?;
-
-            // let bank_acct =
-            //     bytemuck::try_from_bytes::<Bank>(&bank_acct_data[8..]).map_err(|err| {
-            //         anyhow!("Failed to deserialize bank account post datum ({err:?})")
-            //     })?;
-
-            let (total_deposits, total_borrows) = Self::get_bank_token_totals(&bank_acct);
-
-            let blocktime = txn.get_block_time();
-            let mint = bank_acct.mint.to_string();
-
-            let (lending_apr, borrow_apr, ..) = bank_acct.get_rates().unwrap_or_default();
-
-            let supply_apr = lending_apr.to_num::<f64>();
+            let supply_apr = supply_apr.to_num::<f64>();
             let borrow_apr = borrow_apr.to_num::<f64>();
 
-            let market = bank_acct.group.to_string();
+            let market = bank.group.to_string();
 
-            let global_lending_state = Schema::LendingGState(LendingGStateSchema {
+            let global_lending_state = Dooot::LendingGState(LendingGStateDooot {
                 mint: mint.clone(),
                 platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
-                time: blocktime,
+                time,
                 total_borrows,
                 total_deposits,
                 borrow_apr,
                 supply_apr,
+                supply_value_ratio: Some(bank.asset_share_value.try_into()?),
+                borrow_value_ratio: Some(bank.liability_share_value.try_into()?),
                 pool_pubkey: Some(market.clone()),
             });
 
-            schema.push(global_lending_state);
+            dooot.push(global_lending_state);
+        }
 
-            let (user_deposits, user_borrows) =
-                Self::get_user_balance_for_bank(&lending_acct, bank_addr)
-                    .map(|balance| Self::get_user_balance_token_amounts(balance, &bank_acct))
-                    // No balance found, so user must have withdrew all/repaid all, etc. Record 0s
-                    .unwrap_or((Decimal::zero(), Decimal::zero()));
+        // Emit all user doots
+        for (pre_user, post_user) in user_accounts.values() {
+            let mut checked_banks = HashSet::new();
+            for balance in &post_user.lending_account.balances {
+                if !balance.active {
+                    continue;
+                }
 
-            let user_lending_state = Schema::LendingUState(LendingUStateSchema {
-                borrows: user_borrows,
-                deposits: user_deposits,
-                time: blocktime,
-                platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
-                mint,
-                user_pubkey: lending_acct.authority.to_string(),
-                pool_pubkey: Some(market.clone()),
-            });
+                let bank_pk = balance.bank_pk.to_string();
+                let Some((bank, _)) = banks.get(&bank_pk.as_str()) else {
+                    // Not involved in this txn
+                    continue;
+                };
 
-            schema.push(user_lending_state);
+                checked_banks.insert(bank_pk.clone());
+
+                let (deposits, borrows) = Self::get_user_balance_token_amounts(balance, bank);
+                let deposit_shares = Some(balance.asset_shares.try_into()?);
+                let borrow_shares = Some(balance.liability_shares.try_into()?);
+
+                let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
+                    borrows,
+                    deposits,
+                    time,
+                    platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                    mint: bank.mint.to_string(),
+                    user_pubkey: post_user.authority.to_string(),
+                    pool_pubkey: Some(bank.group.to_string()),
+                    borrow_shares,
+                    deposit_shares,
+                });
+
+                dooot.push(user_lending_state);
+            }
+
+            // Now go back to see which banks we missed in pre data, and emit 0's
+            let Some(pre_user) = pre_user else {
+                continue;
+            };
+
+            for balance in pre_user.lending_account.balances {
+                if !balance.active {
+                    continue;
+                }
+
+                if checked_banks.contains(&balance.bank_pk.to_string()) {
+                    continue;
+                }
+
+                // This balance is not in post data, but is in pre data,
+                // User withdrew all, or repaid all, etc.
+                // Get bank info, and emit 0's
+                let bank_pk = balance.bank_pk.to_string();
+                let Some((bank, _)) = banks.get(&bank_pk.as_str()) else {
+                    // Not involved in this txn
+                    continue;
+                };
+
+                let (deposits, borrows) = (Decimal::ZERO, Decimal::ZERO);
+                let deposit_shares = Some(Decimal::ZERO);
+                let borrow_shares = Some(Decimal::ZERO);
+
+                let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
+                    borrows,
+                    deposits,
+                    time,
+                    platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                    mint: bank.mint.to_string(),
+                    user_pubkey: post_user.authority.to_string(),
+                    pool_pubkey: Some(bank.group.to_string()),
+                    borrow_shares,
+                    deposit_shares,
+                });
+
+                dooot.push(user_lending_state);
+            }
         }
 
         Ok(())
@@ -221,16 +271,16 @@ impl StateSource for Marginfi {
         &self,
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
-        tx: std::sync::mpsc::SyncSender<Schema>,
-    ) {
+        tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
         let bt = acct_provider.get_block_time();
-        let blocktime = convert_blocktime_to_micros(bt, Some(0), None).unwrap();
+        let blocktime = convert_blocktime_to_micros(bt, Some(0), None)?;
 
         let bank_disc = [0x8e, 0x31, 0xa6, 0xf2, 0x32, 0x42, 0x61, 0xbc];
         let user_acct_disc = [0x43, 0xb2, 0x82, 0x6d, 0x7e, 0x72, 0x1c, 0x2a];
 
-        let all_accts =
-            acct_provider.program_accounts(Pubkey::from_str(MARGINFI_PROGRAM).unwrap(), None);
+        let all_accts = acct_provider.program_accounts(Pubkey::from_str(MARGINFI_PROGRAM)?, None);
         let mut banks: HashMap<Pubkey, Bank> = HashMap::new();
         let mut user_accts_missing_banks: HashMap<Pubkey, (MarginfiAccount, Vec<Balance>)> =
             HashMap::new();
@@ -261,7 +311,7 @@ impl StateSource for Marginfi {
 
                 let market = bank.group.to_string();
 
-                let global_lending_state = Schema::LendingGState(LendingGStateSchema {
+                let global_lending_state = Dooot::LendingGState(LendingGStateDooot {
                     mint: mint.clone(),
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                     time: blocktime,
@@ -270,9 +320,11 @@ impl StateSource for Marginfi {
                     borrow_apr,
                     supply_apr,
                     pool_pubkey: Some(market),
+                    supply_value_ratio: Some(bank.asset_share_value.try_into()?),
+                    borrow_value_ratio: Some(bank.liability_share_value.try_into()?),
                 });
 
-                tx.send(global_lending_state).unwrap();
+                tx.send(global_lending_state)?;
             } else if disc_slice == user_acct_disc {
                 // MarginfiAccount acct.
                 let Ok(user_acct) = MarginfiAccount::deserialize(&mut &data[8..]) else {
@@ -298,7 +350,10 @@ impl StateSource for Marginfi {
                     let (user_deposits, user_borrows) =
                         Self::get_user_balance_token_amounts(balance, bank);
 
-                    let user_lending_state = Schema::LendingUState(LendingUStateSchema {
+                    let deposit_shares = balance.asset_shares.try_into().ok();
+                    let borrow_shares = balance.liability_shares.try_into().ok();
+
+                    let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                         borrows: user_borrows,
                         deposits: user_deposits,
                         time: blocktime,
@@ -306,9 +361,11 @@ impl StateSource for Marginfi {
                         mint: bank.mint.to_string(),
                         user_pubkey: user_acct.authority.to_string(),
                         pool_pubkey: Some(market),
+                        borrow_shares,
+                        deposit_shares,
                     });
 
-                    tx.send(user_lending_state).unwrap();
+                    tx.send(user_lending_state)?;
                 }
             }
         }
@@ -328,7 +385,10 @@ impl StateSource for Marginfi {
                 let (user_deposits, user_borrows) =
                     Self::get_user_balance_token_amounts(&balance, bank);
 
-                let user_lending_state = Schema::LendingUState(LendingUStateSchema {
+                let deposit_shares = balance.asset_shares.try_into().ok();
+                let borrow_shares = balance.liability_shares.try_into().ok();
+
+                let user_lending_state = Dooot::LendingUState(LendingUStateDooot {
                     borrows: user_borrows,
                     deposits: user_deposits,
                     time: blocktime,
@@ -336,11 +396,15 @@ impl StateSource for Marginfi {
                     mint: bank.mint.to_string(),
                     user_pubkey: acct.authority.to_string(),
                     pool_pubkey: Some(market),
+                    borrow_shares,
+                    deposit_shares,
                 });
 
-                tx.send(user_lending_state).unwrap();
+                tx.send(user_lending_state)?;
             }
         }
+
+        Ok(())
     }
 }
 
@@ -355,32 +419,48 @@ mod tests {
 
     #[tokio::test]
     async fn test_deserialization() {
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
     }
 
     #[tokio::test]
     async fn test_deserialization_2() {
-        let (cache, rpc, utils) = init_test_extras_bare().await;
+        let (utils, cache) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_2.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
-        let mut schema = vec![];
+        let mut dooot = vec![];
         let parser = Marginfi;
 
         parser
-            .invoke(&decoded, &mut schema, cache, rpc, &utils)
+            .invoke(&decoded, &mut dooot, &cache, &utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_deserialization_3() {
+        let (utils, cache) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/deser_3.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Marginfi;
+
+        parser
+            .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
     }

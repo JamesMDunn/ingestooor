@@ -1,23 +1,29 @@
-FROM rust:1.77-bullseye AS build
-
-RUN apt-get update && apt-get install -y pkg-config libssl-dev git openssh-client libclang-dev
-
+FROM lukemathwalker/cargo-chef:latest-rust-1.78-slim-bullseye AS chef
+WORKDIR /app
+RUN apt-get update && apt-get install -y pkg-config libssl-dev git openssh-client libclang-dev cmake g++ protobuf-compiler
 RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts
 
-# can't easily do a cargo check with a dummy project to cache dependencies
-# because of cargo workspace
-
-# Copy the source tree
-WORKDIR /app
+FROM chef AS planner
 COPY ./.cargo/config.toml ./.cargo/config.toml
 COPY ./Cargo.lock ./Cargo.lock
 COPY ./Cargo.toml ./Cargo.toml
 COPY ./crates ./crates
+COPY ./libs ./libs
+RUN --mount=type=ssh cargo chef prepare --recipe-path recipe.json
 
+FROM chef AS builder
+COPY --from=planner /app/recipe.json recipe.json
+# Build dependencies - this is the caching Docker layer!
+RUN --mount=type=ssh cargo chef cook --release --recipe-path recipe.json
+COPY ./.cargo/config.toml ./.cargo/config.toml
+COPY ./Cargo.lock ./Cargo.lock
+COPY ./Cargo.toml ./Cargo.toml
+COPY ./crates ./crates
+COPY ./libs ./libs
 # Build for release
 RUN --mount=type=ssh cargo build --release --bin step-ingestooor-engine
 
 FROM debian:bullseye-slim AS runtime
 RUN apt update && apt-get install -y ca-certificates
-COPY --from=build /app/target/release/step-ingestooor-engine .
+COPY --from=builder /app/target/release/step-ingestooor-engine .
 CMD ["./step-ingestooor-engine"]
