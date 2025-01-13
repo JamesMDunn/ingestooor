@@ -42,7 +42,7 @@ use tokio::sync::mpsc::Receiver;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
 
-use crate::data_access::{ClickhouseDataWriter, PGDataWriter};
+use crate::data_access::{CHDataWriter, PGDataWriter};
 use crate::rabbit_factory::UserRabbitQueueInfo;
 use crate::ts_cache_manager::CacheInstance;
 
@@ -511,7 +511,7 @@ impl Ingestooor {
             log::info!("No clickhouse client found, not writing to clickhouse");
             return Ok(());
         };
-        let ch_data_writer = ClickhouseDataWriter {
+        let ch_data_writer = CHDataWriter {
             connection: ch_client.clone(), // ok to clone. `Client` is actually a pool
         };
 

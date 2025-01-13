@@ -190,11 +190,11 @@ impl DataReader {
 }
 
 /// Lives on main thread
-pub struct ClickhouseDataWriter {
+pub struct CHDataWriter {
     pub connection: clickhouse::Client,
 }
 
-impl ClickhouseDataWriter {
+impl CHDataWriter {
     pub fn make_inserter_task<
         T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static,
     >(
