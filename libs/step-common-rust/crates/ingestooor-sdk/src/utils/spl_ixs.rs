@@ -173,6 +173,9 @@ pub enum TokenParsedInstruction {
     TokenUpdateAuthority(TokenUpdateAuthorityIx),
     #[serde(alias = "emitTokenMetadata")]
     TokenEmit(TokenEmitIx),
+    //https://github.com/step-finance/agave/blob/step-plugin-2.0.18-triton/transaction-status/src/parse_token/extension/token_group.rs#L58
+    #[serde(alias = "initializeTokenGroupMember")]
+    TokenInitializeTokenGroupMember(TokenInitializeTokenGroupMemberIx),
 }
 
 pub fn get_parsed_token_program_instruction(
@@ -523,12 +526,16 @@ pub struct TokenUiAmountToAmountIx {
 #[serde(rename_all = "camelCase")]
 pub struct TokenInitializeMintCloseAuthorityIx {
     pub mint: String,
-    pub new_authority: String,
+    pub new_authority: Option<String>,
 }
 
 impl HasAuthority for TokenInitializeMintCloseAuthorityIx {
     fn get_authority(&self) -> Result<&String> {
-        Ok(&self.new_authority)
+        // If we need to use this IX in the future
+        // suggest we may need to change get_authority to return a Result<Option<String>>
+        self.new_authority.as_ref().ok_or_else(|| {
+            anyhow!("Cannot find authority in TokenInitializeMintCloseAuthorityIx instruction!")
+        })
     }
 }
 
@@ -1266,4 +1273,22 @@ impl HasAuthority for TokenUpdateAuthorityIx {
 #[serde(rename_all = "camelCase")]
 pub struct TokenEmitIx {
     pub metadata: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializeTokenGroupMemberIx {
+    pub member: String,
+    pub member_mint: Option<String>,
+    pub member_mint_authority: Option<String>,
+    pub group: String,
+    pub group_update_authority: Option<String>,
+}
+
+impl HasAuthority for TokenInitializeTokenGroupMemberIx {
+    fn get_authority(&self) -> Result<&String> {
+        self.member_mint_authority.as_ref().ok_or_else(|| {
+            anyhow!("Cannot find authority in TokenInitializeTokenGroupMemberIx instruction!")
+        })
+    }
 }

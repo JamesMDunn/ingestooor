@@ -64,28 +64,6 @@ pub fn deserialize_ch_decimal_vec_u64<'de, D: Deserializer<'de>>(
     Ok(vec_u64.iter().map(|v| Decimal::from(*v)).collect())
 }
 
-pub fn serialize_ch_decimal_vec_i128<S: Serializer>(
-    value: &Vec<Decimal>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    let vec_i128: Vec<i128> = value
-        .iter()
-        .map(|v| {
-            (*v).try_into().map_err(|_| {
-                S::Error::custom(format!("Failed to convert vec Decimal to i128, got {}", v))
-            })
-        })
-        .collect::<Result<Vec<i128>, S::Error>>()?;
-    vec_i128.serialize(serializer)
-}
-
-pub fn deserialize_ch_decimal_vec_i128<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Vec<Decimal>, D::Error> {
-    let vec_i128: Vec<i128> = Vec::deserialize(deserializer)?;
-    Ok(vec_i128.iter().map(|v| Decimal::from(*v)).collect())
-}
-
 pub fn serialize_ch_decimal_f64<S: Serializer>(
     value: &Decimal,
     serializer: S,
