@@ -265,6 +265,7 @@ impl CHDataWriter {
                         queue_args,
                     )
                     .await
+                    .context(format!("Failed to declare queue {full_queue_name}"))
                     .unwrap();
 
                 // Declare the DLQ
@@ -281,6 +282,7 @@ impl CHDataWriter {
                         FieldTable::default(),
                     )
                     .await
+                    .context(format!("Failed to declare DLQ {dlq_name}"))
                     .unwrap();
 
                 // Bind the DLQ to the DLX
@@ -294,6 +296,7 @@ impl CHDataWriter {
                         FieldTable::default(),
                     )
                     .await
+                    .context(format!("Failed to bind DLQ {dlq_name} to DLX {dlx_name}"))
                     .unwrap();
 
                 // Bind queue to CH_EXCHANGE
@@ -307,6 +310,9 @@ impl CHDataWriter {
                         FieldTable::default(),
                     )
                     .await
+                    .context(format!(
+                        "Failed to bind queue {full_queue_name} to CH_EXCHANGE {ch_exchange_name}"
+                    ))
                     .unwrap();
 
                 // Create consumer
@@ -319,6 +325,7 @@ impl CHDataWriter {
                         FieldTable::default(),
                     )
                     .await
+                    .context(format!("Failed to create consumer {consumer_tag}"))
                     .unwrap();
 
                 log::info!("Starting {dooot_name} consumer");
@@ -336,7 +343,10 @@ impl CHDataWriter {
                                 Ok(pd) => {
                                     wrapped_inserter
                                         .push_message(delivery, pd)
-                                        .context("Failed to push message into WrappedInserter")
+                                        .context(format!(
+                                            "Failed to push message into WrappedInserter for {}",
+                                            consumer_tag
+                                        ))
                                         .unwrap();
                                     wrapped_inserter.commit_and_flush().await;
                                 }
@@ -345,7 +355,10 @@ impl CHDataWriter {
                                     delivery
                                         .nack(BasicNackOptions::default())
                                         .await
-                                        .context(format!("Could not nack in {}", consumer_tag))
+                                        .context(format!(
+                                            "Could not nack message in {}",
+                                            consumer_tag
+                                        ))
                                         .unwrap();
                                 }
                             }
