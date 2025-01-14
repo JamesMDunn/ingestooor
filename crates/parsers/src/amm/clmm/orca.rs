@@ -951,7 +951,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     time: decoded_transaction.get_block_time(),
                     pool_pubkey: acc.pubkey.to_string(),
                     total_liquidity_shares: Some(whirlpool.liquidity.to_string()),
-                    current_price: Decimal::from(whirlpool.sqrt_price),
+                    current_price: whirlpool.sqrt_price.to_string(),
                 });
                 dooot.push(global_clmm_state);
             }
@@ -1030,7 +1030,7 @@ impl StateSource for OrcaWhirlies {
                         time,
                         pool_pubkey: acct.pubkey.to_string(),
                         total_liquidity_shares: Some(pool_data.liquidity.to_string()),
-                        current_price: Decimal::from(pool_data.sqrt_price),
+                        current_price: pool_data.sqrt_price.to_string(),
                     });
                     let _ = tx.send(global_clmm_state);
                 }
@@ -1551,7 +1551,7 @@ mod tests {
 
         let expected_pool_pubkey = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
         let expected_total_liquidity_shares = Some("460785553701896".to_string());
-        let expected_current_price = Decimal::from(8056209755388915043u64);
+        let expected_current_price = "8056209755388915043".to_string();
 
         assert_eq!(global_state.pool_pubkey, expected_pool_pubkey);
         assert_eq!(

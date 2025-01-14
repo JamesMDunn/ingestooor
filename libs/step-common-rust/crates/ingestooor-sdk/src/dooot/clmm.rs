@@ -1,6 +1,5 @@
 use chrono::NaiveDateTime;
 use postgres_types::ToSql;
-use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde::Serialize;
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
@@ -33,9 +32,12 @@ pub struct ClmmGlobalDooot {
     )]
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
-    pub total_liquidity_shares: Option<String>,
+    /// u128
     #[ts(type = "number")]
-    pub current_price: Decimal,
+    pub total_liquidity_shares: Option<String>,
+    /// u128
+    #[ts(type = "number")]
+    pub current_price: String,
 }
 
 #[derive(
