@@ -106,15 +106,15 @@ pub enum Dooot {
     NativeStakeEvent(NativeStakeEventDooot),
     NftEvent(NftEventDooot),
     ClobUser(ClobUserDooot),
-    ClobOrderBookGlobal(ClobOrderBookGlobalDooot),
-    SlotStats(SlotStatsDooot),
+    ClobOrderBookGlobal(ClobGlobalDooot),
+    SlotStats(SlotStatsGlobalDooot),
     SolBalanceUser(SolBalanceUserDooot),
     SolTransferEvent(SolTransferEventDooot),
     TokenTransferEvent(TokenTransferEventDooot),
     TokenBalanceUser(TokenBalanceUserDooot),
     MintSupplyGlobal(MintSupplyGlobalDooot),
     SwapEvent(SwapEventDooot),
-    TokenMissingOwner(TokenMissingOwnerDooot),
+    TokenMissingOwner(TokenMissingOwnerGlobalDooot),
     ClaimableBalanceUser(ClaimableBalanceUserDooot),
 }
 

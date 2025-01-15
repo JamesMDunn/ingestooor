@@ -26,11 +26,11 @@ use ts_rs::TS;
     proc = "indexer.fn_insert_wallet_incoming_token_without_owner"
 )]
 #[clickhouse(
-    table = "incoming_token_missing_owner_dooot",
-    queue = "token_missing_owner_dooot",
+    table = "incoming_token_missing_owner_global_dooot",
+    queue = "token_missing_owner_global_dooot",
     flush_ms = 5000
 )]
-pub struct TokenMissingOwnerDooot {
+pub struct TokenMissingOwnerGlobalDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
