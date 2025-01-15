@@ -4,6 +4,7 @@ use anyhow::{anyhow, Result};
 use base64::prelude::*;
 use bytemuck::{Pod, Zeroable};
 use chrono::{DateTime, NaiveDateTime};
+use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{
     parse_instruction::ParsedInstruction, UiInstruction, UiParsedInstruction,
     UiPartiallyDecodedInstruction,
