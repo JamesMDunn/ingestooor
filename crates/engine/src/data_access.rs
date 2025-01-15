@@ -22,7 +22,7 @@ use lapin::{
 use metrics_cloudwatch::metrics;
 use serde::{de::DeserializeOwned, Serialize};
 use step_ingestooor_sdk::dooot::{ClickhouseDoootTrait, DoootTrait};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 use tokio_postgres::{types::ToSql, NoTls};
 
 use crate::rabbit_factory::UserRabbitQueueInfo;
@@ -330,7 +330,34 @@ impl CHDataWriter {
 
                 log::info!("Starting {dooot_name} consumer");
 
-                while let Some(delivery) = consumer.next().await {
+                loop {
+                    // Check if the termination signal is set
+                    if term_signal_ch.load(std::sync::atomic::Ordering::Relaxed) {
+                        log::info!("Termination signal received, stopping {dooot_name} consumer");
+                        break;
+                    }
+
+                    let time_left = wrapped_inserter
+                        .inserter
+                        .time_left()
+                        .unwrap_or_else(|| Duration::from_millis(flush_ms));
+
+                    // consumer.next() is cancel-safe to use with tokio::time::timeout
+                    let delivery = match timeout(time_left, consumer.next()).await {
+                        Ok(d) => d,
+                        Err(_) => {
+                            // Went past the time limit, flush the inserter, to not cause a timeout error
+                            wrapped_inserter.commit_and_flush().await;
+
+                            continue;
+                        }
+                    };
+
+                    let Some(delivery) = delivery else {
+                        // StreamExt Iterator finished
+                        break;
+                    };
+
                     match delivery {
                         Ok(delivery) => {
                             let parsed_dooots: Result<Vec<T>, _> = delivery
@@ -366,12 +393,6 @@ impl CHDataWriter {
                         Err(e) => {
                             panic!("{consumer_tag} - Error getting delivery {e}");
                         }
-                    }
-
-                    // Check if the termination signal is set
-                    if term_signal_ch.load(std::sync::atomic::Ordering::Relaxed) {
-                        log::info!("Termination signal received, stopping {dooot_name} consumer");
-                        break;
                     }
                 }
             },
