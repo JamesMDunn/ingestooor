@@ -7,7 +7,7 @@ use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnio
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
-    dooot::{Dooot, SwapDooot},
+    dooot::{Dooot, SwapEventDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
@@ -267,7 +267,7 @@ impl TransactionParserTrait for JupV6 {
                 .get_out_amount_u64(&out_mint, transfer_signer)
                 .into();
 
-            let swap_dooot = Dooot::Swap(SwapDooot {
+            let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                 in_amount,
                 in_mint_pubkey: in_mint,
                 out_amount,
@@ -347,7 +347,7 @@ mod tests {
 
         let expected_swapper = "CsWqRAhVyvQKbi8mPbkskLwBEgtsgZ4GUtmRd8B9DFEo";
 
-        let Dooot::Swap(route_ix) = &dooot[0] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
         // First ix was WSOL -> WIF
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(expected_out_mint, actual_out_mint);
         assert_eq!(expected_swapper, &route_ix.swap_auth_pubkey);
 
-        let Dooot::Swap(route_with_tl_ix) = &dooot[1] else {
+        let Dooot::SwapEvent(route_with_tl_ix) = &dooot[1] else {
             panic!("Expected a swap dooot");
         };
         // Second ix was WIF -> WSOL

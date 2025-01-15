@@ -17,8 +17,8 @@ use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
 use step_ingestooor_sdk::dooot::{
-    CurveType, Dooot, GlobalCLMMStateDooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault,
-    LiquidityChangeEventDooot, SwapDooot, UserCLMMStateDooot,
+    ClmmGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault,
+    LiquidityChangeEventDooot, SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -384,7 +384,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     //the orca market pubkey is the authority of the pool token accounts, so we grab from there
                     let market_pubkey = t_out.get_authority()?.clone();
 
-                    dooot.push(Dooot::Swap(SwapDooot {
+                    dooot.push(Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: in_mint,
                         out_mint_pubkey: out_mint,
                         in_amount: Decimal::from(in_amount),
@@ -442,7 +442,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         market_pubkey.clone_from(t_out.get_authority()?)
                     }
 
-                    let swap_sec = Dooot::Swap(SwapDooot {
+                    let swap_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: in_mint,
                         out_mint_pubkey: out_mint,
                         in_amount,
@@ -503,7 +503,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         //the orca market pubkey is the authority of the pool token accounts, so we grab from there
                         let market_pubkey = t_out.get_authority()?;
 
-                        dooot.push(Dooot::Swap(SwapDooot {
+                        dooot.push(Dooot::SwapEvent(SwapEventDooot {
                             in_mint_pubkey: in_mint.clone(),
                             out_mint_pubkey: out_mint.clone(),
                             in_amount: Decimal::from(in_amount),
@@ -529,7 +529,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     }
 
                     //now do the routed swap
-                    dooot.push(Dooot::Swap(SwapDooot {
+                    dooot.push(Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: routed_in_mint.context("missing routed in mint")?,
                         out_mint_pubkey: routed_out_mint.context("missing routed out mint")?,
                         in_amount: Decimal::from(
@@ -586,7 +586,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         market_pubkey_hop_swap.clone_from(t_intermediate.get_authority()?)
                     }
                     //first
-                    let dooot_sec = Dooot::Swap(SwapDooot {
+                    let dooot_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: token_input.to_string(),
                         out_mint_pubkey: token_intermediate.to_string(),
                         in_amount: amount_input,
@@ -607,7 +607,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         market_pubkey_hop_swap.clone_from(t_out.get_authority()?)
                     }
 
-                    let dooot_sec = Dooot::Swap(SwapDooot {
+                    let dooot_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: token_intermediate.to_string(),
                         out_mint_pubkey: token_output.to_string(),
                         in_amount: amount_intermediate,
@@ -623,7 +623,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     dooot.push(dooot_sec);
 
                     //routed
-                    let dooot_sec = Dooot::Swap(SwapDooot {
+                    let dooot_sec = Dooot::SwapEvent(SwapEventDooot {
                         in_mint_pubkey: token_input.to_string(),
                         out_mint_pubkey: token_output.to_string(),
                         in_amount: amount_input,
@@ -646,7 +646,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     token_vault_b = &swap_decoded_ix.accounts[6];
                     let pool_addr = &swap_decoded_ix.accounts[4];
 
-                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                         pool: pool_addr.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -671,7 +671,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     token_vault_b = &swap_decoded_ix.accounts[8];
                     let pool_addr = &swap_decoded_ix.accounts[6];
 
-                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                         pool: pool_addr.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -947,11 +947,11 @@ impl TransactionParserTrait for OrcaWhirlies {
 
             if data[..8] == WHIRLPOOL_DISC {
                 let whirlpool = Whirlpool::try_from_slice(&data[8..])?;
-                let global_clmm_state = Dooot::GlobalCLMMState(GlobalCLMMStateDooot {
+                let global_clmm_state = Dooot::ClmmGlobal(ClmmGlobalDooot {
                     time: decoded_transaction.get_block_time(),
                     pool_pubkey: acc.pubkey.to_string(),
                     total_liquidity_shares: Some(whirlpool.liquidity.to_string()),
-                    current_price: Decimal::from(whirlpool.sqrt_price),
+                    current_price: whirlpool.sqrt_price.to_string(),
                 });
                 dooot.push(global_clmm_state);
             }
@@ -975,13 +975,13 @@ impl TransactionParserTrait for OrcaWhirlies {
                             let lower_price_sqrt =
                                 Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
 
-                            let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
+                            let user_clmm_state = Dooot::ClmmUser(ClmmUserDooot {
                                 time: decoded_transaction.get_block_time(),
                                 pool_pubkey: position.whirlpool.to_string(),
                                 user_pubkey: owner.to_string(),
                                 position_mint: Some(position.position_mint.to_string()),
-                                upper_price: Decimal::from(upper_price_sqrt),
-                                lower_price: Decimal::from(lower_price_sqrt),
+                                upper_price: upper_price_sqrt.to_string(),
+                                lower_price: lower_price_sqrt.to_string(),
                                 liquidity_shares: position.liquidity.to_string(),
                             });
                             dooot.push(user_clmm_state);
@@ -1009,7 +1009,7 @@ impl StateSource for OrcaWhirlies {
             let data = acct.account.data();
             if data[..8] == WHIRLPOOL_DISC {
                 if let Ok(pool_data) = Whirlpool::try_from_slice(&data[8..]) {
-                    let dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    let dooot = Dooot::LPInfo(LPInfoDooot {
                         pool: acct.pubkey.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -1026,11 +1026,11 @@ impl StateSource for OrcaWhirlies {
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
                     let _ = tx.send(dooot);
-                    let global_clmm_state = Dooot::GlobalCLMMState(GlobalCLMMStateDooot {
+                    let global_clmm_state = Dooot::ClmmGlobal(ClmmGlobalDooot {
                         time,
                         pool_pubkey: acct.pubkey.to_string(),
                         total_liquidity_shares: Some(pool_data.liquidity.to_string()),
-                        current_price: Decimal::from(pool_data.sqrt_price),
+                        current_price: pool_data.sqrt_price.to_string(),
                     });
                     let _ = tx.send(global_clmm_state);
                 }
@@ -1054,13 +1054,13 @@ impl StateSource for OrcaWhirlies {
                         Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
                     let lower_price_sqrt =
                         Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
-                    let user_clmm_state = Dooot::UserCLMMState(UserCLMMStateDooot {
+                    let user_clmm_state = Dooot::ClmmUser(ClmmUserDooot {
                         time,
                         pool_pubkey: position.whirlpool.to_string(),
                         user_pubkey: owner.to_string(),
                         position_mint: Some(position.position_mint.to_string()),
-                        upper_price: Decimal::from(upper_price_sqrt),
-                        lower_price: Decimal::from(lower_price_sqrt),
+                        upper_price: upper_price_sqrt.to_string(),
+                        lower_price: lower_price_sqrt.to_string(),
                         liquidity_shares: position.liquidity.to_string(),
                     });
                     tx.send(user_clmm_state)?;
@@ -1106,7 +1106,7 @@ mod tests {
         assert_eq!(dooot.len(), 7);
 
         //standalone swap
-        let Dooot::Swap(route_ix) = &dooot[0] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1139,7 +1139,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //first leg of first 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[1] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[1] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1176,7 +1176,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //second leg of first 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[2] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[2] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1213,7 +1213,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //routed swap for first 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[3] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[3] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1242,7 +1242,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //first leg of second 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[4] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[4] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1279,7 +1279,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //second leg of second 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[5] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[5] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1313,7 +1313,7 @@ mod tests {
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
 
         //routed swap for second 2 hop swap
-        let Dooot::Swap(route_ix) = &dooot[6] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[6] else {
             panic!("Expected a swap dooot");
         };
 
@@ -1438,7 +1438,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        let Dooot::LPInfoGState(lp_info) = &dooot[0] else {
+        let Dooot::LPInfo(lp_info) = &dooot[0] else {
             panic!("Expected a LPInfoGState dooot");
         };
 
@@ -1482,7 +1482,7 @@ mod tests {
             .await
             .unwrap();
 
-        let Dooot::Swap(swap) = &dooot[0] else {
+        let Dooot::SwapEvent(swap) = &dooot[0] else {
             panic!("Expected a Swap dooot");
         };
 
@@ -1545,13 +1545,13 @@ mod tests {
         assert_eq!(liquidity_event.amounts, expected_amounts);
 
         // Test GlobalCLMMState
-        let Dooot::GlobalCLMMState(global_state) = &dooot[1] else {
-            panic!("Expected a GlobalCLMMState dooot");
+        let Dooot::ClmmGlobal(global_state) = &dooot[1] else {
+            panic!("Expected a ClmmGlobal dooot");
         };
 
         let expected_pool_pubkey = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
         let expected_total_liquidity_shares = Some("460785553701896".to_string());
-        let expected_current_price = Decimal::from(8056209755388915043u64);
+        let expected_current_price = "8056209755388915043".to_string();
 
         assert_eq!(global_state.pool_pubkey, expected_pool_pubkey);
         assert_eq!(
@@ -1561,15 +1561,15 @@ mod tests {
         assert_eq!(global_state.current_price, expected_current_price);
 
         // Test UserCLMMState
-        let Dooot::UserCLMMState(user_state) = &dooot[2] else {
-            panic!("Expected a UserCLMMState dooot");
+        let Dooot::ClmmUser(user_state) = &dooot[2] else {
+            panic!("Expected a ClmmUser dooot");
         };
 
         let expected_user_pubkey = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
         let expected_position_mint =
             Some("2ZnjPYxY8L7PWehPLzUbmWkzrJvXS6ZUQgWESuD9csvt".to_string());
-        let expected_upper_price = Decimal::from(8163954235021617342u64);
-        let expected_lower_price = Decimal::from(7956028388242727239u64);
+        let expected_upper_price = "8163954235021617342".to_string();
+        let expected_lower_price = "7956028388242727239".to_string();
         let expected_liquidity_shares = "56709805344".to_string();
 
         assert_eq!(user_state.user_pubkey, expected_user_pubkey);

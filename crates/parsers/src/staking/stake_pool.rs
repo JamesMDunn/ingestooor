@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintUnderlyingDooot},
+    dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
@@ -81,7 +81,7 @@ impl crate::TransactionParserTrait for StakePool {
                 if price_per_sol_after.is_infinite() {
                     return Err(anyhow::anyhow!("price per sol is infinite/null"));
                 }
-                dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
+                dooot.push(Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time: decoded_transaction.get_block_time(),
                     mint_pubkey: mint.to_string(),
                     platform_program_pubkey: ix.program_id.to_string(),
@@ -101,7 +101,7 @@ impl crate::TransactionParserTrait for StakePool {
                 }
 
                 if price_per_sol_before != price_per_sol_after {
-                    dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
+                    dooot.push(Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                         time: decoded_transaction.get_block_time(),
                         mint_pubkey: mint.to_string(),
                         platform_program_pubkey: ix.program_id.to_string(),
@@ -157,7 +157,7 @@ impl StateSource for StakePool {
                     continue;
                 }
 
-                tx.send(Dooot::MintUnderlyings(MintUnderlyingDooot {
+                tx.send(Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time: timestamp,
                     mint_pubkey: mint.to_string(),
                     platform_program_pubkey: program_id.to_string(),
@@ -204,7 +204,7 @@ mod tests {
         let expected_total_underlying_amounts = vec![Decimal::from(3282880)];
         let mint_underlying = &dooot[0];
         let mint_underlying = match mint_underlying {
-            Dooot::MintUnderlyings(mint_underlying) => mint_underlying,
+            Dooot::MintUnderlyingsGlobal(mint_underlying) => mint_underlying,
             _ => panic!("Unexpected Dooot variant"),
         };
         assert_eq!(mint_underlying.mint_pubkey, expected_mint_pubkey);

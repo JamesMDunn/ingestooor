@@ -165,7 +165,7 @@ async fn init_database(
     log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
     log::info!("PG pool size: {}", pg_pool_size);
     let data_writer = Arc::new(
-        step_ingestooor_engine::data_access::DataWriter::new(config, db.pg_deadlock_retries)
+        step_ingestooor_engine::data_access::PGDataWriter::new(config, db.pg_deadlock_retries)
             .await?,
     );
 

@@ -10,11 +10,9 @@ use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::drift_gen::InsuranceFundStake;
 use step_ingestooor_idl_gens::drift_gen::SpotMarket;
-use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::dooot::FarmInfoDooot;
 use step_ingestooor_sdk::dooot::FarmInfoUnderlyingMintVault;
-use step_ingestooor_sdk::dooot::GFarmStateDooot;
-use step_ingestooor_sdk::dooot::UFarmStateDooot;
+use step_ingestooor_sdk::dooot::{Dooot, FarmGlobalDooot};
+use step_ingestooor_sdk::dooot::{FarmInfoDooot, FarmUserDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::AccountDatumIterItem;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -128,14 +126,14 @@ impl TransactionParserTrait for Drift {
                     } else {
                         Decimal::from(0)
                     };
-                    let farm_gstate_doot = GFarmStateDooot {
+                    let farm_gstate_doot = FarmGlobalDooot {
                         time,
                         farm_pubkey: post_spot_market.pubkey.to_string(),
                         last_updated_slot: None,
                         reward_rates: vec![reward_rate],
                         reward_tokens_per_token_stored: vec![],
                     };
-                    dooot.push(Dooot::GFarmState(farm_gstate_doot));
+                    dooot.push(Dooot::FarmGlobal(farm_gstate_doot));
                 }
             }
 
@@ -145,7 +143,7 @@ impl TransactionParserTrait for Drift {
                     return Ok(());
                 };
                 let insurance_fund_stake = InsuranceFundStake::deserialize(&mut &post[8..])?;
-                let user_doot = UFarmStateDooot {
+                let user_doot = FarmUserDooot {
                     time,
                     user_pubkey: insurance_fund_stake_datum.pubkey.to_string(),
                     farm_pubkey: post_spot_market.pubkey.to_string(),
@@ -154,7 +152,7 @@ impl TransactionParserTrait for Drift {
                     reward_tokens_pending: vec![],
                     reward_tokens_complete: vec![],
                 };
-                dooot.push(Dooot::UFarmState(user_doot));
+                dooot.push(Dooot::FarmUser(user_doot));
             }
         }
 
@@ -236,20 +234,20 @@ impl StateSource for Drift {
                 Decimal::from(0)
             };
 
-            let farm_gstate_doot = GFarmStateDooot {
+            let farm_gstate_doot = FarmGlobalDooot {
                 time,
                 farm_pubkey: spot_market_key.to_string(),
                 last_updated_slot: None,
                 reward_rates: vec![reward_rate],
                 reward_tokens_per_token_stored: vec![],
             };
-            gstate_dooots.push(Dooot::GFarmState(farm_gstate_doot));
+            gstate_dooots.push(Dooot::FarmGlobal(farm_gstate_doot));
 
             let insurance_fund_stake_accounts =
                 insurance_fund_stake_accounts.get(&spot_market.market_index);
             if let Some(insurance_fund_stake_accounts) = insurance_fund_stake_accounts {
                 for insurance_fund_stake in insurance_fund_stake_accounts {
-                    let user_doot = UFarmStateDooot {
+                    let user_doot = FarmUserDooot {
                         time,
                         user_pubkey: insurance_fund_stake.authority.to_string(),
                         farm_pubkey: spot_market_key.to_string(),
@@ -258,7 +256,7 @@ impl StateSource for Drift {
                         reward_tokens_pending: vec![],
                         reward_tokens_complete: vec![],
                     };
-                    user_dooots.push(Dooot::UFarmState(user_doot));
+                    user_dooots.push(Dooot::FarmUser(user_doot));
                 }
             }
         }
