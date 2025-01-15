@@ -1,5 +1,6 @@
 pub mod amm;
 pub mod dex;
+pub mod farms;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
@@ -19,6 +20,7 @@ use enum_dispatch::enum_dispatch;
 
 use lending::kamino::KaminoLend;
 use lending::marginfi::Marginfi;
+use staking::raydium::RaydiumStaking;
 use staking::stake_pool::StakePool;
 
 use step_ingestooor_sdk::dooot::Dooot;
@@ -36,6 +38,7 @@ pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use staking::marinade::MarinadeFinance;
@@ -95,6 +98,7 @@ pub enum TransactionParser {
     RaydiumV5,
     RaydiumV6,
     MeteoraVaults,
+    MeteoraFarms,
     MetaplexTokenMetadata,
     TeamRaccoonsReferrals,
     MarinadeFinance,
@@ -111,6 +115,7 @@ pub enum TransactionParser {
     AtrixAmmV1,
     Saros,
     Solend,
+    RaydiumStaking,
 }
 
 impl Clone for TransactionParser {
@@ -137,6 +142,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Openbook(_) => TransactionParser::Openbook(Openbook {}),
             TransactionParser::RaydiumAmmV4(_) => TransactionParser::RaydiumAmmV4(RaydiumAmmV4 {}),
+            TransactionParser::MeteoraFarms(_) => TransactionParser::MeteoraFarms(MeteoraFarms {}),
             TransactionParser::RaydiumV5(_) => TransactionParser::RaydiumV5(RaydiumV5 {}),
             TransactionParser::RaydiumV6(_) => TransactionParser::RaydiumV6(RaydiumV6 {}),
             TransactionParser::MetaplexTokenMetadata(_) => {
@@ -164,6 +170,9 @@ impl Clone for TransactionParser {
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
             TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
+            TransactionParser::RaydiumStaking(_) => {
+                TransactionParser::RaydiumStaking(RaydiumStaking {})
+            }
         }
     }
 }
@@ -186,12 +195,13 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),
+        TransactionParser::from(MeteoraFarms),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
         TransactionParser::from(KaminoVaults),
-        // TransactionParser::from(OpenbookV2),
+        TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
@@ -202,5 +212,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SaberPools),
         TransactionParser::from(Saros),
         TransactionParser::from(Solend),
+        TransactionParser::from(RaydiumStaking),
     ]
 }

@@ -83,6 +83,7 @@ pub struct TokenAccountInfo {
     pub owner: Option<String>,
 }
 
+#[derive(PartialEq, Debug)]
 pub enum TransferDirection {
     Send,
     Receive,
@@ -441,7 +442,7 @@ pub trait TransactionLike: Send + Sync + Serialize {
             return Ok(TokenAccountInfo {
                 account_index: index as u8,
                 mint: data.mint.clone(),
-                owner: Option::from(data.owner.clone()),
+                owner: data.owner.clone().into_option(),
             });
         }
 
@@ -917,6 +918,15 @@ pub trait TransactionLike: Send + Sync + Serialize {
             post_token_balances.and_then(|v| v.iter().find(|a| a.account_index == acct_idx as u8));
 
         Ok((pre_balance, post_balance))
+    }
+
+    fn get_account_owner(&self, account: &str) -> Option<&String> {
+        let owners = self.get_post_owners().as_ref()?;
+        self.get_account_keys()
+            .iter()
+            .position(|a| a.pubkey == account)
+            .and_then(|idx| owners.get(idx))
+            .and_then(|opt| opt.as_ref())
     }
 }
 

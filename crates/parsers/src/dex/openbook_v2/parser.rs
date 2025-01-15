@@ -169,6 +169,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 InstructionUnion::CloseOpenOrdersIndexer(_) => continue,
                 InstructionUnion::SweepFees(_) => continue,
                 InstructionUnion::SetMarketExpired(_) => continue,
+                InstructionUnion::CloseMarket(_) => continue,
                 InstructionUnion::StubOracleCreate(_) => continue,
                 InstructionUnion::StubOracleClose(_) => continue,
                 InstructionUnion::StubOracleSet(_) => continue,
@@ -286,7 +287,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             if pre_books.len() < 2 || post_books.len() < 2 {
                 // likely was just a consume event here or a settle funds. So all we needed to do
                 // was submit a WalletClaimableBalance
-                debug!("Less than 2 pre/post books here {:#?}", ix_decoded);
+                // debug!("Less than 2 pre/post books here {:#?}", ix_decoded);
                 continue;
             }
             //They should be matching but just in case!
@@ -294,11 +295,19 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 return Err(anyhow!("Pre and Post BookSides did not match!"));
             }
             let is_buy = *post_books[0].0 == bids_pubkey;
-            let pre_one: Vec<BookSideIterItem> = pre_books[0].1.iter_valid(now_ts, None)?.collect();
+            // we only want to check the invalids on the pre books
+            let pre_one: Vec<BookSideIterItem> = pre_books[0]
+                .1
+                .iter_all_including_invalid(now_ts, None)?
+                .collect();
             let post_one: Vec<BookSideIterItem> =
                 post_books[0].1.iter_valid(now_ts, None)?.collect();
 
-            let pre_two: Vec<BookSideIterItem> = pre_books[1].1.iter_valid(now_ts, None)?.collect();
+            // we only want to check the invalids on the pre books
+            let pre_two: Vec<BookSideIterItem> = pre_books[1]
+                .1
+                .iter_all_including_invalid(now_ts, None)?
+                .collect();
             let post_two: Vec<BookSideIterItem> =
                 post_books[1].1.iter_valid(now_ts, None)?.collect();
 
@@ -880,35 +889,32 @@ mod tests {
         assert_eq!(dooot.len(), 1);
         // first event
         let first_event = dooot.first().unwrap();
-        match first_event {
-            Dooot::ClobFill(clob) => {
-                assert_eq!(clob.base_qty, 27508.82);
-                assert_eq!(clob.price, 0.0022);
-                assert!(clob.buy_side);
-                assert_eq!(
-                    clob.base_mint_pubkey,
-                    "PRSMNsEPqhGVCH1TtWiJqPjJyh2cKrLostPZTNy1o5x"
-                );
-                assert_eq!(
-                    clob.quote_mint_pubkey,
-                    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-                );
-                assert_eq!(
-                    clob.taker_pubkey,
-                    "benRLpbWCL8P8t51ufYt522419hGF5zif3CqgWGbEUm"
-                );
-                assert_eq!(
-                    clob.maker_pubkey,
-                    "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
-                );
-                assert_eq!(clob.program_id, OPENBOOK_V2_PROGRAM.to_string());
-                assert_eq!(
-                    clob.market_pubkey,
-                    "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
-                );
-                assert_eq!(clob.referrer_pubkey, None);
-            }
-            _ => (),
+        if let Dooot::ClobFill(clob) = first_event {
+            assert_eq!(clob.base_qty, 27508.82);
+            assert_eq!(clob.price, 0.0022);
+            assert!(clob.buy_side);
+            assert_eq!(
+                clob.base_mint_pubkey,
+                "PRSMNsEPqhGVCH1TtWiJqPjJyh2cKrLostPZTNy1o5x"
+            );
+            assert_eq!(
+                clob.quote_mint_pubkey,
+                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+            );
+            assert_eq!(
+                clob.taker_pubkey,
+                "benRLpbWCL8P8t51ufYt522419hGF5zif3CqgWGbEUm"
+            );
+            assert_eq!(
+                clob.maker_pubkey,
+                "4GmzR9Loo2MGsfR7g4QuCXvWa7YRQ8pcP5VBREaG3smc"
+            );
+            assert_eq!(clob.program_id, OPENBOOK_V2_PROGRAM.to_string());
+            assert_eq!(
+                clob.market_pubkey,
+                "G6veo6MpQXc9vbM6p3wcRYyBee2na1uuD9y6CT1ZRgjw"
+            );
+            assert_eq!(clob.referrer_pubkey, None);
         }
     }
 

@@ -51,7 +51,7 @@ impl AccountProvider for ArchiveSnapshotAccountProvider {
                             })
                             .for_each_with(tx.clone(), |tx, acct| {
                                 // if all consumers have been dropped, this will err
-                                tx.send(acct).unwrap();
+                                let _ = tx.send(acct);
                             });
                     }
                 },
