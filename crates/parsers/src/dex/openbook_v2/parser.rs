@@ -14,8 +14,8 @@ use step_ingestooor_idl_gens::openbook_v2_gen::{
 };
 use step_ingestooor_sdk::{
     dooot::{
-        ClaimableBalanceUserDooot, ClobFillGlobalDooot, ClobOrderBookGlobalDooot, ClobUserDooot,
-        Dooot, OrderBookDoootEntry,
+        ClaimableBalanceUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, Dooot,
+        OrderBookDoootEntry,
     },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
@@ -362,7 +362,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 asks = self.merge_orders(order_side_one);
             }
 
-            let global_dooot = ClobOrderBookGlobalDooot {
+            let global_dooot = ClobGlobalDooot {
                 time: decoded_transaction.get_block_time(),
                 program: OPENBOOK_V2_PROGRAM.to_string(),
                 market: market_pubkey.to_string(),
@@ -592,7 +592,7 @@ impl OpenbookV2 {
     pub fn submit_global_book(
         &self,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        global_book: ClobOrderBookGlobalDooot,
+        global_book: ClobGlobalDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
         if cache.contains_key(&global_book.market) {
@@ -827,7 +827,7 @@ impl StateSource for OpenbookV2 {
                     }
                 }
                 if !submitted_g_state {
-                    let global = ClobOrderBookGlobalDooot {
+                    let global = ClobGlobalDooot {
                         quote_mint: quote_mint.to_string(),
                         base_mint: base_mint.to_string(),
                         program: OPENBOOK_V2_PROGRAM.to_string(),

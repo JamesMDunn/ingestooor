@@ -121,8 +121,8 @@ pub struct TokenTransferEventDooot {
     proc = "indexer.fn_insert_time_token_balance"
 )]
 #[clickhouse(
-    table = "incoming_token_balance_dooot",
-    queue = "token_balance_dooot",
+    table = "incoming_token_balance_user_dooot",
+    queue = "token_balance_user_dooot",
     flush_ms = 2000
 )]
 pub struct TokenBalanceUserDooot {

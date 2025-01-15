@@ -22,11 +22,11 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmUserDooot,
-    ClobFillGlobalDooot, ClobOrderBookGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot,
+    ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot,
     DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
     LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
-    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, SlotStatsDooot, SolBalanceUserDooot,
-    SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerDooot,
+    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
+    SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
     TokenTransferEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -560,13 +560,13 @@ impl Ingestooor {
             amqp_settings,
             self.term_signal_ch.clone(),
         )?;
-        let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsDooot>(
+        let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsGlobalDooot>(
             channel.clone(),
             amqp_settings,
             self.term_signal_ch.clone(),
         )?;
         let token_missing_owner_task = ch_data_writer
-            .make_inserter_task::<TokenMissingOwnerDooot>(
+            .make_inserter_task::<TokenMissingOwnerGlobalDooot>(
                 channel.clone(),
                 amqp_settings,
                 self.term_signal_ch.clone(),
@@ -582,12 +582,11 @@ impl Ingestooor {
             self.term_signal_ch.clone(),
         )?;
         // No NftActivity task
-        let order_book_gstate_task = ch_data_writer
-            .make_inserter_task::<ClobOrderBookGlobalDooot>(
-                channel.clone(),
-                amqp_settings,
-                self.term_signal_ch.clone(),
-            )?;
+        let order_book_gstate_task = ch_data_writer.make_inserter_task::<ClobGlobalDooot>(
+            channel.clone(),
+            amqp_settings,
+            self.term_signal_ch.clone(),
+        )?;
         let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>(
             channel.clone(),
             amqp_settings,

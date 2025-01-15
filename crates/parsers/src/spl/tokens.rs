@@ -21,7 +21,7 @@ use step_ingestooor_sdk::utils::util_fns::{
 };
 use step_ingestooor_sdk::{
     dooot::{
-        Dooot, MintSupplyGlobalDooot, TokenBalanceUserDooot, TokenMissingOwnerDooot,
+        Dooot, MintSupplyGlobalDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
         TokenTransferEventDooot,
     },
     trait_defs::transaction::TransactionLike,
@@ -469,7 +469,7 @@ impl TransactionParserTrait for TokenTransfer {
                 //this transaction, add a dooot row for it in a place that tx history looks
                 if let Some(dest_auth) = destination.clone() {
                     if !all_accts_in_tx.contains(&dest_auth) {
-                        local_dooot.push(Dooot::TokenMissingOwner(TokenMissingOwnerDooot {
+                        local_dooot.push(Dooot::TokenMissingOwner(TokenMissingOwnerGlobalDooot {
                             time,
                             owner_pubkey: dest_auth,
                             signature: txn.get_signature().to_owned(),
