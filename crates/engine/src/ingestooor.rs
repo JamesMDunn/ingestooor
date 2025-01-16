@@ -55,6 +55,7 @@ pub struct Ingestooor {
     data_writer: Option<PGDataWriter>,
     ch_client: Option<clickhouse::Client>,
     ch_period_bias_pct: f64,
+    ch_max_flush_ms: u64,
     debug_user: Option<String>,
     prefetch: u16,
     step_utils: Rc<StepUtils>,
@@ -72,6 +73,7 @@ impl Ingestooor {
         data_writer: Option<PGDataWriter>,
         ch_client: Option<clickhouse::Client>,
         ch_period_bias_pct: f64,
+        ch_max_flush_ms: u64,
         debug_user: Option<String>,
         prefetch: u16,
         step_utils: Rc<StepUtils>,
@@ -86,6 +88,7 @@ impl Ingestooor {
             data_writer,
             ch_client,
             ch_period_bias_pct,
+            ch_max_flush_ms,
             debug_user,
             prefetch,
             step_utils,
@@ -514,14 +517,15 @@ impl Ingestooor {
             log::info!("No clickhouse client found, not writing to clickhouse");
             return Ok(());
         };
-        let ch_data_writer = CHDataWriter {
-            connection: ch_client.clone(), // ok to clone. `Client` is actually a pool
-            ch_period_bias_pct: self.ch_period_bias_pct,
-            amqp_channel: self.rabbit.create_channel().await?,
-            amqp_settings: &self.queue_info,
-            term_signal_ch: self.term_signal_ch.clone(),
-        };
-
+        let ch_data_writer = CHDataWriter::new(
+            ch_client.clone(), // ok to clone. `Client` is actually a pool
+            self.ch_period_bias_pct,
+            self.rabbit.create_channel().await?,
+            &self.queue_info,
+            self.ch_max_flush_ms,
+            self.term_signal_ch.clone(),
+        );
+        
         // Grossness
         let native_stake_event_task =
             ch_data_writer.make_inserter_task::<NativeStakeEventDooot>()?;
