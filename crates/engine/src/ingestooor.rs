@@ -54,6 +54,7 @@ pub struct Ingestooor {
     queue_info: UserRabbitQueueInfo,
     data_writer: Option<PGDataWriter>,
     ch_client: Option<clickhouse::Client>,
+    ch_period_bias_pct: f64,
     debug_user: Option<String>,
     prefetch: u16,
     step_utils: Rc<StepUtils>,
@@ -70,6 +71,7 @@ impl Ingestooor {
         queue_info: UserRabbitQueueInfo,
         data_writer: Option<PGDataWriter>,
         ch_client: Option<clickhouse::Client>,
+        ch_period_bias_pct: f64,
         debug_user: Option<String>,
         prefetch: u16,
         step_utils: Rc<StepUtils>,
@@ -83,6 +85,7 @@ impl Ingestooor {
             queue_info,
             data_writer,
             ch_client,
+            ch_period_bias_pct,
             debug_user,
             prefetch,
             step_utils,
@@ -513,152 +516,47 @@ impl Ingestooor {
         };
         let ch_data_writer = CHDataWriter {
             connection: ch_client.clone(), // ok to clone. `Client` is actually a pool
+            ch_period_bias_pct: self.ch_period_bias_pct,
+            amqp_channel: self.rabbit.create_channel().await?,
+            amqp_settings: &self.queue_info,
+            term_signal_ch: self.term_signal_ch.clone(),
         };
 
-        let amqp_settings = &self.queue_info;
-
         // Grossness
-        let channel = self.rabbit.create_channel().await?;
-        let native_stake_event_task = ch_data_writer.make_inserter_task::<NativeStakeEventDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let sol_transfer_task = ch_data_writer.make_inserter_task::<SolTransferEventDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let spl_transfer_task = ch_data_writer.make_inserter_task::<TokenTransferEventDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let spl_token_balance_task = ch_data_writer.make_inserter_task::<TokenBalanceUserDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let supply_change_task = ch_data_writer.make_inserter_task::<MintSupplyGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let mint_underlyings_task = ch_data_writer
-            .make_inserter_task::<MintUnderlyingsGlobalDooot>(
-                channel.clone(),
-                amqp_settings,
-                self.term_signal_ch.clone(),
-            )?;
-        let swap_task = ch_data_writer.make_inserter_task::<SwapEventDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let token_missing_owner_task = ch_data_writer
-            .make_inserter_task::<TokenMissingOwnerGlobalDooot>(
-                channel.clone(),
-                amqp_settings,
-                self.term_signal_ch.clone(),
-            )?;
-        let mint_metadata_task = ch_data_writer.make_inserter_task::<MintInfoDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let account_metadata_task = ch_data_writer.make_inserter_task::<AccountInfoDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
+        let native_stake_event_task =
+            ch_data_writer.make_inserter_task::<NativeStakeEventDooot>()?;
+        let sol_transfer_task = ch_data_writer.make_inserter_task::<SolTransferEventDooot>()?;
+        let spl_transfer_task = ch_data_writer.make_inserter_task::<TokenTransferEventDooot>()?;
+        let spl_token_balance_task =
+            ch_data_writer.make_inserter_task::<TokenBalanceUserDooot>()?;
+        let supply_change_task = ch_data_writer.make_inserter_task::<MintSupplyGlobalDooot>()?;
+        let mint_underlyings_task =
+            ch_data_writer.make_inserter_task::<MintUnderlyingsGlobalDooot>()?;
+        let swap_task = ch_data_writer.make_inserter_task::<SwapEventDooot>()?;
+        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
+        let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsGlobalDooot>()?;
+        let token_missing_owner_task =
+            ch_data_writer.make_inserter_task::<TokenMissingOwnerGlobalDooot>()?;
+        let mint_metadata_task = ch_data_writer.make_inserter_task::<MintInfoDooot>()?;
+        let account_metadata_task = ch_data_writer.make_inserter_task::<AccountInfoDooot>()?;
         // No NftActivity task
-        let order_book_gstate_task = ch_data_writer.make_inserter_task::<ClobGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let wallet_claimable_balance_task = ch_data_writer
-            .make_inserter_task::<ClaimableBalanceUserDooot>(
-                channel.clone(),
-                amqp_settings,
-                self.term_signal_ch.clone(),
-            )?;
-        let global_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let user_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmUserDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let sol_balance_task = ch_data_writer.make_inserter_task::<SolBalanceUserDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let liquidity_change_event_task = ch_data_writer
-            .make_inserter_task::<LiquidityChangeEventDooot>(
-                channel.clone(),
-                amqp_settings,
-                self.term_signal_ch.clone(),
-            )?;
-        let lp_info_gstate_task = ch_data_writer.make_inserter_task::<LPInfoDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let lp_user_dlmm_position_task = ch_data_writer.make_inserter_task::<DlmmUserDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let farm_info_task = ch_data_writer.make_inserter_task::<FarmInfoDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let gfarm_state_task = ch_data_writer.make_inserter_task::<FarmGlobalDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
-        let ufarm_state_task = ch_data_writer.make_inserter_task::<FarmUserDooot>(
-            channel.clone(),
-            amqp_settings,
-            self.term_signal_ch.clone(),
-        )?;
+        let order_book_gstate_task = ch_data_writer.make_inserter_task::<ClobGlobalDooot>()?;
+        let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
+        let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>()?;
+        let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>()?;
+        let wallet_claimable_balance_task =
+            ch_data_writer.make_inserter_task::<ClaimableBalanceUserDooot>()?;
+        let global_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmGlobalDooot>()?;
+        let user_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmUserDooot>()?;
+        let sol_balance_task = ch_data_writer.make_inserter_task::<SolBalanceUserDooot>()?;
+        let liquidity_change_event_task =
+            ch_data_writer.make_inserter_task::<LiquidityChangeEventDooot>()?;
+        let lp_info_gstate_task = ch_data_writer.make_inserter_task::<LPInfoDooot>()?;
+        let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmGlobalDooot>()?;
+        let lp_user_dlmm_position_task = ch_data_writer.make_inserter_task::<DlmmUserDooot>()?;
+        let farm_info_task = ch_data_writer.make_inserter_task::<FarmInfoDooot>()?;
+        let gfarm_state_task = ch_data_writer.make_inserter_task::<FarmGlobalDooot>()?;
+        let ufarm_state_task = ch_data_writer.make_inserter_task::<FarmUserDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
