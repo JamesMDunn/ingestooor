@@ -22,7 +22,7 @@ use lapin::{
 use metrics_cloudwatch::metrics;
 use serde::{de::DeserializeOwned, Serialize};
 use step_ingestooor_sdk::dooot::{ClickhouseDoootTrait, DoootTrait};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 use tokio_postgres::{types::ToSql, NoTls};
 
 use crate::rabbit_factory::UserRabbitQueueInfo;
@@ -190,30 +190,61 @@ impl DataReader {
 }
 
 /// Lives on main thread
-pub struct CHDataWriter {
-    pub connection: clickhouse::Client,
+pub struct CHDataWriter<'a> {
+    connection: clickhouse::Client,
+    ch_period_bias_pct: f64,
+    amqp_channel: lapin::Channel,
+    amqp_settings: &'a UserRabbitQueueInfo,
+    ch_max_flush_ms: u64,
+    term_signal_ch: Arc<AtomicBool>,
 }
 
-impl CHDataWriter {
+impl<'a> CHDataWriter<'a> {
+    pub fn new(
+        connection: clickhouse::Client,
+        ch_period_bias_pct: f64,
+        amqp_channel: lapin::Channel,
+        amqp_settings: &'a UserRabbitQueueInfo,
+        ch_max_flush_ms: u64,
+        term_signal_ch: Arc<AtomicBool>,
+    ) -> Self {
+        Self {
+            connection,
+            ch_period_bias_pct,
+            amqp_channel,
+            amqp_settings,
+            ch_max_flush_ms,
+            term_signal_ch,
+        }
+    }
+
     pub fn make_inserter_task<
         T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static,
     >(
         &self,
-        amqp_channel: lapin::Channel,
-        amqp_settings: &UserRabbitQueueInfo,
-        term_signal_ch: Arc<AtomicBool>,
     ) -> Result<tokio::task::JoinHandle<()>> {
         let def = T::default();
         let dooot_name = def.get_dooot_name();
         let table_name = def.get_table_name().context("table name not found")?;
         let queue_name = def.get_queue_name().context("queue name not found")?;
         let consumer_tag = format!("inserter-{}", queue_name);
-        let flush_ms = def.get_flush_ms();
+        let mut flush_ms = def.get_flush_ms();
+        let max_flush_ms = self.ch_max_flush_ms;
+        if flush_ms > max_flush_ms {
+            log::warn!(
+                "flush_ms {} is greater than max_flush_ms {} for dooot {}. Setting flush_ms to max_flush_ms",
+                flush_ms,
+                max_flush_ms,
+                dooot_name
+            );
+            flush_ms = max_flush_ms;
+        }
 
         let inserter = self
             .connection
             .inserter::<T>(table_name)?
-            .with_period(Some(Duration::from_millis(flush_ms)));
+            .with_period(Some(Duration::from_millis(flush_ms)))
+            .with_period_bias(self.ch_period_bias_pct);
 
         let mut wrapped_inserter = WrappedInserter {
             inserter,
@@ -227,7 +258,7 @@ impl CHDataWriter {
             ch_exchange_name,
             auto_delete,
             ..
-        } = amqp_settings;
+        } = self.amqp_settings;
 
         let ch_exchange_name = ch_exchange_name.clone();
 
@@ -242,6 +273,9 @@ impl CHDataWriter {
         let is_debug = debug_user.is_some();
         let auto_delete = *auto_delete;
         let dlx_name = ch_dlx_name.clone();
+
+        let amqp_channel = self.amqp_channel.clone();
+        let term_signal_ch = self.term_signal_ch.clone();
 
         let inserter_task = tokio::spawn(
             #[allow(clippy::unwrap_used)]
@@ -330,7 +364,34 @@ impl CHDataWriter {
 
                 log::info!("Starting {dooot_name} consumer");
 
-                while let Some(delivery) = consumer.next().await {
+                loop {
+                    // Check if the termination signal is set
+                    if term_signal_ch.load(std::sync::atomic::Ordering::Relaxed) {
+                        log::info!("Termination signal received, stopping {dooot_name} consumer");
+                        break;
+                    }
+
+                    let time_left = wrapped_inserter
+                        .inserter
+                        .time_left()
+                        .unwrap_or_else(|| Duration::from_millis(flush_ms));
+
+                    // consumer.next() is cancel-safe to use with tokio::time::timeout
+                    let delivery = match timeout(time_left, consumer.next()).await {
+                        Ok(d) => d,
+                        Err(_) => {
+                            // Went past the time limit, flush the inserter, to not cause a timeout error
+                            wrapped_inserter.commit_and_flush().await;
+
+                            continue;
+                        }
+                    };
+
+                    let Some(delivery) = delivery else {
+                        // StreamExt Iterator finished
+                        break;
+                    };
+
                     match delivery {
                         Ok(delivery) => {
                             let parsed_dooots: Result<Vec<T>, _> = delivery
@@ -366,12 +427,6 @@ impl CHDataWriter {
                         Err(e) => {
                             panic!("{consumer_tag} - Error getting delivery {e}");
                         }
-                    }
-
-                    // Check if the termination signal is set
-                    if term_signal_ch.load(std::sync::atomic::Ordering::Relaxed) {
-                        log::info!("Termination signal received, stopping {dooot_name} consumer");
-                        break;
                     }
                 }
             },
