@@ -232,9 +232,10 @@ impl<'a> CHDataWriter<'a> {
         let max_flush_ms = self.ch_max_flush_ms;
         if flush_ms > max_flush_ms {
             log::warn!(
-                "flush_ms {} is greater than max_flush_ms {}. Setting flush_ms to max_flush_ms",
+                "flush_ms {} is greater than max_flush_ms {} for dooot {}. Setting flush_ms to max_flush_ms",
                 flush_ms,
-                max_flush_ms
+                max_flush_ms,
+                dooot_name
             );
             flush_ms = max_flush_ms;
         }
