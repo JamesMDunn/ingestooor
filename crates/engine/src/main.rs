@@ -126,6 +126,10 @@ pub struct ClickhouseParams {
     /// Default 0.05 (5%)
     #[clap(long, env, default_value = "500")]
     pub clickhouse_period_bias_bps: u16,
+
+    /// The maximum flush time in milliseconds
+    #[clap(long, env, default_value = "25000")]
+    pub clickhouse_max_flush_ms: u64,
 }
 
 #[tokio::main]
@@ -220,6 +224,7 @@ async fn main() -> Result<()> {
     let term_signal_clickhouse = Arc::new(AtomicBool::new(false));
 
     let ch_period_bias_pct = args.clickhouse_params.clickhouse_period_bias_bps as f64 / 10000.0;
+    let ch_max_flush_ms = args.clickhouse_params.clickhouse_max_flush_ms;
 
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
@@ -229,6 +234,7 @@ async fn main() -> Result<()> {
         data_writer,
         clickhouse_client,
         ch_period_bias_pct,
+        ch_max_flush_ms,
         amqp_params.debug_user.clone(),
         amqp_params.rabbitmq_prefetch.unwrap_or(1),
         step_utils,

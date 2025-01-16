@@ -191,14 +191,33 @@ impl DataReader {
 
 /// Lives on main thread
 pub struct CHDataWriter<'a> {
-    pub connection: clickhouse::Client,
-    pub ch_period_bias_pct: f64,
-    pub amqp_channel: lapin::Channel,
-    pub amqp_settings: &'a UserRabbitQueueInfo,
-    pub term_signal_ch: Arc<AtomicBool>,
+    connection: clickhouse::Client,
+    ch_period_bias_pct: f64,
+    amqp_channel: lapin::Channel,
+    amqp_settings: &'a UserRabbitQueueInfo,
+    ch_max_flush_ms: u64,
+    term_signal_ch: Arc<AtomicBool>,
 }
 
 impl<'a> CHDataWriter<'a> {
+    pub fn new(
+        connection: clickhouse::Client,
+        ch_period_bias_pct: f64,
+        amqp_channel: lapin::Channel,
+        amqp_settings: &'a UserRabbitQueueInfo,
+        ch_max_flush_ms: u64,
+        term_signal_ch: Arc<AtomicBool>,
+    ) -> Self {
+        Self {
+            connection,
+            ch_period_bias_pct,
+            amqp_channel,
+            amqp_settings,
+            ch_max_flush_ms,
+            term_signal_ch,
+        }
+    }
+
     pub fn make_inserter_task<
         T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static,
     >(
@@ -209,7 +228,16 @@ impl<'a> CHDataWriter<'a> {
         let table_name = def.get_table_name().context("table name not found")?;
         let queue_name = def.get_queue_name().context("queue name not found")?;
         let consumer_tag = format!("inserter-{}", queue_name);
-        let flush_ms = def.get_flush_ms();
+        let mut flush_ms = def.get_flush_ms();
+        let max_flush_ms = self.ch_max_flush_ms;
+        if flush_ms > max_flush_ms {
+            log::warn!(
+                "flush_ms {} is greater than max_flush_ms {}. Setting flush_ms to max_flush_ms",
+                flush_ms,
+                max_flush_ms
+            );
+            flush_ms = max_flush_ms;
+        }
 
         let inserter = self
             .connection
