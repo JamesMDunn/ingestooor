@@ -525,7 +525,7 @@ impl Ingestooor {
             self.ch_max_flush_ms,
             self.term_signal_ch.clone(),
         );
-        
+
         // Grossness
         let native_stake_event_task =
             ch_data_writer.make_inserter_task::<NativeStakeEventDooot>()?;
