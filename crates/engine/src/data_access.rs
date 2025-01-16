@@ -190,18 +190,19 @@ impl DataReader {
 }
 
 /// Lives on main thread
-pub struct CHDataWriter {
+pub struct CHDataWriter<'a> {
     pub connection: clickhouse::Client,
+    pub ch_period_bias_pct: f64,
+    pub amqp_channel: lapin::Channel,
+    pub amqp_settings: &'a UserRabbitQueueInfo,
+    pub term_signal_ch: Arc<AtomicBool>,
 }
 
-impl CHDataWriter {
+impl<'a> CHDataWriter<'a> {
     pub fn make_inserter_task<
         T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static,
     >(
         &self,
-        amqp_channel: lapin::Channel,
-        amqp_settings: &UserRabbitQueueInfo,
-        term_signal_ch: Arc<AtomicBool>,
     ) -> Result<tokio::task::JoinHandle<()>> {
         let def = T::default();
         let dooot_name = def.get_dooot_name();
@@ -213,7 +214,8 @@ impl CHDataWriter {
         let inserter = self
             .connection
             .inserter::<T>(table_name)?
-            .with_period(Some(Duration::from_millis(flush_ms)));
+            .with_period(Some(Duration::from_millis(flush_ms)))
+            .with_period_bias(self.ch_period_bias_pct);
 
         let mut wrapped_inserter = WrappedInserter {
             inserter,
@@ -227,7 +229,7 @@ impl CHDataWriter {
             ch_exchange_name,
             auto_delete,
             ..
-        } = amqp_settings;
+        } = self.amqp_settings;
 
         let ch_exchange_name = ch_exchange_name.clone();
 
@@ -242,6 +244,9 @@ impl CHDataWriter {
         let is_debug = debug_user.is_some();
         let auto_delete = *auto_delete;
         let dlx_name = ch_dlx_name.clone();
+
+        let amqp_channel = self.amqp_channel.clone();
+        let term_signal_ch = self.term_signal_ch.clone();
 
         let inserter_task = tokio::spawn(
             #[allow(clippy::unwrap_used)]
