@@ -1,15 +1,32 @@
 use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 /// This dooot represents mint metadata being created or updated.
 /// The topic prefix is `MintMetadata`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_lookup_mint_metadata")]
-#[dooot(name = "MintMetadata", proc = "indexer.fn_update_mint_metadata")]
-pub struct MintMetadataDooot {
+#[dooot(name = "MintInfo", proc = "indexer.fn_update_mint_metadata")]
+#[clickhouse(
+    table = "incoming_mint_info_dooot",
+    queue = "mint_info_dooot",
+    flush_ms = 2000
+)]
+pub struct MintInfoDooot {
     /// This field is exposed as a topic
     #[topic]
     pub mint: String,
@@ -32,5 +49,9 @@ pub struct MintMetadataDooot {
     #[ts(optional)]
     pub metadata_uri: Option<String>,
     #[ts(optional)]
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time_opt",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time_opt"
+    )]
     pub metadata_fetch_success: Option<NaiveDateTime>,
 }

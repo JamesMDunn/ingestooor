@@ -21,8 +21,8 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::{
     dooot::{
-        CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, MintUnderlyingDooot,
-        SwapDooot,
+        CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, MintUnderlyingsGlobalDooot,
+        SwapEventDooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
@@ -197,7 +197,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                     //get the underlying info
                     let u = get_underlying_info(pool_pubkey, &pool, decoded_transaction).await;
                     if let Ok(Some(u)) = u {
-                        dooot.push(Dooot::MintUnderlyings(u));
+                        dooot.push(Dooot::MintUnderlyingsGlobal(u));
                     } else if let Err(e) = u {
                         error!("Failed to get underlying info for Raydium AMM V4 pool {pool_pubkey} (tx {}): {e}", decoded_transaction.get_signature());
                     }
@@ -209,7 +209,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         for node in ray_ixs {
             let swap = get_token_swap(decoded_transaction, &node);
             if let Ok(Some(swap)) = swap {
-                dooot.push(Dooot::Swap(swap));
+                dooot.push(Dooot::SwapEvent(swap));
             } else if let Err(e) = swap {
                 error!(
                     "Failed to get token swap for Raydium AMM V4 instruction (tx {}): {e}",
@@ -240,7 +240,7 @@ fn get_pool_account(partial_dec: &UiPartiallyDecodedInstruction) -> Option<&Stri
 fn get_token_swap(
     decoded_transaction: &impl TransactionLike,
     node: &NodeRef<Option<&UiInstruction>>,
-) -> Result<Option<SwapDooot>> {
+) -> Result<Option<SwapEventDooot>> {
     let ix = match node
         .data()
         .context("UNREACHABLE - Node data should be Some(..)")?
@@ -316,7 +316,7 @@ fn get_token_swap(
 
             let pool_pubkey = get_pool_account(ix);
 
-            let swap = SwapDooot {
+            let swap = SwapEventDooot {
                 time: decoded_transaction.get_block_time(),
                 program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
                 swap_auth_pubkey: auth,
@@ -381,7 +381,7 @@ async fn get_underlying_info(
     pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
     decoded_transaction: &impl TransactionLike,
-) -> Result<Option<MintUnderlyingDooot>> {
+) -> Result<Option<MintUnderlyingsGlobalDooot>> {
     //some invalid state checks
     if pool.status == LiquidityPoolStatus::Disabled as u64 {
         return Ok(None);
@@ -538,7 +538,7 @@ async fn get_underlying_info(
         Decimal::from(quote_token_total),
     ];
 
-    let dooot = MintUnderlyingDooot {
+    let dooot = MintUnderlyingsGlobalDooot {
         time: decoded_transaction.get_block_time(),
         mint_pubkey: pool.lp_mint_address.to_string(),
         platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
@@ -596,7 +596,7 @@ impl StateSource for RaydiumAmmV4 {
             vault_accounts.insert(pool_pc_vault);
             lp_mints.insert(pool_lp_mint);
 
-            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+            let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                 pool: pool_pk.to_string(),
                 program: RAYDIUM_AMM_V4_PROGRAM.to_string(),
                 lp_mint: Some(pool_lp_mint.to_string()),
@@ -691,7 +691,7 @@ impl StateSource for RaydiumAmmV4 {
                 continue;
             }
 
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 mint_pubkey: pool_lp_mint.to_string(),
                 platform_program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
                 mints: vec![
