@@ -254,10 +254,10 @@ mod tests {
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_staking = SolayerAvs;
         let mut dooots = vec![];
-        let (utils, cache) = init_test_extras_bare().await;
+        let (step_utils, cache) = init_test_extras_bare().await;
 
         solayer_staking
-            .invoke(&txn, &mut dooots, &cache, &utils)
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
 
@@ -271,10 +271,10 @@ mod tests {
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_staking = SolayerAvs;
         let mut dooots = vec![];
-        let (utils, cache) = init_test_extras_bare().await;
+        let (step_utils, cache) = init_test_extras_bare().await;
 
         solayer_staking
-            .invoke(&txn, &mut dooots, &cache, &utils)
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
 
