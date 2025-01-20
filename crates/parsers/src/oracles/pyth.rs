@@ -65,14 +65,17 @@ impl TransactionParserTrait for PythReader {
                 continue;
             }
 
+            // log::warn!("Getting price for Pyth account: {:?}", acct.pubkey);
+            // log::warn!("Data: {:#04X?}", &post);
             let price = post_price_data.to_decimal_price();
-            let confidence = Some(post_price_data.confidence_int.into());
+            let confidence = Some(post_price_data.confidence_int);
 
             let oracle_price_dooot = Dooot::OraclePriceEvent(OraclePriceEventDooot {
                 time,
                 price,
                 confidence,
                 feed_account_pubkey: acct.pubkey.to_string(),
+                feed_id: post_price_data.feed_id,
             });
 
             dooot.push(oracle_price_dooot);
@@ -87,21 +90,28 @@ impl PythReader {
         let mut reader = StepAccountReader::new(account);
         // See https://github.com/pyth-network/pyth-crosschain/blob/28cf8af7e5c616e10fa2d6d1e289e6fc4ab06e48/target_chains/solana/pyth_solana_receiver_sdk/src/price_update.rs#L52
         // And https://github.com/pyth-network/pyth-crosschain/blob/main/pythnet/pythnet_sdk/src/messages.rs#L93
-        reader.move_index_to(42);
+        // Not sure why we need to subtract 1. GH repo is out of date with chain or something.
+        reader.move_index_to(8 + 32 + 2 - 1);
 
+        let feed_id = reader.read_next_pubkey()?;
         let price_int = reader.read_next_le_i64()?;
         let confidence_int = reader.read_next_le_u64()?;
         let exponent = reader.read_next_le_i32()?;
 
-        Ok(ExtractedPriceData {
+        let price_data = ExtractedPriceData {
+            feed_id: feed_id.to_string(),
             price_int,
             confidence_int,
             exponent,
-        })
+        };
+
+        Ok(price_data)
     }
 }
 
+#[derive(Debug)]
 struct ExtractedPriceData {
+    pub feed_id: String,
     pub price_int: i64,
     pub confidence_int: u64,
     pub exponent: i32,
