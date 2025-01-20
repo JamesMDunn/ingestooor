@@ -15,6 +15,7 @@ pub mod mint_underlyings;
 pub mod native_stake;
 pub mod nft_activity;
 pub mod open_order;
+pub mod oracle_price;
 pub mod order_book;
 pub mod slot_stats;
 pub mod sol_balance;
@@ -46,6 +47,8 @@ pub use native_stake::*;
 pub use nft_activity::*;
 #[doc(inline)]
 pub use open_order::*;
+#[doc(inline)]
+pub use oracle_price::*;
 #[doc(inline)]
 pub use order_book::*;
 #[doc(inline)]
@@ -84,6 +87,7 @@ pub enum Dooot {
     MintUnderlyings(MintUnderlyingDooot),
     Swap(SwapDooot),
     ClobFill(ClobFillDooot),
+    OraclePriceEvent(OraclePriceEventDooot),
     SlotStats(SlotStatsDooot),
     TokenMissingOwner(TokenMissingOwnerDooot),
     MintMetadata(MintMetadataDooot),
@@ -129,6 +133,9 @@ impl ToSql for Dooot {
             Dooot::TokenMissingOwner(s) => s.to_sql(ty, out),
             Dooot::MintMetadata(s) => s.to_sql(ty, out),
             Dooot::AccountMetadata(s) => s.to_sql(ty, out),
+            Dooot::OraclePriceEvent(_s) => {
+                Err("OraclePriceEventDooot cannot write to the database".into())
+            }
             Dooot::NftActivity(_s) => Err("NftActivityDooot cannot write to the database".into()),
             Dooot::OrderBook(s) => s.to_sql(ty, out),
             Dooot::OpenOrder(s) => s.to_sql(ty, out),
@@ -178,6 +185,9 @@ impl ToSql for Dooot {
             Dooot::TokenMissingOwner(s) => s.to_sql_checked(ty, out),
             Dooot::MintMetadata(s) => s.to_sql_checked(ty, out),
             Dooot::AccountMetadata(s) => s.to_sql_checked(ty, out),
+            Dooot::OraclePriceEvent(_s) => {
+                Err("OraclePriceEventDooot cannot write to the database".into())
+            }
             Dooot::NftActivity(_s) => Err("NftActivityDooot cannot write to the database".into()),
             Dooot::OrderBook(s) => s.to_sql_checked(ty, out),
             Dooot::OpenOrder(s) => s.to_sql_checked(ty, out),
