@@ -18,7 +18,7 @@ pub struct PythReader;
 #[async_trait]
 impl TransactionParserTrait for PythReader {
     fn get_name(&self) -> &'static str {
-        "Pyth"
+        "PythReader"
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
