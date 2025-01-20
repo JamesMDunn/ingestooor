@@ -12,6 +12,6 @@ pub struct OraclePriceEventDooot {
     #[ts(type = "number")]
     pub price: Decimal,
     #[ts(type = "number")]
-    pub confidence: Decimal,
+    pub confidence: Option<Decimal>,
     pub feed_account_pubkey: String,
 }
