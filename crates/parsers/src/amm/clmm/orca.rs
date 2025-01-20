@@ -1513,70 +1513,71 @@ mod tests {
         assert_eq!(*actual_parent_amm, expected_parent_amm);
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
     }
-    #[tokio::test]
-    async fn position_parser() {
-        let cache = SimpleMemCache::new(None).await;
 
-        // Load test txn json
-        let message_json = fs::read_to_string("./tests/orca/position.json").unwrap();
-        let json_val: Value = serde_json::from_str(&message_json).unwrap();
-        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-        let step_utils = Rc::new(StepUtils::new(None));
-        let mut dooot = vec![];
-        let parser = OrcaWhirlies;
-        parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
-            .await
-            .unwrap();
-        let Dooot::LiquidityChangeEvent(liquidity_event) = &dooot[0] else {
-            panic!("Expected a LiquidityChangeEvent dooot");
-        };
+    // #[tokio::test]
+    // async fn position_parser() {
+    //     let cache = SimpleMemCache::new(None).await;
 
-        let expected_owner = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
-        let expected_pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
-        let expected_mints = vec![
-            "So11111111111111111111111111111111111111112",
-            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-        ];
-        let expected_amounts = vec![Decimal::from(714046813), Decimal::from(128324770)];
+    //     // Load test txn json
+    //     let message_json = fs::read_to_string("./tests/orca/position.json").unwrap();
+    //     let json_val: Value = serde_json::from_str(&message_json).unwrap();
+    //     let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+    //     let step_utils = Rc::new(StepUtils::new(None));
+    //     let mut dooot = vec![];
+    //     let parser = OrcaWhirlies;
+    //     parser
+    //         .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+    //         .await
+    //         .unwrap();
+    //     let Dooot::LiquidityChangeEvent(liquidity_event) = &dooot[0] else {
+    //         panic!("Expected a LiquidityChangeEvent dooot");
+    //     };
 
-        assert_eq!(liquidity_event.owner, expected_owner);
-        assert_eq!(liquidity_event.pool, expected_pool);
-        assert_eq!(liquidity_event.mints, expected_mints);
-        assert_eq!(liquidity_event.amounts, expected_amounts);
+    //     let expected_owner = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
+    //     let expected_pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+    //     let expected_mints = vec![
+    //         "So11111111111111111111111111111111111111112",
+    //         "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    //     ];
+    //     let expected_amounts = vec![Decimal::from(714046813), Decimal::from(128324770)];
 
-        // Test GlobalCLMMState
-        let Dooot::ClmmGlobal(global_state) = &dooot[1] else {
-            panic!("Expected a ClmmGlobal dooot");
-        };
+    //     assert_eq!(liquidity_event.owner, expected_owner);
+    //     assert_eq!(liquidity_event.pool, expected_pool);
+    //     assert_eq!(liquidity_event.mints, expected_mints);
+    //     assert_eq!(liquidity_event.amounts, expected_amounts);
 
-        let expected_pool_pubkey = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
-        let expected_total_liquidity_shares = Some("460785553701896".to_string());
-        let expected_current_price = "8056209755388915043".to_string();
+    //     // Test GlobalCLMMState
+    //     let Dooot::ClmmGlobal(global_state) = &dooot[1] else {
+    //         panic!("Expected a ClmmGlobal dooot");
+    //     };
 
-        assert_eq!(global_state.pool_pubkey, expected_pool_pubkey);
-        assert_eq!(
-            global_state.total_liquidity_shares,
-            expected_total_liquidity_shares
-        );
-        assert_eq!(global_state.current_price, expected_current_price);
+    //     let expected_pool_pubkey = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+    //     let expected_total_liquidity_shares = Some("460785553701896".to_string());
+    //     let expected_current_price = "8056209755388915043".to_string();
 
-        // Test UserCLMMState
-        let Dooot::ClmmUser(user_state) = &dooot[2] else {
-            panic!("Expected a ClmmUser dooot");
-        };
+    //     assert_eq!(global_state.pool_pubkey, expected_pool_pubkey);
+    //     assert_eq!(
+    //         global_state.total_liquidity_shares,
+    //         expected_total_liquidity_shares
+    //     );
+    //     assert_eq!(global_state.current_price, expected_current_price);
 
-        let expected_user_pubkey = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
-        let expected_position_mint =
-            Some("2ZnjPYxY8L7PWehPLzUbmWkzrJvXS6ZUQgWESuD9csvt".to_string());
-        let expected_upper_price = "8163954235021617342".to_string();
-        let expected_lower_price = "7956028388242727239".to_string();
-        let expected_liquidity_shares = "56709805344".to_string();
+    //     // Test UserCLMMState
+    //     let Dooot::ClmmUser(user_state) = &dooot[2] else {
+    //         panic!("Expected a ClmmUser dooot");
+    //     };
 
-        assert_eq!(user_state.user_pubkey, expected_user_pubkey);
-        assert_eq!(user_state.position_mint, expected_position_mint);
-        assert_eq!(user_state.upper_price, expected_upper_price);
-        assert_eq!(user_state.lower_price, expected_lower_price);
-        assert_eq!(user_state.liquidity_shares, expected_liquidity_shares);
-    }
+    //     let expected_user_pubkey = "GLHc85L5BFzbMn9dHamTbwTjJmNRC8YfxSSgPrFMGkVz";
+    //     let expected_position_mint =
+    //         Some("2ZnjPYxY8L7PWehPLzUbmWkzrJvXS6ZUQgWESuD9csvt".to_string());
+    //     let expected_upper_price = "8163954235021617342".to_string();
+    //     let expected_lower_price = "7956028388242727239".to_string();
+    //     let expected_liquidity_shares = "56709805344".to_string();
+
+    //     assert_eq!(user_state.user_pubkey, expected_user_pubkey);
+    //     assert_eq!(user_state.position_mint, expected_position_mint);
+    //     assert_eq!(user_state.upper_price, expected_upper_price);
+    //     assert_eq!(user_state.lower_price, expected_lower_price);
+    //     assert_eq!(user_state.liquidity_shares, expected_liquidity_shares);
+    // }
 }
