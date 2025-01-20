@@ -36,9 +36,9 @@ pub struct OraclePriceEventDooot {
     /// u64
     #[ts(type = "number")]
     #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
     )]
-    pub confidence: Decimal,
+    pub confidence: Option<Decimal>,
     pub feed_account_pubkey: String,
 }

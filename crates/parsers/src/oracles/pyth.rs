@@ -55,7 +55,8 @@ impl TransactionParserTrait for PythReader {
                 .transpose()?;
 
             let price_changed = if let Some(pre_price_data) = pre_price_data {
-                post_price_data.price_int != pre_price_data.price_int
+                (post_price_data.price_int != pre_price_data.price_int)
+                    || (post_price_data.exponent != pre_price_data.exponent)
             } else {
                 true
             };
@@ -65,7 +66,7 @@ impl TransactionParserTrait for PythReader {
             }
 
             let price = post_price_data.to_decimal_price();
-            let confidence = post_price_data.confidence_int.into();
+            let confidence = Some(post_price_data.confidence_int.into());
 
             let oracle_price_dooot = Dooot::OraclePriceEvent(OraclePriceEventDooot {
                 time,
