@@ -13,4 +13,5 @@ pub struct OraclePriceEventDooot {
     pub confidence: Option<u64>,
     pub feed_account_pubkey: String,
     pub feed_id: String,
+    pub mint: Option<String>,
 }
