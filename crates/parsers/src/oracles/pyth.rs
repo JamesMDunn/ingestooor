@@ -76,6 +76,7 @@ impl TransactionParserTrait for PythReader {
                 confidence,
                 feed_account_pubkey: acct.pubkey.to_string(),
                 feed_id: post_price_data.feed_id,
+                mint: None,
             });
 
             dooot.push(oracle_price_dooot);
