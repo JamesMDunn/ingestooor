@@ -2646,6 +2646,9 @@
           },
           {
             "name": "SwitchboardPull"
+          },
+          {
+            "name": "StakedWithPythPush"
           }
         ]
       }
