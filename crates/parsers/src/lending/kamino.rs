@@ -106,7 +106,7 @@ impl TransactionParserTrait for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_block_time(),
-                    pool_pubkey: Some(market.clone()),
+                    pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
                 });
@@ -131,7 +131,7 @@ impl TransactionParserTrait for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: txn.get_block_time(),
-                    pool_pubkey: Some(market.clone()),
+                    pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
                 });
@@ -163,7 +163,7 @@ impl TransactionParserTrait for KaminoLend {
                 total_deposits,
                 total_borrows,
                 time: txn.get_block_time(),
-                pool_pubkey: Some(market),
+                pool_pubkey: market,
                 borrow_value_ratio: None,
                 supply_value_ratio: None,
             });
@@ -246,7 +246,7 @@ impl StateSource for KaminoLend {
                 total_deposits,
                 total_borrows,
                 time: blocktime,
-                pool_pubkey: Some(market),
+                pool_pubkey: market,
                 borrow_value_ratio: None,
                 supply_value_ratio: None,
             });
@@ -279,7 +279,7 @@ impl StateSource for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
-                    pool_pubkey: Some(market.clone()),
+                    pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
                 });
@@ -305,7 +305,7 @@ impl StateSource for KaminoLend {
                     platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
                     user_pubkey: user_pubkey.clone(),
                     time: blocktime,
-                    pool_pubkey: Some(market.clone()),
+                    pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
                 });

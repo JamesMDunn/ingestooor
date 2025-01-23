@@ -27,7 +27,7 @@ pub struct LendingGStateDooot {
     pub supply_value_ratio: Option<Decimal>,
     #[ts(type = "number")]
     pub borrow_value_ratio: Option<Decimal>,
-    pub pool_pubkey: Option<String>,
+    pub pool_pubkey: String,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
@@ -52,5 +52,5 @@ pub struct LendingUStateDooot {
     pub deposit_shares: Option<Decimal>,
     #[ts(type = "number")]
     pub borrow_shares: Option<Decimal>,
-    pub pool_pubkey: Option<String>,
+    pub pool_pubkey: String,
 }
