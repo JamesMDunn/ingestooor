@@ -188,8 +188,12 @@ impl TransactionParserTrait for MeteoraAMM {
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
             let Some(lp_supply) = ts_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
-                .await?
+                .await
+                .ok()
+                .flatten()
             else {
+                // TODO: Figure out why there's a race condition with the dooot queue providing supplies,
+                // but then other parsers are not hitting it.
                 continue;
             };
 

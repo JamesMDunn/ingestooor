@@ -116,7 +116,7 @@ impl TransactionParserTrait for Marginfi {
                 supply_apr,
                 supply_value_ratio: Some(bank.asset_share_value.try_into()?),
                 borrow_value_ratio: Some(bank.liability_share_value.try_into()?),
-                pool_pubkey: Some(market.clone()),
+                pool_pubkey: market.clone(),
             });
 
             dooot.push(global_lending_state);
@@ -149,9 +149,9 @@ impl TransactionParserTrait for Marginfi {
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                     mint: bank.mint.to_string(),
                     user_pubkey: post_user.authority.to_string(),
-                    pool_pubkey: Some(bank.group.to_string()),
                     borrow_shares,
                     deposit_shares,
+                    pool_pubkey: bank.group.to_string(),
                 });
 
                 dooot.push(user_lending_state);
@@ -191,9 +191,9 @@ impl TransactionParserTrait for Marginfi {
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                     mint: bank.mint.to_string(),
                     user_pubkey: post_user.authority.to_string(),
-                    pool_pubkey: Some(bank.group.to_string()),
                     borrow_shares,
                     deposit_shares,
+                    pool_pubkey: bank.group.to_string(),
                 });
 
                 dooot.push(user_lending_state);
@@ -319,9 +319,9 @@ impl StateSource for Marginfi {
                     total_deposits,
                     borrow_apr,
                     supply_apr,
-                    pool_pubkey: Some(market),
                     supply_value_ratio: Some(bank.asset_share_value.try_into()?),
                     borrow_value_ratio: Some(bank.liability_share_value.try_into()?),
+                    pool_pubkey: market,
                 });
 
                 tx.send(global_lending_state)?;
@@ -360,7 +360,7 @@ impl StateSource for Marginfi {
                         platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                         mint: bank.mint.to_string(),
                         user_pubkey: user_acct.authority.to_string(),
-                        pool_pubkey: Some(market),
+                        pool_pubkey: market,
                         borrow_shares,
                         deposit_shares,
                     });
@@ -395,7 +395,7 @@ impl StateSource for Marginfi {
                     platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
                     mint: bank.mint.to_string(),
                     user_pubkey: acct.authority.to_string(),
-                    pool_pubkey: Some(market),
+                    pool_pubkey: market,
                     borrow_shares,
                     deposit_shares,
                 });
