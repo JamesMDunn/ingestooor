@@ -81,3 +81,20 @@ pub mod marinade_finance_gen {
     declare_id!("MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD");
     anchor_gen::generate_cpi_crate!(idl_path = "./marinade_finance.json");
 }
+
+pub mod drift_gen {
+    declare_id!("dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH");
+    anchor_gen::generate_cpi_crate!(
+        idl_path = "./drift.json",
+        borsh(
+            OracleSource,
+            MarketStatus,
+            HistoricalOracleData,
+            HistoricalIndexData,
+            PoolBalance,
+            InsuranceFundStake,
+            SpotMarket,
+            InsuranceFund,
+        ),
+    );
+}
