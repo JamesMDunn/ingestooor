@@ -135,23 +135,6 @@ impl TransactionParserTrait for MeteoraAMM {
                 continue;
             };
 
-            // PartialEq check on UiTransactionTokenBalance
-            let a_changed = post_a.is_some() && pre_a != post_a;
-            let b_changed = post_b.is_some() && pre_b != post_b;
-
-            // Avoiding `unwrap`s even though we've checked for Some above
-            let vault_a = post_a.context(
-                "UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)",
-            )?;
-            let vault_b = post_b.context(
-                "UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)",
-            )?;
-
-            let vault_a_mint = &vault_a.mint;
-            let vault_b_mint = &vault_b.mint;
-            vault_ata_infos.insert(vault_ata_a, vault_a_mint.clone());
-            vault_ata_infos.insert(vault_ata_b, vault_b_mint.clone());
-
             // Grab GState info before we check for mintunderlying info
             if pool.was_created {
                 let vault_ata_underlying =
@@ -178,9 +161,26 @@ impl TransactionParserTrait for MeteoraAMM {
                 doots.push(lp_info_dooot);
             }
 
+            // PartialEq check on UiTransactionTokenBalance
+            let a_changed = post_a.is_some() && pre_a != post_a;
+            let b_changed = post_b.is_some() && pre_b != post_b;
+
             if !a_changed && !b_changed {
                 continue;
             }
+
+            // Avoiding `unwrap`s even though we've checked for Some above
+            let vault_a = post_a.context(
+                "UNREACHABLE: Vault A post balance is None, but it should have been Some (checked above)",
+            )?;
+            let vault_b = post_b.context(
+                "UNREACHABLE: Vault B post balance is None, but it should have been Some (checked above)",
+            )?;
+
+            let vault_a_mint = &vault_a.mint;
+            let vault_b_mint = &vault_b.mint;
+            vault_ata_infos.insert(vault_ata_a, vault_a_mint.clone());
+            vault_ata_infos.insert(vault_ata_b, vault_b_mint.clone());
 
             let vault_a_amount = vault_a.ui_token_amount.amount.parse::<u64>()?;
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
@@ -188,8 +188,12 @@ impl TransactionParserTrait for MeteoraAMM {
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
             let Some(lp_supply) = ts_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
-                .await?
+                .await
+                .ok()
+                .flatten()
             else {
+                // TODO: Figure out why there's a race condition with the dooot queue providing supplies,
+                // but then other parsers are not hitting it.
                 continue;
             };
 
@@ -315,41 +319,64 @@ impl TransactionParserTrait for MeteoraAMM {
 
                     doots.push(liq_change_dooot);
                 }
-                (TransferDirection::Zero, _, _) => {
-                    // No LP tokens moved, but underlying tokens did, this is a Swap
+                (TransferDirection::Zero, dir_a, dir_b) => {
+                    // No LP tokens moved, but underlying tokens did, this is a Swap, or a Fee Claim
                     let mut in_mint = token_a_mint;
                     let mut out_mint = token_b_mint;
 
                     let mut in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
                     let mut out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
 
-                    // Either `in` or `out` can be negative, but we only need to check one
-                    // to see if the swap is in the opposite direction
-                    if in_amount < 0 {
-                        // Swap is in the opposite direction, swap the mints and amounts, and flip signs
-                        std::mem::swap(&mut in_mint, &mut out_mint);
-                        std::mem::swap(&mut in_amount, &mut out_amount);
-                        in_amount = -in_amount;
-                        out_amount = -out_amount;
-                    } else if in_amount == 0 && out_amount == 0 {
-                        continue;
+                    if dir_a == dir_b {
+                        // Fee Claim, emit liq change for both mints
+                        let abs_in = in_amount.abs();
+                        let abs_out = out_amount.abs();
+                        let sign = match dir_a {
+                            TransferDirection::Receive => -1,
+                            TransferDirection::Send => 1,
+                            TransferDirection::Zero => 0,
+                        };
+                        let amt_a = abs_in * sign;
+                        let amt_b = abs_out * sign;
+                        let liq_change_dooot =
+                            Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
+                                amounts: vec![amt_a.into(), amt_b.into()],
+                                mints: vec![token_a_mint.clone(), token_b_mint.clone()],
+                                owner: user.to_string(),
+                                pool: pool_pk,
+                                time,
+                            });
+
+                        doots.push(liq_change_dooot);
+                    } else {
+                        // Either `in` or `out` can be negative, but we only need to check one
+                        // to see if the swap is in the opposite direction
+                        if in_amount < 0 {
+                            // Swap is in the opposite direction, swap the mints and amounts, and flip signs
+                            std::mem::swap(&mut in_mint, &mut out_mint);
+                            std::mem::swap(&mut in_amount, &mut out_amount);
+                            in_amount = -in_amount;
+                            out_amount = -out_amount;
+                        } else if in_amount == 0 && out_amount == 0 {
+                            continue;
+                        }
+
+                        let swap_dooot = Dooot::Swap(SwapDooot {
+                            time,
+                            in_amount: in_amount.into(),
+                            in_mint_pubkey: in_mint.clone(),
+                            out_amount: out_amount.into(),
+                            out_mint_pubkey: out_mint.clone(),
+                            program_pubkey: METEORA_AMM_PROGRAM_ID.to_string(),
+                            swap_auth_pubkey: user.to_string(),
+                            market_pubkey: Some(pool_pk.to_string()),
+                            parent_amm_program_pubkey: parent_program_id,
+                            referring_platform_account_pubkey: None,
+                            platform_referral_fee: None,
+                        });
+
+                        doots.push(swap_dooot);
                     }
-
-                    let swap_dooot = Dooot::Swap(SwapDooot {
-                        time,
-                        in_amount: in_amount.into(),
-                        in_mint_pubkey: in_mint.clone(),
-                        out_amount: out_amount.into(),
-                        out_mint_pubkey: out_mint.clone(),
-                        program_pubkey: METEORA_AMM_PROGRAM_ID.to_string(),
-                        swap_auth_pubkey: user.to_string(),
-                        market_pubkey: Some(pool_pk.to_string()),
-                        parent_amm_program_pubkey: parent_program_id,
-                        referring_platform_account_pubkey: None,
-                        platform_referral_fee: None,
-                    });
-
-                    doots.push(swap_dooot);
                 }
             }
         }
@@ -572,8 +599,11 @@ pub struct MeteoraAMMPoolInfo {
 mod tests {
     use std::fs;
 
+    use rust_decimal::Decimal;
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, trait_defs::transaction::TransactionLike,
+        decoded_transaction::DecodedTransaction,
+        dooot::{Dooot, LiquidityChangeEventDooot},
+        trait_defs::transaction::TransactionLike,
         utils::test_utils::init_test_extras_bare,
     };
 
@@ -605,8 +635,6 @@ mod tests {
             )
             .unwrap();
 
-        // println!("{:?}", amts);
-
         let amt_in_pos = amts.get_in_amount_i128(in_mint, user) > 0;
         let amt_out_pos = amts.get_out_amount_i128(out_mint, user) > 0;
         let amt_lp_zero = amts.get_in_amount_i128(lp_mint, user) == 0
@@ -629,5 +657,30 @@ mod tests {
             .invoke(&txn, &mut vec![], &cache, &step_utils)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn swap_neg() {
+        let file = fs::read_to_string("./tests/meteora_amm/meteora_swap_neg.json").unwrap();
+        let txn = serde_json::from_str::<DecodedTransaction>(&file).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooots = vec![];
+
+        parser
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        let dooot = dooots.pop().unwrap();
+
+        if let Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot { amounts, .. }) = dooot {
+            let amt_a = amounts[0];
+            let amt_b = amounts[1];
+            assert!(amt_a < Decimal::ZERO);
+            assert!(amt_b < Decimal::ZERO);
+        } else {
+            panic!("dooot is not a LiquidityChangeEventDooot");
+        }
     }
 }
