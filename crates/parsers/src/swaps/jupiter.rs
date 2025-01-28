@@ -8,8 +8,10 @@ use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnio
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapDooot},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
+    trait_defs::{
+        cache::TimeSeriesCacheLike,
+        transaction::{FlattenedIxWithIndex, TransactionLike},
+    },
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 
@@ -90,9 +92,28 @@ impl TransactionParserTrait for JupV6 {
                     transfer_signer = &swap_decoded_ix.accounts[1];
                     let destination_ata = &swap_decoded_ix.accounts[3];
                     let in_ata = &swap_decoded_ix.accounts[2];
-                    let auth_ata_data =
-                        decoded_transaction.get_token_account_data_by_key(destination_ata)?;
-                    let in_ata_data = decoded_transaction.get_token_account_data_by_key(in_ata)?;
+
+                    let Ok(auth_ata_data) =
+                        decoded_transaction.get_token_account_data_by_key(destination_ata)
+                    else {
+                        log::warn!(
+                            "Missing token account data for {} in {}",
+                            destination_ata,
+                            decoded_transaction.get_signature()
+                        );
+                        continue;
+                    };
+
+                    let Ok(in_ata_data) = decoded_transaction.get_token_account_data_by_key(in_ata)
+                    else {
+                        log::warn!(
+                            "Missing token account data for {} in {}",
+                            in_ata,
+                            decoded_transaction.get_signature()
+                        );
+                        continue;
+                    };
+
                     if auth_ata_data.owner.is_none() {
                         // Missing owner
                         return Err(anyhow::anyhow!(
@@ -324,6 +345,7 @@ mod tests {
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
 
     use super::*;
 
@@ -386,5 +408,21 @@ mod tests {
         assert_eq!(expected_in_mint, actual_in_mint);
         assert_eq!(expected_out_mint, actual_out_mint);
         assert_eq!(expected_swapper, &route_with_tl_ix.swap_auth_pubkey);
+    }
+
+    #[tokio::test]
+    async fn missing_ata_2() {
+        let (utils, cache) = init_test_extras_bare().await;
+        let txn_s = fs::read_to_string("./tests/jupiter/missing_ata2.json").unwrap();
+        let txn =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&txn_s).unwrap())
+                .unwrap();
+
+        let parser = JupV6;
+        let mut dooot = vec![];
+        parser
+            .invoke(&txn, &mut dooot, &cache, &utils)
+            .await
+            .unwrap();
     }
 }
