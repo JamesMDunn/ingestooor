@@ -3,13 +3,34 @@ use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_insert_dlmm_parts")]
-#[dooot(name = "DlmmBinArray", proc = "indexer.fn_insert_dlmm_parts")]
-pub struct DlmmBinArrayDooot {
+#[dooot(name = "DlmmGlobal", proc = "indexer.fn_insert_dlmm_parts")]
+#[clickhouse(
+    table = "incoming_dlmm_global_dooot",
+    queue = "dlmm_global_dooot",
+    flush_ms = 5000
+)]
+pub struct DlmmGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub parts_account_pubkey: String,
@@ -19,11 +40,22 @@ pub struct DlmmBinArrayDooot {
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
 pub struct DLMMPart {
+    /// u128
     #[ts(type = "number")]
     pub shares: String,
+    /// vec of u64
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub token_amounts: Vec<Decimal>,
+    /// vec of u64
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub fee_amounts: Vec<Decimal>,
 }
 
@@ -51,18 +83,44 @@ impl From<DLMMPart> for ValueWrapper {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_user_dlmm_position")]
-#[dooot(name = "LpUserDlmmPosition", proc = "indexer.fn_insert_dlmm_positions")]
-pub struct LpUserDlmmPositionDooot {
+#[dooot(name = "DlmmUser", proc = "indexer.fn_insert_dlmm_positions")]
+#[clickhouse(
+    table = "incoming_dlmm_user_dooot",
+    queue = "dlmm_user_dooot",
+    flush_ms = 2000
+)]
+pub struct DlmmUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub lower_part_account_pubkey: String,
     pub upper_part_account_pubkey: String,
     pub user_pubkey: String,
+    /// u128s
     #[ts(type = "number[]")]
     pub shares: Vec<String>,
     pub position_mint_pubkey: Option<String>,
+    /// u64s
     #[ts(type = "number[]")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
+    )]
     pub fees_claimed: Vec<Decimal>,
     pub lower_inner_id: i32,
     pub upper_inner_id: i32,

@@ -67,7 +67,7 @@ impl CacheSql {
         LIMIT 1
     )
     SELECT COALESCE(
-        (SELECT * FROM old_count),
-        (SELECT * FROM new_count)
+        (SELECT * FROM new_count),
+        (SELECT * FROM old_count)
     ) as balance";
 }
