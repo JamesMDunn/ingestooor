@@ -464,4 +464,20 @@ mod tests {
             .await
             .unwrap();
     }
+
+    #[tokio::test]
+    async fn test_deserialization_4() {
+        let (utils, cache) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/deser_4.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Marginfi;
+
+        parser
+            .invoke(&decoded, &mut dooot, &cache, &utils)
+            .await
+            .unwrap();
+    }
 }
