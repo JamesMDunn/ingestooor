@@ -4,6 +4,7 @@ pub mod farms;
 pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
+pub mod oracles;
 pub mod spl;
 pub mod staking;
 pub mod state_source;
@@ -42,6 +43,7 @@ pub use farms::drift::Drift;
 pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
+pub use oracles::pyth::PythReader;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::solayer_avs::SolayerAvs;
 pub use staking::solayer::solayer_restake::SolayerRestake;
@@ -89,6 +91,7 @@ pub enum TransactionParser {
     PhoenixV1,
     SolTransfer,
     Manifest,
+    PythReader,
     XStepStaking,
     SolayerAvs,
     SolayerRestake,
@@ -132,6 +135,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
+            TransactionParser::PythReader(_) => TransactionParser::PythReader(PythReader {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
@@ -188,6 +192,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
+        TransactionParser::from(PythReader),
         TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
         TransactionParser::from(SolayerAvs),
