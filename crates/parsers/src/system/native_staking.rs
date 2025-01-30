@@ -72,13 +72,16 @@ impl TransactionParserTrait for NativeStaking {
                     continue;
                 };
                 let stake_account = parse_stake(&pre_stake_account)?;
-                let (withdraw_auth_pubkey, stake_auth_pubkey, account_balance) = self
-                    .get_stake_acc_data(stake_account)?
-                    .ok_or(anyhow::anyhow!(
-                        "Stake account data not found for {}",
-                        stake_account_pubkey
-                    ))?;
+                let Some((withdraw_auth_pubkey, stake_auth_pubkey, account_balance)) = self
+                    .get_stake_acc_data(stake_account)? else {
+                        debug!(
+                            "Stake account data not found for {}",
+                            stake_account_pubkey
+                        );
+                        continue;
+                    };
 
+                    
                 let amount = match (&event_type, ix) {
                     (
                         &NativeStakeEventType::Withdraw,
@@ -203,5 +206,22 @@ mod tests {
             stake_event.amount,
             rust_decimal::Decimal::from(5052806567u64)
         );
+    }
+    #[tokio::test]
+    async fn invoke_failed_test() {
+        let cache = SimpleMemCache::new(None).await;
+        let path = "./tests/stake_pool/failed.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let json_val = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = NativeStaking;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        println!("{:#?}", dooot);
+        
     }
 }
