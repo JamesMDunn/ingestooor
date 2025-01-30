@@ -12,7 +12,7 @@ use ts_rs::TS;
 #[clickhouse(
     table = "incoming_oracle_price_event_dooot",
     queue = "oracle_price_event_dooot",
-    flush_ms = 5000
+    flush_ms = 2000
 )]
 pub struct OraclePriceEventDooot {
     pub time: NaiveDateTime,
