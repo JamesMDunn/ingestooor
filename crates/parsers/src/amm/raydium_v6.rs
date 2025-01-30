@@ -147,6 +147,7 @@ impl TransactionParserTrait for RaydiumV6 {
                         post_token0_balance.into(),
                         post_token1_balance.into(),
                     ],
+                    discriminant_id: acct.pubkey.to_string(),
                 });
 
                 dooot.push(mint_underlying_dooot);
@@ -353,7 +354,7 @@ impl StateSource for RaydiumV6 {
             }
         }
 
-        for pool_info in raydium_accounts_lookup.into_values() {
+        for (pool_id, pool_info) in raydium_accounts_lookup {
             let a_reserve_pk = pool_info.token0_vault;
             let b_reserve_pk = pool_info.token1_vault;
             let lp_mint_pk = pool_info.lp_mint;
@@ -386,6 +387,7 @@ impl StateSource for RaydiumV6 {
                 time: blocktime,
                 total_underlying_amounts: vec![(*a_reserve_amt).into(), (*b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                discriminant_id: pool_id.to_string(),
             });
 
             tx.send(mint_underlying_dooot)

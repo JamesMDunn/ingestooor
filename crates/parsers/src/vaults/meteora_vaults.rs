@@ -112,6 +112,7 @@ impl TransactionParserTrait for MeteoraVaults {
                 mints: vec![underlying_mint],
                 mints_qty_per_one_parent: vec![amt_per_parent],
                 total_underlying_amounts: vec![withdrawable.into()],
+                discriminant_id: acct.pubkey.to_string(),
             });
 
             dooot.push(mint_underlying_dooot);
@@ -194,6 +195,7 @@ impl StateSource for MeteoraVaults {
                 mints: vec![vault.token_mint.to_string()],
                 mints_qty_per_one_parent: vec![amt_per_parent],
                 total_underlying_amounts: vec![withdrawable.into()],
+                discriminant_id: pk.to_string(),
             });
 
             tx.send(mint_underlying_dooot)?;

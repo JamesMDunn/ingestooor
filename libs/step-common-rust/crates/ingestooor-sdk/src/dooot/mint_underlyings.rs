@@ -27,4 +27,7 @@ pub struct MintUnderlyingDooot {
     pub mints_qty_per_one_parent: Vec<f64>,
     #[ts(type = "Array<number>")]
     pub total_underlying_amounts: Vec<Decimal>,
+    /// What discriminates this datapoint from others,
+    /// i.e., two SOL/USDC pools on the same program id, in this case use pool_id
+    pub discriminant_id: String,
 }

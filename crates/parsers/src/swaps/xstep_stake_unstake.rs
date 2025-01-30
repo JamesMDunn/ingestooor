@@ -123,7 +123,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
                 parent_amm_program_pubkey: parent_program,
-                market_pubkey: None,
+                market_pubkey: Some(XSTEP_PROGRAM_ID.to_string()),
             }));
         }
         Ok(())

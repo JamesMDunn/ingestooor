@@ -92,6 +92,7 @@ impl TransactionParserTrait for KaminoVaults {
                 mints_qty_per_one_parent: vec![],
                 time: txn.get_block_time(),
                 total_underlying_amounts: vec![],
+                discriminant_id: acct.pubkey.to_string(),
             };
 
             let Some(vault_a_post_balance) = txn

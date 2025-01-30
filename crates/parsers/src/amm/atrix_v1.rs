@@ -136,6 +136,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                         post_token_b_balance.into(),
                     ],
                     mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                    discriminant_id: acct.pubkey.to_string(),
                 });
 
                 dooot.push(mint_underlying_dooot);
@@ -214,7 +215,7 @@ impl StateSource for AtrixAmmV1 {
             }
         }
 
-        for pool_info in atrix_accounts_lookup.into_values() {
+        for (pool_id, pool_info) in atrix_accounts_lookup {
             let lp_mint_pk = pool_info.lp_mint;
 
             let a_reserve_amt = pool_info.pca;
@@ -236,6 +237,7 @@ impl StateSource for AtrixAmmV1 {
                 time: blocktime,
                 total_underlying_amounts: vec![(a_reserve_amt).into(), (b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                discriminant_id: pool_id.to_string(),
             });
             tx.send(mint_underlying_dooot)?;
         }

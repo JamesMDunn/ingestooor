@@ -175,6 +175,7 @@ impl TransactionParserTrait for Saros {
                         total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
                         mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
                         time,
+                        discriminant_id: pool_id.to_string(),
                     });
 
                     dooot.push(mint_underlying_dooot);
@@ -460,7 +461,7 @@ impl StateSource for Saros {
             }
         }
 
-        for pool_info in saros_accounts_lookup.into_values() {
+        for (pool_id, pool_info) in saros_accounts_lookup {
             let a_reserve_pk = match Pubkey::from_str(&pool_info.token_a) {
                 Ok(pk) => pk,
                 Err(err) => {
@@ -526,6 +527,7 @@ impl StateSource for Saros {
                 time: blocktime,
                 total_underlying_amounts: vec![(*a_reserve_amt).into(), (*b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                discriminant_id: pool_id.to_string(),
             });
             if let Err(e) = tx.send(mint_underlying_schema) {
                 log::error!("Failed to send mint underlying schema: {:?}", e);

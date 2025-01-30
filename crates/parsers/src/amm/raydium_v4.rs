@@ -545,6 +545,7 @@ async fn get_underlying_info(
         mints,
         mints_qty_per_one_parent,
         total_underlying_amounts,
+        discriminant_id: pool_pubkey.to_string(),
     };
     trace!(
         "Raydium AMM V4 pool {} has underlying dooot: {:#?}",
@@ -701,6 +702,7 @@ impl StateSource for RaydiumAmmV4 {
                 time: blocktime,
                 total_underlying_amounts: vec![coin_vault_balance.into(), pc_vault_balance.into()],
                 mints_qty_per_one_parent: vec![coin_per_parent, pc_per_parent],
+                discriminant_id: pool_pk.to_string(),
             });
             tx.send(mint_underlying_dooot)?;
         }
