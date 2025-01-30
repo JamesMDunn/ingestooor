@@ -9,7 +9,7 @@ use solana_sdk::{account::ReadableAccount, pubkey};
 use step_ingestooor_idl_gens::meteora_vaults_gen::Vault;
 
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintUnderlyingDooot},
+    dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
@@ -105,7 +105,7 @@ impl TransactionParserTrait for MeteoraVaults {
                 (withdrawable as f64) / (vtoken_supply as f64)
             };
 
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 time,
                 mint_pubkey: vtoken_mint,
                 platform_program_pubkey: METEORA_VAULTS_PROGRAM_ID.to_string(),
@@ -188,7 +188,7 @@ impl StateSource for MeteoraVaults {
                 (withdrawable as f64) / (*vtoken_supply as f64)
             };
 
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 time,
                 mint_pubkey: vault.lp_mint.to_string(),
                 platform_program_pubkey: METEORA_VAULTS_PROGRAM_ID.to_string(),
@@ -198,7 +198,7 @@ impl StateSource for MeteoraVaults {
                 discriminant_id: pk.to_string(),
             });
 
-            tx.send(mint_underlying_dooot)?;
+            tx.send(mint_underlying_dooot)?
         }
 
         Ok(())

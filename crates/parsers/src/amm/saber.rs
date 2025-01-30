@@ -12,8 +12,8 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use step_ingestooor_sdk::{
     dooot::{
-        Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingDooot, SwapDooot,
+        Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+        MintUnderlyingsGlobalDooot, SwapEventDooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
@@ -80,7 +80,7 @@ impl TransactionParserTrait for SaberPools {
             let was_created = acct.pre_datum.is_none();
 
             if was_created {
-                let lp_info = Dooot::LPInfoGState(LPInfoGStateDooot {
+                let lp_info = Dooot::LPInfo(LPInfoDooot {
                     curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                     lp_mint: Some(pool_mint.clone()),
                     pool: pool_id.into(),
@@ -124,18 +124,19 @@ impl TransactionParserTrait for SaberPools {
                     let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
                     let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
 
-                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                        mint_pubkey: pool_mint,
-                        platform_program_pubkey: SABER_PROGRAM_ID.into(),
-                        mints: vec![token_a_mint, token_b_mint],
-                        time,
-                        total_underlying_amounts: vec![
-                            post_token_a_balance.into(),
-                            post_token_b_balance.into(),
-                        ],
-                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                        discriminant_id: pool_id.to_string(),
-                    });
+                    let mint_underlying_dooot =
+                        Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
+                            mint_pubkey: pool_mint,
+                            platform_program_pubkey: SABER_PROGRAM_ID.into(),
+                            mints: vec![token_a_mint, token_b_mint],
+                            time,
+                            total_underlying_amounts: vec![
+                                post_token_a_balance.into(),
+                                post_token_b_balance.into(),
+                            ],
+                            mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                            discriminant_id: pool_id.to_string(),
+                        });
 
                     dooots.push(mint_underlying_dooot);
                 }
@@ -205,7 +206,7 @@ impl TransactionParserTrait for SaberPools {
                     let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
                     let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
-                    let swap_row = Dooot::Swap(SwapDooot {
+                    let swap_row = Dooot::SwapEvent(SwapEventDooot {
                         time,
                         in_amount: amount_in.into(),
                         out_amount: amount_out.into(),
@@ -360,7 +361,7 @@ impl StateSource for SaberPools {
             vault_accounts.insert(b_reserve_pk);
             lp_mints.insert(lp_mint_pk);
 
-            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+            let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                 curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                 lp_mint: Some(pool_info.pool_mint.clone()),
                 pool: pk.to_string(),
@@ -411,7 +412,7 @@ impl StateSource for SaberPools {
             let a_per_parent = (*a_reserve_amt as f64) / (*supply as f64);
             let b_per_parent = (*b_reserve_amt as f64) / (*supply as f64);
 
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 mint_pubkey: pool_info.pool_mint.clone(),
                 platform_program_pubkey: SABER_PROGRAM_ID.into(),
                 mints: vec![

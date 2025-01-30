@@ -6,8 +6,8 @@ use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::dooot::{
-    LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingDooot,
-    SwapDooot,
+    LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingsGlobalDooot,
+    SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -117,7 +117,7 @@ impl TransactionParserTrait for Saros {
             let was_created = acct.pre_datum.is_none();
 
             if was_created {
-                let lp_info = Dooot::LPInfoGState(LPInfoGStateDooot {
+                let lp_info = Dooot::LPInfo(LPInfoDooot {
                     curve_type: step_ingestooor_sdk::dooot::CurveType::ConstantProduct,
                     lp_mint: Some(pool_mint.clone()),
                     pool: pool_id.into(),
@@ -168,15 +168,19 @@ impl TransactionParserTrait for Saros {
                         (a_per_parent, b_per_parent)
                     };
 
-                    let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                        mint_pubkey: pool_mint.clone(),
-                        platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
-                        mints: vec![token_a_mint.clone(), token_b_mint.clone()],
-                        total_underlying_amounts: vec![vault_a_post.into(), vault_b_post.into()],
-                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                        time,
-                        discriminant_id: pool_id.to_string(),
-                    });
+                    let mint_underlying_dooot =
+                        Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
+                            mint_pubkey: pool_mint.clone(),
+                            platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
+                            mints: vec![token_a_mint.clone(), token_b_mint.clone()],
+                            total_underlying_amounts: vec![
+                                vault_a_post.into(),
+                                vault_b_post.into(),
+                            ],
+                            mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                            time,
+                            discriminant_id: pool_id.to_string(),
+                        });
 
                     dooot.push(mint_underlying_dooot);
                 }
@@ -238,7 +242,7 @@ impl TransactionParserTrait for Saros {
                             let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
                             let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
-                            let swap_row = Dooot::Swap(SwapDooot {
+                            let swap_row = Dooot::SwapEvent(SwapEventDooot {
                                 time,
                                 in_amount: amount_in.into(),
                                 out_amount: amount_out.into(),
@@ -404,7 +408,7 @@ impl StateSource for Saros {
             vault_accounts.insert(b_reserve_pk);
             lp_mints.insert(lp_mint_pk);
 
-            let lp_info_schema = Dooot::LPInfoGState(LPInfoGStateDooot {
+            let lp_info_schema = Dooot::LPInfo(LPInfoDooot {
                 curve_type: step_ingestooor_sdk::dooot::CurveType::ConstantProduct,
                 lp_mint: Some(pool_info.pool_mint.clone()),
                 pool: pk.to_string(),
@@ -517,7 +521,7 @@ impl StateSource for Saros {
                 (a_per_parent, b_per_parent)
             };
 
-            let mint_underlying_schema = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_schema = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 mint_pubkey: pool_info.pool_mint.clone(),
                 platform_program_pubkey: SAROS_SWAP_PROGRAM.into(),
                 mints: vec![
@@ -563,10 +567,10 @@ mod tests {
             .unwrap();
         assert_eq!(dooot.len(), 2);
 
-        let Dooot::MintUnderlyings(mint_underlying) = &dooot[0] else {
+        let Dooot::MintUnderlyingsGlobal(mint_underlying) = &dooot[0] else {
             panic!("Expected a MintUnderlyings schema");
         };
-        let Dooot::Swap(swap) = &dooot[1] else {
+        let Dooot::SwapEvent(swap) = &dooot[1] else {
             panic!("Expected a Swap schema");
         };
 
@@ -662,7 +666,7 @@ mod tests {
             Decimal::from(100000000u64),
             Decimal::from(100000000000000u64),
         ];
-        let Dooot::MintUnderlyings(mint_underlying) = &dooot[1] else {
+        let Dooot::MintUnderlyingsGlobal(mint_underlying) = &dooot[1] else {
             panic!("Expected a MintUnderlyings schema");
         };
         let actual_mint_pubkey = &mint_underlying.mint_pubkey;

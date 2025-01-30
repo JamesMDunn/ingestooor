@@ -6,7 +6,7 @@ use borsh::BorshDeserialize;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_farms_gen;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, GFarmStateDooot, UFarmStateDooot},
+    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmUserDooot},
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -91,7 +91,7 @@ impl TransactionParserTrait for MeteoraFarms {
                     let reward_a_rate = farm.reward_a_rate;
                     let reward_b_rate = farm.reward_b_rate;
 
-                    let global_state = Dooot::GFarmState(GFarmStateDooot {
+                    let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         last_updated_slot: None,
@@ -107,7 +107,7 @@ impl TransactionParserTrait for MeteoraFarms {
                 METEORA_USER_POSITION_DISCRIMINATOR => {
                     let user = meteora_farms_gen::User::deserialize(&mut &data[8..])?;
 
-                    let user_state = Dooot::UFarmState(UFarmStateDooot {
+                    let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,
                         last_updated_slot: None,
                         farm_pubkey: user.pool.to_string(),
@@ -188,7 +188,7 @@ impl StateSource for MeteoraFarms {
 
                     tx.send(farm_info)?;
 
-                    let global_state = Dooot::GFarmState(GFarmStateDooot {
+                    let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: pk.to_string(),
                         last_updated_slot: None,
@@ -205,7 +205,7 @@ impl StateSource for MeteoraFarms {
                     // Write user dooot
                     let user = meteora_farms_gen::User::deserialize(&mut &data[8..])?;
 
-                    let user_state = Dooot::UFarmState(UFarmStateDooot {
+                    let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,
                         last_updated_slot: None,
                         farm_pubkey: user.pool.to_string(),

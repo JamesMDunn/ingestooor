@@ -8,7 +8,7 @@ use crate::dex::phoenix::events::PhoenixMarketEvent;
 use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
-    dooot::{ClobFillDooot, Dooot},
+    dooot::{ClobFillGlobalDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
@@ -74,7 +74,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .div(10000.0);
                 let buy_side = fill_event.order_sequence_number.to_le_bytes()[0] == 1;
 
-                dooot.push(Dooot::ClobFill(ClobFillDooot {
+                dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
                     time: txn.get_block_time(),
                     program_id: PHOENIX_V1_PROGRAM.to_string(),
                     market_pubkey: group.market.clone(),
