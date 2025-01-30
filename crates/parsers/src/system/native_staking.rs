@@ -72,16 +72,13 @@ impl TransactionParserTrait for NativeStaking {
                     continue;
                 };
                 let stake_account = parse_stake(&pre_stake_account)?;
-                let Some((withdraw_auth_pubkey, stake_auth_pubkey, account_balance)) = self
-                    .get_stake_acc_data(stake_account)? else {
-                        debug!(
-                            "Stake account data not found for {}",
-                            stake_account_pubkey
-                        );
-                        continue;
-                    };
+                let Some((withdraw_auth_pubkey, stake_auth_pubkey, account_balance)) =
+                    self.get_stake_acc_data(stake_account)?
+                else {
+                    debug!("Stake account data not found for {}", stake_account_pubkey);
+                    continue;
+                };
 
-                    
                 let amount = match (&event_type, ix) {
                     (
                         &NativeStakeEventType::Withdraw,
@@ -222,6 +219,5 @@ mod tests {
             .await
             .unwrap();
         println!("{:#?}", dooot);
-        
     }
 }
