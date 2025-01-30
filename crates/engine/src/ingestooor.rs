@@ -25,9 +25,9 @@ use step_ingestooor_sdk::dooot::{
     ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot,
     DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
     LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
-    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
-    SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
-    TokenTransferEventDooot,
+    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot, SlotStatsGlobalDooot,
+    SolBalanceUserDooot, SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot,
+    TokenMissingOwnerGlobalDooot, TokenTransferEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -561,6 +561,7 @@ impl Ingestooor {
         let farm_info_task = ch_data_writer.make_inserter_task::<FarmInfoDooot>()?;
         let gfarm_state_task = ch_data_writer.make_inserter_task::<FarmGlobalDooot>()?;
         let ufarm_state_task = ch_data_writer.make_inserter_task::<FarmUserDooot>()?;
+        let oracle_price_task = ch_data_writer.make_inserter_task::<OraclePriceEventDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -643,6 +644,9 @@ impl Ingestooor {
             }
             _ = ufarm_state_task => {
                 log::info!("UFarm state task finished");
+            }
+            _ = oracle_price_task => {
+                log::info!("Oracle price task finished");
             }
         };
 

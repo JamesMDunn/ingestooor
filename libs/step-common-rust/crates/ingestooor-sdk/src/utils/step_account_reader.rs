@@ -89,6 +89,40 @@ impl<'a> StepAccountReader<'a> {
         Ok(value)
     }
 
+    /// Reads a little-endian i64 from the data.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_le_i64(&self) -> Result<i64> {
+        let bytes = self.read_bytes(8)?;
+        Ok(i64::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian i64 from the data and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_i64(&mut self) -> Result<i64> {
+        let value = self.read_le_i64()?;
+        self.advance(8);
+        Ok(value)
+    }
+
+    /// Reads a little-endian i32 from the data.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_le_i32(&self) -> Result<i32> {
+        let bytes = self.read_bytes(4)?;
+        Ok(i32::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian i32 from the data and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_i32(&mut self) -> Result<i32> {
+        let value = self.read_le_i32()?;
+        self.advance(4);
+        Ok(value)
+    }
+
     /// Reads a single byte from the data.
     ///
     /// Returns an error if the read would go out of bounds.
