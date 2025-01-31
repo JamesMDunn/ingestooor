@@ -88,6 +88,7 @@ impl crate::TransactionParserTrait for StakePool {
                     mints: vec!["So11111111111111111111111111111111111111112".to_string()],
                     mints_qty_per_one_parent: vec![price_per_sol_after],
                     total_underlying_amounts: vec![vault_after.into()],
+                    discriminant_id: ix.program_id.to_string(),
                 }));
             } else {
                 let vault_before = u64::from_le_bytes(pool_acct_data_before[258..266].try_into()?);
@@ -108,6 +109,7 @@ impl crate::TransactionParserTrait for StakePool {
                         mints: vec!["So11111111111111111111111111111111111111112".to_string()],
                         mints_qty_per_one_parent: vec![price_per_sol_after],
                         total_underlying_amounts: vec![vault_after.into()],
+                        discriminant_id: ix.program_id.to_string(),
                     }));
                 }
             }
@@ -164,6 +166,7 @@ impl StateSource for StakePool {
                     mints: vec!["So11111111111111111111111111111111111111112".to_string()],
                     mints_qty_per_one_parent: vec![price_per_sol],
                     total_underlying_amounts: vec![vault.into()],
+                    discriminant_id: acct.pubkey.to_string(),
                 }))?;
             }
         }

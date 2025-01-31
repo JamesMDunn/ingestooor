@@ -90,6 +90,7 @@ impl TransactionParserTrait for Solend {
                         mints: vec![ctoken_mint_pubkey.to_string()],
                         mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
                         total_underlying_amounts: vec![total_underlying_amount],
+                        discriminant_id: acct.pubkey.to_string(),
                     });
                 dooot.push(mint_underlying_dooot);
             }
@@ -147,7 +148,7 @@ impl StateSource for Solend {
             };
 
             let mint_pubkey = reserve.collateral.supply_pubkey;
-            reserve_map.insert(mint_pubkey, reserve);
+            reserve_map.insert(mint_pubkey, (account.pubkey, reserve));
         }
 
         let token_program_pubkey = match Pubkey::from_str(TOKEN_PROGRAM_ID) {
@@ -198,7 +199,7 @@ impl StateSource for Solend {
                             continue;
                         }
 
-                        let reserve = match reserve_map.get(&acct.pubkey) {
+                        let (reserve_pubkey, reserve) = match reserve_map.get(&acct.pubkey) {
                             Some(reserve) => reserve,
                             None => {
                                 log::error!("Reserve not found for account {}", acct.pubkey);
@@ -242,6 +243,7 @@ impl StateSource for Solend {
                                 total_underlying_amounts: vec![rust_decimal::Decimal::from(
                                     total_underlying_amount,
                                 )],
+                                discriminant_id: reserve_pubkey.to_string(),
                             });
                         let _ = tx.send(mint_underlying_dooot);
                     }

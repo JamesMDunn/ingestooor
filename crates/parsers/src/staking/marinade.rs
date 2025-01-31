@@ -99,6 +99,7 @@ impl TransactionParserTrait for MarinadeFinance {
                 mints: vec![SOL_MINT.to_string()],
                 mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
                 total_underlying_amounts: vec![total_active_balance],
+                discriminant_id: MARINADE_STATE.to_string(),
             });
             dooot.push(dooot_underlying);
         }

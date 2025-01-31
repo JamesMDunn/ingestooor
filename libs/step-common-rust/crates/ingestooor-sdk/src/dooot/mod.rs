@@ -22,6 +22,7 @@ pub mod sol_balance;
 pub mod spl;
 pub mod swap;
 pub mod token_missing_owner;
+pub mod token_price;
 pub mod wallet_claimable_balance;
 
 pub use account_info::*;
@@ -61,6 +62,8 @@ pub use spl::*;
 pub use swap::*;
 #[doc(inline)]
 pub use token_missing_owner::*;
+#[doc(inline)]
+pub use token_price::*;
 #[doc(inline)]
 pub use wallet_claimable_balance::*;
 
@@ -120,6 +123,7 @@ pub enum Dooot {
     SwapEvent(SwapEventDooot),
     TokenMissingOwner(TokenMissingOwnerGlobalDooot),
     ClaimableBalanceUser(ClaimableBalanceUserDooot),
+    TokenPriceGlobal(TokenPriceGlobalDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -169,6 +173,9 @@ impl ToSql for Dooot {
             Dooot::FarmInfo(s) => s.to_sql(ty, out),
             Dooot::FarmGlobal(s) => s.to_sql(ty, out),
             Dooot::FarmUser(s) => s.to_sql(ty, out),
+            Dooot::TokenPriceGlobal(_s) => {
+                Err("TokenPriceGlobalDooot cannot write to the database".into())
+            }
         }
     }
 
@@ -219,6 +226,9 @@ impl ToSql for Dooot {
             Dooot::FarmInfo(s) => s.to_sql_checked(ty, out),
             Dooot::FarmGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::FarmUser(s) => s.to_sql_checked(ty, out),
+            Dooot::TokenPriceGlobal(_s) => {
+                Err("TokenPriceGlobalDooot cannot write to the database".into())
+            }
         }
     }
 }

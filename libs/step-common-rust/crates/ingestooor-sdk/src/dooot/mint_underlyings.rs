@@ -53,4 +53,7 @@ pub struct MintUnderlyingsGlobalDooot {
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
     )]
     pub total_underlying_amounts: Vec<Decimal>,
+    /// What discriminates this datapoint from others,
+    /// i.e., two SOL/USDC pools on the same program id, in this case use pool_id
+    pub discriminant_id: String,
 }

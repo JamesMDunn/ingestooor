@@ -135,6 +135,7 @@ impl TransactionParserTrait for SaberPools {
                                 post_token_b_balance.into(),
                             ],
                             mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                            discriminant_id: pool_id.to_string(),
                         });
 
                     dooots.push(mint_underlying_dooot);
@@ -399,7 +400,7 @@ impl StateSource for SaberPools {
             }
         }
 
-        for pool_info in saber_accounts_lookup.into_values() {
+        for (pool_id, pool_info) in saber_accounts_lookup {
             let a_reserve_pk = Pubkey::from_str(&pool_info.token_a_reserve)?;
             let b_reserve_pk = Pubkey::from_str(&pool_info.token_b_reserve)?;
             let lp_mint_pk = Pubkey::from_str(&pool_info.pool_mint)?;
@@ -421,6 +422,7 @@ impl StateSource for SaberPools {
                 time: blocktime,
                 total_underlying_amounts: vec![(*a_reserve_amt).into(), (*b_reserve_amt).into()],
                 mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                discriminant_id: pool_id.to_string(),
             });
 
             tx.send(mint_underlying_dooot)?;

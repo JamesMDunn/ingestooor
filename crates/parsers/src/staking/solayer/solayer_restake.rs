@@ -111,6 +111,7 @@ impl TransactionParserTrait for SolayerRestake {
                 platform_program_pubkey: SOLAYER_RESTAKE_PROGRAM_ID.to_string(),
                 time: txn.get_block_time(),
                 total_underlying_amounts: vec![vault_balance.into()],
+                discriminant_id: acct.pubkey.to_string(),
             });
 
             dooots.push(mint_underlying);

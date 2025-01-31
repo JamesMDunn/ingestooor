@@ -212,6 +212,7 @@ impl TransactionParserTrait for MeteoraAMM {
                 mints_qty_per_one_parent: vec![amt_a_per_parent, amt_b_per_parent],
                 time,
                 total_underlying_amounts: vec![vault_a_amount.into(), vault_b_amount.into()],
+                discriminant_id: pk.to_string(),
             });
 
             doots.push(mint_underlying_dooot);
@@ -572,6 +573,7 @@ impl StateSource for MeteoraAMM {
                     (*vault_a_balance).into(),
                     (*vault_b_balance).into(),
                 ],
+                discriminant_id: pk.to_string(),
             });
 
             tx.send(mint_underlying_dooot)?;
