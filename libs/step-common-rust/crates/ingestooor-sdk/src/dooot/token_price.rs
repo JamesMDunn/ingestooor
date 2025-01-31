@@ -10,7 +10,6 @@ use ts_rs::TS;
 pub struct TokenPriceGlobalDooot {
     pub time: NaiveDateTime,
     pub mint: String,
-    pub quote_mint: String,
     #[ts(type = "number")]
-    pub price_against_quote: Decimal,
+    pub price_usd: Decimal,
 }
