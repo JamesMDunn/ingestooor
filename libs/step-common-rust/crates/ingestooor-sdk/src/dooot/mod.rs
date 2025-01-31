@@ -173,7 +173,9 @@ impl ToSql for Dooot {
             Dooot::FarmInfo(s) => s.to_sql(ty, out),
             Dooot::FarmGlobal(s) => s.to_sql(ty, out),
             Dooot::FarmUser(s) => s.to_sql(ty, out),
-            Dooot::TokenPriceGlobal(s) => s.to_sql(ty, out),
+            Dooot::TokenPriceGlobal(_s) => {
+                Err("TokenPriceGlobalDooot cannot write to the database".into())
+            }
         }
     }
 
@@ -224,7 +226,9 @@ impl ToSql for Dooot {
             Dooot::FarmInfo(s) => s.to_sql_checked(ty, out),
             Dooot::FarmGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::FarmUser(s) => s.to_sql_checked(ty, out),
-            Dooot::TokenPriceGlobal(s) => s.to_sql_checked(ty, out),
+            Dooot::TokenPriceGlobal(_s) => {
+                Err("TokenPriceGlobalDooot cannot write to the database".into())
+            }
         }
     }
 }
