@@ -64,9 +64,11 @@ impl Bank {
         let asset_shares: I80F48 = self.total_asset_shares.into();
         let liab_shares: I80F48 = self.total_liability_shares.into();
 
-        let total_asset_tokens = asset_val
-            .checked_mul(asset_shares)?
-            .checked_add(I80F48::from_num(1e-18))?;
+        let total_asset_tokens = asset_val.checked_mul(asset_shares)?;
+        if !total_asset_tokens.is_positive() {
+            return Some(I80F48::ZERO);
+        }
+
         let total_liab_tokens = liab_val.checked_mul(liab_shares)?;
 
         total_liab_tokens.checked_div(total_asset_tokens)
@@ -104,6 +106,10 @@ impl InterestRateConfig {
 
         // Lending rate is adjusted for utilization ratio to symmetrize payments between borrowers and depositors.
         let lending_rate = base_rate.checked_mul(utilization_ratio)?;
+
+        // Borrowing rate calculation:
+        // Borrowing rate = (base rate * (1 + total interest rate fee ratio)) + total fixed APR
+        // This accounts for both variable (utilization-based) and fixed fees.
 
         // Borrowing rate = base_rate * (1 + total_ir_fee_ratio) + total_fixed_apr_add
         let borrowing_rate = base_rate
