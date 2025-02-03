@@ -69,7 +69,7 @@ impl Bank {
             .checked_add(I80F48::from_num(1e-18))?;
         let total_liab_tokens = liab_val.checked_mul(liab_shares)?;
 
-        Some(total_liab_tokens.checked_div(total_asset_tokens)?)
+        total_liab_tokens.checked_div(total_asset_tokens)
     }
 
     /// Return (`lending_rate`, `borrowing_rate`, `group_fees_apr`, `insurance_fees_apr`)
