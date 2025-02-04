@@ -2,41 +2,94 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_global_lending_state")]
 #[dooot(
-    name = "LendingGState",
+    name = "LendingGlobal",
     proc = "indexer.fn_insert_time_global_lending_state"
 )]
-pub struct LendingGStateDooot {
+#[clickhouse(
+    table = "incoming_lending_global_dooot",
+    queue = "lending_global_dooot",
+    flush_ms = 5000
+)]
+pub struct LendingGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub mint: String,
     #[topic]
     pub platform_program_pubkey: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub total_deposits: Decimal,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub total_borrows: Decimal,
     pub supply_apr: f64,
     pub borrow_apr: f64,
-    #[ts(type = "number")]
+    /// Decimal
+    #[ts(type = "number", optional)]
     pub supply_value_ratio: Option<Decimal>,
-    #[ts(type = "number")]
+    /// Decimal
+    #[ts(type = "number", optional)]
     pub borrow_value_ratio: Option<Decimal>,
-    pub pool_pubkey: Option<String>,
+    pub pool_pubkey: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_user_lending_state")]
 #[dooot(
-    name = "LendingUState",
+    name = "LendingUser",
     proc = "indexer.fn_insert_time_user_lending_state"
 )]
-pub struct LendingUStateDooot {
+#[clickhouse(
+    table = "incoming_lending_user_dooot",
+    queue = "lending_user_dooot",
+    flush_ms = 2000
+)]
+pub struct LendingUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub mint: String,
@@ -44,13 +97,25 @@ pub struct LendingUStateDooot {
     pub platform_program_pubkey: String,
     #[topic]
     pub user_pubkey: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub deposits: Decimal,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub borrows: Decimal,
-    #[ts(type = "number")]
+    /// Decimal
+    #[ts(type = "number", optional)]
     pub deposit_shares: Option<Decimal>,
-    #[ts(type = "number")]
+    /// Decimal
+    #[ts(type = "number", optional)]
     pub borrow_shares: Option<Decimal>,
-    pub pool_pubkey: Option<String>,
+    pub pool_pubkey: String,
 }

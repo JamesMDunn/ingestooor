@@ -1,7 +1,7 @@
 use anyhow::anyhow;
 use indexer_rabbitmq::geyser::SlotStatistics;
 use step_ingestooor_sdk::{
-    dooot::{slot_stats::SlotStatsDooot, Dooot},
+    dooot::{slot_stats::SlotStatsGlobalDooot, Dooot},
     utils::util_fns::convert_blocktime_to_micros,
 };
 
@@ -23,7 +23,7 @@ impl SlotStatsParser {
         let converted_bt_micros =
             convert_blocktime_to_micros(block_time, slot_stats.slot_second_idx, None)?;
 
-        let slot_stats_dooot = SlotStatsDooot {
+        let slot_stats_dooot = SlotStatsGlobalDooot {
             time: converted_bt_micros,
             slot: slot_stats.slot as i64,
             tx_success_count: slot_stats.tx_success as i32,

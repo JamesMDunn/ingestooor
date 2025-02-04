@@ -14,7 +14,7 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use step_ingestooor_sdk::dooot::{DoootTrait, MintMetadataDooot};
+use step_ingestooor_sdk::dooot::{DoootTrait, MintInfoDooot};
 use step_ingestooor_sdk::utils::spl_ixs::HasAuthority;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
@@ -22,7 +22,10 @@ use step_ingestooor_sdk::utils::util_fns::{
     check_token_account_type, convert_blocktime_to_micros, TokenAccountType,
 };
 use step_ingestooor_sdk::{
-    dooot::{Dooot, SplTokenBalanceDooot, SplTransferDooot, SupplyDooot, TokenMissingOwnerDooot},
+    dooot::{
+        Dooot, MintSupplyGlobalDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
+        TokenTransferEventDooot,
+    },
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -120,7 +123,7 @@ impl TransactionParserTrait for TokenTransfer {
                         continue;
                     };
 
-                    let balance_dooot = Dooot::SplTokenBalance(SplTokenBalanceDooot {
+                    let balance_dooot = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
                         balance: balance_u64.into(),
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner.clone(),
@@ -141,7 +144,7 @@ impl TransactionParserTrait for TokenTransfer {
                         continue;
                     };
 
-                    let balance_dooot = Dooot::SplTokenBalance(SplTokenBalanceDooot {
+                    let balance_dooot = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
                         balance: Decimal::ZERO,
                         mint_pubkey: mint.clone(),
                         owner_pubkey: owner.clone(),
@@ -214,9 +217,8 @@ impl TransactionParserTrait for TokenTransfer {
 
                             let supply_u64 = u64::from_le_bytes(post_bytes[36..44].try_into()?);
                             let spl_version = get_spl_version_from_program_id(owner_program);
-                            let supply_dooot = Dooot::SupplyChange(SupplyDooot {
+                            let supply_dooot = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                                 block_time: time,
-                                circulating_supply: None,
                                 mint: mint.to_string(),
                                 total_supply: supply_u64.into(),
                                 spl_version,
@@ -238,9 +240,8 @@ impl TransactionParserTrait for TokenTransfer {
                     | TokenAccountType::TokenT22Mint => {
                         let mint = acct.pubkey;
                         let spl_version = get_spl_version_from_program_id(owner_program);
-                        let supply_dooot = Dooot::SupplyChange(SupplyDooot {
+                        let supply_dooot = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                             block_time: time,
-                            circulating_supply: None,
                             mint: mint.to_string(),
                             total_supply: Decimal::ZERO,
                             spl_version,
@@ -286,7 +287,7 @@ impl TransactionParserTrait for TokenTransfer {
                     let mint_authority = init_ix.mint_authority.clone();
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
 
-                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                    let metadata_row = Dooot::MintInfo(MintInfoDooot {
                         mint: new_mint.clone(),
                         symbol: None,
                         name: None,
@@ -310,7 +311,7 @@ impl TransactionParserTrait for TokenTransfer {
                     let uri = init_ix.uri.clone();
                     let mint_authority = init_ix.mint_authority.clone();
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
-                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                    let metadata_row = Dooot::MintInfo(MintInfoDooot {
                         mint: new_mint.clone(),
                         symbol: Some(symbol.replace('\0', "")),
                         name: Some(name.replace('\0', "")),
@@ -350,7 +351,7 @@ impl TransactionParserTrait for TokenTransfer {
                         _ => {}
                     };
 
-                    let metadata_row = Dooot::MintMetadata(MintMetadataDooot {
+                    let metadata_row = Dooot::MintInfo(MintInfoDooot {
                         mint,
                         symbol,
                         name,
@@ -470,7 +471,7 @@ impl TransactionParserTrait for TokenTransfer {
                 //this transaction, add a dooot row for it in a place that tx history looks
                 if let Some(dest_auth) = destination.clone() {
                     if !all_accts_in_tx.contains(&dest_auth) {
-                        local_dooot.push(Dooot::TokenMissingOwner(TokenMissingOwnerDooot {
+                        local_dooot.push(Dooot::TokenMissingOwner(TokenMissingOwnerGlobalDooot {
                             time,
                             owner_pubkey: dest_auth,
                             signature: txn.get_signature().to_owned(),
@@ -479,7 +480,7 @@ impl TransactionParserTrait for TokenTransfer {
                 }
 
                 let spl_version = get_spl_version_from_program_id(&parsed.program_id);
-                let transfer_dooot_rows = Dooot::SplTransfer(SplTransferDooot {
+                let transfer_dooot_rows = Dooot::TokenTransferEvent(TokenTransferEventDooot {
                     amount,
                     source_pubkey: source.clone(),
                     destination_pubkey: destination.clone(),
@@ -547,7 +548,7 @@ impl StateSource for TokenTransfer {
                         continue;
                     }
 
-                    let balance_dooot_rows = Dooot::SplTokenBalance(SplTokenBalanceDooot {
+                    let balance_dooot_rows = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
                         balance: Decimal::from(balance),
                         time: time_stamp,
                         mint_pubkey: Pubkey::try_from(&acc_data[0..32])?.to_string(),
@@ -562,9 +563,8 @@ impl StateSource for TokenTransfer {
                 | TokenAccountType::TokenT22MintWithExtensions => {
                     let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
 
-                    let supply_row = Dooot::SupplyChange(SupplyDooot {
+                    let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                         block_time: time_stamp,
-                        circulating_supply: None,
                         mint: account_pubkey.clone(),
                         spl_version,
                         total_supply: supply.into(),

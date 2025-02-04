@@ -4,7 +4,7 @@ use async_trait::async_trait;
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
-    dooot::{Dooot, SolTransferDooot},
+    dooot::{Dooot, SolTransferEventDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -53,7 +53,7 @@ impl TransactionParserTrait for SolTransfer {
                         }
                     }
 
-                    let sol_dooot = Dooot::SolTransfer(SolTransferDooot {
+                    let sol_dooot = Dooot::SolTransferEvent(SolTransferEventDooot {
                         amount: sol_transfer_ix.lamports.try_into()?,
                         destination_pubkey: sol_transfer_ix.destination,
                         source_pubkey: sol_transfer_ix.source,
