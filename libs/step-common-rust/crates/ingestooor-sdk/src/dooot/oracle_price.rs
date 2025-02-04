@@ -15,6 +15,10 @@ use ts_rs::TS;
     flush_ms = 2000
 )]
 pub struct OraclePriceEventDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[ts(type = "number")]
     pub price: Decimal,
