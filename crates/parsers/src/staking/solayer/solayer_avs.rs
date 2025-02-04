@@ -5,7 +5,7 @@ use borsh::BorshDeserialize;
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
 use step_ingestooor_idl_gens::solayer_avs_gen::EndoAvs;
-use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot, SwapDooot};
+use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot, SwapEventDooot};
 
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
@@ -155,7 +155,7 @@ impl TransactionParserTrait for SolayerAvs {
                 (post_vault_balance as f64) / (avs_mint_supply as f64)
             };
 
-            let mint_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 mint_pubkey: avs_data.avs_token_mint.to_string(),
                 mints: vec![avs_data.delegated_token_mint.to_string()],
                 mints_qty_per_one_parent: vec![amt_per_parent],
@@ -179,7 +179,7 @@ impl TransactionParserTrait for SolayerAvs {
                     let amount_out =
                         txfer_amounts.get_in_amount_i128(&avs_data.delegated_token_mint, user);
 
-                    let swap_doot = Dooot::Swap(SwapDooot {
+                    let swap_doot = Dooot::SwapEvent(SwapEventDooot {
                         in_amount: amount_in.into(),
                         out_amount: amount_out.into(),
                         in_mint_pubkey: avs_data.avs_token_mint.to_string(),
@@ -202,7 +202,7 @@ impl TransactionParserTrait for SolayerAvs {
                     let amount_out =
                         txfer_amounts.get_in_amount_i128(&avs_data.avs_token_mint, user);
 
-                    let swap_doot = Dooot::Swap(SwapDooot {
+                    let swap_doot = Dooot::SwapEvent(SwapEventDooot {
                         in_amount: amount_in.into(),
                         out_amount: amount_out.into(),
                         in_mint_pubkey: avs_data.delegated_token_mint.to_string(),

@@ -7,8 +7,8 @@ use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{
-        Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingDooot, SwapDooot,
+        Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+        MintUnderlyingsGlobalDooot, SwapEventDooot,
     },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
@@ -134,7 +134,7 @@ impl TransactionParserTrait for RaydiumV5 {
             let lp_mint = pool_state.lp_mint_address.to_string();
             let was_created = acct.pre_datum.is_none();
             if was_created {
-                let lp_info = Dooot::LPInfoGState(LPInfoGStateDooot {
+                let lp_info = Dooot::LPInfo(LPInfoDooot {
                     curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                     pool: acct.pubkey.into(),
                     lp_mint: Some(lp_mint.clone()),
@@ -197,18 +197,19 @@ impl TransactionParserTrait for RaydiumV5 {
                     (a_per_parent, b_per_parent)
                 };
 
-                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    mint_pubkey: lp_mint,
-                    platform_program_pubkey: RAYDIUM_V5.into(),
-                    mints: vec![token_0, token_1],
-                    mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
-                    time,
-                    total_underlying_amounts: vec![
-                        post_token0_balance.into(),
-                        post_token1_balance.into(),
-                    ],
-                    discriminant_id: acct.pubkey.to_string(),
-                });
+                let mint_underlying_dooot =
+                    Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
+                        mint_pubkey: lp_mint,
+                        platform_program_pubkey: RAYDIUM_V5.into(),
+                        mints: vec![token_0, token_1],
+                        mints_qty_per_one_parent: vec![a_per_parent, b_per_parent],
+                        time,
+                        total_underlying_amounts: vec![
+                            post_token0_balance.into(),
+                            post_token1_balance.into(),
+                        ],
+                        discriminant_id: acct.pubkey.to_string(),
+                    });
 
                 dooot.push(mint_underlying_dooot);
             }
@@ -260,7 +261,7 @@ impl TransactionParserTrait for RaydiumV5 {
                     let amount_in = txfer_amounts.get_total_in_amount_i128(&mint_in);
                     let amount_out = txfer_amounts.get_total_out_amount_i128(&mint_out);
 
-                    let swap_row = Dooot::Swap(SwapDooot {
+                    let swap_row = Dooot::SwapEvent(SwapEventDooot {
                         time,
                         in_amount: amount_in.into(),
                         out_amount: amount_out.into(),
@@ -300,7 +301,7 @@ impl TransactionParserTrait for RaydiumV5 {
                     let amount_in = txfer_amounts.get_total_in_amount_i128(&mint_in);
                     let amount_out = txfer_amounts.get_total_out_amount_i128(&mint_out);
 
-                    let swap_row = Dooot::Swap(SwapDooot {
+                    let swap_row = Dooot::SwapEvent(SwapEventDooot {
                         time,
                         in_amount: amount_in.into(),
                         out_amount: amount_out.into(),
@@ -369,7 +370,7 @@ impl StateSource for RaydiumV5 {
             vault_accounts.insert(b_vault_pk);
             lp_mints.insert(lp_mint_pk);
 
-            let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+            let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                 curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                 lp_mint: Some(lp_mint_pk.to_string()),
                 pool: pk.to_string(),
@@ -438,7 +439,7 @@ impl StateSource for RaydiumV5 {
                 (a_per_parent, b_per_parent)
             };
 
-            let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 mint_pubkey: lp_mint_pk.to_string(),
                 platform_program_pubkey: RAYDIUM_V5.into(),
                 mints: vec![

@@ -1,11 +1,19 @@
 use chrono::NaiveDateTime;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default, Dooot, TS)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
+)]
 #[dooot(name = "OraclePriceEvent")]
+#[clickhouse(
+    table = "incoming_oracle_price_event_dooot",
+    queue = "oracle_price_event_dooot",
+    flush_ms = 2000
+)]
 pub struct OraclePriceEventDooot {
     pub time: NaiveDateTime,
     #[ts(type = "number")]

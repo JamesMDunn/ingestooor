@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintUnderlyingDooot},
+    dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -154,7 +154,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     vault_balance,
                     decoded_transaction.get_signature()
                 );
-                dooot.push(Dooot::MintUnderlyings(MintUnderlyingDooot {
+                dooot.push(Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     mint_pubkey: XSTEP_MINT.to_owned(),
                     platform_program_pubkey: XSTEP_PROGRAM_ID.to_owned(),
                     mints: vec![STEP_MINT.to_owned()],
@@ -195,7 +195,7 @@ mod tests {
 
         assert_eq!(dooot.len(), 1);
 
-        let Dooot::MintUnderlyings(mint_underlying) = &dooot[0] else {
+        let Dooot::MintUnderlyingsGlobal(mint_underlying) = &dooot[0] else {
             panic!("Expected MintUnderlyings dooot, got something else");
         };
 

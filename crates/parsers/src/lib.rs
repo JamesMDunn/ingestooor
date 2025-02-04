@@ -196,7 +196,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SolayerRestake),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
-        TransactionParser::from(MeteoraAMM),
+        // TransactionParser::from(MeteoraAMM),
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),

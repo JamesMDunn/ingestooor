@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
-use step_ingestooor_sdk::dooot::SolBalanceDooot;
+use step_ingestooor_sdk::dooot::SolBalanceUserDooot;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -40,7 +40,7 @@ impl TransactionParserTrait for SolBalance {
             let post_balance = post_balances.get(index).context("post balance not found")?;
             if pre_balance != post_balance {
                 let owner_pubkey = a.pubkey.to_string();
-                let balance_dooot = Dooot::SolBalance(SolBalanceDooot {
+                let balance_dooot = Dooot::SolBalanceUser(SolBalanceUserDooot {
                     time: decoded_transaction.get_block_time(),
                     account_pubkey: owner_pubkey,
                     balance: Decimal::from(*post_balance),
@@ -67,7 +67,7 @@ impl StateSource for SolBalance {
                 continue;
             }
             let account_pubkey = a.pubkey.to_string();
-            let balance_dooot = Dooot::SolBalance(SolBalanceDooot {
+            let balance_dooot = Dooot::SolBalanceUser(SolBalanceUserDooot {
                 time: time_stamp,
                 account_pubkey,
                 balance: Decimal::from(a.account.lamports()),
@@ -111,7 +111,7 @@ mod tests {
 
         println!("dooot: {:#?}", dooot);
 
-        let Dooot::SolBalance(balance_dooot) = &dooot[0] else {
+        let Dooot::SolBalanceUser(balance_dooot) = &dooot[0] else {
             panic!("Expected a sol balance dooot");
         };
 
@@ -124,7 +124,7 @@ mod tests {
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
         assert_eq!(expected_balance, actual_balance);
 
-        let Dooot::SolBalance(balance_dooot) = &dooot[1] else {
+        let Dooot::SolBalanceUser(balance_dooot) = &dooot[1] else {
             panic!("Expected a sol balance dooot");
         };
 
@@ -137,7 +137,7 @@ mod tests {
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
         assert_eq!(expected_balance, actual_balance);
 
-        let Dooot::SolBalance(balance_dooot) = &dooot[2] else {
+        let Dooot::SolBalanceUser(balance_dooot) = &dooot[2] else {
             panic!("Expected a sol balance dooot");
         };
 
@@ -150,7 +150,7 @@ mod tests {
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
         assert_eq!(expected_balance, actual_balance);
 
-        let Dooot::SolBalance(balance_dooot) = &dooot[3] else {
+        let Dooot::SolBalanceUser(balance_dooot) = &dooot[3] else {
             panic!("Expected a sol balance dooot");
         };
 
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
         assert_eq!(expected_balance, actual_balance);
 
-        let Dooot::SolBalance(balance_dooot) = &dooot[4] else {
+        let Dooot::SolBalanceUser(balance_dooot) = &dooot[4] else {
             panic!("Expected a sol balance dooot");
         };
 
@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(expected_owner_pubkey, actual_owner_pubkey);
         assert_eq!(expected_balance, actual_balance);
 
-        let Dooot::SolBalance(balance_dooot) = &dooot[5] else {
+        let Dooot::SolBalanceUser(balance_dooot) = &dooot[5] else {
             panic!("Expected a sol balance dooot");
         };
 

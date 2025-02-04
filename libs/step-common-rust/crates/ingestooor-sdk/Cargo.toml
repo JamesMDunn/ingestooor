@@ -49,5 +49,7 @@ parking_lot = { workspace = true }
 thiserror = { workspace = true }
 step-common-rust = { path = "../step-common-rust" }
 cid = { workspace = true }
+clickhouse = { workspace = true }
 
 step-ingestooor-derive = { path = "../ingestooor-derive" }
+step-ingestooor-clickhouse-derive = { path = "../ingestooor-clickhouse-derive" }
