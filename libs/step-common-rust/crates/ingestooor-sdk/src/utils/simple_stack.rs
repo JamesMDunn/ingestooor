@@ -13,6 +13,12 @@ impl<T> SimpleStack<T> {
         Self { items: Vec::new() }
     }
 
+    pub fn with_capacity(cap: usize) -> Self {
+        Self {
+            items: Vec::with_capacity(cap),
+        }
+    }
+
     pub fn push(&mut self, item: T) {
         self.items.push(item);
     }
@@ -27,5 +33,9 @@ impl<T> SimpleStack<T> {
 
     pub fn length(&self) -> usize {
         self.items.len()
+    }
+
+    pub fn inner(&self) -> &[T] {
+        &self.items
     }
 }
