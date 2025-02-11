@@ -50,6 +50,6 @@ impl<T> SimpleStack<T> {
 impl<T: PartialEq> SimpleStack<T> {
     #[inline]
     pub fn exists(&self, item: &T) -> bool {
-        self.items.iter().find(|i| *i == item).is_some()
+        self.items.iter().any(|i| i == item)
     }
 }
