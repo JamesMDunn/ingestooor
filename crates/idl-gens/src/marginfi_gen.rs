@@ -65,13 +65,13 @@ impl Bank {
         let liab_shares: I80F48 = self.total_liability_shares.into();
 
         let total_asset_tokens = asset_val.checked_mul(asset_shares)?;
-        if !total_asset_tokens.is_positive() {
-            return Some(I80F48::ZERO);
-        }
-
         let total_liab_tokens = liab_val.checked_mul(liab_shares)?;
 
-        total_liab_tokens.checked_div(total_asset_tokens)
+        if total_asset_tokens.is_positive() {
+            total_liab_tokens.checked_div(total_asset_tokens)
+        } else {
+            Some(I80F48::ZERO)
+        }
     }
 
     /// Return (`lending_rate`, `borrowing_rate`, `group_fees_apr`, `insurance_fees_apr`)
@@ -97,24 +97,19 @@ impl InterestRateConfig {
         let protocol_fixed_fee_apr = I80F48::from(self.protocol_fixed_fee_apr);
         let insurance_fee_fixed_apr = I80F48::from(self.insurance_fee_fixed_apr);
 
-        let total_ir_fee_ratio = protocol_ir_fee + insurance_ir_fee;
-        let total_fixed_apr_add = protocol_fixed_fee_apr + insurance_fee_fixed_apr;
+        let rate_fee = protocol_ir_fee + insurance_ir_fee;
+        let total_fixed_fee_apr = protocol_fixed_fee_apr + insurance_fee_fixed_apr;
 
-        let base_rate = self
-            .interest_rate_curve(utilization_ratio)?
-            .max(I80F48::ZERO); // Ensure base_rate is never negative
+        let base_rate = self.interest_rate_curve(utilization_ratio)?;
 
         // Lending rate is adjusted for utilization ratio to symmetrize payments between borrowers and depositors.
         let lending_rate = base_rate.checked_mul(utilization_ratio)?;
 
-        // Borrowing rate calculation:
-        // Borrowing rate = (base rate * (1 + total interest rate fee ratio)) + total fixed APR
-        // This accounts for both variable (utilization-based) and fixed fees.
-
-        // Borrowing rate = base_rate * (1 + total_ir_fee_ratio) + total_fixed_apr_add
+        // Borrowing rate is adjusted for fees.
+        // borrowing_rate = base_rate + base_rate * rate_fee + total_fixed_fee_apr
         let borrowing_rate = base_rate
-            .checked_mul(I80F48::ONE.checked_add(total_ir_fee_ratio)?)?
-            .checked_add(total_fixed_apr_add)?;
+            .checked_mul(I80F48::ONE.checked_add(rate_fee)?)?
+            .checked_add(total_fixed_fee_apr)?;
 
         let group_fees_apr = calc_fee_rate(
             base_rate,
@@ -152,11 +147,9 @@ impl InterestRateConfig {
         if ur <= optimal_ur {
             ur.checked_div(optimal_ur)?.checked_mul(plateau_ir)
         } else {
-            // Ensure no underflow when subtracting
-            let ur_excess = ur.checked_sub(optimal_ur)?;
-            ur_excess
-                .checked_div(I80F48::ONE.checked_sub(optimal_ur)?)?
-                .checked_mul(max_ir.checked_sub(plateau_ir)?)?
+            (ur - optimal_ur)
+                .checked_div(I80F48::ONE - optimal_ur)?
+                .checked_mul(max_ir - plateau_ir)?
                 .checked_add(plateau_ir)
         }
     }
