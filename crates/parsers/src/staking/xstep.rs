@@ -161,6 +161,7 @@ impl crate::TransactionParserTrait for XStepStaking {
                     mints_qty_per_one_parent: vec![amt_per_parent],
                     time: decoded_transaction.get_block_time(),
                     total_underlying_amounts: vec![Decimal::from(vault_balance)],
+                    discriminant_id: XSTEP_PROGRAM_ID.to_owned(),
                 }));
             }
         }

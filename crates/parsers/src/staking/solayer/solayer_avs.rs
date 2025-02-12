@@ -2,7 +2,6 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Context;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
 use step_ingestooor_idl_gens::solayer_avs_gen::EndoAvs;
@@ -11,7 +10,7 @@ use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot, SwapEventDoo
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
-use step_ingestooor_sdk::utils::util_fns::get_partially_decoded_variant;
+use step_ingestooor_sdk::utils::util_fns::{get_partially_decoded_variant, get_program_id_of_ix};
 
 pub struct SolayerAvs;
 
@@ -115,12 +114,7 @@ impl TransactionParserTrait for SolayerAvs {
             let parent_program_id = node
                 .parent()
                 .and_then(|n| *n.data())
-                .and_then(|ix| match ix {
-                    UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(p_ix)) => {
-                        Some(p_ix.program_id.clone())
-                    }
-                    _ => None,
-                });
+                .and_then(get_program_id_of_ix);
 
             let ixs_scan = node
                 .traverse_level_order()
@@ -168,6 +162,7 @@ impl TransactionParserTrait for SolayerAvs {
                 platform_program_pubkey: SOLAYER_AVS_PROGRAM_ID.to_string(),
                 time: txn.get_block_time(),
                 total_underlying_amounts: vec![post_vault_balance.into()],
+                discriminant_id: avs_pubkey.to_string(),
             });
 
             dooots.push(mint_underlying);

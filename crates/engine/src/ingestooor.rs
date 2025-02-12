@@ -27,7 +27,7 @@ use step_ingestooor_sdk::dooot::{
     LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
     MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot, SlotStatsGlobalDooot,
     SolBalanceUserDooot, SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot,
-    TokenMissingOwnerGlobalDooot, TokenTransferEventDooot,
+    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -562,6 +562,7 @@ impl Ingestooor {
         let gfarm_state_task = ch_data_writer.make_inserter_task::<FarmGlobalDooot>()?;
         let ufarm_state_task = ch_data_writer.make_inserter_task::<FarmUserDooot>()?;
         let oracle_price_task = ch_data_writer.make_inserter_task::<OraclePriceEventDooot>()?;
+        let token_price_task = ch_data_writer.make_inserter_task::<TokenPriceGlobalDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -647,6 +648,9 @@ impl Ingestooor {
             }
             _ = oracle_price_task => {
                 log::info!("Oracle price task finished");
+            }
+            _ = token_price_task => {
+                log::info!("Token price task finished");
             }
         };
 
