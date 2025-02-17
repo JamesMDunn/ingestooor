@@ -636,10 +636,10 @@ mod tests {
             )
             .unwrap();
 
-        let amt_in_pos = amts.get_in_amount_i128(in_mint, user) > 0;
-        let amt_out_pos = amts.get_out_amount_i128(out_mint, user) > 0;
-        let amt_lp_zero = amts.get_in_amount_i128(lp_mint, user) == 0
-            && amts.get_out_amount_i128(lp_mint, user) == 0;
+        let amt_in_pos = amts.get_total_in_amount_i128(in_mint) > 0;
+        let amt_out_pos = amts.get_total_out_amount_i128(out_mint) > 0;
+        let amt_lp_zero = amts.get_total_in_amount_i128(lp_mint) == 0
+            && amts.get_total_out_amount_i128(lp_mint) == 0;
 
         assert!(amt_in_pos);
         assert!(amt_out_pos);
