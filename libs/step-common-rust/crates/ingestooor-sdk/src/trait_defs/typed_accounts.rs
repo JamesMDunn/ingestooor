@@ -1,7 +1,9 @@
 use anyhow::{anyhow, Result};
 
 use super::{
-    discriminatable::Discriminatable, pod_types::{MaybeRef, RefFromByteRef}, transaction::AccountDatumIterItem,
+    discriminatable::Discriminatable,
+    pod_types::{MaybeRef, RefFromByteRef},
+    transaction::AccountDatumIterItem,
 };
 
 pub struct AccountTypedPrePost<'a, T>

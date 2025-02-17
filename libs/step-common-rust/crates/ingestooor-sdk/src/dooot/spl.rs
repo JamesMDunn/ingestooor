@@ -2,15 +2,39 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 /// This dooot represents a Solana transfer.
 /// The topic prefix is `SolTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_sol_transfer")]
-#[dooot(name = "SolTransfer", proc = "indexer.fn_insert_time_sol_transfer")]
-pub struct SolTransferDooot {
+#[dooot(
+    name = "SolTransferEvent",
+    proc = "indexer.fn_insert_time_sol_transfer"
+)]
+#[clickhouse(
+    table = "incoming_sol_transfer_event_dooot",
+    queue = "sol_transfer_event_dooot",
+    flush_ms = 5000
+)]
+pub struct SolTransferEventDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -25,10 +49,33 @@ pub struct SolTransferDooot {
 
 /// This dooot represents a Solana token transfer.
 /// The topic prefix is `SplTransfer`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_token_transfer")]
-#[dooot(name = "SplTransfer", proc = "indexer.fn_insert_time_token_transfer")]
-pub struct SplTransferDooot {
+#[dooot(
+    name = "TokenTransferEvent",
+    proc = "indexer.fn_insert_time_token_transfer"
+)]
+#[clickhouse(
+    table = "incoming_token_transfer_event_dooot",
+    queue = "token_transfer_event_dooot",
+    flush_ms = 5000
+)]
+pub struct TokenTransferEventDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -41,7 +88,12 @@ pub struct SplTransferDooot {
     /// This field is exposed as a topic
     #[topic]
     pub mint_pubkey: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub amount: Decimal,
     #[ts(optional)]
     pub parent_program: Option<String>,
@@ -51,13 +103,33 @@ pub struct SplTransferDooot {
 
 /// This dooot represents a Solana token account balance change.
 /// The topic prefix is `SplTokenBalance`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_time_token_balance")]
 #[dooot(
-    name = "SplTokenBalance",
+    name = "TokenBalanceUser",
     proc = "indexer.fn_insert_time_token_balance"
 )]
-pub struct SplTokenBalanceDooot {
+#[clickhouse(
+    table = "incoming_token_balance_user_dooot",
+    queue = "token_balance_user_dooot",
+    flush_ms = 2000
+)]
+pub struct TokenBalanceUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
@@ -68,24 +140,52 @@ pub struct SplTokenBalanceDooot {
     /// This field is exposed as a topic
     #[topic]
     pub mint_pubkey: String,
+    // u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub balance: Decimal,
     pub spl_version: i16,
 }
 
 /// This dooot represents a Solana mint supply change.
 /// The topic prefix is `SplTokenSupply`.
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_mint_supply_data")]
-#[dooot(name = "Supply", proc = "indexer.fn_insert_time_mint_supply")]
-pub struct SupplyDooot {
+#[dooot(name = "MintSupplyGlobal", proc = "indexer.fn_insert_time_mint_supply")]
+#[clickhouse(
+    table = "incoming_mint_supply_global_dooot",
+    queue = "mint_supply_global_dooot",
+    flush_ms = 1000
+)]
+pub struct MintSupplyGlobalDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub block_time: NaiveDateTime,
     /// This field is exposed as a topic
     #[topic]
     pub mint: String,
+    /// u64
     #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
     pub total_supply: Decimal,
-    #[ts(type = "number", optional)]
-    pub circulating_supply: Option<Decimal>,
     pub spl_version: i16,
 }

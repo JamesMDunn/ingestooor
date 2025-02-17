@@ -20,7 +20,15 @@ use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
-use step_ingestooor_sdk::dooot::DoootTrait;
+use step_ingestooor_sdk::dooot::{
+    AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmUserDooot,
+    ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot,
+    DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
+    LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
+    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot, SlotStatsGlobalDooot,
+    SolBalanceUserDooot, SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot,
+    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot,
+};
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
@@ -34,7 +42,7 @@ use tokio::sync::mpsc::Receiver;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
 
-use crate::data_access::DataWriter;
+use crate::data_access::{CHDataWriter, PGDataWriter};
 use crate::rabbit_factory::UserRabbitQueueInfo;
 use crate::ts_cache_manager::CacheInstance;
 
@@ -44,12 +52,16 @@ pub struct Ingestooor {
     rabbit: lapin::Connection,
     cache_manager: CacheInstance,
     queue_info: UserRabbitQueueInfo,
-    data_writer: Option<DataWriter>,
+    data_writer: Option<PGDataWriter>,
+    ch_client: Option<clickhouse::Client>,
+    ch_period_bias_pct: f64,
+    ch_max_flush_ms: u64,
     debug_user: Option<String>,
     prefetch: u16,
     step_utils: Rc<StepUtils>,
     term_signal_incoming: Arc<AtomicBool>,
     term_signal_dooot: Arc<AtomicBool>,
+    term_signal_ch: Arc<AtomicBool>,
 }
 
 impl Ingestooor {
@@ -58,29 +70,37 @@ impl Ingestooor {
         rabbit: lapin::Connection,
         cache_manager: CacheInstance,
         queue_info: UserRabbitQueueInfo,
-        data_writer: Option<DataWriter>,
+        data_writer: Option<PGDataWriter>,
+        ch_client: Option<clickhouse::Client>,
+        ch_period_bias_pct: f64,
+        ch_max_flush_ms: u64,
         debug_user: Option<String>,
         prefetch: u16,
         step_utils: Rc<StepUtils>,
         term_signal_incoming: Arc<AtomicBool>,
         term_signal_dooot: Arc<AtomicBool>,
+        term_signal_ch: Arc<AtomicBool>,
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
             cache_manager,
             queue_info,
             data_writer,
+            ch_client,
+            ch_period_bias_pct,
+            ch_max_flush_ms,
             debug_user,
             prefetch,
             step_utils,
             term_signal_incoming,
             term_signal_dooot,
+            term_signal_ch,
         };
 
         Ok(ingestooor)
     }
 
-    pub async fn run(&self, consume_parse: bool, write_db: bool) -> Result<()> {
+    pub async fn run(&self, consume_parse: bool, write_pg: bool, write_ch: bool) -> Result<()> {
         debug!("running ingestooor with prefetch {}", self.prefetch);
 
         //these are futures that are actively waited on
@@ -105,6 +125,7 @@ impl Ingestooor {
         //and close the rabbit connection
         let term_signal_incoming_setter = self.term_signal_incoming.clone();
         let term_signal_dooot_setter = self.term_signal_dooot.clone();
+        let term_signal_ch_setter = self.term_signal_ch.clone();
         let signal_task = tokio::spawn(
             #[allow(clippy::unwrap_used)]
             async move {
@@ -135,6 +156,7 @@ impl Ingestooor {
                 //for whatever reason, this wont stop our dooot consumer task
                 //leaving here to display intent
                 term_signal_dooot_setter.store(true, std::sync::atomic::Ordering::Relaxed);
+                term_signal_ch_setter.store(true, std::sync::atomic::Ordering::Relaxed);
                 //the dooot writer task will wait for the rabbit to close before stopping
                 //so its a bit wonky here but the point is that we need something to interrupt the
                 //dooot consumer task which is hanging on for_each_concurrent
@@ -150,7 +172,7 @@ impl Ingestooor {
             futures.push(Box::pin(consumer_task));
             futures.push(Box::pin(dooot_writer_task));
         }
-        if write_db {
+        if write_pg {
             if self.data_writer.is_some() {
                 let db_writer_task = self.create_dooot_consumer();
                 info!("created db writer task");
@@ -158,6 +180,12 @@ impl Ingestooor {
             } else {
                 info!("no db writer task created as no PG_HOST is defined");
             }
+        }
+
+        if write_ch {
+            let ch_writer_task = self.create_clickhouse_doooot_consumer();
+            info!("created clickhouse writer task");
+            futures.push(Box::pin(ch_writer_task));
         }
         let r = futures::future::try_join_all(futures).await;
         //this is an err if any of the futures fail, otherwise if Ok it means all futures completed successfully
@@ -383,7 +411,10 @@ impl Ingestooor {
                     //we do a newline seperated json for clickhouse's JsonEachRow format
                     let bytes = dooot
                         .iter()
-                        .map(|a| serde_json::to_string(a).expect("failed to serialize dooot"))
+                        .map(|a| {
+                            serde_json::to_string(a)
+                                .unwrap_or_else(|_| panic!("failed to serialize dooot {:?}", a))
+                        })
                         .join("\n")
                         .into_bytes();
                     let send_result = send_channel
@@ -478,6 +509,151 @@ impl Ingestooor {
             .into_future();
         read_task.await;
         log::info!("dooot consumer has ended");
+        Ok(())
+    }
+
+    async fn create_clickhouse_doooot_consumer(&self) -> Result<()> {
+        let Some(ch_client) = &self.ch_client else {
+            log::info!("No clickhouse client found, not writing to clickhouse");
+            return Ok(());
+        };
+        let ch_data_writer = CHDataWriter::new(
+            ch_client.clone(), // ok to clone. `Client` is actually a pool
+            self.ch_period_bias_pct,
+            self.rabbit.create_channel().await?,
+            &self.queue_info,
+            self.ch_max_flush_ms,
+            self.term_signal_ch.clone(),
+        );
+
+        // Grossness
+        let native_stake_event_task =
+            ch_data_writer.make_inserter_task::<NativeStakeEventDooot>()?;
+        let sol_transfer_task = ch_data_writer.make_inserter_task::<SolTransferEventDooot>()?;
+        let spl_transfer_task = ch_data_writer.make_inserter_task::<TokenTransferEventDooot>()?;
+        let spl_token_balance_task =
+            ch_data_writer.make_inserter_task::<TokenBalanceUserDooot>()?;
+        let supply_change_task = ch_data_writer.make_inserter_task::<MintSupplyGlobalDooot>()?;
+        let mint_underlyings_task =
+            ch_data_writer.make_inserter_task::<MintUnderlyingsGlobalDooot>()?;
+        let swap_task = ch_data_writer.make_inserter_task::<SwapEventDooot>()?;
+        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
+        let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsGlobalDooot>()?;
+        let token_missing_owner_task =
+            ch_data_writer.make_inserter_task::<TokenMissingOwnerGlobalDooot>()?;
+        let mint_metadata_task = ch_data_writer.make_inserter_task::<MintInfoDooot>()?;
+        let account_metadata_task = ch_data_writer.make_inserter_task::<AccountInfoDooot>()?;
+        // No NftActivity task
+        let order_book_gstate_task = ch_data_writer.make_inserter_task::<ClobGlobalDooot>()?;
+        let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
+        let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>()?;
+        let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>()?;
+        let wallet_claimable_balance_task =
+            ch_data_writer.make_inserter_task::<ClaimableBalanceUserDooot>()?;
+        let global_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmGlobalDooot>()?;
+        let user_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmUserDooot>()?;
+        let sol_balance_task = ch_data_writer.make_inserter_task::<SolBalanceUserDooot>()?;
+        let liquidity_change_event_task =
+            ch_data_writer.make_inserter_task::<LiquidityChangeEventDooot>()?;
+        let lp_info_gstate_task = ch_data_writer.make_inserter_task::<LPInfoDooot>()?;
+        let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmGlobalDooot>()?;
+        let lp_user_dlmm_position_task = ch_data_writer.make_inserter_task::<DlmmUserDooot>()?;
+        let farm_info_task = ch_data_writer.make_inserter_task::<FarmInfoDooot>()?;
+        let gfarm_state_task = ch_data_writer.make_inserter_task::<FarmGlobalDooot>()?;
+        let ufarm_state_task = ch_data_writer.make_inserter_task::<FarmUserDooot>()?;
+        let oracle_price_task = ch_data_writer.make_inserter_task::<OraclePriceEventDooot>()?;
+        let token_price_task = ch_data_writer.make_inserter_task::<TokenPriceGlobalDooot>()?;
+
+        tokio::select! {
+            _ = native_stake_event_task => {
+                log::info!("Native stake event task finished");
+            }
+            _ = sol_transfer_task => {
+                log::info!("Sol transfer task finished");
+            }
+            _ = spl_transfer_task => {
+                log::info!("Spl transfer task finished");
+            }
+            _ = spl_token_balance_task => {
+                log::info!("Spl token balance task finished");
+            }
+            _ = supply_change_task => {
+                log::info!("Supply change task finished");
+            }
+            _ = mint_underlyings_task => {
+                log::info!("Mint underlyings task finished");
+            }
+            _ = swap_task => {
+                log::info!("Swap task finished");
+            }
+            _ = clob_fill_task => {
+                log::info!("Clob fill task finished");
+            }
+            _ = slot_stats_task => {
+                log::info!("Slot stats task finished");
+            }
+            _ = token_missing_owner_task => {
+                log::info!("Token missing owner task finished");
+            }
+            _ = mint_metadata_task => {
+                log::info!("Mint metadata task finished");
+            }
+            _ = account_metadata_task => {
+                log::info!("Account metadata task finished");
+            }
+            _ = order_book_gstate_task => {
+                log::info!("Order book gstate task finished");
+            }
+            _ = open_order_ustate_task => {
+                log::info!("Open order ustate task finished");
+            }
+            _ = lending_gstate_task => {
+                log::info!("Lending gstate task finished");
+            }
+            _ = lending_ustate_task => {
+                log::info!("Lending ustate task finished");
+            }
+            _ = wallet_claimable_balance_task => {
+                log::info!("Wallet claimable balance task finished");
+            }
+            _ = global_clmm_state_task => {
+                log::info!("Global clmm state task finished");
+            }
+            _ = user_clmm_state_task => {
+                log::info!("User clmm state task finished");
+            }
+            _ = sol_balance_task => {
+                log::info!("Sol balance task finished");
+            }
+            _ = liquidity_change_event_task => {
+                log::info!("Liquidity change event task finished");
+            }
+            _ = lp_info_gstate_task => {
+                log::info!("Lp info gstate task finished");
+            }
+            _ = dlmm_bin_array_task => {
+                log::info!("Dlmm bin array task finished");
+            }
+            _ = lp_user_dlmm_position_task => {
+                log::info!("Lp user dlmm position task finished");
+            }
+            _ = farm_info_task => {
+                log::info!("Farm info task finished");
+            }
+            _ = gfarm_state_task => {
+                log::info!("GFarm state task finished");
+            }
+            _ = ufarm_state_task => {
+                log::info!("UFarm state task finished");
+            }
+            _ = oracle_price_task => {
+                log::info!("Oracle price task finished");
+            }
+            _ = token_price_task => {
+                log::info!("Token price task finished");
+            }
+        };
+
         Ok(())
     }
 

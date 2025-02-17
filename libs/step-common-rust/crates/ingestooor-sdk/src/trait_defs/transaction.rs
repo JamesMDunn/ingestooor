@@ -83,6 +83,7 @@ pub struct TokenAccountInfo {
     pub owner: Option<String>,
 }
 
+#[derive(PartialEq, Debug)]
 pub enum TransferDirection {
     Send,
     Receive,
@@ -105,9 +106,9 @@ impl DirectionalTransferAmounts {
         let out_amount = self.out_amount;
 
         if in_amount > out_amount {
-            TransferDirection::Receive
-        } else if out_amount > in_amount {
             TransferDirection::Send
+        } else if out_amount > in_amount {
+            TransferDirection::Receive
         } else {
             TransferDirection::Zero
         }

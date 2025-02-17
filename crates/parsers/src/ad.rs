@@ -1,8 +1,14 @@
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use solana_sdk::{pubkey, pubkey::Pubkey};
-use step_ingestooor_sdk::{dooot::Dooot, trait_defs::{cache::TimeSeriesCacheLike, discriminatable::Discriminatable, pod_types::AsBorsh, transaction::TransactionLike}, utils::step_utils::StepUtils};
-use anyhow::Result;
+use step_ingestooor_sdk::{
+    dooot::Dooot,
+    trait_defs::{
+        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+    },
+    utils::step_utils::StepUtils,
+};
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
@@ -97,7 +103,9 @@ impl TransactionParserTrait for AllDomainsParser {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(ANS_PROGRAM_ID.to_string())]
+        vec![TransactionParserFilter::ProgramId(
+            ANS_PROGRAM_ID.to_string(),
+        )]
     }
 
     async fn invoke(
@@ -107,9 +115,8 @@ impl TransactionParserTrait for AllDomainsParser {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-
         let main_domains = decoded_transaction.get_accounts_typed_borsh::<MainDomain>()?;
-        for main_domain in main_domains.iter().filter(|a|a.is_changed) {
+        for main_domain in main_domains.iter().filter(|a| a.is_changed) {
             // dooot.push(SomeNewDooot {
             //     time: decoded_transaction.get_block_time(),
             //     account_pubkey: main_domain.name_account.to_string(),

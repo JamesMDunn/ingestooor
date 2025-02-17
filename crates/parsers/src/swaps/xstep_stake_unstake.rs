@@ -9,7 +9,7 @@ use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, TokenParsedInstruction,
 };
 use step_ingestooor_sdk::{
-    dooot::{Dooot, SwapDooot},
+    dooot::{Dooot, SwapEventDooot},
     trait_defs::transaction::TransactionLike,
 };
 
@@ -112,7 +112,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 }
             };
 
-            dooot.push(Dooot::Swap(SwapDooot {
+            dooot.push(Dooot::SwapEvent(SwapEventDooot {
                 in_amount,
                 in_mint_pubkey: in_mint,
                 out_amount,
@@ -123,7 +123,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
                 parent_amm_program_pubkey: parent_program,
-                market_pubkey: None,
+                market_pubkey: Some(XSTEP_PROGRAM_ID.to_string()),
             }));
         }
         Ok(())
@@ -157,7 +157,7 @@ mod test {
 
         assert_eq!(dooot.len(), 1);
 
-        let Dooot::Swap(route_ix) = &dooot[0] else {
+        let Dooot::SwapEvent(route_ix) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
 

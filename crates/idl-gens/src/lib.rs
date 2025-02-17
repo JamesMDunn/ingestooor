@@ -7,6 +7,7 @@ pub mod kamino_lend_gen;
 pub mod marginfi_gen;
 pub mod meteora_amm_gen;
 pub mod meteora_dlmm_gen;
+pub mod meteora_farms_gen;
 
 pub mod jup_v6_gen {
     declare_id!("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4");
@@ -16,6 +17,16 @@ pub mod jup_v6_gen {
 pub mod step_staking_gen {
     declare_id!("Stk5NCWomVN3itaFjLu382u9ibb5jMSHEsh6CuhaGjB");
     anchor_gen::generate_cpi_crate!(idl_path = "./step_staking.json");
+}
+
+pub mod solayer_avs_gen {
+    declare_id!("endoLNCKTqDn8gSVnN2hDdpgACUPWHZTwoYnnMybpAT");
+    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_avs.json");
+}
+
+pub mod solayer_restake_gen {
+    declare_id!("sSo1iU21jBrU9VaJ8PJib1MtorefUV4fzC9GURa2KNn");
+    anchor_gen::generate_cpi_crate!(idl_path = "./solayer_restake.json");
 }
 
 pub mod tr_referrals_gen {

@@ -6,7 +6,7 @@ use std::{collections::HashMap, str::FromStr, sync::mpsc::SyncSender};
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintUnderlyingDooot},
+    dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
@@ -82,14 +82,16 @@ impl TransactionParserTrait for Solend {
                     .to_f64()
                     .context("Failed to convert mints_qty_per_one_parent to f64")?;
 
-                let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                    time: decoded_transaction.get_block_time(),
-                    mint_pubkey: mint_pubkey.to_string(),
-                    platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
-                    mints: vec![ctoken_mint_pubkey.to_string()],
-                    mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
-                    total_underlying_amounts: vec![total_underlying_amount],
-                });
+                let mint_underlying_dooot =
+                    Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
+                        time: decoded_transaction.get_block_time(),
+                        mint_pubkey: mint_pubkey.to_string(),
+                        platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                        mints: vec![ctoken_mint_pubkey.to_string()],
+                        mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
+                        total_underlying_amounts: vec![total_underlying_amount],
+                        discriminant_id: acct.pubkey.to_string(),
+                    });
                 dooot.push(mint_underlying_dooot);
             }
         }
@@ -146,7 +148,7 @@ impl StateSource for Solend {
             };
 
             let mint_pubkey = reserve.collateral.supply_pubkey;
-            reserve_map.insert(mint_pubkey, reserve);
+            reserve_map.insert(mint_pubkey, (account.pubkey, reserve));
         }
 
         let token_program_pubkey = match Pubkey::from_str(TOKEN_PROGRAM_ID) {
@@ -197,7 +199,7 @@ impl StateSource for Solend {
                             continue;
                         }
 
-                        let reserve = match reserve_map.get(&acct.pubkey) {
+                        let (reserve_pubkey, reserve) = match reserve_map.get(&acct.pubkey) {
                             Some(reserve) => reserve,
                             None => {
                                 log::error!("Reserve not found for account {}", acct.pubkey);
@@ -231,16 +233,18 @@ impl StateSource for Solend {
                                 continue;
                             }
                         };
-                        let mint_underlying_dooot = Dooot::MintUnderlyings(MintUnderlyingDooot {
-                            time,
-                            mint_pubkey: mint_pubkey.to_string(),
-                            platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
-                            mints: vec![ctoken_mint_pubkey.to_string()],
-                            mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
-                            total_underlying_amounts: vec![rust_decimal::Decimal::from(
-                                total_underlying_amount,
-                            )],
-                        });
+                        let mint_underlying_dooot =
+                            Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
+                                time,
+                                mint_pubkey: mint_pubkey.to_string(),
+                                platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                                mints: vec![ctoken_mint_pubkey.to_string()],
+                                mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
+                                total_underlying_amounts: vec![rust_decimal::Decimal::from(
+                                    total_underlying_amount,
+                                )],
+                                discriminant_id: reserve_pubkey.to_string(),
+                            });
                         let _ = tx.send(mint_underlying_dooot);
                     }
                     _ => continue,
@@ -279,7 +283,7 @@ mod tests {
             .await
             .unwrap();
 
-        let Dooot::MintUnderlyings(underlying) = &dooot[0] else {
+        let Dooot::MintUnderlyingsGlobal(underlying) = &dooot[0] else {
             panic!("Expected a MintUnderlyings dooot");
         };
         let expected_mint_pubkey = "B1ATuYXNkacjjJS78MAmqu8Lu8PvEPt51u4oBasH1m1g".to_string();

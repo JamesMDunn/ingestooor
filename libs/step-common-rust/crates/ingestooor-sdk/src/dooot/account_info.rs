@@ -1,15 +1,32 @@
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, Dooot, TS)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
 #[postgres(name = "type_account_metadata")]
 #[dooot(
-    name = "AccountMetadata",
+    name = "AccountInfo",
     proc = "indexer.fn_insert_lookup_account_metadata"
 )]
-pub struct AccountMetadata {
+#[clickhouse(
+    table = "incoming_lookup_account_info_dooot",
+    queue = "account_info_dooot",
+    flush_ms = 5000
+)]
+pub struct AccountInfoDooot {
     //key
     pub account_pubkey: String,
 

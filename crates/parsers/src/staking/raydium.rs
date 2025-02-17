@@ -7,16 +7,19 @@ use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
-use step_ingestooor_sdk::dooot::UFarmStateDooot;
+use step_ingestooor_sdk::dooot::FarmUserDooot;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, GFarmStateDooot},
+    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault},
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
 
-pub const RAYDIUM_STAKING_PROGRAM_ID: &str = "EhhTKczWMGQt46ynNeRX1WfeagwwJd7ufHvCDjRxjo5Q";
+pub const RAYDIUM_STAKING_PROGRAM_ID: &str = "EhhTKczWMGQt46ynNeRX1WfeagwwJd7ufHvCDjRxjo5Q"; //v3
+pub const RAYDIUM_FARM_STAKING_PROGRAM_ID: &str = "9KEPoZmtHUrBbhWN1v1KWLMkkvwY6WLtAVUCPRtRjP4z"; //v5
+pub const RAYDIUM_ECOSYSTEM_FARMS_STAKING_PROGRAM_ID: &str =
+    "FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH6rzhG"; // V6
 pub const RAY_TOKEN: &str = "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R";
 pub struct RaydiumStaking;
 
@@ -27,9 +30,11 @@ impl TransactionParserTrait for RaydiumStaking {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(
-            RAYDIUM_STAKING_PROGRAM_ID.into(),
-        )]
+        vec![
+            TransactionParserFilter::ProgramId(RAYDIUM_STAKING_PROGRAM_ID.into()),
+            TransactionParserFilter::ProgramId(RAYDIUM_FARM_STAKING_PROGRAM_ID.into()),
+            TransactionParserFilter::ProgramId(RAYDIUM_ECOSYSTEM_FARMS_STAKING_PROGRAM_ID.into()),
+        ]
     }
     async fn invoke(
         &self,
@@ -72,20 +77,20 @@ impl TransactionParserTrait for RaydiumStaking {
                             };
                             dooot.push(Dooot::FarmInfo(farm_info));
                         }
-                        let global_farm_dooot = GFarmStateDooot {
+                        let global_farm_dooot = FarmGlobalDooot {
                             time,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated_slot: Some(Decimal::from(farm.last_slot)),
                             reward_rates: vec![Decimal::from(farm.per_slot_reward)],
                             reward_tokens_per_token_stored: vec![farm.per_share_reward.to_string()],
                         };
-                        dooot.push(Dooot::GFarmState(global_farm_dooot));
+                        dooot.push(Dooot::FarmGlobal(global_farm_dooot));
                     }
                     88 => {
                         let farm = RaydiumFarmLedgerV3_1::deserialize(&mut &data[..])
                             .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
 
-                        let user_farm_dooot = UFarmStateDooot {
+                        let user_farm_dooot = FarmUserDooot {
                             time,
                             last_updated_slot: None,
                             farm_pubkey: farm.id.to_string(),
@@ -94,13 +99,13 @@ impl TransactionParserTrait for RaydiumStaking {
                             reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
                             reward_tokens_complete: vec![],
                         };
-                        dooot.push(Dooot::UFarmState(user_farm_dooot));
+                        dooot.push(Dooot::FarmUser(user_farm_dooot));
                     }
                     232 => {
                         let farm = RaydiumFarmLedgerV3_2::deserialize(&mut &data[..])
                             .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
 
-                        let user_farm_dooot = UFarmStateDooot {
+                        let user_farm_dooot = FarmUserDooot {
                             time,
                             last_updated_slot: Some(Decimal::from(farm.state)),
                             farm_pubkey: farm.id.to_string(),
@@ -109,7 +114,106 @@ impl TransactionParserTrait for RaydiumStaking {
                             reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
                             reward_tokens_complete: vec![],
                         };
-                        dooot.push(Dooot::UFarmState(user_farm_dooot));
+                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                    }
+                    //V5_1
+                    96 => {
+                        let farm = RaydiumFarmLedgerV5_1::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = FarmUserDooot {
+                            time,
+                            last_updated_slot: None,
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: farm
+                                .reward_debts
+                                .iter()
+                                .map(|&debt| Decimal::from(debt))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_complete: vec![],
+                        };
+                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                    }
+                    // V5
+                    224 => {
+                        let farm = RaydiumFarmStateV5::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let global_farm_dooot = FarmGlobalDooot {
+                            time,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            last_updated_slot: Some(Decimal::from(farm.last_slot)),
+                            reward_rates: vec![
+                                Decimal::from(farm.per_slot_reward_a),
+                                Decimal::from(farm.per_slot_reward_b),
+                            ],
+                            reward_tokens_per_token_stored: vec![
+                                farm.per_share_reward_a.to_string(),
+                                farm.per_share_reward_b.to_string(),
+                            ],
+                        };
+                        dooot.push(Dooot::FarmGlobal(global_farm_dooot));
+                    }
+                    // V5_2
+                    248 => {
+                        let farm = RaydiumFarmLedgerV5_2::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = FarmUserDooot {
+                            time,
+                            last_updated_slot: Some(Decimal::from(farm.state)),
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: farm
+                                .reward_debts
+                                .iter()
+                                .map(|&debt| Decimal::from(debt))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_complete: vec![],
+                        };
+                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                    }
+                    // V6_1
+                    296 => {
+                        let farm = RaydiumFarmLedgerV6_1::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = FarmUserDooot {
+                            time,
+                            last_updated_slot: None,
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: farm
+                                .reward_debts
+                                .iter()
+                                .map(|&debt| Decimal::from(debt))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_complete: vec![],
+                        };
+                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                    }
+                    // V6
+                    1984 => {
+                        let farm = RaydiumFarmStateV6::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let global_farm_dooot = FarmGlobalDooot {
+                            time,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            last_updated_slot: Some(Decimal::from(
+                                farm.reward_infos[0].reward_last_update_time,
+                            )),
+                            reward_rates: farm
+                                .reward_infos
+                                .iter()
+                                .map(|info| Decimal::from(info.reward_per_second))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_per_token_stored: farm
+                                .reward_infos
+                                .iter()
+                                .map(|info| info.reward_per_second.to_string())
+                                .collect::<Vec<String>>(),
+                        };
+                        dooot.push(Dooot::FarmGlobal(global_farm_dooot));
                     }
                     _ => {
                         continue;
@@ -131,92 +235,195 @@ impl StateSource for RaydiumStaking {
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-        let raydium_pk = RAYDIUM_STAKING_PROGRAM_ID.parse::<Pubkey>()?;
-        let raydium_accts_iter = acct_provider.program_accounts(raydium_pk, None);
+        let program_ids = vec![
+            RAYDIUM_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
+            RAYDIUM_FARM_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
+            RAYDIUM_ECOSYSTEM_FARMS_STAKING_PROGRAM_ID.parse::<Pubkey>()?,
+        ];
+        for program_id in program_ids {
+            let raydium_accts_iter = acct_provider.program_accounts(program_id, None);
 
-        for acct in raydium_accts_iter {
-            let data = acct.account.data();
-            let account_size = data.len();
-
-            let mut gstate_dooots = vec![];
-            let mut user_dooots = vec![];
-
-            match account_size {
-                200 => {
-                    let farm = RaydiumFarmStateV3::deserialize(&mut &data[..])
-                        .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
-
-                    let farm_info = Dooot::FarmInfo(FarmInfoDooot {
-                        farm_pubkey: acct.pubkey.to_string(),
-                        program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.to_string(),
-                        deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                            mint: RAY_TOKEN.to_string(),
-                            vault: farm.lp_vault.to_string(),
-                        }],
-                        reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                            mint: RAY_TOKEN.to_string(),
-                            vault: farm.reward_vault.to_string(),
-                        }],
-                    });
-
-                    gstate_dooots.push(farm_info);
-
-                    let global_farm_dooot = Dooot::GFarmState(GFarmStateDooot {
-                        time,
-                        farm_pubkey: acct.pubkey.to_string(),
-                        last_updated_slot: Some(Decimal::from(farm.last_slot)),
-                        reward_rates: vec![Decimal::from(farm.per_slot_reward)],
-                        reward_tokens_per_token_stored: vec![farm.per_share_reward.to_string()],
-                    });
-
-                    gstate_dooots.push(global_farm_dooot);
-                }
-                88 => {
-                    let farm = RaydiumFarmLedgerV3_1::deserialize(&mut &data[..])
-                        .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
-
-                    let user_farm_dooot = Dooot::UFarmState(UFarmStateDooot {
-                        time,
-                        last_updated_slot: None,
-                        farm_pubkey: farm.id.to_string(),
-                        user_pubkey: farm.owner.to_string(),
-                        token_deposits: vec![Decimal::from(farm.deposited)],
-                        reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
-                        reward_tokens_complete: vec![],
-                    });
-
-                    user_dooots.push(user_farm_dooot);
-                }
-                232 => {
-                    let farm = RaydiumFarmLedgerV3_2::deserialize(&mut &data[..])
-                        .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
-
-                    let user_farm_dooot = Dooot::UFarmState(UFarmStateDooot {
-                        time,
-                        last_updated_slot: Some(Decimal::from(farm.state)),
-                        farm_pubkey: farm.id.to_string(),
-                        user_pubkey: farm.owner.to_string(),
-                        token_deposits: vec![Decimal::from(farm.deposited)],
-                        reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
-                        reward_tokens_complete: vec![],
-                    });
-
-                    user_dooots.push(user_farm_dooot);
-                }
-                _ => {
+            for acct in raydium_accts_iter {
+                let data = acct.account.data();
+                let account_size = data.len();
+                if data[0..40] == [0; 40] {
                     continue;
                 }
-            }
 
-            for dooot in gstate_dooots {
-                tx.send(dooot)?;
-            }
+                let mut gstate_dooots = vec![];
+                let mut user_dooots = vec![];
 
-            for dooot in user_dooots {
-                tx.send(dooot)?;
+                match account_size {
+                    200 => {
+                        let farm = RaydiumFarmStateV3::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let farm_info = Dooot::FarmInfo(FarmInfoDooot {
+                            farm_pubkey: acct.pubkey.to_string(),
+                            program_pubkey: RAYDIUM_STAKING_PROGRAM_ID.to_string(),
+                            deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
+                                mint: RAY_TOKEN.to_string(),
+                                vault: farm.lp_vault.to_string(),
+                            }],
+                            reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
+                                mint: RAY_TOKEN.to_string(),
+                                vault: farm.reward_vault.to_string(),
+                            }],
+                        });
+
+                        gstate_dooots.push(farm_info);
+
+                        let global_farm_dooot = Dooot::FarmGlobal(FarmGlobalDooot {
+                            time,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            last_updated_slot: Some(Decimal::from(farm.last_slot)),
+                            reward_rates: vec![Decimal::from(farm.per_slot_reward)],
+                            reward_tokens_per_token_stored: vec![farm.per_share_reward.to_string()],
+                        });
+
+                        gstate_dooots.push(global_farm_dooot);
+                    }
+                    88 => {
+                        let farm = RaydiumFarmLedgerV3_1::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = Dooot::FarmUser(FarmUserDooot {
+                            time,
+                            last_updated_slot: None,
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
+                            reward_tokens_complete: vec![],
+                        });
+
+                        user_dooots.push(user_farm_dooot);
+                    }
+                    232 => {
+                        let farm = RaydiumFarmLedgerV3_2::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = Dooot::FarmUser(FarmUserDooot {
+                            time,
+                            last_updated_slot: Some(Decimal::from(farm.state)),
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: vec![Decimal::from(farm.reward_debts[0])],
+                            reward_tokens_complete: vec![],
+                        });
+                        user_dooots.push(user_farm_dooot);
+                    }
+                    //V5_1
+                    96 => {
+                        let farm = RaydiumFarmLedgerV5_1::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = FarmUserDooot {
+                            time,
+                            last_updated_slot: None,
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: farm
+                                .reward_debts
+                                .iter()
+                                .map(|&debt| Decimal::from(debt))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_complete: vec![],
+                        };
+                        user_dooots.push(Dooot::FarmUser(user_farm_dooot));
+                    }
+                    // V5
+                    224 => {
+                        let farm = RaydiumFarmStateV5::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let global_farm_dooot = FarmGlobalDooot {
+                            time,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            last_updated_slot: Some(Decimal::from(farm.last_slot)),
+                            reward_rates: vec![
+                                Decimal::from(farm.per_slot_reward_a),
+                                Decimal::from(farm.per_slot_reward_b),
+                            ],
+                            reward_tokens_per_token_stored: vec![
+                                farm.per_share_reward_a.to_string(),
+                                farm.per_share_reward_b.to_string(),
+                            ],
+                        };
+                        gstate_dooots.push(Dooot::FarmGlobal(global_farm_dooot));
+                    }
+                    // V5_2
+                    248 => {
+                        let farm = RaydiumFarmLedgerV5_2::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = FarmUserDooot {
+                            time,
+                            last_updated_slot: Some(Decimal::from(farm.state)),
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: farm
+                                .reward_debts
+                                .iter()
+                                .map(|&debt| Decimal::from(debt))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_complete: vec![],
+                        };
+                        user_dooots.push(Dooot::FarmUser(user_farm_dooot));
+                    }
+                    // V6_1
+                    296 => {
+                        let farm = RaydiumFarmLedgerV6_1::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let user_farm_dooot = FarmUserDooot {
+                            time,
+                            last_updated_slot: None,
+                            farm_pubkey: farm.id.to_string(),
+                            user_pubkey: farm.owner.to_string(),
+                            token_deposits: vec![Decimal::from(farm.deposited)],
+                            reward_tokens_pending: farm
+                                .reward_debts
+                                .iter()
+                                .map(|&debt| Decimal::from(debt))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_complete: vec![],
+                        };
+                        user_dooots.push(Dooot::FarmUser(user_farm_dooot));
+                    }
+                    // V6
+                    1984 => {
+                        let farm = RaydiumFarmStateV6::deserialize(&mut &data[..])
+                            .map_err(|e| anyhow::anyhow!("failed to parse: {:?}", e))?;
+                        let global_farm_dooot = FarmGlobalDooot {
+                            time,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            last_updated_slot: Some(Decimal::from(
+                                farm.reward_infos[0].reward_last_update_time,
+                            )),
+                            reward_rates: farm
+                                .reward_infos
+                                .iter()
+                                .map(|info| Decimal::from(info.reward_per_second))
+                                .collect::<Vec<Decimal>>(),
+                            reward_tokens_per_token_stored: farm
+                                .reward_infos
+                                .iter()
+                                .map(|info| info.reward_per_second.to_string())
+                                .collect::<Vec<String>>(),
+                        };
+                        gstate_dooots.push(Dooot::FarmGlobal(global_farm_dooot));
+                    }
+                    _ => {
+                        continue;
+                    }
+                }
+
+                for dooot in gstate_dooots {
+                    tx.send(dooot)?;
+                }
+
+                for dooot in user_dooots {
+                    tx.send(dooot)?;
+                }
             }
         }
-
         Ok(())
     }
 
@@ -368,9 +575,9 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
+        // println!("{:#?}", dooot);
 
-        if let Dooot::GFarmState(farm_gstate) = &dooot[0] {
+        if let Dooot::FarmGlobal(farm_gstate) = &dooot[0] {
             let expected_farm_pubkey = "4EwbZo8BZXP5313z5A2H11MRBP15M5n6YxfmkjXESKAW";
             let expected_reward_rates = vec![Decimal::from(26112)];
             let expected_reward_tokens_per_token_stored = vec!["89189933890".to_string()];
@@ -385,7 +592,7 @@ mod tests {
             panic!("Expected a FarmGState dooot");
         }
 
-        if let Dooot::UFarmState(farm_ustate_2) = &dooot[1] {
+        if let Dooot::FarmUser(farm_ustate_2) = &dooot[1] {
             let expected_farm_pubkey = "4EwbZo8BZXP5313z5A2H11MRBP15M5n6YxfmkjXESKAW";
             let expected_user_pubkey = "3k6Xb2EG1PoZfDoiZaGLJcsHSQH594Uxva3ZsbUUVNLS";
             let expected_token_deposits = vec![Decimal::from(50167662)];

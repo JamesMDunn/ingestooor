@@ -14,8 +14,8 @@ use step_ingestooor_idl_gens::raydium_clmm_gen::{
     InstructionUnion, PersonalPositionState, PoolState,
 };
 use step_ingestooor_sdk::dooot::{
-    CurveType, Dooot, LPInfoGStateDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-    SwapDooot,
+    CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+    SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -250,7 +250,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                     let token_vault_a = &part_dec.accounts[5];
                     let token_vault_b = &part_dec.accounts[6];
 
-                    let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                         pool: pool.to_string(),
                         program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                         lp_mint: None,
@@ -429,7 +429,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         txfer_amounts.get_out_amount_u64(&out_mint.to_string(), auth),
                     );
 
-                    let swap_dooot = Dooot::Swap(SwapDooot {
+                    let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                         time: txn.get_block_time(),
                         program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                         swap_auth_pubkey: auth.to_string(),
@@ -472,7 +472,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         txfer_amounts.get_total_out_amount_u64(&out_mint.to_string()),
                     );
 
-                    let swap_v2_dooot = Dooot::Swap(SwapDooot {
+                    let swap_v2_dooot = Dooot::SwapEvent(SwapEventDooot {
                         time: txn.get_block_time(),
                         program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                         swap_auth_pubkey: auth.to_string(),
@@ -509,7 +509,7 @@ impl StateSource for RaydiumCLMM {
             let data = acct.account.data();
             if data.len() == 1544 {
                 let pool = PoolState::try_from_slice(&data[8..])?;
-                let lp_info_dooot = Dooot::LPInfoGState(LPInfoGStateDooot {
+                let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
                     pool: acct.pubkey.to_string(),
                     program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                     lp_mint: None,
@@ -631,7 +631,7 @@ mod tests {
 
         assert_eq!(dooot.len(), 1);
 
-        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+        let Dooot::SwapEvent(swap_dooot) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
         let expected_swap_auth_pubkey = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
@@ -676,7 +676,7 @@ mod tests {
             .unwrap();
         assert_eq!(dooot.len(), 1);
 
-        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+        let Dooot::SwapEvent(swap_dooot) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
         let expected_swap_auth_pubkey = "MfDuWeqSHEqTFVYZ7LoexgAK9dxk7cy4DFJWjWMGVWa";
@@ -721,7 +721,7 @@ mod tests {
             .unwrap();
         assert_eq!(dooot.len(), 1);
 
-        let Dooot::Swap(swap_dooot) = &dooot[0] else {
+        let Dooot::SwapEvent(swap_dooot) = &dooot[0] else {
             panic!("Expected a swap dooot");
         };
         let expected_swap_auth_pubkey = "J99nkSn8AMnVgeHYR3N8s1tcb9s2g2mw8cNimvq3mu7q";

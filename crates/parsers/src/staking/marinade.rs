@@ -7,7 +7,7 @@ use borsh::BorshDeserialize;
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use step_ingestooor_idl_gens::marinade_finance_gen::State;
-use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingDooot};
+use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -92,13 +92,14 @@ impl TransactionParserTrait for MarinadeFinance {
             } else {
                 total_sol_supply / msol_supply
             };
-            let dooot_underlying = Dooot::MintUnderlyings(MintUnderlyingDooot {
+            let dooot_underlying = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 time: decoded_transaction.get_block_time(),
                 mint_pubkey: MARINADE_MSOL_MINT.to_owned(),
                 platform_program_pubkey: MARINADE_PROGRAM_ID.to_string(),
                 mints: vec![SOL_MINT.to_string()],
                 mints_qty_per_one_parent: vec![price_per_sol.to_f64().unwrap_or(0.0)],
                 total_underlying_amounts: vec![total_active_balance],
+                discriminant_id: MARINADE_STATE.to_string(),
             });
             dooot.push(dooot_underlying);
         }
@@ -133,7 +134,7 @@ mod tests {
 
         let dooot = dooot.first().unwrap();
         match dooot {
-            Dooot::MintUnderlyings(mint_underlying) => {
+            Dooot::MintUnderlyingsGlobal(mint_underlying) => {
                 assert_eq!(mint_underlying.mint_pubkey, MARINADE_MSOL_MINT);
                 assert_eq!(mint_underlying.platform_program_pubkey, MARINADE_PROGRAM_ID);
                 assert_eq!(mint_underlying.mints, vec![SOL_MINT.to_string()]);

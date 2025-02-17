@@ -12,7 +12,7 @@ use step_ingestooor_idl_gens::{
     raydium_clmm_gen,
 };
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintUnderlyingDooot},
+    dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::unpack_mint_any_size},
@@ -87,13 +87,14 @@ impl TransactionParserTrait for KaminoVaults {
                 continue;
             };
 
-            let mut mint_underlying_rows = MintUnderlyingDooot {
+            let mut mint_underlying_rows = MintUnderlyingsGlobalDooot {
                 mint_pubkey: shares_mint.to_string(),
                 platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
                 mints: vec![],
                 mints_qty_per_one_parent: vec![],
                 time: txn.get_block_time(),
                 total_underlying_amounts: vec![],
+                discriminant_id: acct.pubkey.to_string(),
             };
 
             let Some(vault_a_post_balance) = txn
@@ -239,7 +240,7 @@ impl TransactionParserTrait for KaminoVaults {
                 .total_underlying_amounts
                 .push(Decimal::from(total_b));
 
-            dooot.push(Dooot::MintUnderlyings(mint_underlying_rows));
+            dooot.push(Dooot::MintUnderlyingsGlobal(mint_underlying_rows));
         }
 
         Ok(())
