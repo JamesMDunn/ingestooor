@@ -18,8 +18,8 @@ pub const TLD_HOUSE_PROGRAM_ID: Pubkey = pubkey!("TLDHkysf5pCnKsVA4gXpNvmy7psXLP
 const MAIN_DOMAIN_DISCRIMINATOR: [u8; 8] = [109, 239, 227, 199, 98, 226, 66, 175];
 
 pub const NAME_HOUSE_PROGRAM_ID: Pubkey = pubkey!("NH3uX6FtVE2fNREAioP7hm5RaozotZxeL6khU1EHx51");
-const NAME_RECORD_HEADER_DISCRIMINATOR: [u8; 8] = [68, 72, 88, 44, 15, 167, 103, 243];
-const NFT_RECORD_DISCRIMINATOR: [u8; 8] = [174, 190, 114, 100, 177, 14, 90, 254];
+// const NAME_RECORD_HEADER_DISCRIMINATOR: [u8; 8] = [68, 72, 88, 44, 15, 167, 103, 243];
+// const NFT_RECORD_DISCRIMINATOR: [u8; 8] = [174, 190, 114, 100, 177, 14, 90, 254];
 
 #[derive(Clone, Debug, BorshDeserialize, Eq, PartialEq, Default)]
 pub struct MainDomain {
@@ -94,7 +94,7 @@ pub struct NftRecord {
 
 //parser
 
-struct AllDomainsParser;
+pub struct AllDomainsParser;
 
 #[async_trait]
 impl TransactionParserTrait for AllDomainsParser {
@@ -110,21 +110,21 @@ impl TransactionParserTrait for AllDomainsParser {
 
     async fn invoke(
         &self,
-        decoded_transaction: &impl TransactionLike,
-        dooot: &mut Vec<Dooot>,
+        _decoded_transaction: &impl TransactionLike,
+        _dooot: &mut Vec<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let main_domains = decoded_transaction.get_accounts_typed_borsh::<MainDomain>()?;
-        for main_domain in main_domains.iter().filter(|a| a.is_changed) {
-            // dooot.push(SomeNewDooot {
-            //     time: decoded_transaction.get_block_time(),
-            //     account_pubkey: main_domain.name_account.to_string(),
-            //     domain: main_domain.domain.clone(),
-            //     tld: main_domain.tld.clone(),
-            //     owner: main_domain.name_account.to_string(),
-            // });
-        }
+        // let main_domains = decoded_transaction.get_accounts_typed_borsh::<MainDomain>()?;
+        // for main_domain in main_domains.iter().filter(|a| a.is_changed) {
+        // dooot.push(SomeNewDooot {
+        //     time: decoded_transaction.get_block_time(),
+        //     account_pubkey: main_domain.name_account.to_string(),
+        //     domain: main_domain.domain.clone(),
+        //     tld: main_domain.tld.clone(),
+        //     owner: main_domain.name_account.to_string(),
+        // });
+        // }
 
         Ok(())
     }

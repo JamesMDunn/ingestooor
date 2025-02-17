@@ -31,6 +31,8 @@ impl<'a, T> MaybeRef<'a, T> {
 }
 impl<'a, T> Deref for MaybeRef<'a, T> {
     type Target = T;
+
+    #[allow(clippy::unwrap_used)]
     fn deref(&self) -> &Self::Target {
         self.inner.as_ref().or(self.inner_ref).unwrap()
     }
