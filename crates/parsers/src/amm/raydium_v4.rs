@@ -195,13 +195,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                 }
                 Some(Ok(pool)) => {
                     //get the underlying info
-                    let u = get_underlying_info(
-                        pool_pubkey,
-                        &pool,
-                        decoded_transaction,
-                        &pool.lp_mint_address.to_string(),
-                    )
-                    .await;
+                    let u = get_underlying_info(pool_pubkey, &pool, decoded_transaction).await;
                     if let Ok(Some(u)) = u {
                         dooot.push(Dooot::MintUnderlyingsGlobal(u));
                     } else if let Err(e) = u {
@@ -387,7 +381,6 @@ async fn get_underlying_info(
     pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
     decoded_transaction: &impl TransactionLike,
-    lp_mint: &str,
 ) -> Result<Option<MintUnderlyingsGlobalDooot>> {
     //some invalid state checks
     if pool.status == LiquidityPoolStatus::Disabled as u64 {
@@ -525,15 +518,7 @@ async fn get_underlying_info(
         pool_pubkey, base_token_total, quote_token_total
     );
 
-    let lp_supply_opt = decoded_transaction
-        .get_account_data_after(lp_mint)
-        .ok()
-        .flatten();
-
-    let lp_supply = match lp_supply_opt {
-        Some(d) => u64::from_le_bytes(d[36..44].try_into().context("Could not parse lp supply")?),
-        None => pool.lp_reserve,
-    };
+    let lp_supply = pool.lp_reserve;
 
     debug!(
         "Raydium AMM V4 pool {} has LP token supply of {}",
