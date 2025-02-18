@@ -195,7 +195,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
-        TransactionParser::from(AllDomainsParser),
+        // TransactionParser::from(AllDomainsParser),
         TransactionParser::from(PythReader),
         TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
