@@ -387,7 +387,7 @@ async fn get_underlying_info(
     pool_pubkey: &String,
     pool: &RaydiumAmmPoolV4,
     decoded_transaction: &impl TransactionLike,
-    lp_mint: &String,
+    lp_mint: &str,
 ) -> Result<Option<MintUnderlyingsGlobalDooot>> {
     //some invalid state checks
     if pool.status == LiquidityPoolStatus::Disabled as u64 {
