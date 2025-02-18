@@ -1,7 +1,9 @@
 use anyhow::{anyhow, Result};
 
 use super::{
-    discriminatable::Discriminatable, pod_types::RefFromByteRef, transaction::AccountDatumIterItem,
+    discriminatable::Discriminatable,
+    pod_types::{MaybeRef, RefFromByteRef},
+    transaction::AccountDatumIterItem,
 };
 
 pub struct AccountTypedPrePost<'a, T>
@@ -35,7 +37,7 @@ where
     }
 
     #[inline]
-    pub fn get_pre(&self) -> Result<Option<&T>> {
+    pub fn get_pre(&'a self) -> Result<Option<MaybeRef<'a, T>>> {
         self.pre_bytes
             .as_ref()
             .map(|v| T::from_bytes(v).map_err(|e| anyhow!(e)))
@@ -43,7 +45,7 @@ where
     }
 
     #[inline]
-    pub fn get_post(&self) -> Result<Option<&T>> {
+    pub fn get_post(&'a self) -> Result<Option<MaybeRef<'a, T>>> {
         self.post_bytes
             .as_ref()
             .map(|v| T::from_bytes(v).map_err(|e| anyhow!(e)))

@@ -1,3 +1,5 @@
+use std::ops::Deref;
+
 use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -158,7 +160,7 @@ impl TransactionParserTrait for KaminoVaults {
                         meteora_dlmm_gen::BinArray::from_bytes(&upper_bin_array_data[8..])
                             .map_err(|e| anyhow!(e))?;
 
-                    let bin_arrays = vec![lower_bin_array, upper_bin_array];
+                    let bin_arrays = vec![lower_bin_array.deref(), upper_bin_array.deref()];
 
                     let (token_a, token_b) =
                         MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, position);

@@ -1,5 +1,6 @@
 pub mod amm;
 pub mod dex;
+pub mod domains;
 pub mod farms;
 pub mod lending;
 pub mod mint_metadata;
@@ -12,17 +13,17 @@ pub mod swaps;
 pub mod system;
 pub mod vaults;
 
-use amm::saber::SaberPools;
+pub use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
-use dex::manifest::Manifest;
-use dex::openbook_v2::parser::OpenbookV2;
+pub use dex::manifest::Manifest;
+pub use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
-use lending::kamino::KaminoLend;
-use lending::marginfi::Marginfi;
-use staking::raydium::RaydiumStaking;
-use staking::stake_pool::StakePool;
+pub use lending::kamino::KaminoLend;
+pub use lending::marginfi::Marginfi;
+pub use staking::raydium::RaydiumStaking;
+pub use staking::stake_pool::StakePool;
 
 use step_ingestooor_sdk::dooot::Dooot;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
@@ -39,6 +40,7 @@ pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
+pub use domains::ad::AllDomainsParser;
 pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
@@ -98,6 +100,7 @@ pub enum TransactionParser {
     Openbook,
     RaydiumAmmV4,
     MeteoraAMM,
+    AllDomainsParser,
     RaydiumV5,
     RaydiumV6,
     MeteoraVaults,
@@ -135,6 +138,9 @@ impl Clone for TransactionParser {
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::PythReader(_) => TransactionParser::PythReader(PythReader {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
+            TransactionParser::AllDomainsParser(_) => {
+                TransactionParser::AllDomainsParser(AllDomainsParser {})
+            }
             TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
             TransactionParser::SolayerAvs(_) => TransactionParser::SolayerAvs(SolayerAvs {}),
@@ -189,6 +195,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
+        // TransactionParser::from(AllDomainsParser),
         TransactionParser::from(PythReader),
         TransactionParser::from(Manifest),
         TransactionParser::from(XStepStaking),
