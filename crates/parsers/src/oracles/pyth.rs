@@ -67,7 +67,10 @@ impl TransactionParserTrait for PythReader {
 
             // log::warn!("Getting price for Pyth account: {:?}", acct.pubkey);
             // log::warn!("Data: {:#04X?}", &post);
-            let price = post_price_data.to_decimal_price();
+            let Some(price) = post_price_data.to_decimal_price() else {
+                continue;
+            };
+
             let confidence = Some(post_price_data.confidence_int);
 
             let oracle_price_dooot = Dooot::OraclePriceEvent(OraclePriceEventDooot {
@@ -123,10 +126,10 @@ impl ExtractedPriceData {
         self.price_int as f64 * 10.0_f64.powi(self.exponent)
     }
 
-    pub fn to_decimal_price(&self) -> Decimal {
-        let factor = Decimal::from(10).powi(self.exponent as i64);
+    pub fn to_decimal_price(&self) -> Option<Decimal> {
+        let factor = Decimal::from(10).checked_powi(self.exponent as i64)?;
         let price = Decimal::from(self.price_int);
 
-        price * factor
+        Some(price * factor)
     }
 }
