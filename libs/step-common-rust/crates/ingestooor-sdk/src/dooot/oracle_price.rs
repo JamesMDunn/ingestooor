@@ -20,6 +20,7 @@ pub struct OraclePriceEventDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    /// Decimal
     #[ts(type = "number")]
     pub price: Decimal,
     pub confidence: Option<u64>,
