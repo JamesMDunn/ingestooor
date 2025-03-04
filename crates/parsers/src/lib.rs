@@ -58,6 +58,7 @@ pub use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
+pub use swaps::okx::*;
 pub use swaps::xstep_stake_unstake::*;
 pub use system::sol_balance::SolBalance;
 
@@ -122,6 +123,7 @@ pub enum TransactionParser {
     Saros,
     Solend,
     RaydiumStaking,
+    OkxSwap,
 }
 
 impl Clone for TransactionParser {
@@ -183,6 +185,7 @@ impl Clone for TransactionParser {
             TransactionParser::RaydiumStaking(_) => {
                 TransactionParser::RaydiumStaking(RaydiumStaking {})
             }
+            TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
         }
     }
 }
@@ -225,5 +228,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Saros),
         TransactionParser::from(Solend),
         TransactionParser::from(RaydiumStaking),
+        TransactionParser::from(OkxSwap),
     ]
 }
