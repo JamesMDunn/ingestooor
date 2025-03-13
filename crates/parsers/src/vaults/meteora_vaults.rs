@@ -198,7 +198,7 @@ impl StateSource for MeteoraVaults {
                 discriminant_id: pk.to_string(),
             });
 
-            tx.send(mint_underlying_dooot)?;
+            tx.send(mint_underlying_dooot)?
         }
 
         Ok(())
