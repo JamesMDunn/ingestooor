@@ -1,59 +1,51 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-/// CallOptionDistributorDooot dooot for tracking call options written
+/// RewardOptionDistributorDooot dooot for tracking reward options written
 #[derive(
     Serialize,
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[dooot(name = "CallOptionDistributor")]
+#[dooot(name = "RewardOptionGlobal")]
 #[clickhouse(
-    table = "incoming_call_option_distributor_dooot",
-    queue = "call_option_distributor_dooot",
+    table = "incoming_reward_option_global_dooot",
+    queue = "reward_option_global_dooot",
     flush_ms = 5000
 )]
-pub struct CallOptionDistributorDooot {
+pub struct RewardOptionGlobalDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
-    pub time: NaiveDateTime,
+    pub updated_time: NaiveDateTime,
+
+    /// Reference to the distributor
+    pub distributor_pubkey: String,
 
     /// The writer
     pub writer: String,
 
+    /// The owner
+    pub owner: String,
+
     /// The index of the distributor
+    #[ts(type = "number")]
     pub index: u16,
 
-    /// Reference to the distributor
-    pub distributor_pubkey: String,
-    
-    /// Base mint pubkey
-    pub base_mint: String,
-    
-    /// Quote mint pubkey
-    pub quote_mint: String,
-    
     /// Strike price of the call option (in smallest units of the price mint)
     #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub strike_price: Decimal,
+    pub strike_price: u64,
     
     /// Expiry datetime of the call option
     #[serde(
@@ -62,54 +54,104 @@ pub struct CallOptionDistributorDooot {
     )]
     pub expires_on: NaiveDateTime,
 
+    /// The location of the data
+    pub data_location: String,
+
+    /// The reward mint pubkey
+    pub reward_mint: String,
+
+    /// The price mint pubkey
+    pub price_mint: String,
+
     // The total amount written
     #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub written_amount: Decimal,
+    pub written_amount: u64,
+
+    // The total amount claimed
+    #[ts(type = "number")]
+    pub claimed_amount: u64,
 
     /// The number of users written for
     #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub users_written_for: Decimal,
+    pub written_users: u64,
+
+    /// The number of users claimed
+    #[ts(type = "number")]
+    pub claimed_users: u64,
 }
 
-/// CallOptionExerciseEventDooot dooot for tracking call option exercises
+/// RewardOptionUserDooot dooot for tracking reward option balances
 #[derive(
     Serialize,
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[dooot(name = "CallOptionExerciseEvent")]
+#[dooot(name = "RewardOptionUser")]
 #[clickhouse(
-    table = "incoming_call_option_exercise_event_dooot",
-    queue = "call_option_exercise_event_dooot",
+    table = "incoming_reward_option_user_dooot",
+    queue = "reward_option_user_dooot",
     flush_ms = 5000
 )]
-pub struct CallOptionExerciseEventDooot {
+pub struct RewardOptionUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
+    pub time: NaiveDateTime,
+
     /// The distributor
     pub distributor: String,
 
-    /// The user exercising the call option
+    /// The user exercising the reward option
     pub user: String,
 
-    /// The amount exercised
+    /// The reward amount able to claim
     #[ts(type = "number")]
+    pub amount_remaining: u64,
+}
+
+// RewardOptionExerciseEventDooot dooot for tracking reward option exercises
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
+#[dooot(name = "RewardOptionExerciseEvent")]
+#[clickhouse(
+    table = "incoming_reward_option_exercise_event_dooot",
+    queue = "reward_option_exercise_event_dooot",
+    flush_ms = 5000
+)]
+pub struct RewardOptionExerciseEventDooot {
     #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
-    pub reward_amount_exercised: Decimal,
+    pub time: NaiveDateTime,
+
+    /// The distributor
+    pub distributor: String,
+
+    /// The user exercising the reward option
+    pub user: String,
+
+    /// The reward amount
+    #[ts(type = "number")]
+    pub amount_total: u64,
+
+    /// The reward amount claimed
+    #[ts(type = "number")]
+    pub amount_claimed: u64,
 }

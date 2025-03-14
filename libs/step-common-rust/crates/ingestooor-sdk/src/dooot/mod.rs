@@ -24,6 +24,7 @@ pub mod swap;
 pub mod token_missing_owner;
 pub mod token_price;
 pub mod wallet_claimable_balance;
+pub mod reward_options;
 
 pub use account_info::*;
 #[doc(inline)]
@@ -66,6 +67,8 @@ pub use token_missing_owner::*;
 pub use token_price::*;
 #[doc(inline)]
 pub use wallet_claimable_balance::*;
+#[doc(inline)]
+pub use reward_options::*;
 
 use strum_macros::EnumIter;
 use ts_rs::TS;
@@ -124,6 +127,9 @@ pub enum Dooot {
     TokenMissingOwner(TokenMissingOwnerGlobalDooot),
     ClaimableBalanceUser(ClaimableBalanceUserDooot),
     TokenPriceGlobal(TokenPriceGlobalDooot),
+    RewardOptionDistributorGlobal(RewardOptionDistributorGlobalDooot),
+    RewardOptionUser(RewardOptionUserDooot),
+    RewardOptionExerciseEvent(RewardOptionExerciseEventDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -175,6 +181,13 @@ impl ToSql for Dooot {
             Dooot::FarmUser(s) => s.to_sql(ty, out),
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
+            }
+            Dooot::RewardOptionDistributorGlobal(_s) => {
+                Err("RewardOptionDistributorGlobalDooot cannot write to the database".into())
+            }
+            Dooot::RewardOptionUser(_s) => Err("RewardOptionUserDooot cannot write to the database".into()),
+            Dooot::RewardOptionExerciseEvent(_s) => {
+                Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }
         }
     }
@@ -228,6 +241,13 @@ impl ToSql for Dooot {
             Dooot::FarmUser(s) => s.to_sql_checked(ty, out),
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
+            }
+            Dooot::RewardOptionDistributorGlobal(_s) => {
+                Err("RewardOptionDistributorGlobalDooot cannot write to the database".into())
+            }
+            Dooot::RewardOptionUser(_s) => Err("RewardOptionUserDooot cannot write to the database".into()),
+            Dooot::RewardOptionExerciseEvent(_s) => {
+                Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }
         }
     }
