@@ -98,3 +98,8 @@ pub mod drift_gen {
         ),
     );
 }
+
+pub mod reward_options {
+    declare_id!("RopsJ74nrtcsk9iND8CFFNjn5mxf1tFzF3RhMPJ3CdV");
+    anchor_gen::generate_cpi_crate!(idl_path = "./reward_options.json");
+}
