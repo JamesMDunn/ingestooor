@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
