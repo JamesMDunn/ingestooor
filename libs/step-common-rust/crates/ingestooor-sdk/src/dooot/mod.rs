@@ -17,6 +17,7 @@ pub mod nft_activity;
 pub mod open_order;
 pub mod oracle_price;
 pub mod order_book;
+pub mod reward_options;
 pub mod slot_stats;
 pub mod sol_balance;
 pub mod spl;
@@ -24,7 +25,6 @@ pub mod swap;
 pub mod token_missing_owner;
 pub mod token_price;
 pub mod wallet_claimable_balance;
-pub mod reward_options;
 
 pub use account_info::*;
 #[doc(inline)]
@@ -54,6 +54,8 @@ pub use oracle_price::*;
 #[doc(inline)]
 pub use order_book::*;
 #[doc(inline)]
+pub use reward_options::*;
+#[doc(inline)]
 pub use slot_stats::*;
 #[doc(inline)]
 pub use sol_balance::*;
@@ -67,8 +69,6 @@ pub use token_missing_owner::*;
 pub use token_price::*;
 #[doc(inline)]
 pub use wallet_claimable_balance::*;
-#[doc(inline)]
-pub use reward_options::*;
 
 use strum_macros::EnumIter;
 use ts_rs::TS;
@@ -185,7 +185,9 @@ impl ToSql for Dooot {
             Dooot::RewardOptionGlobal(_s) => {
                 Err("RewardOptionGlobalDooot cannot write to the database".into())
             }
-            Dooot::RewardOptionUser(_s) => Err("RewardOptionUserDooot cannot write to the database".into()),
+            Dooot::RewardOptionUser(_s) => {
+                Err("RewardOptionUserDooot cannot write to the database".into())
+            }
             Dooot::RewardOptionExerciseEvent(_s) => {
                 Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }
@@ -245,7 +247,9 @@ impl ToSql for Dooot {
             Dooot::RewardOptionGlobal(_s) => {
                 Err("RewardOptionGlobalDooot cannot write to the database".into())
             }
-            Dooot::RewardOptionUser(_s) => Err("RewardOptionUserDooot cannot write to the database".into()),
+            Dooot::RewardOptionUser(_s) => {
+                Err("RewardOptionUserDooot cannot write to the database".into())
+            }
             Dooot::RewardOptionExerciseEvent(_s) => {
                 Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }

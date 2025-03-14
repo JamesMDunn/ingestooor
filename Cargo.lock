@@ -9313,23 +9313,3 @@ dependencies = [
  "cc",
  "pkg-config",
 ]
-
-[[patch.unused]]
-name = "solana-ledger"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"
-
-[[patch.unused]]
-name = "solana-merkle-tree"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"
-
-[[patch.unused]]
-name = "solana-storage-bigtable"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"
-
-[[patch.unused]]
-name = "solana-storage-proto"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"

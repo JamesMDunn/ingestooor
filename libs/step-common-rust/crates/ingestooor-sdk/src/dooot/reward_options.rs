@@ -6,15 +6,7 @@ use ts_rs::TS;
 
 /// RewardOptionDistributorDooot dooot for tracking reward options written
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "RewardOptionGlobal")]
 #[clickhouse(
@@ -48,7 +40,7 @@ pub struct RewardOptionGlobalDooot {
     /// Strike price of the call option (in smallest units of the price mint)
     #[ts(type = "number")]
     pub strike_price: u64,
-    
+
     /// Expiry datetime of the call option
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
@@ -86,15 +78,7 @@ pub struct RewardOptionGlobalDooot {
 
 /// RewardOptionUserDooot dooot for tracking reward option balances
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "RewardOptionUser")]
 #[clickhouse(
@@ -124,15 +108,7 @@ pub struct RewardOptionUserDooot {
 
 // RewardOptionExerciseEventDooot dooot for tracking reward option exercises
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "RewardOptionExerciseEvent")]
 #[clickhouse(
