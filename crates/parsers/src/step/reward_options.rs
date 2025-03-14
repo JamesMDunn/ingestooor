@@ -68,6 +68,9 @@ impl TransactionParserTrait for RewardOptionsParser {
 
             // Process new distributors
             for acct in distributor_accounts.into_iter() {
+                if !acct.is_changed {
+                    continue;
+                }
                 if let Some(post_data) = acct.get_post()? {
                     let post_data = &post_data.0;
                     // Create a global dooot for the distributor
