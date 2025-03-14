@@ -30,12 +30,15 @@ pub struct RewardOptionGlobalDooot {
     pub updated_time: NaiveDateTime,
 
     /// Reference to the distributor
+    #[topic]
     pub distributor_pubkey: String,
 
     /// The writer
+    #[topic]
     pub writer: String,
 
     /// The owner
+    #[topic]
     pub owner: String,
 
     /// The index of the distributor
@@ -57,9 +60,11 @@ pub struct RewardOptionGlobalDooot {
     pub data_location: String,
 
     /// The reward mint pubkey
+    #[topic]
     pub reward_mint: String,
 
     /// The price mint pubkey
+    #[topic]
     pub price_mint: String,
 
     // The total amount written
@@ -105,9 +110,11 @@ pub struct RewardOptionUserDooot {
     pub time: NaiveDateTime,
 
     /// The distributor
+    #[topic]
     pub distributor: String,
 
     /// The user exercising the reward option
+    #[topic]
     pub user: String,
 
     /// The reward amount able to claim
@@ -141,9 +148,11 @@ pub struct RewardOptionExerciseEventDooot {
     pub time: NaiveDateTime,
 
     /// The distributor
+    #[topic]
     pub distributor: String,
 
     /// The user exercising the reward option
+    #[topic]
     pub user: String,
 
     /// The reward amount
