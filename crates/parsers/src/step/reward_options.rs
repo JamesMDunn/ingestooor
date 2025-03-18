@@ -154,7 +154,9 @@ impl TransactionParserTrait for RewardOptionsParser {
             }
         }
 
-        Ok(())
+        //temp return err to dlq everything
+        Err(anyhow!("reward option testing"))
+        //Ok(())
     }
 }
 
@@ -250,9 +252,7 @@ impl StateSource for RewardOptionsParser {
             }
         }
 
-        //temp return err to dlq everything
-        Err(anyhow!("Failed to get state"))
-        //Ok(())
+        Ok(())
     }
 }
 
