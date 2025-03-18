@@ -250,7 +250,9 @@ impl StateSource for RewardOptionsParser {
             }
         }
 
-        Ok(())
+        //temp return err to dlq everything
+        Err(anyhow!("Failed to get state"))
+        //Ok(())
     }
 }
 
