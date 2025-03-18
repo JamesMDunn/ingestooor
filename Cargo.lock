@@ -7622,7 +7622,7 @@ checksum = "a8f112729512f8e442d81f95a8a7ddf2b7c6b8a1a6f509a95864142b30cab2d3"
 
 [[package]]
 name = "state_initializer"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7657,7 +7657,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7676,7 +7676,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-clickhouse-derive"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7685,7 +7685,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-derive"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7695,7 +7695,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-engine"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7741,7 +7741,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-idl-gens"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anchor-gen",
  "anchor-lang 0.30.1",
@@ -7754,7 +7754,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-parsers"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "arrayref",
@@ -7800,7 +7800,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-sdk"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9313,23 +9313,3 @@ dependencies = [
  "cc",
  "pkg-config",
 ]
-
-[[patch.unused]]
-name = "solana-ledger"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"
-
-[[patch.unused]]
-name = "solana-merkle-tree"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"
-
-[[patch.unused]]
-name = "solana-storage-bigtable"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"
-
-[[patch.unused]]
-name = "solana-storage-proto"
-version = "2.0.13"
-source = "git+https://github.com/step-finance/agave?rev=6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011#6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011"
