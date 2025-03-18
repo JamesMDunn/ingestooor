@@ -9,6 +9,7 @@ pub mod oracles;
 pub mod spl;
 pub mod staking;
 pub mod state_source;
+pub mod step;
 pub mod swaps;
 pub mod system;
 pub mod vaults;
