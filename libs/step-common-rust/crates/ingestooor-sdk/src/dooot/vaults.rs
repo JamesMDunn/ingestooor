@@ -1,0 +1,44 @@
+use postgres_types::ToSql;
+use serde::{Deserialize, Serialize};
+use step_common_rust::evalexpr::ValueWrapper;
+use step_ingestooor_clickhouse_derive::ClickhouseDooot;
+use step_ingestooor_derive::Dooot;
+use ts_rs::TS;
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+pub struct VaultInfoUnderlyingMintVault {
+    pub mint: String,
+    pub vault: String,
+}
+
+impl From<VaultInfoUnderlyingMintVault> for ValueWrapper {
+    fn from(value: VaultInfoUnderlyingMintVault) -> Self {
+        format!("{}:{}", value.mint, value.vault).into()
+    }
+}
+
+#[derive(
+    Serialize,
+    Deserialize,
+    Debug,
+    Clone,
+    ToSql,
+    Default,
+    Dooot,
+    TS,
+    ClickhouseDooot,
+    clickhouse::Row,
+)]
+#[dooot(name = "VaultInfo")]
+#[clickhouse(
+    table = "incoming_vault_info_dooot",
+    queue = "vault_info_dooot",
+    flush_ms = 5000
+)]
+pub struct VaultInfoDooot {
+    pub vault_pubkey: String,
+    /// Some vaults give you a token to represent your deposit. (e.g. Kamino)
+    pub vault_mint: Option<String>,
+    pub deposit_tokens: Vec<VaultInfoUnderlyingMintVault>,
+    pub reward_tokens: Vec<VaultInfoUnderlyingMintVault>,
+}

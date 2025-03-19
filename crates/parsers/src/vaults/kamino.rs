@@ -1,20 +1,25 @@
-use std::ops::Deref;
+use std::{ops::Deref, str::FromStr};
 
-use crate::{amm::dlmm::meteora::MeteoraDLMM, TransactionParserFilter, TransactionParserTrait};
+use crate::{
+    amm::dlmm::meteora::MeteoraDLMM, state_source::StateSource, TransactionParserFilter,
+    TransactionParserTrait,
+};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::{prelude::ToPrimitive, Decimal};
+use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::{
-    kamino_vaults_gen::{self},
+    kamino_vaults_gen::{self, WhirlpoolStrategy},
     meteora_dlmm_gen,
     orca_whirlies_gen::{self},
     raydium_clmm_gen,
 };
 use step_ingestooor_sdk::{
-    dooot::{Dooot, MintUnderlyingsGlobalDooot},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
+    dooot::{Dooot, MintUnderlyingsGlobalDooot, VaultInfoDooot, VaultInfoUnderlyingMintVault},
+    trait_defs::{
+        cache::TimeSeriesCacheLike, pod_types::RefFromByteRef, transaction::TransactionLike,
+    },
     utils::{step_utils::StepUtils, util_fns::unpack_mint_any_size},
 };
 
@@ -68,6 +73,24 @@ impl TransactionParserTrait for KaminoVaults {
             let shares_mint = strategy.shares_mint;
             let tick_array_lower = strategy.tick_array_lower;
             let tick_array_upper = strategy.tick_array_upper;
+
+            let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                deposit_tokens: vec![
+                    VaultInfoUnderlyingMintVault {
+                        mint: token_a_mint.to_string(),
+                        vault: vault_a_addr.to_string(),
+                    },
+                    VaultInfoUnderlyingMintVault {
+                        mint: token_b_mint.to_string(),
+                        vault: vault_b_addr.to_string(),
+                    },
+                ],
+                reward_tokens: vec![],
+                vault_mint: Some(shares_mint.to_string()),
+                vault_pubkey: acct.pubkey.to_string(),
+            });
+
+            dooot.push(vault_info);
 
             let Some(pool_data) = txn
                 .get_account_data_after(&pool_addr.to_string())
@@ -293,6 +316,58 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
         Err(anyhow!(
             "Unknown Kamino platform variant. Perhaps Kamino now supports a new type of CLMM?"
         ))
+    }
+}
+
+impl StateSource for KaminoVaults {
+    fn get_name(&self) -> &'static str {
+        "KaminoVaults"
+    }
+
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl crate::state_source::AccountProvider,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
+        let vaults_iter = acct_provider.program_accounts(
+            Pubkey::from_str(KAMINO_VAULTS_PROGRAM_ID)?,
+            Some(KAMINO_VAULTS_STRATEGY_DISCRIMINATOR),
+        );
+
+        for acct in vaults_iter {
+            let data = acct.account.data();
+            let Ok(vault) = WhirlpoolStrategy::deserialize(&mut &data[8..]) else {
+                continue;
+            };
+
+            let token_a_mint = vault.token_a_mint;
+            let token_b_mint = vault.token_b_mint;
+            let vault_a_addr = vault.token_a_vault;
+            let vault_b_addr = vault.token_b_vault;
+            let shares_mint = vault.shares_mint;
+
+            let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                deposit_tokens: vec![
+                    VaultInfoUnderlyingMintVault {
+                        mint: token_a_mint.to_string(),
+                        vault: vault_a_addr.to_string(),
+                    },
+                    VaultInfoUnderlyingMintVault {
+                        mint: token_b_mint.to_string(),
+                        vault: vault_b_addr.to_string(),
+                    },
+                ],
+                reward_tokens: vec![],
+                vault_mint: Some(shares_mint.to_string()),
+                vault_pubkey: acct.pubkey.to_string(),
+            });
+
+            tx.send(vault_info)?;
+        }
+
+        Ok(())
     }
 }
 
