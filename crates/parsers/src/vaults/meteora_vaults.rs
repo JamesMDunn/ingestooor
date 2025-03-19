@@ -75,6 +75,7 @@ impl TransactionParserTrait for MeteoraVaults {
             let underlying_vault = vault.token_vault.to_string();
 
             let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                time,
                 deposit_tokens: vec![VaultInfoUnderlyingMintVault {
                     mint: underlying_mint.clone(),
                     vault: underlying_vault,
@@ -164,6 +165,7 @@ impl StateSource for MeteoraVaults {
             let underlying_vault = vault.token_vault;
 
             let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                time,
                 deposit_tokens: vec![VaultInfoUnderlyingMintVault {
                     mint: underlying_mint.to_string(),
                     vault: underlying_vault.to_string(),

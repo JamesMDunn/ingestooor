@@ -1,3 +1,4 @@
+use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
@@ -36,6 +37,11 @@ impl From<VaultInfoUnderlyingMintVault> for ValueWrapper {
     flush_ms = 5000
 )]
 pub struct VaultInfoDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
+    pub time: NaiveDateTime,
     pub vault_pubkey: String,
     pub program_pubkey: String,
     /// Some vaults give you a token to represent your deposit. (e.g. Kamino)

@@ -20,7 +20,10 @@ use step_ingestooor_sdk::{
     trait_defs::{
         cache::TimeSeriesCacheLike, pod_types::RefFromByteRef, transaction::TransactionLike,
     },
-    utils::{step_utils::StepUtils, util_fns::unpack_mint_any_size},
+    utils::{
+        step_utils::StepUtils,
+        util_fns::{convert_blocktime_to_micros, unpack_mint_any_size},
+    },
 };
 
 pub const KAMINO_VAULTS_PROGRAM_ID: &str = "6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc";
@@ -48,6 +51,7 @@ impl TransactionParserTrait for KaminoVaults {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let time = txn.get_block_time();
         let accts = txn
             .iter_accounts()
             .filter(|a| a.datum_changed && a.owner_program == Some(KAMINO_VAULTS_PROGRAM_ID));
@@ -75,6 +79,7 @@ impl TransactionParserTrait for KaminoVaults {
             let tick_array_upper = strategy.tick_array_upper;
 
             let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                time,
                 deposit_tokens: vec![
                     VaultInfoUnderlyingMintVault {
                         mint: token_a_mint.to_string(),
@@ -116,7 +121,7 @@ impl TransactionParserTrait for KaminoVaults {
                 platform_program_pubkey: KAMINO_VAULTS_PROGRAM_ID.into(),
                 mints: vec![],
                 mints_qty_per_one_parent: vec![],
-                time: txn.get_block_time(),
+                time,
                 total_underlying_amounts: vec![],
                 discriminant_id: acct.pubkey.to_string(),
             };
@@ -332,6 +337,8 @@ impl StateSource for KaminoVaults {
         tx: std::sync::mpsc::SyncSender<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
+        let blocktime = acct_provider.get_block_time();
+        let time = convert_blocktime_to_micros(blocktime, Some(0), None)?;
         let vaults_iter = acct_provider.program_accounts(
             Pubkey::from_str(KAMINO_VAULTS_PROGRAM_ID)?,
             Some(KAMINO_VAULTS_STRATEGY_DISCRIMINATOR),
@@ -350,6 +357,7 @@ impl StateSource for KaminoVaults {
             let shares_mint = vault.shares_mint;
 
             let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                time,
                 deposit_tokens: vec![
                     VaultInfoUnderlyingMintVault {
                         mint: token_a_mint.to_string(),
