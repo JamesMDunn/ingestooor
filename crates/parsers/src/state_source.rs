@@ -81,10 +81,6 @@ pub trait StateSource {
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
-
-    fn is_single_dooot(&self) -> bool {
-        false
-    }
 }
 
 #[enum_dispatch(StateSource)]

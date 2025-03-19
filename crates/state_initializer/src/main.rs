@@ -8,6 +8,7 @@ use std::{
 
 use account_provider::ArchiveSnapshotAccountProvider;
 use anyhow::Context;
+use ch_writer_lite::CHWriterLite;
 use clap::{Parser, Subcommand};
 use itertools::Itertools;
 use regex::Regex;
@@ -18,6 +19,7 @@ use step_ingestooor_parsers::state_source::{StateSource, StateSourceParserManage
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 mod account_provider;
+mod ch_writer_lite;
 
 pub(crate) const SCHEMA_CHANNEL_BUFFER_SIZE: usize = 20_000;
 pub(crate) const ACCT_READ_BUFFER_SIZE: usize = 25_000;
@@ -57,14 +59,14 @@ pub struct Args {
     #[clap(long, env)]
     pub pg_url: Option<String>,
 
-    #[clap(long, env)]
-    pub pg_pool_size: Option<usize>,
-
     #[clap(subcommand)]
     pub target: StateTarget,
 
     #[clap(long, env, parse(try_from_str), default_value = "false")]
     pub dry_run: bool,
+
+    #[clap(long, env)]
+    pub ch_url: Option<String>,
 }
 
 #[derive(Subcommand)]
@@ -96,25 +98,9 @@ async fn main() -> anyhow::Result<()> {
     env_logger::init();
     let args = Args::parse();
 
-    // Open db connection to start writing dooots
-    log::info!("Setting up postgres connection");
-    let mut config = deadpool_postgres::Config::new();
-
-    let pg_pool_size = args.pg_pool_size.unwrap_or(5);
-    // You can set url to use a connection string if desired
-    if args.pg_url.is_none() {
-        config.host.clone_from(&args.pg_host);
-    }
-    config.url.clone_from(&args.pg_url);
-
-    config.port = args.pg_port;
-    config.user.clone_from(&args.pg_user);
-    config.password.clone_from(&args.pg_password);
-    config.dbname.clone_from(&args.pg_database);
-    config.pool = Some(deadpool_postgres::PoolConfig {
-        max_size: pg_pool_size,
-        ..Default::default()
-    });
+    // Clickhouse
+    let ch_client = clickhouse::Client::default()
+        .with_url(args.ch_url.unwrap());
 
     // setup postgres for caching
     let ts_cache = if args.pg_host.is_some() {
@@ -140,11 +126,10 @@ async fn main() -> anyhow::Result<()> {
     match args.target {
         StateTarget::DB(db) => {
             init_database(
-                config,
+                ch_client,
                 db,
                 parser_name,
                 precursor_data,
-                pg_pool_size,
                 ts_cache,
             )
             .await?
@@ -155,27 +140,19 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn init_database(
-    config: deadpool_postgres::Config,
+    ch_client: clickhouse::Client,
     db: DBTarget,
     parser_name: String,
     precursor_data: Option<String>,
-    pg_pool_size: usize,
     pg_config: Option<deadpool_postgres::Config>,
 ) -> anyhow::Result<()> {
     log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
-    log::info!("PG pool size: {}", pg_pool_size);
-    let data_writer = Arc::new(
-        step_ingestooor_engine::data_access::PGDataWriter::new(config, db.pg_deadlock_retries)
-            .await?,
-    );
-
     let ts_cache = TsCacheManager::new(pg_config).await;
 
     // Find the parser matching this name
     log::info!("setting up parser manager");
     let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
         .context(format!("No parser found with this name! {}", &parser_name))?;
-    let is_single_dooot = parser.is_single_dooot();
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
@@ -221,7 +198,7 @@ async fn init_database(
         },
     );
 
-    let (data_tx, data_rx) = crossbeam::channel::bounded(pg_pool_size * 2);
+    let (data_tx, data_rx) = crossbeam::channel::bounded(100);
 
     log::info!("starting chunker loop");
     tokio::spawn(
@@ -239,23 +216,17 @@ async fn init_database(
         if db.dry_run { "[DRY RUN]" } else { "" }
     );
     let cnt = Arc::new(AtomicU64::new(0));
-    let tasks = (0..pg_pool_size).map(|_| {
+    let tasks = (0..3).map(|_| {
         let data_rx = data_rx.clone();
-        let data_writer = data_writer.clone();
         let cnt = cnt.clone();
+        let mut data_writer = CHWriterLite::new(ch_client.clone());
         tokio::spawn(
             #[allow(clippy::unwrap_used)]
             async move {
                 while let Ok(dooots) = data_rx.recv() {
                     if !db.dry_run {
-                        if is_single_dooot {
-                            data_writer
-                                .write_single_type_no_tx_no_retry(&dooots)
-                                .await
-                                .unwrap();
-                        } else {
-                            data_writer.write_many(&dooots).await.unwrap();
-                        }
+                        data_writer.write_doots(&dooots).await.unwrap();
+                        data_writer.flush().await.unwrap();
                     }
                     cnt.fetch_add(dooots.len() as u64, Ordering::Relaxed);
                     let cnt = cnt.load(Ordering::Relaxed);
@@ -267,6 +238,7 @@ async fn init_database(
                         );
                     }
                 }
+                data_writer.end().await.unwrap();
             },
         )
     });
