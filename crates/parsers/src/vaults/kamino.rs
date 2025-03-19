@@ -88,6 +88,7 @@ impl TransactionParserTrait for KaminoVaults {
                 reward_tokens: vec![],
                 vault_mint: Some(shares_mint.to_string()),
                 vault_pubkey: acct.pubkey.to_string(),
+                program_pubkey: KAMINO_VAULTS_PROGRAM_ID.to_string(),
             });
 
             dooot.push(vault_info);
@@ -362,6 +363,7 @@ impl StateSource for KaminoVaults {
                 reward_tokens: vec![],
                 vault_mint: Some(shares_mint.to_string()),
                 vault_pubkey: acct.pubkey.to_string(),
+                program_pubkey: KAMINO_VAULTS_PROGRAM_ID.to_string(),
             });
 
             tx.send(vault_info)?;

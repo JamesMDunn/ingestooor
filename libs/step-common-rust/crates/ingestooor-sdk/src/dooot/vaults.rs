@@ -37,6 +37,7 @@ impl From<VaultInfoUnderlyingMintVault> for ValueWrapper {
 )]
 pub struct VaultInfoDooot {
     pub vault_pubkey: String,
+    pub program_pubkey: String,
     /// Some vaults give you a token to represent your deposit. (e.g. Kamino)
     pub vault_mint: Option<String>,
     pub deposit_tokens: Vec<VaultInfoUnderlyingMintVault>,

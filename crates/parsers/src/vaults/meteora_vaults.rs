@@ -82,6 +82,7 @@ impl TransactionParserTrait for MeteoraVaults {
                 reward_tokens: vec![],
                 vault_mint: Some(vtoken_mint.clone()),
                 vault_pubkey: acct.pubkey.to_string(),
+                program_pubkey: METEORA_VAULTS_PROGRAM_ID.to_string(),
             });
 
             dooot.push(vault_info);
@@ -170,6 +171,7 @@ impl StateSource for MeteoraVaults {
                 reward_tokens: vec![],
                 vault_mint: Some(lp_mint.to_string()),
                 vault_pubkey: pk.to_string(),
+                program_pubkey: METEORA_VAULTS_PROGRAM_ID.to_string(),
             });
 
             tx.send(vault_info)?;
