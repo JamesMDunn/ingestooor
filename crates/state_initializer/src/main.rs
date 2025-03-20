@@ -8,6 +8,7 @@ use std::{
 };
 
 use account_provider::ArchiveSnapshotAccountProvider;
+use anyhow::anyhow;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use ch_writer_lite::CHWriterLite;
@@ -26,7 +27,6 @@ use step_ingestooor_sdk::{
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
 };
 use tokio_postgres::types::ToSql;
-use anyhow::anyhow;
 
 mod account_provider;
 mod ch_writer_lite;
@@ -284,7 +284,8 @@ async fn main() -> anyhow::Result<()> {
     log::debug!("args: {:?}", args);
 
     // Clickhouse
-    let ch_client = clickhouse::Client::default().with_url(args.ch_url.ok_or(anyhow!("ch_url is required"))?);
+    let ch_client =
+        clickhouse::Client::default().with_url(args.ch_url.ok_or(anyhow!("ch_url is required"))?);
 
     // setup postgres for caching
     let ts_cache = if args.pg_host.is_some() {
@@ -392,7 +393,10 @@ async fn init_database(
         tokio::spawn(async move {
             while let Ok(dooots) = data_rx.recv() {
                 if !db.dry_run {
-                    data_writer.write_doots(&dooots).await.expect("Failed to write dooots");
+                    data_writer
+                        .write_doots(&dooots)
+                        .await
+                        .expect("Failed to write dooots");
                     data_writer.flush().await.expect("Failed to flush");
                 }
                 cnt.fetch_add(dooots.len() as u64, Ordering::Relaxed);
