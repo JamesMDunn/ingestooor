@@ -1,33 +1,32 @@
 use std::{
-    future::Future, sync::{
+    future::Future,
+    sync::{
         atomic::{AtomicU64, Ordering},
         Arc,
-    }, thread
+    },
+    thread,
 };
 
-use chrono::NaiveDateTime;
 use account_provider::ArchiveSnapshotAccountProvider;
-use anyhow::{Result, Context};
+use anyhow::{Context, Result};
 use async_trait::async_trait;
 use ch_writer_lite::CHWriterLite;
-use clickhouse;
+use chrono::NaiveDateTime;
 use clap::{Parser, Subcommand};
 use deadpool_postgres::Config;
 use itertools::Itertools;
 use regex::Regex;
 use serde::{de::DeserializeOwned, Serialize};
 use solana_client::rpc_config::RpcBlockConfig;
-use tokio_postgres::types::ToSql;
 use std::sync::mpsc;
 use step_ingestooor_engine::ts_cache_manager::TsCacheManager;
 use step_ingestooor_parsers::state_source::{StateSource, StateSourceParserManager};
 use step_ingestooor_sdk::{
-    structs::{simple_mem_cache::SimpleMemCache, ts_cache_error::TsCacheError}, 
-    trait_defs::{
-        cache::TimeSeriesCacheLike,
-        transaction::TransactionLike
-    }
+    structs::{simple_mem_cache::SimpleMemCache, ts_cache_error::TsCacheError},
+    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
 };
+use tokio_postgres::types::ToSql;
+use anyhow::anyhow;
 
 mod account_provider;
 mod ch_writer_lite;
@@ -107,8 +106,16 @@ impl TimeSeriesCacheLike for TSCache {
         Fut: Future<Output = Result<V, anyhow::Error>> + Send,
     {
         match self {
-            TSCache::Manager(cache) => cache.get_or_set(key, reference_time, ttl, get_value_callback).await,
-            TSCache::MemCache(cache) => cache.get_or_set(key, reference_time, ttl, get_value_callback).await,
+            TSCache::Manager(cache) => {
+                cache
+                    .get_or_set(key, reference_time, ttl, get_value_callback)
+                    .await
+            }
+            TSCache::MemCache(cache) => {
+                cache
+                    .get_or_set(key, reference_time, ttl, get_value_callback)
+                    .await
+            }
         }
     }
 
@@ -124,8 +131,16 @@ impl TimeSeriesCacheLike for TSCache {
         Fut: Future<Output = Result<V, anyhow::Error>> + Send,
     {
         match self {
-            TSCache::Manager(cache) => cache.get_or_set_basic(key, reference_time, get_value_callback).await,
-            TSCache::MemCache(cache) => cache.get_or_set_basic(key, reference_time, get_value_callback).await,
+            TSCache::Manager(cache) => {
+                cache
+                    .get_or_set_basic(key, reference_time, get_value_callback)
+                    .await
+            }
+            TSCache::MemCache(cache) => {
+                cache
+                    .get_or_set_basic(key, reference_time, get_value_callback)
+                    .await
+            }
         }
     }
 
@@ -160,8 +175,16 @@ impl TimeSeriesCacheLike for TSCache {
         reference_time: NaiveDateTime,
     ) -> Result<Option<u64>, TsCacheError> {
         match self {
-            TSCache::Manager(cache) => cache.get_token_account_balance(token_account, reference_time).await,
-            TSCache::MemCache(cache) => cache.get_token_account_balance(token_account, reference_time).await,
+            TSCache::Manager(cache) => {
+                cache
+                    .get_token_account_balance(token_account, reference_time)
+                    .await
+            }
+            TSCache::MemCache(cache) => {
+                cache
+                    .get_token_account_balance(token_account, reference_time)
+                    .await
+            }
         }
     }
 
@@ -171,8 +194,16 @@ impl TimeSeriesCacheLike for TSCache {
         mint: &str,
     ) -> Result<Option<u64>, TsCacheError> {
         match self {
-            TSCache::Manager(cache) => cache.get_post_lp_mint_supply_with_cache(decoded_transaction, mint).await,
-            TSCache::MemCache(cache) => cache.get_post_lp_mint_supply_with_cache(decoded_transaction, mint).await,
+            TSCache::Manager(cache) => {
+                cache
+                    .get_post_lp_mint_supply_with_cache(decoded_transaction, mint)
+                    .await
+            }
+            TSCache::MemCache(cache) => {
+                cache
+                    .get_post_lp_mint_supply_with_cache(decoded_transaction, mint)
+                    .await
+            }
         }
     }
 }
@@ -253,8 +284,7 @@ async fn main() -> anyhow::Result<()> {
     log::debug!("args: {:?}", args);
 
     // Clickhouse
-    let ch_client = clickhouse::Client::default()
-        .with_url(args.ch_url.unwrap());
+    let ch_client = clickhouse::Client::default().with_url(args.ch_url.ok_or(anyhow!("ch_url is required"))?);
 
     // setup postgres for caching
     let ts_cache = if args.pg_host.is_some() {
@@ -278,14 +308,7 @@ async fn main() -> anyhow::Result<()> {
 
     match args.target {
         StateTarget::DB(db) => {
-            init_database(
-                ch_client,
-                db,
-                parser_name,
-                precursor_data,
-                ts_cache,
-            )
-            .await
+            init_database(ch_client, db, parser_name, precursor_data, ts_cache).await
         }
     }
 }
@@ -302,63 +325,60 @@ async fn init_database(
 
     // Find the parser matching this name
     log::info!("setting up parser");
-    let parser = StateSourceParserManager::get_parser_by_name(&parser_name).context(format!("parser not found: {}", parser_name))?;
+    let parser = StateSourceParserManager::get_parser_by_name(&parser_name)
+        .context(format!("parser not found: {}", parser_name))?;
     log::info!("found parser");
 
     let (tx, rx) = mpsc::sync_channel(SCHEMA_CHANNEL_BUFFER_SIZE);
 
-    thread::spawn(
-        move || {
-            //Setup bank
-            let snapshot_path = db.snapshot_path.clone();
-            let slot_regex = Regex::new(r"snapshot-(\d+)-").unwrap();
-            let slot = slot_regex
-                .captures(&snapshot_path)
-                .expect("No slot found in snapshot path")
-                .get(1)
-                .expect("No slot found in snapshot path")
-                .as_str()
-                .parse::<u64>()
-                .expect("Failed to parse slot from snapshot path");
+    thread::spawn(move || {
+        //Setup bank
+        let snapshot_path = db.snapshot_path.clone();
+        let slot_regex = Regex::new(r"snapshot-(\d+)-").expect("Failed to create slot regex");
+        let slot = slot_regex
+            .captures(&snapshot_path)
+            .expect("No slot found in snapshot path")
+            .get(1)
+            .expect("No slot found in snapshot path")
+            .as_str()
+            .parse::<u64>()
+            .expect("Failed to parse slot from snapshot path");
 
-            log::info!("getting block time for slot {}", slot);
-            let solana_client = solana_client::rpc_client::RpcClient::new(db.rpc_url);
-            let block = solana_client
-                .get_block_with_config(
-                    slot,
-                    RpcBlockConfig {
-                        max_supported_transaction_version: Some(2),
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
-            let block_time = block.block_time.unwrap();
-            log::info!("blocktime is: {}", block_time);
-            log::info!("setting up snapshot extrator from {}", &snapshot_path);
-            let acct_provider = ArchiveSnapshotAccountProvider {
-                snapshot_path,
-                block_time,
-                threads: db.read_threads,
-            };
+        log::info!("getting block time for slot {}", slot);
+        let solana_client = solana_client::rpc_client::RpcClient::new(db.rpc_url);
+        let block = solana_client
+            .get_block_with_config(
+                slot,
+                RpcBlockConfig {
+                    max_supported_transaction_version: Some(2),
+                    ..Default::default()
+                },
+            )
+            .expect("Failed to get block");
+        let block_time = block.block_time.expect("No block time found");
+        log::info!("blocktime is: {}", block_time);
+        log::info!("setting up snapshot extrator from {}", &snapshot_path);
+        let acct_provider = ArchiveSnapshotAccountProvider {
+            snapshot_path,
+            block_time,
+            threads: db.read_threads,
+        };
 
-            log::info!("getting state data stream from parser");
-            parser
-                .get_state(precursor_data, acct_provider, tx, &ts_cache)
-                .unwrap();
-        },
-    );
+        log::info!("getting state data stream from parser");
+        parser
+            .get_state(precursor_data, acct_provider, tx, &ts_cache)
+            .expect("Failed to get state data stream");
+    });
 
     let (data_tx, data_rx) = crossbeam::channel::bounded(100);
 
     log::info!("starting chunker loop");
-    tokio::spawn(
-        async move {
-            for dooots in &rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE) {
-                let dooots = dooots.collect::<Vec<_>>();
-                data_tx.send(dooots).unwrap();
-            }
-        },
-    );
+    tokio::spawn(async move {
+        for dooots in &rx.into_iter().chunks(DATA_WRITE_CHUNK_SIZE) {
+            let dooots = dooots.collect::<Vec<_>>();
+            data_tx.send(dooots).expect("Failed to send dooots");
+        }
+    });
 
     log::info!(
         "{} starting data writer tasks",
@@ -369,26 +389,24 @@ async fn init_database(
         let data_rx = data_rx.clone();
         let cnt = cnt.clone();
         let mut data_writer = CHWriterLite::new(ch_client.clone());
-        tokio::spawn(
-            async move {
-                while let Ok(dooots) = data_rx.recv() {
-                    if !db.dry_run {
-                        data_writer.write_doots(&dooots).await.unwrap();
-                        data_writer.flush().await.unwrap();
-                    }
-                    cnt.fetch_add(dooots.len() as u64, Ordering::Relaxed);
-                    let cnt = cnt.load(Ordering::Relaxed);
-                    if cnt % (5 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
-                        log::info!(
-                            "{} wrote {} dooots",
-                            if db.dry_run { "[DRY RUN]" } else { "" },
-                            cnt
-                        );
-                    }
+        tokio::spawn(async move {
+            while let Ok(dooots) = data_rx.recv() {
+                if !db.dry_run {
+                    data_writer.write_doots(&dooots).await.expect("Failed to write dooots");
+                    data_writer.flush().await.expect("Failed to flush");
                 }
-                data_writer.end().await.unwrap();
-            },
-        )
+                cnt.fetch_add(dooots.len() as u64, Ordering::Relaxed);
+                let cnt = cnt.load(Ordering::Relaxed);
+                if cnt % (5 * DATA_WRITE_CHUNK_SIZE as u64) == 0 {
+                    log::info!(
+                        "{} wrote {} dooots",
+                        if db.dry_run { "[DRY RUN]" } else { "" },
+                        cnt
+                    );
+                }
+            }
+            data_writer.end().await.expect("Failed to end");
+        })
     });
 
     log::info!("waiting for data writer tasks to complete");

@@ -21,7 +21,7 @@ use step_ingestooor_sdk::{
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 
-pub struct RewardOptionsParser;
+pub struct RewardOptions;
 
 pub const REWARD_OPTIONS_PROGRAM_ID: &str = "RopsJ74nrtcsk9iND8CFFNjn5mxf1tFzF3RhMPJ3CdV";
 
@@ -37,9 +37,9 @@ struct UserProof {
 }
 
 #[async_trait]
-impl TransactionParserTrait for RewardOptionsParser {
+impl TransactionParserTrait for RewardOptions {
     fn get_name(&self) -> &'static str {
-        "RewardOptionsParser"
+        "RewardOptions"
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
@@ -160,9 +160,9 @@ impl TransactionParserTrait for RewardOptionsParser {
     }
 }
 
-impl StateSource for RewardOptionsParser {
+impl StateSource for RewardOptions {
     fn get_name(&self) -> &'static str {
-        "RewardOptionsParser"
+        "RewardOptions"
     }
 
     fn get_state(

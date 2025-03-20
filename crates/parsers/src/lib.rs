@@ -58,12 +58,12 @@ pub use vaults::meteora_vaults::MeteoraVaults;
 
 pub use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
+pub use step::reward_options::RewardOptions;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use swaps::okx::*;
 pub use swaps::xstep_stake_unstake::*;
 pub use system::sol_balance::SolBalance;
-pub use step::reward_options::RewardOptionsParser;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -128,7 +128,7 @@ pub enum TransactionParser {
     RaydiumStaking,
     Drift,
     OkxSwap,
-    RewardOptionsParser,
+    RewardOptions,
 }
 
 impl Clone for TransactionParser {
@@ -192,7 +192,9 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
             TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
-            TransactionParser::RewardOptionsParser(_) => TransactionParser::RewardOptionsParser(RewardOptionsParser {}),
+            TransactionParser::RewardOptions(_) => {
+                TransactionParser::RewardOptions(RewardOptions {})
+            }
         }
     }
 }
@@ -237,6 +239,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumStaking),
         TransactionParser::from(Drift),
         TransactionParser::from(OkxSwap),
-        TransactionParser::from(RewardOptionsParser),
+        TransactionParser::from(RewardOptions),
     ]
 }

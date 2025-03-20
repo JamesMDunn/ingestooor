@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clickhouse::{Client, Row, inserter::Inserter};
+use clickhouse::{inserter::Inserter, Client, Row};
 use serde::{de::DeserializeOwned, Serialize};
 use std::time::Duration;
 use step_ingestooor_sdk::dooot::*;
@@ -26,7 +26,7 @@ macro_rules! define_ch_writer_lite {
                     inserters: CHWriteLiteInserters::default(),
                 }
             }
-            
+
             /// Insert dooots from an array
             #[inline]
             pub async fn write_doots(&mut self, dooots: &[Dooot]) -> Result<()> {
@@ -106,19 +106,22 @@ pub struct CHWriterLite {
 }
 
 pub struct LazyInserter<T> {
-    inserter: Option<Inserter<T>>,  
+    inserter: Option<Inserter<T>>,
 }
 
-impl<T> Default for LazyInserter<T> where T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static {
+impl<T> Default for LazyInserter<T>
+where
+    T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static,
+{
     fn default() -> Self {
-        Self {
-            inserter: None,
-        }
+        Self { inserter: None }
     }
 }
 
-impl<T> LazyInserter<T> where T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static {
-
+impl<T> LazyInserter<T>
+where
+    T: Row + ClickhouseDoootTrait + Serialize + DeserializeOwned + Send + 'static,
+{
     #[inline]
     pub fn write(&mut self, client: &Client, dooot: &T) -> Result<()> {
         match &mut self.inserter {
@@ -137,7 +140,7 @@ impl<T> LazyInserter<T> where T: Row + ClickhouseDoootTrait + Serialize + Deseri
     pub async fn flush(&mut self) -> Result<()> {
         match &mut self.inserter {
             Some(inserter) => inserter.commit().await.map_err(Into::into).map(|_| ()),
-            None => Ok(())
+            None => Ok(()),
         }
     }
 
@@ -159,14 +162,18 @@ impl<T> LazyInserter<T> where T: Row + ClickhouseDoootTrait + Serialize + Deseri
         let def = T::default();
         let table_name = def.get_table_name().context("table name not found")?;
         let dooot_name = def.get_dooot_name();
-        
-        log::info!("Creating inserter for dooot {} with table {}", dooot_name, table_name);
+
+        log::info!(
+            "Creating inserter for dooot {} with table {}",
+            dooot_name,
+            table_name
+        );
 
         let inserter = client
             .inserter(table_name)?
             .with_max_rows(MAX_ROWS)
             .with_period(Some(Duration::from_millis(FLUSH_MS)));
-        
+
         Ok(inserter)
     }
 }
