@@ -63,6 +63,7 @@ pub use swaps::jupiter::*;
 pub use swaps::okx::*;
 pub use swaps::xstep_stake_unstake::*;
 pub use system::sol_balance::SolBalance;
+pub use step::reward_options::RewardOptionsParser;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -127,6 +128,7 @@ pub enum TransactionParser {
     RaydiumStaking,
     Drift,
     OkxSwap,
+    RewardOptionsParser,
 }
 
 impl Clone for TransactionParser {
@@ -190,6 +192,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
             TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
+            TransactionParser::RewardOptionsParser(_) => TransactionParser::RewardOptionsParser(RewardOptionsParser {}),
         }
     }
 }
@@ -234,5 +237,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumStaking),
         TransactionParser::from(Drift),
         TransactionParser::from(OkxSwap),
+        TransactionParser::from(RewardOptionsParser),
     ]
 }
