@@ -33,7 +33,7 @@ struct Proof {
 
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 struct UserProof {
-    amount: u64,
+    amount: String,
 }
 
 #[async_trait]
@@ -114,7 +114,7 @@ impl TransactionParserTrait for RewardOptionsParser {
                                 time: txn.get_block_time(),
                                 distributor: acct.pubkey.to_string(),
                                 user: pubkey.clone(),
-                                amount_remaining: proof.amount,
+                                amount_remaining: proof.amount.parse().context("parsing amount")?,
                             };
                             dooots.push(Dooot::RewardOptionUser(user_dooot));
                         }
@@ -240,7 +240,7 @@ impl StateSource for RewardOptionsParser {
                             time: now,
                             distributor: acct.pubkey.to_string(),
                             user: pubkey.clone(),
-                            amount_remaining: proof.amount,
+                            amount_remaining: proof.amount.parse().context("parsing amount")?,
                         };
                         tx.send(Dooot::RewardOptionUser(user_dooot))?;
                     }
