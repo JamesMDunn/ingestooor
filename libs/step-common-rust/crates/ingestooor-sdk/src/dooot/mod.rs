@@ -127,9 +127,7 @@ pub enum Dooot {
     TokenMissingOwner(TokenMissingOwnerGlobalDooot),
     ClaimableBalanceUser(ClaimableBalanceUserDooot),
     TokenPriceGlobal(TokenPriceGlobalDooot),
-    RewardOptionGlobal(RewardOptionGlobalDooot),
     RewardOptionUser(RewardOptionUserDooot),
-    RewardOptionExerciseEvent(RewardOptionExerciseEventDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -182,14 +180,8 @@ impl ToSql for Dooot {
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }
-            Dooot::RewardOptionGlobal(_s) => {
-                Err("RewardOptionGlobalDooot cannot write to the database".into())
-            }
             Dooot::RewardOptionUser(_s) => {
                 Err("RewardOptionUserDooot cannot write to the database".into())
-            }
-            Dooot::RewardOptionExerciseEvent(_s) => {
-                Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }
         }
     }
@@ -244,14 +236,8 @@ impl ToSql for Dooot {
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }
-            Dooot::RewardOptionGlobal(_s) => {
-                Err("RewardOptionGlobalDooot cannot write to the database".into())
-            }
             Dooot::RewardOptionUser(_s) => {
                 Err("RewardOptionUserDooot cannot write to the database".into())
-            }
-            Dooot::RewardOptionExerciseEvent(_s) => {
-                Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }
         }
     }

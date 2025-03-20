@@ -95,9 +95,7 @@ define_ch_writer_lite! {
     (TokenMissingOwner, TokenMissingOwnerGlobalDooot, i_token_missing_owner),
     (ClaimableBalanceUser, ClaimableBalanceUserDooot, i_claimable_balance_user),
     (TokenPriceGlobal, TokenPriceGlobalDooot, i_token_price_global),
-    (RewardOptionGlobal, RewardOptionGlobalDooot, i_reward_option_global),
-    (RewardOptionUser, RewardOptionUserDooot, i_reward_option_user),
-    (RewardOptionExerciseEvent, RewardOptionExerciseEventDooot, i_reward_option_exercise_event)
+    (RewardOptionUser, RewardOptionUserDooot, i_reward_option_user)
 }
 
 pub struct CHWriterLite {
