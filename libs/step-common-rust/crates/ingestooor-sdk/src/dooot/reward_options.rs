@@ -27,7 +27,7 @@ pub struct RewardOptionUserDooot {
 
     /// The index of the distributor
     #[ts(type = "number")]
-    pub index: u16,
+    pub idx: u16,
 
     /// The writer
     #[topic]
