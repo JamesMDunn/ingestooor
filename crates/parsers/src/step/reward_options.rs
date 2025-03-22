@@ -66,7 +66,7 @@ impl TransactionParserTrait for RewardOptions {
                     let dist_data = txn
                         .get_account_data_after(distributor_pubkey)?
                         .ok_or(anyhow!("Failed to get distributor data in NewDistributor"))?;
-                    let dist = CallOptionDistributor::deserialize(&mut dist_data.as_slice())
+                    let dist = CallOptionDistributor::deserialize(&mut &dist_data.as_slice()[8..])
                         .context("Failed to deserialize distributor in NewDistributor")?;
                     let exp = chrono::DateTime::from_timestamp(dist.expiry as i64, 0)
                         .ok_or(anyhow!(
