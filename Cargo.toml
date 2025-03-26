@@ -28,7 +28,6 @@ panic = "abort"
 [profile.release]
 panic = "abort"
 lto = true
-codegen-units = 1
 
 [workspace.dependencies]
 proc-macro2 = "1"
