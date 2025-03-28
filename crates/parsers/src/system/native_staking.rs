@@ -205,7 +205,7 @@ mod tests {
         );
     }
     #[tokio::test]
-    async fn invoke_failed_test() {
+    async fn invoke_failed() {
         let cache = SimpleMemCache::new(None).await;
         let path = "./tests/stake_pool/failed.json";
         let message_json = fs::read_to_string(path).unwrap();
@@ -218,6 +218,21 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
+    }
+
+    #[tokio::test]
+    async fn invoke_move_lamports() {
+        let cache = SimpleMemCache::new(None).await;
+        let path = "./tests/spl/move-lamports.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let json_val = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = NativeStaking;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
     }
 }
