@@ -26,9 +26,8 @@ use step_ingestooor_sdk::dooot::{
     DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
     LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
     MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot,
-    RewardOptionExerciseEventDooot, RewardOptionGlobalDooot, RewardOptionUserDooot,
-    SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot, SwapEventDooot,
-    TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
+    RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
+    SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
     TokenTransferEventDooot, VaultInfoDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -565,11 +564,8 @@ impl Ingestooor {
         let ufarm_state_task = ch_data_writer.make_inserter_task::<FarmUserDooot>()?;
         let oracle_price_task = ch_data_writer.make_inserter_task::<OraclePriceEventDooot>()?;
         let token_price_task = ch_data_writer.make_inserter_task::<TokenPriceGlobalDooot>()?;
-        let reward_option_task = ch_data_writer.make_inserter_task::<RewardOptionGlobalDooot>()?;
         let reward_option_user_task =
             ch_data_writer.make_inserter_task::<RewardOptionUserDooot>()?;
-        let reward_option_exercise_task =
-            ch_data_writer.make_inserter_task::<RewardOptionExerciseEventDooot>()?;
         let vault_info_task = ch_data_writer.make_inserter_task::<VaultInfoDooot>()?;
 
         tokio::select! {
@@ -660,14 +656,8 @@ impl Ingestooor {
             _ = token_price_task => {
                 log::info!("Token price task finished");
             }
-            _ = reward_option_task => {
-                log::info!("Reward option task finished");
-            }
             _ = reward_option_user_task => {
                 log::info!("Reward option user task finished");
-            }
-            _ = reward_option_exercise_task => {
-                log::info!("Reward option exercise task finished");
             }
             _ = vault_info_task => {
                 log::info!("Vault info task finished");
