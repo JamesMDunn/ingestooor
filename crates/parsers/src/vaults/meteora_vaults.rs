@@ -8,6 +8,7 @@ use solana_sdk::pubkey::Pubkey;
 use solana_sdk::{account::ReadableAccount, pubkey};
 use step_ingestooor_idl_gens::meteora_vaults_gen::Vault;
 
+use step_ingestooor_sdk::dooot::{VaultInfoDooot, VaultInfoUnderlyingMintVault};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,
@@ -71,11 +72,21 @@ impl TransactionParserTrait for MeteoraVaults {
             let vault = Vault::deserialize(&mut &post[8..])?;
             let vtoken_mint = vault.lp_mint.to_string();
             let underlying_mint = vault.token_mint.to_string();
-            let was_created = acct.pre_datum.is_none();
+            let underlying_vault = vault.token_vault.to_string();
 
-            if was_created {
-                // TODO: VaultInfo?
-            }
+            let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                time,
+                deposit_tokens: vec![VaultInfoUnderlyingMintVault {
+                    mint: underlying_mint.clone(),
+                    vault: underlying_vault,
+                }],
+                reward_tokens: vec![],
+                vault_mint: Some(vtoken_mint.clone()),
+                vault_pubkey: acct.pubkey.to_string(),
+                program_pubkey: METEORA_VAULTS_PROGRAM_ID.to_string(),
+            });
+
+            dooot.push(vault_info);
 
             let Some(vtoken_supply) = txn
                 .get_account_data_after(&vtoken_mint)
@@ -150,6 +161,23 @@ impl StateSource for MeteoraVaults {
             let pk = vault_acct.pubkey;
             let vault = Vault::deserialize(&mut &data[8..])?;
             let lp_mint = vault.lp_mint;
+            let underlying_mint = vault.token_mint;
+            let underlying_vault = vault.token_vault;
+
+            let vault_info = Dooot::VaultInfo(VaultInfoDooot {
+                time,
+                deposit_tokens: vec![VaultInfoUnderlyingMintVault {
+                    mint: underlying_mint.to_string(),
+                    vault: underlying_vault.to_string(),
+                }],
+                reward_tokens: vec![],
+                vault_mint: Some(lp_mint.to_string()),
+                vault_pubkey: pk.to_string(),
+                program_pubkey: METEORA_VAULTS_PROGRAM_ID.to_string(),
+            });
+
+            tx.send(vault_info)?;
+
             lp_supplies.insert(lp_mint, 0);
             vaults.insert(pk, vault);
         }

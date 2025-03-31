@@ -46,6 +46,8 @@ pub enum StakeProgramParsedInstruction {
     DeactivateDelinquent(DeactivateDelinquentIx),
     #[serde(alias = "redelegate")]
     Redelegate(RedelegateIx),
+    #[serde(alias = "moveLamports")]
+    MoveLamports(MoveLamportsIx),
 }
 
 pub fn get_parsed_stake_program_instruction(
@@ -326,5 +328,20 @@ pub struct RedelegateIx {
 impl HasStakeAccount for RedelegateIx {
     fn get_stake_account(&self) -> Option<&String> {
         Some(&self.stake_account)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveLamportsIx {
+    pub destination: String,
+    pub lamports: u64,
+    pub source: String,
+    pub stake_authority: String,
+}
+
+impl HasStakeAccount for MoveLamportsIx {
+    fn get_stake_account(&self) -> Option<&String> {
+        Some(&self.source)
     }
 }

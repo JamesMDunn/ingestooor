@@ -28,7 +28,7 @@ use step_ingestooor_sdk::dooot::{
     MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot,
     RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
     SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
-    TokenTransferEventDooot,
+    TokenTransferEventDooot, VaultInfoDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -566,6 +566,7 @@ impl Ingestooor {
         let token_price_task = ch_data_writer.make_inserter_task::<TokenPriceGlobalDooot>()?;
         let reward_option_user_task =
             ch_data_writer.make_inserter_task::<RewardOptionUserDooot>()?;
+        let vault_info_task = ch_data_writer.make_inserter_task::<VaultInfoDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -657,6 +658,9 @@ impl Ingestooor {
             }
             _ = reward_option_user_task => {
                 log::info!("Reward option user task finished");
+            }
+            _ = vault_info_task => {
+                log::info!("Vault info task finished");
             }
         };
 

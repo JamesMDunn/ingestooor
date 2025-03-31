@@ -8,7 +8,6 @@ use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-/// This dooot represents an Orca Liquidity changes.
 #[derive(
     Serialize,
     Deserialize,

@@ -24,6 +24,7 @@ pub mod spl;
 pub mod swap;
 pub mod token_missing_owner;
 pub mod token_price;
+pub mod vaults;
 pub mod wallet_claimable_balance;
 
 pub use account_info::*;
@@ -67,6 +68,8 @@ pub use swap::*;
 pub use token_missing_owner::*;
 #[doc(inline)]
 pub use token_price::*;
+#[doc(inline)]
+pub use vaults::*;
 #[doc(inline)]
 pub use wallet_claimable_balance::*;
 
@@ -128,6 +131,7 @@ pub enum Dooot {
     ClaimableBalanceUser(ClaimableBalanceUserDooot),
     TokenPriceGlobal(TokenPriceGlobalDooot),
     RewardOptionUser(RewardOptionUserDooot),
+    VaultInfo(VaultInfoDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -183,6 +187,7 @@ impl ToSql for Dooot {
             Dooot::RewardOptionUser(_s) => {
                 Err("RewardOptionUserDooot cannot write to the database".into())
             }
+            Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
         }
     }
 
@@ -239,6 +244,7 @@ impl ToSql for Dooot {
             Dooot::RewardOptionUser(_s) => {
                 Err("RewardOptionUserDooot cannot write to the database".into())
             }
+            Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
         }
     }
 }
