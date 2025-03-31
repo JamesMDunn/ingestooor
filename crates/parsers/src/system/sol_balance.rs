@@ -80,9 +80,6 @@ impl StateSource for SolBalance {
     fn get_name(&self) -> &'static str {
         "SOL Balance"
     }
-    fn is_single_dooot(&self) -> bool {
-        true
-    }
 }
 
 #[cfg(test)]

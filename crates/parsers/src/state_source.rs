@@ -56,7 +56,6 @@ impl StateSourceParserManager {
             StateSourcingParser::from(AtrixAmmV1),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
-            StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Solend),
             StateSourcingParser::from(RaydiumStaking),
             StateSourcingParser::from(Drift),
@@ -81,10 +80,6 @@ pub trait StateSource {
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
-
-    fn is_single_dooot(&self) -> bool {
-        false
-    }
 }
 
 #[enum_dispatch(StateSource)]
