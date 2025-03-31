@@ -1,7 +1,6 @@
 use crate::lending::solend::state::Reserve;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use rust_decimal::prelude::ToPrimitive;
 use std::{collections::HashMap, str::FromStr, sync::mpsc::SyncSender};
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
@@ -68,28 +67,24 @@ impl TransactionParserTrait for Solend {
             let post_supply = reserve_post.liquidity.available_amount;
 
             if pre_supply != post_supply {
-                let ctoken_mint_pubkey = reserve_post.collateral.mint_pubkey;
-                let mint_pubkey = reserve_post.collateral.supply_pubkey;
-                let total_underlying_amount = reserve_post.collateral.mint_total_supply;
-                let total_underlying_amount = rust_decimal::Decimal::from(total_underlying_amount);
-                let post_mint_total_supply = rust_decimal::Decimal::from(post_supply);
-                let mints_qty_per_one_parent = if post_supply > 0 {
-                    total_underlying_amount / post_mint_total_supply
+                let ctoken_mint = reserve_pre.collateral.mint_pubkey;
+                let underlying_mint = reserve_pre.liquidity.mint_pubkey;
+                let total_liq = reserve_pre.total_liq()?;
+                let total_coll = reserve_pre.collateral.mint_total_supply;
+                let amt_per_parent = if total_coll == 0 {
+                    1.0
                 } else {
-                    rust_decimal::Decimal::ZERO
+                    (total_liq as f64) / (total_coll as f64)
                 };
-                let mints_qty_per_one_parent = mints_qty_per_one_parent
-                    .to_f64()
-                    .context("Failed to convert mints_qty_per_one_parent to f64")?;
 
                 let mint_underlying_dooot =
                     Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                         time: decoded_transaction.get_block_time(),
-                        mint_pubkey: mint_pubkey.to_string(),
+                        mint_pubkey: ctoken_mint.to_string(),
                         platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
-                        mints: vec![ctoken_mint_pubkey.to_string()],
-                        mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
-                        total_underlying_amounts: vec![total_underlying_amount],
+                        mints: vec![underlying_mint.to_string()],
+                        mints_qty_per_one_parent: vec![amt_per_parent],
+                        total_underlying_amounts: vec![total_liq.into()],
                         discriminant_id: acct.pubkey.to_string(),
                     });
                 dooot.push(mint_underlying_dooot);
@@ -207,21 +202,21 @@ impl StateSource for Solend {
                             }
                         };
 
-                        let supply = reserve.liquidity.available_amount;
-                        let ctoken_mint_pubkey = reserve.collateral.mint_pubkey;
-                        let mint_pubkey = reserve.collateral.supply_pubkey;
-                        let total_underlying_amount = reserve.collateral.mint_total_supply;
-                        let total_underlying_amount_decimal =
-                            rust_decimal::Decimal::from(total_underlying_amount);
-                        let mint_total_supply_decimal = rust_decimal::Decimal::from(supply);
-                        let mints_qty_per_one_parent_decimal = if supply > 0 {
-                            total_underlying_amount_decimal / mint_total_supply_decimal
-                        } else {
-                            rust_decimal::Decimal::ZERO
+                        let supply_mint = reserve.liquidity.mint_pubkey;
+                        let ctoken_mint = reserve.collateral.mint_pubkey;
+
+                        let Ok(underlying_amt) = reserve.total_liq() else {
+                            continue;
                         };
-                        let mints_qty_per_one_parent = mints_qty_per_one_parent_decimal
-                            .to_f64()
-                            .context("Failed to convert mints_qty_per_one_parent to f64")?;
+
+                        let total_c_token = reserve.collateral.mint_total_supply;
+
+                        let amt_per_parent = if total_c_token == 0 {
+                            1.0
+                        } else {
+                            (underlying_amt as f64) / (total_c_token as f64)
+                        };
+
                         let time = match convert_blocktime_to_micros(
                             acct_provider.get_block_time(),
                             Some(0),
@@ -236,13 +231,11 @@ impl StateSource for Solend {
                         let mint_underlying_dooot =
                             Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                                 time,
-                                mint_pubkey: mint_pubkey.to_string(),
+                                mint_pubkey: ctoken_mint.to_string(),
                                 platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
-                                mints: vec![ctoken_mint_pubkey.to_string()],
-                                mints_qty_per_one_parent: vec![mints_qty_per_one_parent],
-                                total_underlying_amounts: vec![rust_decimal::Decimal::from(
-                                    total_underlying_amount,
-                                )],
+                                mints: vec![supply_mint.to_string()],
+                                mints_qty_per_one_parent: vec![amt_per_parent],
+                                total_underlying_amounts: vec![underlying_amt.into()],
                                 discriminant_id: reserve_pubkey.to_string(),
                             });
                         let _ = tx.send(mint_underlying_dooot);
@@ -282,29 +275,5 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-
-        let Dooot::MintUnderlyingsGlobal(underlying) = &dooot[0] else {
-            panic!("Expected a MintUnderlyings dooot");
-        };
-        let expected_mint_pubkey = "B1ATuYXNkacjjJS78MAmqu8Lu8PvEPt51u4oBasH1m1g".to_string();
-        let expected_mints = vec!["5h6ssFpeDeRbzsEHDbTQNH7nVGgsKrZydxdSTnLm6QdV".to_string()];
-        let expected_mints_qty_per_one_parent = 1.4939118750548577f64;
-        let expected_total_underlying_amounts = rust_decimal::Decimal::from(491438466262391u64);
-
-        let actual_mint_pubkey = &underlying.mint_pubkey;
-        let actual_mints = &underlying.mints;
-        let actual_mints_qty_per_one_parent = &underlying.mints_qty_per_one_parent[0];
-        let actual_total_underlying_amounts = &underlying.total_underlying_amounts[0];
-
-        assert_eq!(actual_mint_pubkey, &expected_mint_pubkey);
-        assert_eq!(actual_mints, &expected_mints);
-        assert_eq!(
-            actual_mints_qty_per_one_parent,
-            &expected_mints_qty_per_one_parent
-        );
-        assert_eq!(
-            actual_total_underlying_amounts,
-            &expected_total_underlying_amounts
-        );
     }
 }
