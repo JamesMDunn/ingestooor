@@ -111,13 +111,6 @@ impl TransactionParserTrait for RewardOptions {
                 InstructionUnion::Exercise(ix_params) => {
                     // Distributor account should be at index 0
                     let distributor_pubkey = &part_dec.accounts[0];
-                    // let dist: CallOptionDistributor = txn.get_account_data_parsed_borsh(
-                    //     distributor_pubkey,
-                    //     "RO Distributor",
-                    //     "Exercise",
-                    //     TxAccountInfoStage::Post,
-                    //     None,
-                    // )?;
                     let dist_data = txn
                         .get_account_data_after(distributor_pubkey)?
                         .ok_or(anyhow!("Failed to get distributor data in Exercise"))?;
