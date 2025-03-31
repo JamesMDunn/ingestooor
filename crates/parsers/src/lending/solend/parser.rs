@@ -1,5 +1,5 @@
 use crate::lending::solend::state::Reserve;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use async_trait::async_trait;
 use std::{collections::HashMap, str::FromStr, sync::mpsc::SyncSender};
 
@@ -49,17 +49,17 @@ impl TransactionParserTrait for Solend {
             .iter_accounts()
             .filter(|p| p.owner_program == Some(SOLEND_PROTOCOL_ID));
         for acct in accts {
-            let post_acct_data = acct
-                .unpack_post_datum()?
-                .context("Cannot unpack post datum")?;
+            let Some(post_acct_data) = acct.unpack_post_datum()? else {
+                continue;
+            };
 
             if post_acct_data.len() != RESERVE_LEN {
                 continue;
             }
 
-            let pre_acct_data = acct
-                .unpack_pre_datum()?
-                .context("Cannot unpack pre datum")?;
+            let Some(pre_acct_data) = acct.unpack_pre_datum()? else {
+                continue;
+            };
 
             let reserve_pre = Reserve::unpack_from_slice(&pre_acct_data)?;
             let pre_supply = reserve_pre.liquidity.available_amount;
@@ -67,10 +67,10 @@ impl TransactionParserTrait for Solend {
             let post_supply = reserve_post.liquidity.available_amount;
 
             if pre_supply != post_supply {
-                let ctoken_mint = reserve_pre.collateral.mint_pubkey;
-                let underlying_mint = reserve_pre.liquidity.mint_pubkey;
-                let total_liq = reserve_pre.total_liq()?;
-                let total_coll = reserve_pre.collateral.mint_total_supply;
+                let ctoken_mint = reserve_post.collateral.mint_pubkey;
+                let underlying_mint = reserve_post.liquidity.mint_pubkey;
+                let total_liq = reserve_post.total_liq()?;
+                let total_coll = reserve_post.collateral.mint_total_supply;
                 let amt_per_parent = if total_coll == 0 {
                     1.0
                 } else {
