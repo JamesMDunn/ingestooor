@@ -510,7 +510,7 @@ fn check_program_event_parsing() -> anyhow::Result<()> {
           "Program Stk5NCWomVN3itaFjLu382u9ibb5jMSHEsh6CuhaGjB success".into()
         ];
 
-    #[derive(Serialize)]
+    #[derive(Serialize, Debug)]
     struct TestTxn {
         logs: OptionSerializer<Vec<String>>,
     }
