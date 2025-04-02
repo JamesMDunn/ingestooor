@@ -53,7 +53,7 @@ const BOB_ATA_B_PUBKEY: &str = "bob_ata_b";
 const TOKEN_A_MINT: &str = "token_A";
 const TOKEN_B_MINT: &str = "token_B";
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 struct UtilFuncsTestTransaction {
     account_keys: Vec<ParsedAccount>,
     pre_token_balances: OptionSerializer<Vec<UiTransactionTokenBalance>>,

@@ -362,6 +362,10 @@ impl TransactionParserTrait for MeteoraAMM {
                             continue;
                         }
 
+                        if in_amount < 0 || out_amount < 0 {
+                            log::warn!("A swap amount is still negative! {txn:?}\n{txfer_amounts:?}");
+                        }
+
                         let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                             time,
                             in_amount: in_amount.into(),

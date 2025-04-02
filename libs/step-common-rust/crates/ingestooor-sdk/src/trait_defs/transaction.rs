@@ -219,7 +219,7 @@ pub enum TxAccountInfoStage {
 }
 
 #[async_trait]
-pub trait TransactionLike: Send + Sync + Serialize {
+pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
     // Basic getters for txn objects
 
     /// NaiveDateTime of block time + slots in same second * 0.1s + tx index_in_block as micros
