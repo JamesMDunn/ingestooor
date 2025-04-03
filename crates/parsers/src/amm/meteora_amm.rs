@@ -702,7 +702,7 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = MeteoraAMM {};
-        let (step_utils, mut cache) = init_test_extras_bare().await;
+        let (step_utils, cache) = init_test_extras_bare().await;
         let mut d = vec![];
 
         parser
@@ -710,6 +710,6 @@ mod tests {
             .await
             .unwrap();
 
-        println!("{d:?}");
+        assert!(!d.is_empty());
     }
 }
