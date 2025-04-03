@@ -350,15 +350,22 @@ impl TransactionParserTrait for MeteoraAMM {
 
                         doots.push(liq_change_dooot);
                     } else {
+                        if in_amount == 0 || out_amount == 0 {
+                            continue;
+                        }
+
                         // Either `in` or `out` can be negative, but we only need to check one
                         // to see if the swap is in the opposite direction
-                        if in_amount < 0 {
+                        if in_amount < 0 || out_amount < 0 {
                             // Swap is in the opposite direction, swap the mints and amounts, and flip signs
                             std::mem::swap(&mut in_mint, &mut out_mint);
                             std::mem::swap(&mut in_amount, &mut out_amount);
                             in_amount = -in_amount;
                             out_amount = -out_amount;
-                        } else if in_amount == 0 && out_amount == 0 {
+                        }
+
+                        if in_amount < 0 || out_amount < 0 {
+                            // An amount is still negative after doing the swap and abs()
                             continue;
                         }
 
