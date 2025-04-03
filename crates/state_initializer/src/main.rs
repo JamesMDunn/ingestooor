@@ -8,7 +8,6 @@ use std::{
 };
 
 use account_provider::ArchiveSnapshotAccountProvider;
-use anyhow::anyhow;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use ch_writer_lite::CHWriterLite;
@@ -249,7 +248,13 @@ pub struct Args {
     pub dry_run: bool,
 
     #[clap(long, env)]
-    pub clickhouse_url: Option<String>,
+    pub clickhouse_url: String,
+
+    #[clap(long, env)]
+    pub clickhouse_user: String,
+
+    #[clap(long, env)]
+    pub clickhouse_password: String,
 }
 
 #[derive(Subcommand, Debug)]
@@ -284,10 +289,10 @@ async fn main() -> anyhow::Result<()> {
     log::debug!("args: {:?}", args);
 
     // Clickhouse
-    let ch_client = clickhouse::Client::default().with_url(
-        args.clickhouse_url
-            .ok_or(anyhow!("clickhouse_url is required"))?,
-    );
+    let ch_client = clickhouse::Client::default()
+        .with_url(args.clickhouse_url)
+        .with_user(args.clickhouse_user)
+        .with_password(args.clickhouse_password);
 
     // setup postgres for caching
     let ts_cache = if args.pg_host.is_some() {
