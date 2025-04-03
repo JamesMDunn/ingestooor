@@ -249,7 +249,7 @@ pub struct Args {
     pub dry_run: bool,
 
     #[clap(long, env)]
-    pub ch_url: Option<String>,
+    pub clickhouse_url: Option<String>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -284,8 +284,10 @@ async fn main() -> anyhow::Result<()> {
     log::debug!("args: {:?}", args);
 
     // Clickhouse
-    let ch_client =
-        clickhouse::Client::default().with_url(args.ch_url.ok_or(anyhow!("ch_url is required"))?);
+    let ch_client = clickhouse::Client::default().with_url(
+        args.clickhouse_url
+            .ok_or(anyhow!("clickhouse_url is required"))?,
+    );
 
     // setup postgres for caching
     let ts_cache = if args.pg_host.is_some() {
