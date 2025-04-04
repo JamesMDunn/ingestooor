@@ -113,7 +113,6 @@ where
                 pre_bytes.map(|b| (*b)[discriminator.len()..].to_vec()),
                 post_bytes.map(|b| (*b)[discriminator.len()..].to_vec()),
             ));
-            continue;
         }
     }
 
