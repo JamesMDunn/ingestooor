@@ -31,8 +31,8 @@ pub struct MainDomain {
     pub domain: String,
 }
 impl Discriminatable for MainDomain {
-    fn discriminator() -> (&'static Pubkey, &'static [u8]) {
-        (&TLD_HOUSE_PROGRAM_ID, &MAIN_DOMAIN_DISCRIMINATOR)
+    fn discriminator() -> (Pubkey, &'static [u8]) {
+        (TLD_HOUSE_PROGRAM_ID, &MAIN_DOMAIN_DISCRIMINATOR)
     }
 }
 

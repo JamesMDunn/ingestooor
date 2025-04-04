@@ -10,7 +10,6 @@ edition.workspace = true
 workspace = true
 
 [dependencies]
-anchor-gen = { workspace = true }
 anchor-lang = { workspace = true }
 anyhow = { workspace = true }
 fixed = { workspace = true }

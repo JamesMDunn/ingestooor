@@ -10,7 +10,10 @@ use borsh::BorshDeserialize;
 use fixed::types::I80F48;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::marginfi_gen::{Balance, Bank, MarginfiAccount};
+use step_ingestooor_idl_gens::marginfi_gen::marginfi::{
+    accounts::{Bank, MarginfiAccount},
+    types::Balance,
+};
 use step_ingestooor_sdk::{
     dooot::{lending::LendingGlobalDooot, Dooot, LendingUserDooot},
     trait_defs::cache::TimeSeriesCacheLike,

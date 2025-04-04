@@ -9,7 +9,7 @@ use borsh::BorshDeserialize;
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::openbook_v2_gen::{
+use step_ingestooor_idl_gens::openbook_v2_gen::openbook_v2::accounts::{
     EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
 };
 use step_ingestooor_sdk::{

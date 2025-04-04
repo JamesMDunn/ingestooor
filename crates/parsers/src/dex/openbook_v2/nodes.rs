@@ -2,7 +2,7 @@ use borsh::BorshDeserialize;
 use bytemuck::cast_ref;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_idl_gens::openbook_v2_gen::NodeHandle;
+use step_ingestooor_idl_gens::openbook_v2_gen::openbook_v2::types::NodeHandle;
 
 #[derive(
     Debug, Copy, Clone, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable, borsh::BorshDeserialize,

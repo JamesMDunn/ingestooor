@@ -1,54 +1,12 @@
-use anchor_lang::declare_id;
+use anchor_lang::declare_program;
 use fixed::types::U68F60;
+use kamino_lend::{
+    accounts::Reserve,
+    types::{CurvePoint, ReserveCollateral, ReserveLiquidity},
+};
 use rust_decimal::Decimal;
 
-declare_id!("KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD");
-anchor_gen::generate_cpi_crate!(
-    idl_path = "./kamino_lend.json",
-    borsh(ElevationGroup, LastUpdate, BigFractionBytes),
-    zero_copy(
-        LendingMarket,
-        ElevationGroup,
-        Reserve,
-        ReserveLiquidity,
-        ReserveCollateral,
-        ReserveConfig,
-        LastUpdate,
-        BigFractionBytes,
-        ReserveFees,
-        BorrowRateCurve,
-        TokenInfo,
-        WithdrawalCaps,
-        CurvePoint,
-        PriceHeuristic,
-        ScopeConfiguration,
-        SwitchboardConfiguration,
-        PythConfiguration,
-        Obligation,
-        ObligationCollateral,
-        ObligationLiquidity,
-    ),
-    c_packed_8_representation(
-        Reserve,
-        ReserveLiquidity,
-        ReserveCollateral,
-        ReserveConfig,
-        LastUpdate,
-        BigFractionBytes,
-        ReserveFees,
-        BorrowRateCurve,
-        TokenInfo,
-        WithdrawalCaps,
-        CurvePoint,
-        PriceHeuristic,
-        ScopeConfiguration,
-        SwitchboardConfiguration,
-        PythConfiguration,
-        Obligation,
-        ObligationCollateral,
-        ObligationLiquidity,
-    ),
-);
+declare_program!(kamino_lend);
 
 impl Reserve {
     pub fn collateral_exchange_rate(&self) -> U68F60 {

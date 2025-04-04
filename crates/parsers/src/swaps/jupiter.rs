@@ -3,7 +3,9 @@ use async_trait::async_trait;
 
 use rust_decimal::Decimal;
 
-use step_ingestooor_idl_gens::jup_v6_gen::{EventUnion, FeeEvent, InstructionUnion};
+use step_ingestooor_idl_gens::jup_v6_gen::jup_v6::{
+    events::FeeEvent, EventUnion, InstructionUnion,
+};
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{

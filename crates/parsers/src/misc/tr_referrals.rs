@@ -15,7 +15,9 @@ use crate::{
 use log::{debug, info, warn};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use spl_token::solana_program::program_pack::Pack;
-use step_ingestooor_idl_gens::tr_referrals_gen::{InstructionUnion, Project, ReferralAccount};
+use step_ingestooor_idl_gens::tr_referrals_gen::tr_referrals::accounts::{
+    project, referralAccount,
+};
 use step_ingestooor_sdk::{
     dooot::{AccountInfoDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
@@ -74,7 +76,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                     let p_data = txn
                         .get_account_data_after(p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
-                    let p = Project::deserialize(&mut &p_data[8..])?;
+                    let p = project::deserialize(&mut &p_data[8..])?;
                     //the metadata dooot
                     Some(Dooot::AccountMetadata(AccountInfoDooot {
                         account_pubkey: part_dec.accounts[3].clone(),
@@ -90,7 +92,7 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                     let p_data = txn
                         .get_account_data_after(&p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
-                    let p = Project::deserialize(&mut &p_data[8..])?;
+                    let p = project::deserialize(&mut &p_data[8..])?;
                     //the metadata dooot
                     Some(Dooot::AccountMetadata(AccountInfoDooot {
                         account_pubkey: part_dec.accounts[3].clone(),
@@ -106,13 +108,13 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
                     let p_data = txn
                         .get_account_data_after(p_key)?
                         .ok_or_else(|| anyhow!("project data not found"))?;
-                    let p = Project::deserialize(&mut &p_data[8..])?;
+                    let p = project::deserialize(&mut &p_data[8..])?;
                     //deser the referral account to get the name on the metadata because why not
                     let r_key = &part_dec.accounts[2];
                     let r_data = txn
                         .get_account_data_after(r_key)?
                         .ok_or_else(|| anyhow!("referral account data not found"))?;
-                    let r = ReferralAccount::deserialize(&mut &r_data[8..])?;
+                    let r = referralAccount::deserialize(&mut &r_data[8..])?;
                     // Publish a dooot for the token account
                     Some(Dooot::AccountMetadata(AccountInfoDooot {
                         account_pubkey: part_dec.accounts[3].clone(),
@@ -165,7 +167,7 @@ impl StateSource for TeamRaccoonsReferrals {
                 if disc != disc_project {
                     return None;
                 }
-                let t = Project::deserialize(&mut data);
+                let t = project::deserialize(&mut data);
                 if let Err(e) = t {
                     warn!("error parsing project: {} data size {}", e, data.len());
                     return None;
@@ -198,7 +200,7 @@ impl StateSource for TeamRaccoonsReferrals {
                     debug!("looking for referrals and disc {:?} didnt match", disc);
                     return None;
                 }
-                let t = ReferralAccount::deserialize(&mut data);
+                let t = referralAccount::deserialize(&mut data);
                 if let Err(e) = t {
                     warn!("error parsing referrer: {} data size {}", e, data.len());
                     return None;

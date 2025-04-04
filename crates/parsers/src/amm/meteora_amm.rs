@@ -12,7 +12,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_idl_gens::{
     meteora_amm_gen::{self},
-    meteora_vaults_gen::Vault,
+    meteora_vaults_gen::meteora_vaults::accounts::Vault,
 };
 use step_ingestooor_sdk::{
     dooot::{
@@ -389,7 +389,8 @@ impl TransactionParserTrait for MeteoraAMM {
 impl MeteoraAMM {
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
         let curve_type_byte = &data[data.len() - 1];
-        let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
+        let curve_type =
+            meteora_amm_gen::meteora_amm::types::CurveType::try_from(*curve_type_byte)?;
         Ok(curve_type.into())
     }
 }

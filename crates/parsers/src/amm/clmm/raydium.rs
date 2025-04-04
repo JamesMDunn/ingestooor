@@ -10,8 +10,8 @@ use solana_sdk::account::ReadableAccount;
 
 use std::sync::mpsc::SyncSender;
 
-use step_ingestooor_idl_gens::raydium_clmm_gen::{
-    InstructionUnion, PersonalPositionState, PoolState,
+use step_ingestooor_idl_gens::raydium_clmm_gen::raydium_clmm::accounts::{
+    PersonalPositionState, PoolState,
 };
 use step_ingestooor_sdk::dooot::{
     CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,

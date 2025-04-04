@@ -1,6 +1,6 @@
 use anyhow::Result;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
-use step_ingestooor_idl_gens::openbook_v2_gen::NodeHandle;
+use step_ingestooor_idl_gens::openbook_v2_gen::openbook_v2::types::NodeHandle;
 
 use crate::dex::openbook_v2::nodes::fixed_price_data;
 

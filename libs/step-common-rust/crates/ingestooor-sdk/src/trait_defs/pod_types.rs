@@ -60,7 +60,7 @@ impl<T> Discriminatable for AsBorsh<T>
 where
     T: Discriminatable,
 {
-    fn discriminator() -> (&'static Pubkey, &'static [u8]) {
+    fn discriminator() -> (Pubkey, &'static [u8]) {
         T::discriminator()
     }
 }

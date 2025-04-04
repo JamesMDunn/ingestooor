@@ -5,14 +5,15 @@ use async_trait::async_trait;
 
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::raydium_v6_gen::{InstructionUnion, PoolState};
+use step_ingestooor_idl_gens::raydium_v6_gen::raydium_v6::accounts::PoolState;
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingsGlobalDooot, SwapEventDooot,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::{
+        cache::TimeSeriesCacheLike,
+        discriminatable::Discriminatable,
         pod_types::RefFromByteRef,
         transaction::{TransactionLike, TxAccountInfoStage},
     },
@@ -62,7 +63,7 @@ impl TransactionParserTrait for RaydiumV6 {
                 continue;
             };
             let post_disc = &post[..8];
-            if post_disc != PoolState::DISCRIMINATOR {
+            if post_disc != PoolState::discriminator().1 {
                 continue;
             }
             let pool_state = PoolState::from_bytes(&post[8..]).map_err(|e| anyhow!(e))?;
@@ -294,7 +295,7 @@ impl StateSource for RaydiumV6 {
         for acct in raydium_accts_iter {
             let pk = acct.pubkey;
             let data = acct.account.data();
-            if data[0..8] != PoolState::DISCRIMINATOR {
+            if data[0..8] != *PoolState::discriminator().1 {
                 continue;
             }
 
