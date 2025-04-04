@@ -2,9 +2,9 @@ use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use chrono::{DateTime, NaiveDateTime};
+use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey;
 use solana_sdk::pubkey::Pubkey;
-use solana_sdk::account::ReadableAccount;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, RepeatingOrderUserDooot},
@@ -225,36 +225,36 @@ impl StateSource for JupiterDCA {
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         // The timestamp isn't used directly in this implementation
-        let _timestamp = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-        
+        let _timestamp =
+            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+
         // Get all JupiterDcaAccounts using their discriminator
         let accts = acct_provider.program_accounts(
             JUPITER_DCA_PROGRAM_PUBKEY,
-            Some(&JupiterDcaAccount::discriminator().1),
+            Some(JupiterDcaAccount::discriminator().1),
         );
 
         for acct in accts {
             let data = &acct.account.data()[JupiterDcaAccount::discriminator().1.len()..];
-            
+
             // Skip if not enough data
             if data.len() < 200 {
                 continue;
             }
-            
+
             // Deserialize the DCA account
-            match JupiterDcaAccount::try_from_slice(&data) {
+            match JupiterDcaAccount::try_from_slice(data) {
                 Ok(dca) => {
                     // Create a dooot for each DCA account
                     let dooot = create_repeating_order_dooot(
                         &dca,
                         acct.pubkey.to_string(),
-                        DateTime::from_timestamp(
-                            acct_provider.get_block_time(), 
-                            0
-                        ).unwrap_or_default().naive_utc(),
+                        DateTime::from_timestamp(acct_provider.get_block_time(), 0)
+                            .unwrap_or_default()
+                            .naive_utc(),
                         false, // Not closed during state init
                     )?;
-                    
+
                     tx.send(Dooot::RepeatingOrderUser(dooot))?;
                 }
                 Err(err) => {
