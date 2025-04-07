@@ -56,11 +56,10 @@ impl TransactionParserTrait for FlashTrade {
                     continue;
                 }
             };
-
             if !data.starts_with(FLASH_POOL_DISC) {
                 continue;
             }
-            let pool = Pool::try_from_slice(&data[8..])?;
+            let pool = Pool::deserialize(&mut &data[8..])?;
             let aum_usd = Decimal::from(pool.aum_usd);
             let total_supply = Decimal::from(pool.compounding_stats.total_supply);
             let per_price = if total_supply.is_zero() {
@@ -102,8 +101,8 @@ impl StateSource for FlashTrade {
         );
         for acct in accts {
             let data = acct.account.data();
-            if data.len() == 1336 {
-                let pool = Pool::try_from_slice(&data[8..])?;
+            if data.starts_with(FLASH_POOL_DISC) {
+                let pool = Pool::deserialize(&mut &data[8..])?;
                 let aum_usd = Decimal::from(pool.aum_usd);
                 let total_supply = Decimal::from(pool.compounding_stats.total_supply);
                 let per_price = if total_supply.is_zero() {
@@ -139,7 +138,7 @@ mod tests {
     #[tokio::test]
     async fn invoke_test() {
         let cache = SimpleMemCache::new(None).await;
-        let path = "./tests/marinade/txn_flash_outer_5cuGowAh67WsdBuzgmWwSRF4SHStLfyUV84mjtD6DWuMb4vphT9dPATtk6MWjpT2d8McmoU9x45HZ72aF1CLdsB8.json";
+        let path = "./tests/flash/txn_flash_staking_2AcSvRG5D681hE61gcnsHXNeXVj1i5m8pqeauoyaVmRN13P1GRWMQ68SXn4xZfPrRnr46qSJFZWcxH6J4UCoTZ31.json";
         let message_json = fs::read_to_string(path).unwrap();
         let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
@@ -151,26 +150,31 @@ mod tests {
             .unwrap();
         assert_eq!(dooot.len(), 1);
 
-        // let dooot = dooot.first().unwrap();
-        // match dooot {
-        //     //todo: will be adjusted after indexer updatex
-        //     Dooot::MintUnderlyingsGlobal(mint_underlying) => {
-        //         assert_eq!(mint_underlying.mint_pubkey, "ccc".to_string());
-        //         assert_eq!(
-        //             mint_underlying.platform_program_pubkey,
-        //             FLASH_PROGRAM_ID.to_string()
-        //         );
-        //         assert_eq!(mint_underlying.mints, vec!["SOL_MINT".to_string()]);
-        //         assert_eq!(
-        //             mint_underlying.mints_qty_per_one_parent,
-        //             vec![1.2226702269600085]
-        //         );
-        //         assert_eq!(
-        //             mint_underlying.total_underlying_amounts,
-        //             vec![Decimal::from(5178226377635173u64)]
-        //         );
-        //     }
-        //     _ => panic!("Expected MintUnderlyings"),
-        // }
+        let dooot = dooot.first().unwrap();
+        match dooot {
+            Dooot::MintUnderlyingsGlobal(mint_underlying) => {
+                assert_eq!(
+                    mint_underlying.mint_pubkey,
+                    "CrdMPbjooMmz6RoVgUnczWoeZka2QF14pikcCTpzRMxz".to_string()
+                );
+                assert_eq!(
+                    mint_underlying.platform_program_pubkey,
+                    FLASH_PROGRAM_ID.to_string()
+                );
+                assert_eq!(
+                    mint_underlying.mints,
+                    vec!["AbVzeRUss8QJYzv2WDizDJ2RtsD1jkVyRjNdAzX94JhG".to_string()]
+                );
+                assert_eq!(
+                    mint_underlying.mints_qty_per_one_parent,
+                    vec![2.6055519358770636]
+                );
+                assert_eq!(
+                    mint_underlying.total_underlying_amounts,
+                    vec![Decimal::from(314614038000u64)]
+                );
+            }
+            _ => panic!("Expected MintUnderlyings"),
+        }
     }
 }
