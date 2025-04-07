@@ -7,7 +7,6 @@ use borsh::BorshDeserialize;
 use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
-use step_ingestooor_idl_gens::kamino_vaults_gen::ProtocolPositionState;
 
 use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
@@ -32,8 +31,6 @@ pub const RAYDIUM_CLMM_PROGRAM_ID: &str = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7gr
 pub const RAYDIUM_CLMM_PERSONAL_POSITION_DISC: &[u8] =
     &[0x46, 0x6f, 0x96, 0x7e, 0xe6, 0x0f, 0x19, 0x75];
 pub const RAYDIUM_CLMM_POOL_STATE_DISC: &[u8] = &[0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46];
-pub const RAYDIUM_CLMM_PROTOCOL_POSITION_DISC: &[u8] =
-    &[0x64, 0xe2, 0x91, 0x63, 0x92, 0xda, 0xa0, 0x6a];
 
 impl RaydiumCLMM {
     /// See https://github.com/raydium-io/raydium-clmm/blob/master/programs/amm/src/libraries/liquidity_math.rs
@@ -239,23 +236,22 @@ impl TransactionParserTrait for RaydiumCLMM {
                 }
             };
 
-            if data.starts_with(RAYDIUM_CLMM_PROTOCOL_POSITION_DISC) {
-                //personal position is not good at catching closed positions, that's why protocol pos. used instead
-                let protocol_position_state = ProtocolPositionState::try_from_slice(&data[8..])
+            if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
+                let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])
                     .context("Failed to parse personal position state")?;
                 let upper_price =
-                    Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_upper_index);
+                    Self::get_sqrt_price_x64_from_tick(personal_position_state.tick_upper_index);
                 let lower_price =
-                    Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_lower_index);
+                    Self::get_sqrt_price_x64_from_tick(personal_position_state.tick_lower_index);
                 if let Some(nft_owner) = txn.get_first_signer() {
                     let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                         time,
-                        pool_pubkey: protocol_position_state.pool_id.to_string(),
+                        pool_pubkey: personal_position_state.pool_id.to_string(),
                         user_pubkey: nft_owner,
                         position_mint: None,
                         upper_price: upper_price.to_string(),
                         lower_price: lower_price.to_string(),
-                        liquidity_shares: protocol_position_state.liquidity.to_string(),
+                        liquidity_shares: personal_position_state.liquidity.to_string(),
                     });
                     dooot.push(user_dooot);
                 } else {
@@ -651,14 +647,11 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(schema.len(), 3);
+        assert_eq!(schema.len(), 2);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a liquidity change dooot");
         };
         let Dooot::LiquidityChangeEvent(liq_change) = &schema[1] else {
-            panic!("Expected a liquidity change dooot");
-        };
-        let Dooot::ClmmUser(clmm_user) = &schema[2] else {
             panic!("Expected a liquidity change dooot");
         };
 
@@ -666,17 +659,6 @@ mod tests {
         let current_price = "12982768620505383944";
         assert_eq!(clmm_global.pool_pubkey, pool_pubkey);
         assert_eq!(clmm_global.current_price, current_price);
-
-        let expected_pool = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
-        let expected_user_pk = "DDsVVof9vHURHutsgJEUkFhTFuJscpt81b5DxKEUt6YS";
-        let expected_upper_price = "14082056256954473102";
-        let expected_lower_price = "12986436034185197913";
-        let expected_liquidity_shares = "0";
-        assert_eq!(clmm_user.pool_pubkey, expected_pool);
-        assert_eq!(clmm_user.user_pubkey, expected_user_pk);
-        assert_eq!(clmm_user.upper_price, expected_upper_price);
-        assert_eq!(clmm_user.lower_price, expected_lower_price);
-        assert_eq!(clmm_user.liquidity_shares, expected_liquidity_shares);
 
         let expected_owner = "DDsVVof9vHURHutsgJEUkFhTFuJscpt81b5DxKEUt6YS";
         let expected_pool = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
