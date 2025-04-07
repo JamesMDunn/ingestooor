@@ -73,7 +73,7 @@ where
     where
         T: 'a,
     {
-        let mut p = &bytes[8..];
+        let mut p = bytes;
         let de = T::deserialize(&mut p)?;
         Ok(MaybeRef::new(AsBorsh(de)))
     }
