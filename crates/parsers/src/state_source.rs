@@ -23,6 +23,7 @@ use crate::lending::marginfi::Marginfi;
 use crate::lending::solend::parser::Solend;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::repeating_order::JupiterDCA;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::flash::FlashTrade;
 use crate::staking::raydium::RaydiumStaking;
@@ -60,6 +61,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(Solend),
             StateSourcingParser::from(RaydiumStaking),
             StateSourcingParser::from(Drift),
+            StateSourcingParser::from(JupiterDCA),
             StateSourcingParser::from(FlashTrade),
         ]
     }
@@ -109,6 +111,7 @@ pub enum StateSourcingParser {
     Saros,
     RaydiumStaking,
     Drift,
+    JupiterDCA,
     FlashTrade,
 }
 pub struct AccountProviderAccount {
