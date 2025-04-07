@@ -1,10 +1,14 @@
+use crate::state_source::AccountProvider;
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::{Ok, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+use solana_sdk::pubkey::Pubkey;
+use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::flash_trade_gen::Pool;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
@@ -12,11 +16,6 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
-use crate::state_source::AccountProvider;
-use solana_sdk::pubkey::Pubkey;
-use std::sync::mpsc::SyncSender;
-use anyhow::{Ok, Result};
-
 
 pub struct FlashTrade;
 
@@ -59,15 +58,21 @@ impl TransactionParserTrait for FlashTrade {
                     continue;
                 }
             };
+            println!("txn : {:?}", txn.get_signature());
+            println!("acct.pk :{:?}", acct.pubkey);
+            write_txn_to_local_file(txn, "flash_outer".to_string());
+
             if data.starts_with(FLASH_POOL_DISC) {
                 println!("flash staking");
-                write_txn_to_local_file(txn, "flash".to_string());
+                write_txn_to_local_file(txn, "flash_inner".to_string());
                 let pool = Pool::try_from_slice(&data[8..])?;
                 let aum_usd = Decimal::from(pool.aum_usd);
                 let total_supply = Decimal::from(pool.compounding_stats.total_supply);
                 let per_price = if total_supply.is_zero() {
-                   Decimal::zero()
-                } else { aum_usd / total_supply };
+                    Decimal::zero()
+                } else {
+                    aum_usd / total_supply
+                };
                 let dooot_underlying = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time: txn.get_block_time(),
                     mint_pubkey: pool.lp_mint.to_string(),
@@ -86,7 +91,7 @@ impl TransactionParserTrait for FlashTrade {
     }
 }
 
-impl StateSource for FlashTrade{
+impl StateSource for FlashTrade {
     fn get_name(&self) -> &'static str {
         "FlashTrade"
     }
@@ -99,7 +104,8 @@ impl StateSource for FlashTrade{
     ) -> Result<()> {
         let timestamp = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let accts = acct_provider.program_accounts(
-            Pubkey::from_str(&FLASH_PROGRAM_ID.to_string()).expect("failed to parse program_id to pubkey"),
+            Pubkey::from_str(&FLASH_PROGRAM_ID.to_string())
+                .expect("failed to parse program_id to pubkey"),
             Some(FLASH_POOL_DISC),
         );
         for acct in accts {
@@ -109,8 +115,10 @@ impl StateSource for FlashTrade{
                 let aum_usd = Decimal::from(pool.aum_usd);
                 let total_supply = Decimal::from(pool.compounding_stats.total_supply);
                 let per_price = if total_supply.is_zero() {
-                   Decimal::zero()
-                } else { aum_usd / total_supply };
+                    Decimal::zero()
+                } else {
+                    aum_usd / total_supply
+                };
                 let dooot_underlying = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time: timestamp,
                     mint_pubkey: pool.lp_mint.to_string(),
@@ -157,7 +165,10 @@ mod tests {
         match dooot {
             Dooot::MintUnderlyingsGlobal(mint_underlying) => {
                 assert_eq!(mint_underlying.mint_pubkey, "ccc".to_string());
-                assert_eq!(mint_underlying.platform_program_pubkey, FLASH_PROGRAM_ID.to_string());
+                assert_eq!(
+                    mint_underlying.platform_program_pubkey,
+                    FLASH_PROGRAM_ID.to_string()
+                );
                 assert_eq!(mint_underlying.mints, vec!["SOL_MINT".to_string()]);
                 assert_eq!(
                     mint_underlying.mints_qty_per_one_parent,
@@ -172,9 +183,9 @@ mod tests {
         }
     }
 }
+use log;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
-use log;
 
 fn write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
     let signature = decoded_transaction.get_signature();

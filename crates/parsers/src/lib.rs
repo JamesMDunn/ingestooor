@@ -130,7 +130,7 @@ pub enum TransactionParser {
     Drift,
     OkxSwap,
     RewardOptions,
-    FlashTrade
+    FlashTrade,
 }
 
 impl Clone for TransactionParser {
