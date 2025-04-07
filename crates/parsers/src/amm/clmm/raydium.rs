@@ -478,62 +478,58 @@ impl StateSource for RaydiumCLMM {
 
         for acct in all_acs {
             let data = acct.account.data();
-            match data.len() {
-                1544 => {
-                    let pool = PoolState::try_from_slice(&data[8..])?;
+            if data.starts_with(RAYDIUM_CLMM_POOL_STATE_DISC) {
+                let pool = PoolState::try_from_slice(&data[8..])?;
 
-                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
-                        pool: acct.pubkey.to_string(),
-                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-                        lp_mint: None,
-                        underlyings: vec![
-                            LPInfoUnderlyingMintVault {
-                                mint: pool.token_mint0.to_string(),
-                                vault: pool.token_vault0.to_string(),
-                            },
-                            LPInfoUnderlyingMintVault {
-                                mint: pool.token_mint1.to_string(),
-                                vault: pool.token_vault1.to_string(),
-                            },
-                        ],
-                        curve_type: CurveType::ConcentratedLiquidity,
-                    });
-                    tx.send(lp_info_dooot)?;
+                let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                    pool: acct.pubkey.to_string(),
+                    program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                    lp_mint: None,
+                    underlyings: vec![
+                        LPInfoUnderlyingMintVault {
+                            mint: pool.token_mint0.to_string(),
+                            vault: pool.token_vault0.to_string(),
+                        },
+                        LPInfoUnderlyingMintVault {
+                            mint: pool.token_mint1.to_string(),
+                            vault: pool.token_vault1.to_string(),
+                        },
+                    ],
+                    curve_type: CurveType::ConcentratedLiquidity,
+                });
+                tx.send(lp_info_dooot)?;
 
-                    let global_dooot = Dooot::ClmmGlobal(ClmmGlobalDooot {
+                let global_dooot = Dooot::ClmmGlobal(ClmmGlobalDooot {
+                    time: blocktime,
+                    pool_pubkey: acct.pubkey.to_string(),
+                    total_liquidity_shares: Some(pool.liquidity.to_string()),
+                    current_price: pool.sqrt_price_x64.to_string(),
+                });
+                tx.send(global_dooot)?;
+                pools.insert(acct.pubkey.to_string(), pool);
+            } else if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
+                let personal_position = PersonalPositionState::try_from_slice(&data[8..])?;
+                let pool_id = personal_position.pool_id.to_string();
+                let upper_price =
+                    Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
+                let lower_price =
+                    Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
+
+                if let Some(pool) = pools.get(&pool_id) {
+                    let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                         time: blocktime,
-                        pool_pubkey: acct.pubkey.to_string(),
-                        total_liquidity_shares: Some(pool.liquidity.to_string()),
-                        current_price: pool.sqrt_price_x64.to_string(),
+                        pool_pubkey: pool_id.to_string(),
+                        user_pubkey: pool.owner.to_string(),
+                        position_mint: Some(personal_position.nft_mint.to_string()),
+                        upper_price: upper_price.to_string(),
+                        lower_price: lower_price.to_string(),
+                        liquidity_shares: personal_position.liquidity.to_string(),
                     });
-                    tx.send(global_dooot)?;
-                    pools.insert(acct.pubkey.to_string(), pool);
+                    tx.send(user_dooot)?;
+                } else {
+                    // for second pass
+                    deferred_positions.push((pool_id.to_string(), data[8..].to_vec()));
                 }
-                281 => {
-                    let personal_position = PersonalPositionState::try_from_slice(&data[8..])?;
-                    let pool_id = personal_position.pool_id.to_string();
-                    let upper_price =
-                        Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
-                    let lower_price =
-                        Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
-
-                    if let Some(pool) = pools.get(&pool_id) {
-                        let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
-                            time: blocktime,
-                            pool_pubkey: pool_id.to_string(),
-                            user_pubkey: pool.owner.to_string(),
-                            position_mint: Some(personal_position.nft_mint.to_string()),
-                            upper_price: upper_price.to_string(),
-                            lower_price: lower_price.to_string(),
-                            liquidity_shares: personal_position.liquidity.to_string(),
-                        });
-                        tx.send(user_dooot)?;
-                    } else {
-                        // for second pass
-                        deferred_positions.push((pool_id.to_string(), data[8..].to_vec()));
-                    }
-                }
-                _ => continue,
             }
         }
 
