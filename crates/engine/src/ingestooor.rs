@@ -21,14 +21,7 @@ use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
 use step_ingestooor_sdk::dooot::{
-    AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmUserDooot,
-    ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot,
-    DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
-    LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
-    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot,
-    RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
-    SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
-    TokenTransferEventDooot, VaultInfoDooot,
+    AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -549,6 +542,7 @@ impl Ingestooor {
         let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
         let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>()?;
         let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>()?;
+        let repeating_order_user_task = ch_data_writer.make_inserter_task::<RepeatingOrderUserDooot>()?;
         let wallet_claimable_balance_task =
             ch_data_writer.make_inserter_task::<ClaimableBalanceUserDooot>()?;
         let global_clmm_state_task = ch_data_writer.make_inserter_task::<ClmmGlobalDooot>()?;
@@ -616,6 +610,9 @@ impl Ingestooor {
             }
             _ = lending_ustate_task => {
                 log::info!("Lending ustate task finished");
+            }
+            _ = repeating_order_user_task => {
+                log::info!("Repeating order user task finished");
             }
             _ = wallet_claimable_balance_task => {
                 log::info!("Wallet claimable balance task finished");
