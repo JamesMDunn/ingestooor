@@ -43,11 +43,9 @@ impl TransactionParserTrait for FlashTrade {
     ) -> anyhow::Result<()> {
         let accounts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(FLASH_PROGRAM_ID));
-        println!("we got a flash txn");
+            .filter(|a| a.owner_program == Some(FLASH_PROGRAM_ID) && a.datum_changed);
 
         for acct in accounts {
-            println!("we got related account");
             let data = match acct.unpack_post_datum()? {
                 Some(d) => d,
                 None => {
@@ -58,13 +56,8 @@ impl TransactionParserTrait for FlashTrade {
                     continue;
                 }
             };
-            println!("txn : {:?}", txn.get_signature());
-            println!("acct.pk :{:?}", acct.pubkey);
-            write_txn_to_local_file(txn, "flash_outer".to_string());
 
-            if data.starts_with(FLASH_POOL_DISC) {
-                println!("flash staking");
-                write_txn_to_local_file(txn, "flash_inner".to_string());
+            if !data.starts_with(FLASH_POOL_DISC) {continue;}
                 let pool = Pool::try_from_slice(&data[8..])?;
                 let aum_usd = Decimal::from(pool.aum_usd);
                 let total_supply = Decimal::from(pool.compounding_stats.total_supply);
@@ -82,9 +75,8 @@ impl TransactionParserTrait for FlashTrade {
                     total_underlying_amounts: vec![total_supply],
                     discriminant_id: acct.pubkey.to_string(),
                 });
-                println!("doot: {:#?}", dooot_underlying);
                 dooot.push(dooot_underlying);
-            }
+            
         }
 
         Ok(())
@@ -128,7 +120,6 @@ impl StateSource for FlashTrade {
                     total_underlying_amounts: vec![total_supply],
                     discriminant_id: acct.pubkey.to_string(),
                 });
-                println!("doot: {:#?}", dooot_underlying);
                 tx.send(dooot_underlying)?;
             }
         }
@@ -148,7 +139,7 @@ mod tests {
     #[tokio::test]
     async fn invoke_test() {
         let cache = SimpleMemCache::new(None).await;
-        let path = "./tests/marinade/txn_marinade_2LUunymVvw83ZvPtFjxnoyECaR8SEj8M6zoRus2mYVDNvSBSSRMHpBybYU5xVSd5AkNrnPBBGq7PhehZSSPNqH7Y.json";
+        let path = "./tests/marinade/txn_flash_outer_5cuGowAh67WsdBuzgmWwSRF4SHStLfyUV84mjtD6DWuMb4vphT9dPATtk6MWjpT2d8McmoU9x45HZ72aF1CLdsB8.json";
         let message_json = fs::read_to_string(path).unwrap();
         let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
@@ -159,10 +150,10 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
-        println!("dooots {:?}", dooot);
 
         let dooot = dooot.first().unwrap();
         match dooot {
+            //todo: will be adjusted after indexer updatex
             Dooot::MintUnderlyingsGlobal(mint_underlying) => {
                 assert_eq!(mint_underlying.mint_pubkey, "ccc".to_string());
                 assert_eq!(
