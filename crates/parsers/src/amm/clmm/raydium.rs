@@ -243,14 +243,16 @@ impl TransactionParserTrait for RaydiumCLMM {
                 //personal position is not good at catching closed positions, that's why protocol pos. used instead
                 let protocol_position_state = ProtocolPositionState::try_from_slice(&data[8..])
                     .context("Failed to parse personal position state")?;
+                let upper_price = Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_upper_index);
+                    let lower_price = Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_lower_index);
                 if let Some(nft_owner) = txn.get_first_signer() {
                     let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                         time,
                         pool_pubkey: protocol_position_state.pool_id.to_string(),
                         user_pubkey: nft_owner,
                         position_mint: None,
-                        upper_price: protocol_position_state.tick_upper_index.to_string(),
-                        lower_price: protocol_position_state.tick_lower_index.to_string(),
+                        upper_price: upper_price.to_string(),
+                        lower_price: lower_price.to_string(),
                         liquidity_shares: protocol_position_state.liquidity.to_string(),
                     });
                     dooot.push(user_dooot);
@@ -311,7 +313,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                     continue;
                 }
 
-                if change_a == 0 && change_b == 0 {
+                let was_created = acct.pre_datum.is_none();
+                if was_created {
                     let lp_info = Dooot::LPInfo(LPInfoDooot {
                         pool: acct.pubkey.to_string(),
                         program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
@@ -511,6 +514,8 @@ impl StateSource for RaydiumCLMM {
                 281 => {
                     let personal_position = PersonalPositionState::try_from_slice(&data[8..])?;
                     let pool_id = personal_position.pool_id.to_string();
+                    let upper_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
+                    let lower_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
 
                     if let Some(pool) = pools.get(&pool_id) {
                         let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
@@ -518,8 +523,8 @@ impl StateSource for RaydiumCLMM {
                             pool_pubkey: pool_id.to_string(),
                             user_pubkey: pool.owner.to_string(),
                             position_mint: Some(personal_position.nft_mint.to_string()),
-                            upper_price: personal_position.tick_upper_index.to_string(),
-                            lower_price: personal_position.tick_lower_index.to_string(),
+                            upper_price: upper_price.to_string(),
+                            lower_price: lower_price.to_string(),
                             liquidity_shares: personal_position.liquidity.to_string(),
                         });
                         tx.send(user_dooot)?;
@@ -536,13 +541,15 @@ impl StateSource for RaydiumCLMM {
         for (pool_id, raw_data) in deferred_positions {
             if let Some(pool) = pools.get(&pool_id) {
                 let personal_position = PersonalPositionState::try_from_slice(&raw_data)?;
+                let upper_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
+                    let lower_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
                 let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                     time: blocktime,
                     pool_pubkey: pool_id.to_string(),
                     user_pubkey: pool.owner.to_string(),
                     position_mint: Some(personal_position.nft_mint.to_string()),
-                    upper_price: personal_position.tick_upper_index.to_string(),
-                    lower_price: personal_position.tick_lower_index.to_string(),
+                    upper_price: upper_price.to_string(),
+                    lower_price: lower_price.to_string(),
                     liquidity_shares: personal_position.liquidity.to_string(),
                 });
                 tx.send(user_dooot)?;
@@ -616,8 +623,8 @@ mod tests {
         // ---
         let pool_pubkey = "3BVNZ9vzUZ9ohoXbvwZXbmkv76vvbZSBSQjNK38YAFJp";
         let user_pk = "9cgv1eY5Yj9j8zCYqeot2p6K9WQC7Z3zWt6ogEnfjJno";
-        let upper_price = "80400";
-        let lower_price = "78480";
+        let upper_price = "1027297550014845109028";
+        let lower_price = "933267337357903737305";
         let liquidity_shares = "35932718098942";
         assert_eq!(clmm_user.pool_pubkey, pool_pubkey);
         assert_eq!(clmm_user.user_pubkey, user_pk);
@@ -656,8 +663,8 @@ mod tests {
 
         let expected_pool = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
         let expected_user_pk = "DDsVVof9vHURHutsgJEUkFhTFuJscpt81b5DxKEUt6YS";
-        let expected_upper_price = "-5400";
-        let expected_lower_price = "-7020";
+        let expected_upper_price = "14082056256954473102";
+        let expected_lower_price = "12986436034185197913";
         let expected_liquidity_shares = "0";
         assert_eq!(clmm_user.pool_pubkey, expected_pool);
         assert_eq!(clmm_user.user_pubkey, expected_user_pk);
