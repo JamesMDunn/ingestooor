@@ -13,7 +13,7 @@ use step_ingestooor_sdk::{
         discriminatable::Discriminatable,
         transaction::{TransactionLike, TxAccountInfoStage},
     },
-    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
+    utils::step_utils::StepUtils,
 };
 
 use std::sync::mpsc::SyncSender;
@@ -136,7 +136,6 @@ impl crate::TransactionParserTrait for JupiterDCA {
                     continue;
                 }
                 if parsed.data != "4ghUJ6hQoVk" {
-                    //close dca ix
                     continue;
                 }
                 //this is a close accoutn ix, so we know the 2nd acct is the dca acct
@@ -224,10 +223,6 @@ impl StateSource for JupiterDCA {
         tx: SyncSender<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
-        // The timestamp isn't used directly in this implementation
-        let _timestamp =
-            convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-
         // Get all JupiterDcaAccounts using their discriminator
         let accts = acct_provider.program_accounts(
             JUPITER_DCA_PROGRAM_PUBKEY,
