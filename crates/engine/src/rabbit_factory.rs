@@ -70,15 +70,15 @@ pub fn get_queue_info(
 
     if let Some(ref username) = debug_user {
         // Add debug username to queue names
-        incoming_queue_name.push_str(&format!(".debug.{username}v4"));
-        dlq_name.push_str(&format!(".debug.{username}v4"));
-        dooot_queue_name.push_str(&format!(".debug.{username}v4"));
-        dooot_dlq_name.push_str(&format!(".debug.{username}v4"));
-        ch_exchange_name.push_str(&format!(".debug.{username}v4"));
-        ch_dlx_name.push_str(&format!(".debug.{username}v4"));
+        incoming_queue_name.push_str(&format!(".debug.{username}"));
+        dlq_name.push_str(&format!(".debug.{username}"));
+        dooot_queue_name.push_str(&format!(".debug.{username}"));
+        dooot_dlq_name.push_str(&format!(".debug.{username}"));
+        ch_exchange_name.push_str(&format!(".debug.{username}"));
+        ch_dlx_name.push_str(&format!(".debug.{username}"));
 
         if debug_exchange {
-            exchange_name.push_str(&format!(".debug.{username}v4"));
+            exchange_name.push_str(&format!(".debug.{username}"));
         }
     }
 
