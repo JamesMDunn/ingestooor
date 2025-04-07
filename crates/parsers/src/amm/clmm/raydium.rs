@@ -243,8 +243,10 @@ impl TransactionParserTrait for RaydiumCLMM {
                 //personal position is not good at catching closed positions, that's why protocol pos. used instead
                 let protocol_position_state = ProtocolPositionState::try_from_slice(&data[8..])
                     .context("Failed to parse personal position state")?;
-                let upper_price = Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_upper_index);
-                    let lower_price = Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_lower_index);
+                let upper_price =
+                    Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_upper_index);
+                let lower_price =
+                    Self::get_sqrt_price_x64_from_tick(protocol_position_state.tick_lower_index);
                 if let Some(nft_owner) = txn.get_first_signer() {
                     let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                         time,
@@ -514,8 +516,10 @@ impl StateSource for RaydiumCLMM {
                 281 => {
                     let personal_position = PersonalPositionState::try_from_slice(&data[8..])?;
                     let pool_id = personal_position.pool_id.to_string();
-                    let upper_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
-                    let lower_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
+                    let upper_price =
+                        Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
+                    let lower_price =
+                        Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
 
                     if let Some(pool) = pools.get(&pool_id) {
                         let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
@@ -541,8 +545,10 @@ impl StateSource for RaydiumCLMM {
         for (pool_id, raw_data) in deferred_positions {
             if let Some(pool) = pools.get(&pool_id) {
                 let personal_position = PersonalPositionState::try_from_slice(&raw_data)?;
-                let upper_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
-                    let lower_price = Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
+                let upper_price =
+                    Self::get_sqrt_price_x64_from_tick(personal_position.tick_upper_index);
+                let lower_price =
+                    Self::get_sqrt_price_x64_from_tick(personal_position.tick_lower_index);
                 let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                     time: blocktime,
                     pool_pubkey: pool_id.to_string(),
