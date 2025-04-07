@@ -203,6 +203,118 @@ where
     Ok((t1.3, t2.3))
 }
 
+#[allow(clippy::type_complexity)]
+pub(crate) fn make_accounts_typed_3<'a, T1, T2, T3>(
+    acct_iter: impl Iterator<Item = AccountDatumIterItem<'a>> + 'a,
+) -> Result<(
+    Vec<AccountTypedPrePost<'a, T1>>,
+    Vec<AccountTypedPrePost<'a, T2>>,
+    Vec<AccountTypedPrePost<'a, T3>>,
+)>
+where
+    T1: Discriminatable + 'a,
+    T1: RefFromByteRef,
+    T2: Discriminatable + 'a,
+    T2: RefFromByteRef,
+    T3: Discriminatable + 'a,
+    T3: RefFromByteRef,
+{
+    let mut t1 = make_typed_helper::<T1>();
+    let mut t2 = make_typed_helper::<T2>();
+    let mut t3 = make_typed_helper::<T3>();
+
+    let owner_program1 = &t1.0;
+    let discriminator1 = &t1.1;
+    let new_func1 = &t1.2;
+    let acct_vec1 = &mut t1.3;
+
+    let owner_program2 = &t2.0;
+    let discriminator2 = &t2.1;
+    let new_func2 = &t2.2;
+    let acct_vec2 = &mut t2.3;
+
+    let owner_program3 = &t3.0;
+    let discriminator3 = &t3.1;
+    let new_func3 = &t3.2;
+    let acct_vec3 = &mut t3.3;
+
+    for a in acct_iter {
+        if a.pre_datum.is_none() && a.post_datum.is_none() {
+            continue;
+        }
+        //see if accounts are of interest
+        if Some(owner_program1.as_str()) != a.owner_program
+            && Some(owner_program2.as_str()) != a.owner_program
+            && Some(owner_program3.as_str()) != a.owner_program
+        {
+            continue;
+        }
+        //get bytes
+        let pre_bytes = a.unpack_pre_datum()?;
+        let post_bytes = a.unpack_post_datum()?;
+        //if nothing, go to next account
+        if pre_bytes.is_none() && post_bytes.is_none() {
+            continue;
+        }
+
+        let has_pre = pre_bytes
+            .as_ref()
+            .map(|b| b.starts_with(discriminator1))
+            .unwrap_or(false);
+        let has_post = post_bytes
+            .as_ref()
+            .map(|b| b.starts_with(discriminator1))
+            .unwrap_or(false);
+        if has_pre || has_post {
+            acct_vec1.push(new_func1(
+                a.pubkey,
+                pre_bytes != post_bytes,
+                pre_bytes.map(|b| (*b)[discriminator1.len()..].to_vec()),
+                post_bytes.map(|b| (*b)[discriminator1.len()..].to_vec()),
+            ));
+            continue;
+        }
+
+        let has_pre = pre_bytes
+            .as_ref()
+            .map(|b| b.starts_with(discriminator2))
+            .unwrap_or(false);
+        let has_post = post_bytes
+            .as_ref()
+            .map(|b| b.starts_with(discriminator2))
+            .unwrap_or(false);
+        if has_pre || has_post {
+            acct_vec2.push(new_func2(
+                a.pubkey,
+                pre_bytes != post_bytes,
+                pre_bytes.map(|b| (*b)[discriminator2.len()..].to_vec()),
+                post_bytes.map(|b| (*b)[discriminator2.len()..].to_vec()),
+            ));
+            continue;
+        }
+
+        let has_pre = pre_bytes
+            .as_ref()
+            .map(|b| b.starts_with(discriminator3))
+            .unwrap_or(false);
+        let has_post = post_bytes
+            .as_ref()
+            .map(|b| b.starts_with(discriminator3))
+            .unwrap_or(false);
+        if has_pre || has_post {
+            acct_vec3.push(new_func3(
+                a.pubkey,
+                pre_bytes != post_bytes,
+                pre_bytes.map(|b| (*b)[discriminator3.len()..].to_vec()),
+                post_bytes.map(|b| (*b)[discriminator3.len()..].to_vec()),
+            ));
+            continue;
+        }
+    }
+
+    Ok((t1.3, t2.3, t3.3))
+}
+
 //used to shorten the above variants
 type TypedHelper<'a, T> = (
     String,
