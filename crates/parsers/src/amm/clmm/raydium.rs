@@ -7,6 +7,7 @@ use borsh::BorshDeserialize;
 use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+use step_ingestooor_idl_gens::kamino_vaults_gen::ProtocolPositionState;
 
 use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
@@ -31,6 +32,7 @@ pub const RAYDIUM_CLMM_PROGRAM_ID: &str = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7gr
 pub const RAYDIUM_CLMM_PERSONAL_POSITION_DISC: &[u8] =
     &[0x46, 0x6f, 0x96, 0x7e, 0xe6, 0x0f, 0x19, 0x75];
 pub const RAYDIUM_CLMM_POOL_STATE_DISC: &[u8] = &[0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46];
+pub const RAYDIUM_CLMM_PROTOCOL_POSITION_DISC: &[u8] = &[0x64, 0xe2, 0x91, 0x63, 0x92, 0xda, 0xa0, 0x6a];
 
 impl RaydiumCLMM {
     /// See https://github.com/raydium-io/raydium-clmm/blob/master/programs/amm/src/libraries/liquidity_math.rs
@@ -234,104 +236,26 @@ impl TransactionParserTrait for RaydiumCLMM {
                     );
                     continue;
                 }
-            };
+            };            
 
-            if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
-                println!("personal found");
-                let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])
-                    .context("Failed to parse personal position state")?;
-                let pool_pda = personal_position_state.pool_id;
-                // let pool_data = txn
-                //     .get_account_data_after(&pool_pda.to_string())
-                //     .map_err(|e| {
-                //         anyhow!(
-                //             "Failed to get account data for pool address: {}: {:?}",
-                //             pool_pda,
-                //             e
-                //         )
-                //     })?
-                //     .ok_or_else(|| anyhow!("Missing pool post datum for address: {}", pool_pda))?;
-                // let pool_state = PoolState::try_from_slice(&pool_data[8..])
-                //     .context("Failed to parse pool state")?;
-                println!("nft owner is found");
-                if let Some(nft_owner) = txn.get_first_signer() {
-                    println!("nft owner is found innn");
-
-                    let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
-                        time,
-                        pool_pubkey: pool_pda.to_string(),
-                        user_pubkey: nft_owner,
-                        position_mint: Some(personal_position_state.nft_mint.to_string()),
-                        upper_price: personal_position_state.tick_upper_index.to_string(),
-                        lower_price: personal_position_state.tick_lower_index.to_string(),
-                        liquidity_shares: personal_position_state.liquidity.to_string(),
-                    });
-                    dooot.push(user_dooot);
-                } else {
-                    log::warn!("nft owner not found, probably position closed");
-                    return Ok(());
-                }
-
-                // let vault_a_pre = txn
-                //     .get_pre_token_account_balance(&pool_state.token_vault0.to_string())?
-                //     .ok_or_else(|| {
-                //         anyhow!(
-                //             "Missing pre token account balance for address: {}",
-                //             pool_state.token_vault0
-                //         )
-                //     })?;
-                // let vault_a_post = txn
-                //     .get_post_token_account_balance(&pool_state.token_vault0.to_string())?
-                //     .ok_or_else(|| {
-                //         anyhow!(
-                //             "Missing post token account balance for address: {}",
-                //             pool_state.token_vault0
-                //         )
-                //     })?;
-                // let vault_b_pre = txn
-                //     .get_pre_token_account_balance(&pool_state.token_vault1.to_string())?
-                //     .ok_or_else(|| {
-                //         anyhow!(
-                //             "Missing pre token account balance for address: {}",
-                //             pool_state.token_vault1
-                //         )
-                //     })?;
-                // let vault_b_post = txn
-                //     .get_post_token_account_balance(&pool_state.token_vault1.to_string())?
-                //     .ok_or_else(|| {
-                //         anyhow!(
-                //             "Missing post token account balance for address: {}",
-                //             pool_state.token_vault1
-                //         )
-                //     })?;
-
-                // let change_a = i128::from(vault_a_post) - i128::from(vault_a_pre);
-                // let change_b = i128::from(vault_b_post) - i128::from(vault_b_pre);
-
-                // //check wether if the position is closed
-                // if let Some(nft_owner) = txn.get_first_signer() {
-                //     println!(
-                //         "nft mint {:#?}",
-                //         personal_position_state.nft_mint.to_string()
-                //     );
-                //     let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-                //         time,
-                //         owner: nft_owner,
-                //         pool: personal_position_state.pool_id.to_string(),
-                //         mints: vec![
-                //             pool_state.token_mint0.to_string(),
-                //             pool_state.token_mint1.to_string(),
-                //         ],
-                //         amounts: vec![Decimal::from(change_a), Decimal::from(change_b)],
-                //     });
-                //     println!("liq info dooot: {:#?}", liq_change);
-                //     dooot.push(liq_change);
-                // } else {
-                //     log::warn!("nft owner not found, probably position closed");
-                //     return Ok(());
-                // }
+            if data.starts_with(RAYDIUM_CLMM_PROTOCOL_POSITION_DISC) { //personal position is not good at catching closed positions, that's why protocol pos. used instead
+                let protocol_position_state = ProtocolPositionState::try_from_slice(&data[8..])
+                .context("Failed to parse personal position state")?;
+            if let Some(nft_owner) = txn.get_first_signer() {
+                let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
+                    time,
+                    pool_pubkey: protocol_position_state.pool_id.to_string(),
+                    user_pubkey: nft_owner,
+                    position_mint: None,
+                    upper_price: protocol_position_state.tick_upper_index.to_string(),
+                    lower_price: protocol_position_state.tick_lower_index.to_string(),
+                    liquidity_shares: protocol_position_state.liquidity.to_string(),
+                });
+                dooot.push(user_dooot);
+            } else {
+                return Ok(());
+            }
             } else if data.starts_with(RAYDIUM_CLMM_POOL_STATE_DISC) {
-                println!("pool found");
                 let pool_state =
                     PoolState::try_from_slice(&data[8..]).context("Failed to parse pool state")?;
 
@@ -403,7 +327,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         curve_type: CurveType::ConcentratedLiquidity,
                     });
                     dooot.push(lp_info);
-                    // continue;
+                    continue;
                 }
 
                 if let Some(nft_owner) = txn.get_first_signer() {
@@ -417,13 +341,11 @@ impl TransactionParserTrait for RaydiumCLMM {
                         ],
                         amounts: vec![Decimal::from(change_a), Decimal::from(change_b)],
                     });
-                    println!("liq info dooot: {:#?}", liq_change);
                     dooot.push(liq_change);
                 } else {
-                    log::warn!("nft owner not found, probably position closed");
                     return Ok(());
                 }
-            }
+            } 
         }
 
         let ix_tree = txn.get_ix_tree()?;
@@ -536,185 +458,6 @@ impl TransactionParserTrait for RaydiumCLMM {
 
         Ok(())
     }
-
-    // async fn invoke(
-    //     &self,
-    //     txn: &impl TransactionLike,
-    //     dooot: &mut Vec<Dooot>,
-    //     _ts_cache: &impl TimeSeriesCacheLike,
-    //     _step_utils: &StepUtils,
-    // ) -> anyhow::Result<()> {
-    //     let time = txn.get_block_time();
-    //     let accts = txn
-    //         .iter_accounts()
-    //         .filter(|a| a.datum_changed && a.owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID));
-
-    //     let ix_tree = txn.get_ix_tree()?;
-    //     let root = ix_tree.root().context("No root in ix tree")?;
-    //     let mut ix_iter = root.traverse_level_order().skip(1);
-    //     for acct in accts {
-    //         let Some(data) = acct.unpack_post_datum()? else {
-    //             log::warn!("RAYDIUM CLMM: Missing post datum(could be closed)");
-    //             continue;
-    //         };
-    //         if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
-    //             let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])?;
-    //             let pool_pda = personal_position_state.pool_id;
-    //             let pool_state_data = &txn
-    //                 .get_account_data_after(&pool_pda.to_string())
-    //                 .map_err(|e| {
-    //                     anyhow!(
-    //                         "Failed to get account data for pool address: {}: {:?}",
-    //                         pool_pda,
-    //                         e
-    //                     )
-    //                 })?
-    //                 .ok_or_else(|| anyhow!("Missing pool post datum for address: {}", pool_pda))?;
-    //             let pool_state = PoolState::try_from_slice(&pool_state_data[8..])?;
-    //             let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
-    //                 time: txn.get_block_time(),
-    //                 pool_pubkey: pool_pda.to_string(),
-    //                 user_pubkey: pool_state.owner.to_string(),
-    //                 position_mint: Some(personal_position_state.nft_mint.to_string()),
-    //                 upper_price: personal_position_state.tick_upper_index.to_string(),
-    //                 lower_price: personal_position_state.tick_lower_index.to_string(),
-    //                 liquidity_shares: personal_position_state.liquidity.to_string(),
-    //             });
-    //             let global_dooot = Dooot::ClmmGlobal(ClmmGlobalDooot {
-    //                 time: txn.get_block_time(),
-    //                 pool_pubkey: pool_pda.to_string(),
-    //                 total_liquidity_shares: Some(pool_state.liquidity.to_string()),
-    //                 current_price: pool_state.sqrt_price_x64.to_string(),
-    //             });
-    //             println!("open_position_v2");
-    //             println!("{:#?}", global_dooot);
-    //             println!("{:#?}", user_dooot);
-    //             dooot.push(user_dooot);
-    //             dooot.push(global_dooot);
-    //         }
-    //         if data.starts_with(RAYDIUM_CLMM_POOL_STATE_DISC) {
-    //             let pool_state = PoolState::try_from_slice(&data[8..])?;
-    //             let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
-    //                 pool: acct.pubkey.to_string(),
-    //                 program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-    //                 lp_mint: None,
-    //                 underlyings: vec![
-    //                     LPInfoUnderlyingMintVault {
-    //                         mint: pool_state.token_mint0.to_string(),
-    //                         vault: pool_state.token_vault0.to_string(),
-    //                     },
-    //                     LPInfoUnderlyingMintVault {
-    //                         mint: pool_state.token_mint1.to_string(),
-    //                         vault: pool_state.token_vault1.to_string(),
-    //                     },
-    //                 ],
-    //                 curve_type: CurveType::ConcentratedLiquidity,
-    //             });
-    //             dooot.push(lp_info_dooot);
-
-    //             if acct.datum_changed {
-    //                 let vault_a_balance_pre = &txn
-    //                     .get_pre_token_account_balance(&pool_state.token_vault0.to_string())?
-    //                     .ok_or_else(|| {
-    //                         anyhow!(
-    //                             "Missing post token account balance for address: {}",
-    //                             pool_state.token_vault0
-    //                         )
-    //                     })?;
-    //                 let vault_a_balance_post = &txn
-    //                     .get_post_token_account_balance(&pool_state.token_vault0.to_string())?
-    //                     .ok_or_else(|| {
-    //                         anyhow!(
-    //                             "Missing post token account balance for address: {}",
-    //                             pool_state.token_vault0
-    //                         )
-    //                     })?;
-    //                 let change_a = *vault_a_balance_post as i128 - *vault_a_balance_pre as i128;
-    //                 let vault_b_balance_pre = &txn
-    //                     .get_pre_token_account_balance(&pool_state.token_vault1.to_string())?
-    //                     .ok_or_else(|| {
-    //                         anyhow!(
-    //                             "Missing post token account balance for address: {}",
-    //                             pool_state.token_vault1
-    //                         )
-    //                     })?;
-    //                 let vault_b_balance_post = &txn
-    //                     .get_post_token_account_balance(&pool_state.token_vault1.to_string())?
-    //                     .ok_or_else(|| {
-    //                         anyhow!(
-    //                             "Missing post token account balance for address: {}",
-    //                             pool_state.token_vault1
-    //                         )
-    //                     })?;
-    //                 let change_b = *vault_b_balance_post as i128 - *vault_b_balance_pre as i128;
-    //                 let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
-    //                     time: txn.get_block_time(),
-    //                     owner: pool_state.owner.to_string(),
-    //                     pool: acct.pubkey.to_string(),
-    //                     mints: vec![
-    //                         pool_state.token_mint0.to_string(),
-    //                         pool_state.token_mint1.to_string(),
-    //                     ],
-    //                     amounts: vec![Decimal::from(change_a), Decimal::from(change_b)],
-    //                 });
-    //                 dooot.push(liq_change);
-
-    //                 let (in_mint, out_mint) = if change_a > 0 {
-    //                     (
-    //                         pool_state.token_mint0.to_string(),
-    //                         pool_state.token_mint1.to_string(),
-    //                     )
-    //                 } else if change_b > 0 {
-    //                     (
-    //                         pool_state.token_mint1.to_string(),
-    //                         pool_state.token_mint0.to_string(),
-    //                     )
-    //                 } else {
-    //                     continue;
-    //                 };
-
-    //                 let auth = pool_state.owner.to_string();
-
-    //                 let (parent_amm, txfer_amounts) = if let Some(node) = ix_iter.next() {
-    //                     let ixs_scan = node.children().filter_map(|kid| *kid.data());
-    //                     (
-    //                         node.parent()
-    //                             .and_then(|p| *p.data())
-    //                             .and_then(get_program_id_of_ix),
-    //                         txn.get_total_transfer_amounts_for_pubkey_ui_ixs(
-    //                             ixs_scan,
-    //                             &[&auth],
-    //                             &[&in_mint],
-    //                             &[&out_mint],
-    //                         )?,
-    //                     )
-    //                 } else {
-    //                     return Err(anyhow!("cannot find txfer amounts for swap ixs -raydium"));
-    //                 };
-
-    //                 let in_amount = Decimal::from(txfer_amounts.get_in_amount_u64(&in_mint, &auth));
-    //                 let out_amount =
-    //                     Decimal::from(txfer_amounts.get_out_amount_u64(&out_mint, &auth));
-
-    //                 let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
-    //                     time: txn.get_block_time(),
-    //                     program_pubkey: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-    //                     swap_auth_pubkey: auth,
-    //                     in_mint_pubkey: in_mint.clone(),
-    //                     out_mint_pubkey: out_mint.clone(),
-    //                     in_amount,
-    //                     out_amount,
-    //                     referring_platform_account_pubkey: None,
-    //                     platform_referral_fee: None,
-    //                     parent_amm_program_pubkey: parent_amm,
-    //                     market_pubkey: Some(acct.pubkey.to_string()),
-    //                 });
-    //                 dooot.push(swap_dooot);
-    //             };
-    //         }
-    //     }
-    //     Ok(())
-    // }
 }
 
 impl StateSource for RaydiumCLMM {
@@ -786,7 +529,6 @@ impl StateSource for RaydiumCLMM {
                 _ => continue,
             }
         }
-        println!("deferred number: {:#?}", &deferred_positions.len());
 
         // deferred positions (if any)
         for (pool_id, raw_data) in deferred_positions {
@@ -834,7 +576,6 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        println!("schema: {:#?}", schema);
         assert_eq!(schema.len(), 3);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a clmm global dooot");
@@ -895,7 +636,6 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        println!("schema: {:#?}", schema);
         assert_eq!(schema.len(), 3);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a liquidity change dooot");
@@ -903,25 +643,25 @@ mod tests {
         let Dooot::LiquidityChangeEvent(liq_change) = &schema[1] else {
             panic!("Expected a liquidity change dooot");
         };
-        // let Dooot::ClmmUser(clmm_user) = &schema[2] else {
-        //     panic!("Expected a liquidity change dooot");
-        // };
+        let Dooot::ClmmUser(clmm_user) = &schema[2] else {
+            panic!("Expected a liquidity change dooot");
+        };
 
         let pool_pubkey = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
         let current_price = "12982768620505383944";
         assert_eq!(clmm_global.pool_pubkey, pool_pubkey);
         assert_eq!(clmm_global.current_price, current_price);
 
-        // let expected_pool = "3BVNZ9vzUZ9ohoXbvwZXbmkv76vvbZSBSQjNK38YAFJp";
-        // let expected_user_pk = "9cgv1eY5Yj9j8zCYqeot2p6K9WQC7Z3zWt6ogEnfjJno";
-        // let expected_upper_price = "80400";
-        // let expected_lower_price = "78480";
-        // let expected_liquidity_shares = "35932718098942";
-        // assert_eq!(clmm_user.pool_pubkey, expected_pool);
-        // assert_eq!(clmm_user.user_pubkey, expected_user_pk);
-        // assert_eq!(clmm_user.upper_price, expected_upper_price);
-        // assert_eq!(clmm_user.lower_price, expected_lower_price);
-        // assert_eq!(clmm_user.liquidity_shares, expected_liquidity_shares);
+        let expected_pool = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
+        let expected_user_pk = "DDsVVof9vHURHutsgJEUkFhTFuJscpt81b5DxKEUt6YS";
+        let expected_upper_price = "-5400";
+        let expected_lower_price = "-7020";
+        let expected_liquidity_shares = "0";
+        assert_eq!(clmm_user.pool_pubkey, expected_pool);
+        assert_eq!(clmm_user.user_pubkey, expected_user_pk);
+        assert_eq!(clmm_user.upper_price, expected_upper_price);
+        assert_eq!(clmm_user.lower_price, expected_lower_price);
+        assert_eq!(clmm_user.liquidity_shares, expected_liquidity_shares);
 
         let expected_owner = "DDsVVof9vHURHutsgJEUkFhTFuJscpt81b5DxKEUt6YS";
         let expected_pool = "E5X7mWprg8pdAqBT5HJ1ehu4crAsgUkUX5MwCjuTusZU";
@@ -952,7 +692,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("dooots: {:#?}", dooot);
         assert_eq!(dooot.len(), 2);
 
         let Dooot::ClmmGlobal(clmm_global) = &dooot[0] else {
@@ -1007,8 +746,6 @@ mod tests {
             .await
             .unwrap();
 
-        println!("dooot: {:#?}", dooot);
-
         assert_eq!(dooot.len(), 2);
 
         let Dooot::ClmmGlobal(clmm_global) = &dooot[0] else {
@@ -1062,7 +799,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("dooot: {:#?}", dooot);
 
         assert_eq!(dooot.len(), 2);
         let Dooot::ClmmGlobal(clmm_global) = &dooot[0] else {
