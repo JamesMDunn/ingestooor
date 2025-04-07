@@ -650,13 +650,7 @@ impl StateSource for RaydiumAmmV4 {
             let pool_coin_vault = pool.pool_coin_token_account;
             let pool_pc_vault = pool.pool_pc_token_account;
 
-            let lp_supply = match supply_amts.get(&pool_lp_mint) {
-                Some(supply) => *supply,
-                None => {
-                    error!("Missing LP supply for LP mint: {}", pool_lp_mint);
-                    continue;
-                }
-            };
+            let lp_supply = pool.lp_reserve;
 
             let coin_vault_balance = match balances.get(&pool_coin_vault) {
                 Some(amount) => *amount,
@@ -688,7 +682,7 @@ impl StateSource for RaydiumAmmV4 {
                 || coin_per_parent.is_infinite()
                 || pc_per_parent.is_infinite()
             {
-                log::error!("Invalid per-parent amounts for pool: {}", pool_pk);
+                log::warn!("Invalid per-parent amounts for pool: {}", pool_pk);
                 continue;
             }
 
