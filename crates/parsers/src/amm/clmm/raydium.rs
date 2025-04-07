@@ -32,7 +32,8 @@ pub const RAYDIUM_CLMM_PROGRAM_ID: &str = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7gr
 pub const RAYDIUM_CLMM_PERSONAL_POSITION_DISC: &[u8] =
     &[0x46, 0x6f, 0x96, 0x7e, 0xe6, 0x0f, 0x19, 0x75];
 pub const RAYDIUM_CLMM_POOL_STATE_DISC: &[u8] = &[0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46];
-pub const RAYDIUM_CLMM_PROTOCOL_POSITION_DISC: &[u8] = &[0x64, 0xe2, 0x91, 0x63, 0x92, 0xda, 0xa0, 0x6a];
+pub const RAYDIUM_CLMM_PROTOCOL_POSITION_DISC: &[u8] =
+    &[0x64, 0xe2, 0x91, 0x63, 0x92, 0xda, 0xa0, 0x6a];
 
 impl RaydiumCLMM {
     /// See https://github.com/raydium-io/raydium-clmm/blob/master/programs/amm/src/libraries/liquidity_math.rs
@@ -236,25 +237,26 @@ impl TransactionParserTrait for RaydiumCLMM {
                     );
                     continue;
                 }
-            };            
+            };
 
-            if data.starts_with(RAYDIUM_CLMM_PROTOCOL_POSITION_DISC) { //personal position is not good at catching closed positions, that's why protocol pos. used instead
+            if data.starts_with(RAYDIUM_CLMM_PROTOCOL_POSITION_DISC) {
+                //personal position is not good at catching closed positions, that's why protocol pos. used instead
                 let protocol_position_state = ProtocolPositionState::try_from_slice(&data[8..])
-                .context("Failed to parse personal position state")?;
-            if let Some(nft_owner) = txn.get_first_signer() {
-                let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
-                    time,
-                    pool_pubkey: protocol_position_state.pool_id.to_string(),
-                    user_pubkey: nft_owner,
-                    position_mint: None,
-                    upper_price: protocol_position_state.tick_upper_index.to_string(),
-                    lower_price: protocol_position_state.tick_lower_index.to_string(),
-                    liquidity_shares: protocol_position_state.liquidity.to_string(),
-                });
-                dooot.push(user_dooot);
-            } else {
-                return Ok(());
-            }
+                    .context("Failed to parse personal position state")?;
+                if let Some(nft_owner) = txn.get_first_signer() {
+                    let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
+                        time,
+                        pool_pubkey: protocol_position_state.pool_id.to_string(),
+                        user_pubkey: nft_owner,
+                        position_mint: None,
+                        upper_price: protocol_position_state.tick_upper_index.to_string(),
+                        lower_price: protocol_position_state.tick_lower_index.to_string(),
+                        liquidity_shares: protocol_position_state.liquidity.to_string(),
+                    });
+                    dooot.push(user_dooot);
+                } else {
+                    return Ok(());
+                }
             } else if data.starts_with(RAYDIUM_CLMM_POOL_STATE_DISC) {
                 let pool_state =
                     PoolState::try_from_slice(&data[8..]).context("Failed to parse pool state")?;
@@ -345,7 +347,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                 } else {
                     return Ok(());
                 }
-            } 
+            }
         }
 
         let ix_tree = txn.get_ix_tree()?;
