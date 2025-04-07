@@ -23,6 +23,7 @@ use enum_dispatch::enum_dispatch;
 
 pub use lending::kamino::KaminoLend;
 pub use lending::marginfi::Marginfi;
+pub use staking::flash::FlashTrade;
 pub use staking::raydium::RaydiumStaking;
 pub use staking::stake_pool::StakePool;
 
@@ -129,6 +130,7 @@ pub enum TransactionParser {
     Drift,
     OkxSwap,
     RewardOptions,
+    FlashTrade
 }
 
 impl Clone for TransactionParser {
@@ -195,50 +197,52 @@ impl Clone for TransactionParser {
             TransactionParser::RewardOptions(_) => {
                 TransactionParser::RewardOptions(RewardOptions {})
             }
+            TransactionParser::FlashTrade(_) => TransactionParser::FlashTrade(FlashTrade {}),
         }
     }
 }
 
 pub fn construct_all_parsers() -> Vec<TransactionParser> {
     vec![
-        TransactionParser::from(AtrixAmmV1),
-        TransactionParser::from(NativeStaking),
-        TransactionParser::from(TeamRaccoonsReferrals),
-        TransactionParser::from(TokenTransfer),
-        TransactionParser::from(PhoenixV1),
-        TransactionParser::from(SolTransfer),
-        // TransactionParser::from(AllDomainsParser),
-        TransactionParser::from(PythReader),
-        TransactionParser::from(Manifest),
-        TransactionParser::from(XStepStaking),
-        TransactionParser::from(SolayerAvs),
-        TransactionParser::from(SolayerRestake),
-        TransactionParser::from(Openbook),
-        TransactionParser::from(RaydiumAmmV4),
-        TransactionParser::from(MeteoraAMM),
-        TransactionParser::from(RaydiumV5),
-        TransactionParser::from(RaydiumV6),
-        TransactionParser::from(MeteoraVaults),
-        TransactionParser::from(MeteoraFarms),
-        TransactionParser::from(MetaplexTokenMetadata),
-        TransactionParser::from(JupV6),
-        TransactionParser::from(StepStakingSwap),
-        TransactionParser::from(MarinadeFinance),
-        TransactionParser::from(KaminoVaults),
-        TransactionParser::from(OpenbookV2),
-        TransactionParser::from(Marginfi),
-        TransactionParser::from(SolBalance),
-        TransactionParser::from(StakePool),
-        TransactionParser::from(OrcaWhirlies),
-        TransactionParser::from(RaydiumCLMM),
-        TransactionParser::from(KaminoLend),
-        TransactionParser::from(MeteoraDLMM),
-        TransactionParser::from(SaberPools),
-        TransactionParser::from(Saros),
-        TransactionParser::from(Solend),
-        TransactionParser::from(RaydiumStaking),
-        TransactionParser::from(Drift),
-        TransactionParser::from(OkxSwap),
-        TransactionParser::from(RewardOptions),
+        // TransactionParser::from(AtrixAmmV1),
+        // TransactionParser::from(NativeStaking),
+        // TransactionParser::from(TeamRaccoonsReferrals),
+        // TransactionParser::from(TokenTransfer),
+        // TransactionParser::from(PhoenixV1),
+        // TransactionParser::from(SolTransfer),
+        // // TransactionParser::from(AllDomainsParser),
+        // TransactionParser::from(PythReader),
+        // TransactionParser::from(Manifest),
+        // TransactionParser::from(XStepStaking),
+        // TransactionParser::from(SolayerAvs),
+        // TransactionParser::from(SolayerRestake),
+        // TransactionParser::from(Openbook),
+        // TransactionParser::from(RaydiumAmmV4),
+        // TransactionParser::from(MeteoraAMM),
+        // TransactionParser::from(RaydiumV5),
+        // TransactionParser::from(RaydiumV6),
+        // TransactionParser::from(MeteoraVaults),
+        // TransactionParser::from(MeteoraFarms),
+        // TransactionParser::from(MetaplexTokenMetadata),
+        // TransactionParser::from(JupV6),
+        // TransactionParser::from(StepStakingSwap),
+        // TransactionParser::from(MarinadeFinance),
+        // TransactionParser::from(KaminoVaults),
+        // TransactionParser::from(OpenbookV2),
+        // TransactionParser::from(Marginfi),
+        // TransactionParser::from(SolBalance),
+        // TransactionParser::from(StakePool),
+        // TransactionParser::from(OrcaWhirlies),
+        // TransactionParser::from(RaydiumCLMM),
+        // TransactionParser::from(KaminoLend),
+        // TransactionParser::from(MeteoraDLMM),
+        // TransactionParser::from(SaberPools),
+        // TransactionParser::from(Saros),
+        // TransactionParser::from(Solend),
+        // TransactionParser::from(RaydiumStaking),
+        // TransactionParser::from(Drift),
+        // TransactionParser::from(OkxSwap),
+        // TransactionParser::from(RewardOptions),
+        TransactionParser::from(FlashTrade),
     ]
 }

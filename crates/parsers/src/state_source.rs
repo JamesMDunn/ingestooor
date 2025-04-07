@@ -26,6 +26,7 @@ use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
+use crate::staking::flash::FlashTrade;
 use crate::system::sol_balance::SolBalance;
 use crate::{AtrixAmmV1, Drift, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
@@ -59,6 +60,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(Solend),
             StateSourcingParser::from(RaydiumStaking),
             StateSourcingParser::from(Drift),
+            StateSourcingParser::from(FlashTrade),
         ]
     }
 
@@ -107,6 +109,7 @@ pub enum StateSourcingParser {
     Saros,
     RaydiumStaking,
     Drift,
+    FlashTrade,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
