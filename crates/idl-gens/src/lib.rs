@@ -106,3 +106,8 @@ pub mod reward_options {
         borsh(CallOptionDistributor),
     );
 }
+
+pub mod flash_trade_gen {
+    declare_id!("FLASH6Lo6h3iasJKWDs2F8TkW2UKf3s15C8PMGuVfgBn");
+    anchor_gen::generate_cpi_crate!(idl_path = "./flash_trade.json");
+}

@@ -25,6 +25,7 @@ use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadat
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::repeating_order::JupiterDCA;
 use crate::spl::tokens::TokenTransfer;
+use crate::staking::flash::FlashTrade;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
@@ -62,6 +63,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(Drift),
             StateSourcingParser::from(JupiterDCA),
             StateSourcingParser::from(JupiterValueAverage),
+            StateSourcingParser::from(FlashTrade),
         ]
     }
 
@@ -112,6 +114,7 @@ pub enum StateSourcingParser {
     Drift,
     JupiterDCA,
     JupiterValueAverage,
+    FlashTrade,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
