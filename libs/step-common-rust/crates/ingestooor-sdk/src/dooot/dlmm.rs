@@ -19,8 +19,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_insert_dlmm_parts")]
-#[dooot(name = "DlmmGlobal", proc = "indexer.fn_insert_dlmm_parts")]
+#[dooot(name = "DlmmGlobal")]
 #[clickhouse(
     table = "incoming_dlmm_global_dooot",
     queue = "dlmm_global_dooot",
@@ -57,6 +56,9 @@ pub struct DLMMPart {
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
     )]
     pub fee_amounts: Vec<Decimal>,
+    /// u128
+    #[ts(type = "number")]
+    pub price: String,
 }
 
 #[allow(clippy::unwrap_used)]
@@ -74,11 +76,13 @@ impl From<DLMMPart> for ValueWrapper {
             .iter()
             .map(|x| evalexpr::Value::Float(x.to_string().parse::<f64>().unwrap()))
             .collect::<Vec<_>>();
+        let price_parsed = value.price.to_string().parse::<f64>().unwrap();
 
         Self::new(evalexpr::Value::Tuple(vec![
             evalexpr::Value::Float(shares_parsed),
             evalexpr::Value::Tuple(token_amounts_parsed),
             evalexpr::Value::Tuple(fee_amounts_parsed),
+            evalexpr::Value::Float(price_parsed),
         ]))
     }
 }
@@ -95,8 +99,7 @@ impl From<DLMMPart> for ValueWrapper {
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_user_dlmm_position")]
-#[dooot(name = "DlmmUser", proc = "indexer.fn_insert_dlmm_positions")]
+#[dooot(name = "DlmmUser")]
 #[clickhouse(
     table = "incoming_dlmm_user_dooot",
     queue = "dlmm_user_dooot",

@@ -267,6 +267,7 @@ impl MeteoraDLMM {
 
     #[inline]
     pub fn bin_to_dlmm_part(bin: &Bin) -> DLMMPart {
+        let price = bin.price;
         let fee_per_x = bin.fee_amount_x_per_token_stored;
         let fee_per_y = bin.fee_amount_y_per_token_stored;
         let liq = bin.liquidity_supply;
@@ -278,6 +279,7 @@ impl MeteoraDLMM {
             shares: liq.to_string(),
             token_amounts: vec![bin.amount_x.into(), bin.amount_y.into()],
             fee_amounts: vec![fees_x.into(), fees_y.into()],
+            price: price.to_string(),
         }
     }
 

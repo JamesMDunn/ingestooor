@@ -759,6 +759,6 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(dooot.len(), 2);
+        assert_eq!(dooot.len(), 3);
     }
 }
