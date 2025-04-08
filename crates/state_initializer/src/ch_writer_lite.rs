@@ -77,6 +77,7 @@ define_ch_writer_lite! {
     (FarmUser, FarmUserDooot, i_farm_user),
     (LendingGlobal, LendingGlobalDooot, i_lending_global),
     (LendingUser, LendingUserDooot, i_lending_user),
+    (RepeatingOrderUser, RepeatingOrderUserDooot, i_repeating_order_user),
     (LiquidityChangeEvent, LiquidityChangeEventDooot, i_liquidity_change_event),
     (LPInfo, LPInfoDooot, i_lp_info),
     (MintInfo, MintInfoDooot, i_mint_info),
