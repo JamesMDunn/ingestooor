@@ -24,6 +24,7 @@ use enum_dispatch::enum_dispatch;
 
 pub use lending::kamino::KaminoLend;
 pub use lending::marginfi::Marginfi;
+pub use staking::flash::FlashTrade;
 pub use staking::raydium::RaydiumStaking;
 pub use staking::stake_pool::StakePool;
 
@@ -134,6 +135,7 @@ pub enum TransactionParser {
     RewardOptions,
     JupiterDCA,
     JupiterValueAverage,
+    FlashTrade,
 }
 
 impl Clone for TransactionParser {
@@ -204,6 +206,7 @@ impl Clone for TransactionParser {
             TransactionParser::JupiterValueAverage(_) => {
                 TransactionParser::JupiterValueAverage(JupiterValueAverage {})
             }
+            TransactionParser::FlashTrade(_) => TransactionParser::FlashTrade(FlashTrade {}),
         }
     }
 }
@@ -251,5 +254,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
         TransactionParser::from(JupiterValueAverage),
+        TransactionParser::from(FlashTrade),
     ]
 }
