@@ -237,7 +237,7 @@ impl TransactionParserTrait for RaydiumCLMM {
             };
 
             let time = txn.get_block_time();
-            
+
             if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
                 let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])
                     .context("Failed to parse personal position state")?;
