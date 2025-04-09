@@ -73,7 +73,7 @@ pub struct FarmGlobalDooot {
     )]
     pub time: NaiveDateTime,
     /// u64
-    #[ts(type = "number")]
+    #[ts(type = "number", optional)]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
@@ -118,7 +118,7 @@ pub struct FarmUserDooot {
     )]
     pub time: NaiveDateTime,
     /// u64
-    #[ts(type = "number")]
+    #[ts(type = "number", optional)]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
