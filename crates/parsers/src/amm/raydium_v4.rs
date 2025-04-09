@@ -9,6 +9,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
+use chrono::NaiveDateTime;
 
 use crate::state_source::{AccountProvider, StateSource};
 use borsh::BorshDeserialize;
@@ -121,6 +122,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let time = decoded_transaction.get_block_time();
         let accts = decoded_transaction.get_account_keys();
         let ixs = decoded_transaction.get_ix_tree()?;
 
@@ -194,7 +196,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                     );
                 }
                 Some(Ok(pool)) => {
-                    let pool_info = get_lp_info(pool_pubkey, &pool);
+                    let pool_info = get_lp_info(pool_pubkey, &pool, time);
                     dooot.push(Dooot::LPInfo(pool_info));
 
                     //get the underlying info
@@ -345,9 +347,10 @@ fn get_token_swap(
     Ok(swap)
 }
 
-fn get_lp_info(pool_pubkey: &str, pool: &RaydiumAmmPoolV4) -> LPInfoDooot {
+fn get_lp_info(pool_pubkey: &str, pool: &RaydiumAmmPoolV4, time: NaiveDateTime) -> LPInfoDooot {
     LPInfoDooot {
         pool: pool_pubkey.to_string(),
+        time,
         program: RAYDIUM_AMM_V4_PROGRAM.to_string(),
         lp_mint: Some(pool.lp_mint_address.to_string()),
         underlyings: vec![
@@ -620,6 +623,7 @@ impl StateSource for RaydiumAmmV4 {
             lp_mints.insert(pool_lp_mint);
 
             let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                time: blocktime,
                 pool: pool_pk.to_string(),
                 program: RAYDIUM_AMM_V4_PROGRAM.to_string(),
                 lp_mint: Some(pool_lp_mint.to_string()),

@@ -142,6 +142,7 @@ impl TransactionParserTrait for MeteoraAMM {
                 let vault_ata_underlying_b =
                     MeteoraVaults::derive_vault_ata_pk(&Pubkey::from_str(&pool.vault_b)?);
                 let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                    time,
                     curve_type: pool.curve_type.clone(),
                     lp_mint: Some(pool.lp_mint.clone()),
                     pool: pk.to_string(),
@@ -528,6 +529,7 @@ impl StateSource for MeteoraAMM {
         for (pk, pool) in pools {
             // GState first
             let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                time: blocktime,
                 curve_type: pool.curve_type,
                 lp_mint: Some(pool.lp_mint.to_string()),
                 pool: pk.to_string(),

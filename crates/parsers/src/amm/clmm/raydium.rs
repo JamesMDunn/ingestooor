@@ -236,6 +236,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                 }
             };
 
+            let time = txn.get_block_time();
+
             if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
                 let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])
                     .context("Failed to parse personal position state")?;
@@ -314,6 +316,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                 let was_created = acct.pre_datum.is_none();
                 if was_created {
                     let lp_info = Dooot::LPInfo(LPInfoDooot {
+                        time,
                         pool: acct.pubkey.to_string(),
                         program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                         lp_mint: None,
@@ -474,6 +477,8 @@ impl StateSource for RaydiumCLMM {
         let mut pools: HashMap<String, PoolState> = HashMap::new();
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let all_acs = acct_provider.program_accounts(RAYDIUM_CLMM_PROGRAM_ID.try_into()?, None);
+        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
+            .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;
         let mut deferred_positions: Vec<(String, Vec<u8>)> = Vec::new();
 
         for acct in all_acs {
@@ -482,6 +487,7 @@ impl StateSource for RaydiumCLMM {
                 let pool = PoolState::try_from_slice(&data[8..])?;
 
                 let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                    time,
                     pool: acct.pubkey.to_string(),
                     program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
                     lp_mint: None,

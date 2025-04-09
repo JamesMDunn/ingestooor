@@ -285,6 +285,7 @@ impl TransactionParserTrait for OrcaWhirlies {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
+        let time = decoded_transaction.get_block_time();
         //get all orca swap ixs
         let grouped_instructions =
             decoded_transaction.get_grouped_instructions(|ix| match ix.instruction {
@@ -647,6 +648,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let pool_addr = &swap_decoded_ix.accounts[4];
 
                     let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                        time,
                         pool: pool_addr.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -672,6 +674,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let pool_addr = &swap_decoded_ix.accounts[6];
 
                     let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                        time,
                         pool: pool_addr.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
@@ -1011,6 +1014,7 @@ impl StateSource for OrcaWhirlies {
             if data[..8] == WHIRLPOOL_DISC {
                 if let Ok(pool_data) = Whirlpool::try_from_slice(&data[8..]) {
                     let dooot = Dooot::LPInfo(LPInfoDooot {
+                        time,
                         pool: acct.pubkey.to_string(),
                         program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         lp_mint: None,
