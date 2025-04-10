@@ -286,6 +286,7 @@ impl TransactionParserTrait for TokenTransfer {
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
 
                     let metadata_row = Dooot::MintInfo(MintInfoDooot {
+                        time,
                         mint: new_mint.clone(),
                         symbol: None,
                         name: None,
@@ -310,6 +311,7 @@ impl TransactionParserTrait for TokenTransfer {
                     let mint_authority = init_ix.mint_authority.clone();
                     let spl_version = get_spl_version_from_program_id(&parsed.program_id);
                     let metadata_row = Dooot::MintInfo(MintInfoDooot {
+                        time,
                         mint: new_mint.clone(),
                         symbol: Some(symbol.replace('\0', "")),
                         name: Some(name.replace('\0', "")),
@@ -350,6 +352,7 @@ impl TransactionParserTrait for TokenTransfer {
                     };
 
                     let metadata_row = Dooot::MintInfo(MintInfoDooot {
+                        time,
                         mint,
                         symbol,
                         name,

@@ -32,7 +32,7 @@ pub struct ClmmGlobalDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     /// u128
-    #[ts(type = "number")]
+    #[ts(type = "number", optional)]
     pub total_liquidity_shares: Option<String>,
     /// u128
     #[ts(type = "number")]
@@ -65,6 +65,7 @@ pub struct ClmmUserDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub user_pubkey: String,
+    #[ts(optional)]
     pub position_mint: Option<String>,
     /// u128
     #[ts(type = "number")]
