@@ -250,7 +250,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         time,
                         pool_pubkey: personal_position_state.pool_id.to_string(),
                         user_pubkey: nft_owner,
-                        position_mint: None,
+                        position_mint: Some(personal_position_state.nft_mint.to_string()),
                         upper_price: upper_price.to_string(),
                         lower_price: lower_price.to_string(),
                         liquidity_shares: personal_position_state.liquidity.to_string(),
