@@ -101,8 +101,8 @@ solana-transaction-status = "=2.1.16"
 solana-account-decoder = "=2.1.16"
 solana-ledger = "=2.1.16"
 
-anchor-lang = { version = "0.31.0", git = "https://github.com/step-finance/anchor", rev = "0e5285aecdf410fa0779b7cd09a47f235882c156" }
-
+anchor-lang = { version = "0.31.0", git = "https://github.com/step-finance/anchor", rev = "2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c" }
+# anchor-lang = { path = "../anchor/lang" }
 step-ingestooor-sdk = { path = "./libs/step-common-rust/crates/ingestooor-sdk" }
 step-common-rust = { path = "./libs/step-common-rust/crates/step-common-rust" }
 

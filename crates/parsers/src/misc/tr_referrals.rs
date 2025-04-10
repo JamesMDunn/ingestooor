@@ -15,8 +15,9 @@ use crate::{
 use log::{debug, info, warn};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use spl_token::solana_program::program_pack::Pack;
-use step_ingestooor_idl_gens::tr_referrals_gen::tr_referrals::accounts::{
-    project, referralAccount,
+use step_ingestooor_idl_gens::tr_referrals_gen::tr_referrals::{
+    accounts::{project, referralAccount},
+    utils::InstructionUnion,
 };
 use step_ingestooor_sdk::{
     dooot::{AccountInfoDooot, Dooot},

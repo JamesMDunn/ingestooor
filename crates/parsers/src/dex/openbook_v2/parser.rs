@@ -9,8 +9,10 @@ use borsh::BorshDeserialize;
 use log::{debug, info};
 use rust_decimal::{prelude::*, Decimal, MathematicalOps};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::openbook_v2_gen::openbook_v2::accounts::{
-    EventUnion, FillLog, InstructionUnion, Market, OpenOrdersAccount,
+use step_ingestooor_idl_gens::openbook_v2_gen::openbook_v2::{
+    accounts::{Market, OpenOrdersAccount},
+    events::FillLog,
+    utils::{Event, InstructionUnion},
 };
 use step_ingestooor_sdk::{
     dooot::{
@@ -81,8 +83,8 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             .get_program_events_from_logs(OPENBOOK_V2_PROGRAM)
             .iter()
             .filter_map(|e| {
-                EventUnion::try_from_slice(e).ok().and_then(|eu| match eu {
-                    EventUnion::FillLog(fill_log) => Some(fill_log),
+                Event::try_from_slice(e).ok().and_then(|eu| match eu {
+                    Event::FillLog(fill_log) => Some(fill_log),
                     _ => None,
                 })
             })

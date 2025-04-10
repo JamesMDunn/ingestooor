@@ -4,7 +4,8 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 
 use step_ingestooor_idl_gens::jup_v6_gen::jup_v6::{
-    events::FeeEvent, EventUnion, InstructionUnion,
+    events::FeeEvent,
+    utils::{Event, InstructionUnion},
 };
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
@@ -328,8 +329,7 @@ impl JupV6 {
                     )));
                 };
 
-                let Ok(EventUnion::FeeEvent(event)) = EventUnion::try_from_slice(&decoded[8..])
-                else {
+                let Ok(Event::FeeEvent(event)) = Event::try_from_slice(&decoded[8..]) else {
                     return None;
                 };
 

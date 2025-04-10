@@ -389,8 +389,7 @@ impl TransactionParserTrait for MeteoraAMM {
 impl MeteoraAMM {
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
         let curve_type_byte = &data[data.len() - 1];
-        let curve_type =
-            meteora_amm_gen::meteora_amm::types::CurveType::try_from(*curve_type_byte)?;
+        let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
         Ok(curve_type.into())
     }
 }

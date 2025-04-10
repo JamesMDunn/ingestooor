@@ -5,7 +5,9 @@ use async_trait::async_trait;
 
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::raydium_v6_gen::raydium_v6::accounts::PoolState;
+use step_ingestooor_idl_gens::raydium_v6_gen::raydium_v6::{
+    accounts::PoolState, utils::InstructionUnion,
+};
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,

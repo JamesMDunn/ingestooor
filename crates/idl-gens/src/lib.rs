@@ -1,6 +1,4 @@
-use anchor_lang::declare_program;
 use anchor_lang::solana_program::pubkey::Pubkey;
-use step_ingestooor_sdk::trait_defs::discriminatable::Discriminatable;
 pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
 pub mod kamino_lend_gen;

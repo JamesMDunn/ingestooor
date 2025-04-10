@@ -2632,6 +2632,11 @@
     },
     {
       "name": "LastUpdate",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -2726,6 +2731,11 @@
     },
     {
       "name": "ObligationCollateral",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -2759,6 +2769,11 @@
     },
     {
       "name": "ObligationLiquidity",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -2825,6 +2840,11 @@
     },
     {
       "name": "BigFractionBytes",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -2865,6 +2885,11 @@
     },
     {
       "name": "ReserveCollateral",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -2903,6 +2928,11 @@
     },
     {
       "name": "ReserveConfig",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3082,6 +3112,11 @@
     },
     {
       "name": "ReserveFees",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3107,6 +3142,11 @@
     },
     {
       "name": "ReserveLiquidity",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3218,6 +3258,11 @@
     },
     {
       "name": "WithdrawalCaps",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3242,6 +3287,11 @@
     },
     {
       "name": "PriceHeuristic",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3262,6 +3312,11 @@
     },
     {
       "name": "PythConfiguration",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3274,6 +3329,11 @@
     },
     {
       "name": "ScopeConfiguration",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3304,6 +3364,11 @@
     },
     {
       "name": "SwitchboardConfiguration",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3320,6 +3385,11 @@
     },
     {
       "name": "TokenInfo",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3403,6 +3473,11 @@
     },
     {
       "name": "BorrowRateCurve",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3424,6 +3499,11 @@
     },
     {
       "name": "CurvePoint",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3670,6 +3750,11 @@
     },
     {
       "name": "Obligation",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [
@@ -3919,6 +4004,11 @@
     },
     {
       "name": "Reserve",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
       "type": {
         "kind": "struct",
         "fields": [

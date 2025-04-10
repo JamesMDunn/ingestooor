@@ -77,7 +77,7 @@ impl TransactionParserTrait for KaminoLend {
                 if acc.datum_changed {
                     changed_reserves.push(pk);
                 }
-            } else if disc == Obligation::DISCRIMINATOR && acc.datum_changed {
+            } else if disc == Obligation::discriminator().1 && acc.datum_changed {
                 // Only deser user accounts that changed.
                 let ob: &Obligation = try_from_bytes(&data[8..])
                     .map_err(|e| anyhow!("Error deserializing KL Obligation account: {e}"))?;
@@ -212,11 +212,11 @@ impl StateSource for KaminoLend {
                 continue;
             };
 
-            if discrim == Reserve::DISCRIMINATOR {
+            if discrim == Reserve::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 reserve_datums.insert(acct.pubkey, data_copy);
                 log::debug!("Found reserve acct");
-            } else if discrim == Obligation::DISCRIMINATOR {
+            } else if discrim == Obligation::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 obligation_datums.insert(acct.pubkey, data_copy);
                 log::debug!("Found obligation acct");
