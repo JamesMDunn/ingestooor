@@ -70,6 +70,7 @@ pub struct RepeatingOrderUserDooot {
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time_opt",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time_opt"
     )]
+    #[ts(optional)]
     pub next_order_at: Option<NaiveDateTime>,
     /// Time interval between orders
     #[ts(type = "number")]

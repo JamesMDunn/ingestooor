@@ -117,6 +117,7 @@ pub struct DlmmUserDooot {
     /// u128s
     #[ts(type = "number[]")]
     pub shares: Vec<String>,
+    #[ts(optional)]
     pub position_mint_pubkey: Option<String>,
     /// u64s
     #[ts(type = "number[]")]

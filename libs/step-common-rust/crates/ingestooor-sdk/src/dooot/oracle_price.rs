@@ -23,10 +23,12 @@ pub struct OraclePriceEventDooot {
     /// Decimal
     #[ts(type = "number")]
     pub price: Decimal,
+    #[ts(optional)]
     pub confidence: Option<u64>,
     #[topic]
     pub feed_account_pubkey: String,
     #[topic]
     pub feed_id: String,
+    #[ts(optional)]
     pub mint: Option<String>,
 }

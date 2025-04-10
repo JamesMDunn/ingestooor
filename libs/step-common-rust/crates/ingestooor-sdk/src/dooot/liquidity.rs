@@ -72,6 +72,7 @@ pub struct LPInfoDooot {
     pub pool: String,
     pub program: String,
     //can be None on pools that dont share a common mint (ex. clmm)
+    #[ts(optional)]
     pub lp_mint: Option<String>,
     pub underlyings: Vec<LPInfoUnderlyingMintVault>,
     #[ts(type = "number")]
