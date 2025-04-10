@@ -1,3 +1,4 @@
+pub mod flash;
 pub mod marinade;
 pub mod raydium;
 pub mod solayer;

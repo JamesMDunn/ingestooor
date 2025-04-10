@@ -83,6 +83,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             let vault_y = pool.reserve_y.to_string();
 
             let info_dooot = Dooot::LPInfo(LPInfoDooot {
+                time,
                 curve_type: CurveType::DynamicLiquidity,
                 lp_mint: None,
                 pool: pool_key.to_string(),
@@ -216,6 +217,7 @@ impl StateSource for MeteoraDLMM {
         for (pk, pool) in pools {
             let pool = LbPair::from_bytes(&pool).map_err(|e| anyhow!(e))?;
             let info_dooot = Dooot::LPInfo(LPInfoDooot {
+                time: blocktime,
                 curve_type: CurveType::DynamicLiquidity,
                 lp_mint: None,
                 pool: pk.to_string(),

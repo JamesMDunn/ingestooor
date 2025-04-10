@@ -81,6 +81,7 @@ impl TransactionParserTrait for SaberPools {
 
             if was_created {
                 let lp_info = Dooot::LPInfo(LPInfoDooot {
+                    time,
                     curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                     lp_mint: Some(pool_mint.clone()),
                     pool: pool_id.into(),
@@ -362,6 +363,7 @@ impl StateSource for SaberPools {
             lp_mints.insert(lp_mint_pk);
 
             let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                time: blocktime,
                 curve_type: step_ingestooor_sdk::dooot::CurveType::Stable,
                 lp_mint: Some(pool_info.pool_mint.clone()),
                 pool: pk.to_string(),

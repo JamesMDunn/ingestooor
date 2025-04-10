@@ -12,10 +12,13 @@ use solana_sdk::pubkey::PUBKEY_BYTES;
 use std::cmp::{max, min};
 use std::str::FromStr;
 
+use super::TryAdd;
+use super::TrySub;
+
 pub const MAX_PROTOCOL_LIQUIDATION_FEE_DECA_BPS: u8 = 100;
 pub const RESERVE_LEN: usize = 619;
 pub const PROGRAM_VERSION: u8 = 1;
-
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct Reserve {
     pub version: u8,
@@ -33,7 +36,7 @@ pub struct LastUpdate {
     pub slot: u64,
     pub stale: bool,
 }
-
+#[allow(dead_code)]
 #[derive(BorshDeserialize, Debug, Default, Clone)]
 pub struct ReserveLiquidity {
     pub mint_pubkey: Pubkey,
@@ -56,7 +59,7 @@ pub struct ReserveCollateral {
     pub mint_total_supply: u64,
     pub supply_pubkey: Pubkey,
 }
-
+#[allow(dead_code)]
 #[derive(BorshDeserialize, Debug, Default, Clone)]
 pub struct ReserveConfig {
     pub optimal_utilization_rate: u8,
@@ -125,7 +128,16 @@ pub struct RateLimiterConfig {
 }
 
 impl Reserve {
-    #![allow(clippy::unwrap_used)]
+    /// See https://github.com/solendprotocol/solana-program-library/blob/mainnet/token-lending/sdk/src/state/reserve.rs#L689
+    /// and https://github.com/solendprotocol/solana-program-library/blob/mainnet/token-lending/sdk/src/state/reserve.rs#L875
+    pub fn total_liq(&self) -> Result<u64> {
+        SolendDecimal::from(self.liquidity.available_amount)
+            .try_add(self.liquidity.borrowed_amount_wads)?
+            .try_sub(self.liquidity.accumulated_protocol_fees_wads)?
+            .try_floor_u64()
+    }
+
+    #[allow(clippy::unwrap_used)]
     pub fn unpack_from_slice(input: &[u8]) -> anyhow::Result<Self> {
         let input = array_ref![input, 0, RESERVE_LEN];
         #[allow(clippy::ptr_offset_with_cast)]

@@ -1,3 +1,4 @@
+use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
@@ -27,6 +28,11 @@ use ts_rs::TS;
     flush_ms = 5000
 )]
 pub struct AccountInfoDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
+    pub time: NaiveDateTime,
     //key
     pub account_pubkey: String,
 

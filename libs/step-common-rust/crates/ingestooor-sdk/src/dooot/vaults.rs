@@ -45,6 +45,7 @@ pub struct VaultInfoDooot {
     pub vault_pubkey: String,
     pub program_pubkey: String,
     /// Some vaults give you a token to represent your deposit. (e.g. Kamino)
+    #[ts(optional)]
     pub vault_mint: Option<String>,
     pub deposit_tokens: Vec<VaultInfoUnderlyingMintVault>,
     pub reward_tokens: Vec<VaultInfoUnderlyingMintVault>,

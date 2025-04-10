@@ -80,6 +80,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         _ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
+        let time = txn.get_block_time();
         let changed_accounts = txn
             .iter_accounts()
             .filter(|a| {
@@ -147,13 +148,10 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             }
 
             // Don't set to `false`, indexer will do that after a few retries
-            let metadata_fetch_success = if fetch_success {
-                txn.get_block_time().into()
-            } else {
-                None
-            };
+            let metadata_fetch_success = if fetch_success { Some(time) } else { None };
 
             let metadata_dooot = Dooot::MintInfo(MintInfoDooot {
+                time,
                 mint,
                 name,
                 symbol,
@@ -392,6 +390,7 @@ impl StateSource for MetaplexTokenMetadata {
                     // Submit a dooot here just for decimals?
                     // Will have another dooot for same mint if it has metadata
                     let mint_metadata = MintInfoDooot {
+                        time: converted_bt_time,
                         mint,
                         decimals: Some(decimals),
                         spl_version: Some(spl_version),
@@ -418,6 +417,7 @@ impl StateSource for MetaplexTokenMetadata {
                     let metadata_uri = data.uri.replace('\0', "");
 
                     let metadata = MintInfoDooot {
+                        time: converted_bt_time,
                         mint,
                         name,
                         symbol,

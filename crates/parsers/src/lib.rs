@@ -6,6 +6,7 @@ pub mod lending;
 pub mod mint_metadata;
 pub mod misc;
 pub mod oracles;
+pub mod repeating_order;
 pub mod spl;
 pub mod staking;
 pub mod state_source;
@@ -23,6 +24,7 @@ use enum_dispatch::enum_dispatch;
 
 pub use lending::kamino::KaminoLend;
 pub use lending::marginfi::Marginfi;
+pub use staking::flash::FlashTrade;
 pub use staking::raydium::RaydiumStaking;
 pub use staking::stake_pool::StakePool;
 
@@ -47,6 +49,8 @@ pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
+pub use repeating_order::JupiterDCA;
+pub use repeating_order::JupiterValueAverage;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::solayer_avs::SolayerAvs;
 pub use staking::solayer::solayer_restake::SolayerRestake;
@@ -58,6 +62,7 @@ pub use vaults::meteora_vaults::MeteoraVaults;
 
 pub use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
+pub use step::reward_options::RewardOptions;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
 pub use swaps::okx::*;
@@ -127,6 +132,10 @@ pub enum TransactionParser {
     RaydiumStaking,
     Drift,
     OkxSwap,
+    RewardOptions,
+    JupiterDCA,
+    JupiterValueAverage,
+    FlashTrade,
 }
 
 impl Clone for TransactionParser {
@@ -190,6 +199,14 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
             TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
+            TransactionParser::RewardOptions(_) => {
+                TransactionParser::RewardOptions(RewardOptions {})
+            }
+            TransactionParser::JupiterDCA(_) => TransactionParser::JupiterDCA(JupiterDCA {}),
+            TransactionParser::JupiterValueAverage(_) => {
+                TransactionParser::JupiterValueAverage(JupiterValueAverage {})
+            }
+            TransactionParser::FlashTrade(_) => TransactionParser::FlashTrade(FlashTrade {}),
         }
     }
 }
@@ -210,7 +227,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SolayerRestake),
         TransactionParser::from(Openbook),
         TransactionParser::from(RaydiumAmmV4),
-        // TransactionParser::from(MeteoraAMM),
+        TransactionParser::from(MeteoraAMM),
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),
@@ -234,5 +251,9 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumStaking),
         TransactionParser::from(Drift),
         TransactionParser::from(OkxSwap),
+        TransactionParser::from(RewardOptions),
+        TransactionParser::from(JupiterDCA),
+        TransactionParser::from(JupiterValueAverage),
+        TransactionParser::from(FlashTrade),
     ]
 }

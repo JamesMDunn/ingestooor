@@ -18,8 +18,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_global_clmm_state")]
-#[dooot(name = "ClmmGlobal", proc = "indexer.fn_insert_global_clmm_state")]
+#[dooot(name = "ClmmGlobal")]
 #[clickhouse(
     table = "incoming_clmm_global_dooot",
     queue = "clmm_global_dooot",
@@ -33,7 +32,7 @@ pub struct ClmmGlobalDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     /// u128
-    #[ts(type = "number")]
+    #[ts(type = "number", optional)]
     pub total_liquidity_shares: Option<String>,
     /// u128
     #[ts(type = "number")]
@@ -52,8 +51,7 @@ pub struct ClmmGlobalDooot {
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_user_clmm_state")]
-#[dooot(name = "ClmmUser", proc = "indexer.fn_insert_user_clmm_state")]
+#[dooot(name = "ClmmUser")]
 #[clickhouse(
     table = "incoming_clmm_user_dooot",
     queue = "clmm_user_dooot",
@@ -67,6 +65,7 @@ pub struct ClmmUserDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     pub user_pubkey: String,
+    #[ts(optional)]
     pub position_mint: Option<String>,
     /// u128
     #[ts(type = "number")]

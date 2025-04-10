@@ -77,6 +77,7 @@ impl TransactionParserTrait for RaydiumV6 {
             let was_created = acct.pre_datum.is_none();
             if was_created {
                 let lp_info = Dooot::LPInfo(LPInfoDooot {
+                    time,
                     curve_type: step_ingestooor_sdk::dooot::CurveType::ConstantProduct,
                     pool: acct.pubkey.into(),
                     lp_mint: Some(lp_mint.clone()),
@@ -310,6 +311,7 @@ impl StateSource for RaydiumV6 {
             lp_mints.insert(lp_mint_pk);
 
             let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                time: blocktime,
                 curve_type: step_ingestooor_sdk::dooot::CurveType::ConstantProduct,
                 lp_mint: Some(lp_mint_pk.to_string()),
                 pool: pk.to_string(),

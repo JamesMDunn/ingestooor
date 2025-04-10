@@ -7870,12 +7870,14 @@ checksum = "a8f112729512f8e442d81f95a8a7ddf2b7c6b8a1a6f509a95864142b30cab2d3"
 
 [[package]]
 name = "state_initializer"
-version = "0.4.2"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-stream",
  "async-trait",
+ "chrono",
  "clap 3.2.25",
+ "clickhouse",
  "crossbeam",
  "deadpool-postgres",
  "dotenv",
@@ -7892,6 +7894,7 @@ dependencies = [
  "step-ingestooor-engine",
  "step-ingestooor-parsers",
  "step-ingestooor-sdk",
+ "strum 0.26.3",
  "tokio",
  "tokio-postgres",
  "tokio-stream",
@@ -7905,7 +7908,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7924,7 +7927,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-clickhouse-derive"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7933,7 +7936,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-derive"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7943,7 +7946,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-engine"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7989,7 +7992,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-idl-gens"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = [
  "anchor-lang",
  "anyhow",
@@ -8001,7 +8004,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-parsers"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = [
  "anyhow",
  "arrayref",
@@ -8047,7 +8050,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-sdk"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = [
  "anchor-lang",
  "anyhow",

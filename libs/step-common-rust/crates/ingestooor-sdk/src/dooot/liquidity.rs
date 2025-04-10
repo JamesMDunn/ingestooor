@@ -64,9 +64,15 @@ pub struct LiquidityChangeEventDooot {
     flush_ms = 5000
 )]
 pub struct LPInfoDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
+    pub time: NaiveDateTime,
     pub pool: String,
     pub program: String,
     //can be None on pools that dont share a common mint (ex. clmm)
+    #[ts(optional)]
     pub lp_mint: Option<String>,
     pub underlyings: Vec<LPInfoUnderlyingMintVault>,
     #[ts(type = "number")]

@@ -17,6 +17,7 @@ pub mod nft_activity;
 pub mod open_order;
 pub mod oracle_price;
 pub mod order_book;
+pub mod repeating_order;
 pub mod reward_options;
 pub mod slot_stats;
 pub mod sol_balance;
@@ -54,6 +55,8 @@ pub use open_order::*;
 pub use oracle_price::*;
 #[doc(inline)]
 pub use order_book::*;
+#[doc(inline)]
+pub use repeating_order::*;
 #[doc(inline)]
 pub use reward_options::*;
 #[doc(inline)]
@@ -110,6 +113,7 @@ pub enum Dooot {
     FarmInfo(FarmInfoDooot),
     FarmGlobal(FarmGlobalDooot),
     FarmUser(FarmUserDooot),
+    RepeatingOrderUser(RepeatingOrderUserDooot),
     LendingGlobal(LendingGlobalDooot),
     LendingUser(LendingUserDooot),
     LiquidityChangeEvent(LiquidityChangeEventDooot),
@@ -130,9 +134,7 @@ pub enum Dooot {
     TokenMissingOwner(TokenMissingOwnerGlobalDooot),
     ClaimableBalanceUser(ClaimableBalanceUserDooot),
     TokenPriceGlobal(TokenPriceGlobalDooot),
-    RewardOptionGlobal(RewardOptionGlobalDooot),
     RewardOptionUser(RewardOptionUserDooot),
-    RewardOptionExerciseEvent(RewardOptionExerciseEventDooot),
     VaultInfo(VaultInfoDooot),
 }
 
@@ -170,6 +172,9 @@ impl ToSql for Dooot {
             Dooot::NftEvent(_s) => Err("NftActivityDooot cannot write to the database".into()),
             Dooot::ClobOrderBookGlobal(s) => s.to_sql(ty, out),
             Dooot::ClobUser(s) => s.to_sql(ty, out),
+            Dooot::RepeatingOrderUser(_s) => {
+                Err("RepeatingOrderUserDooot cannot write to postgres".into())
+            }
             Dooot::LendingGlobal(s) => s.to_sql(ty, out),
             Dooot::LendingUser(s) => s.to_sql(ty, out),
             Dooot::ClaimableBalanceUser(s) => s.to_sql(ty, out),
@@ -186,14 +191,8 @@ impl ToSql for Dooot {
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }
-            Dooot::RewardOptionGlobal(_s) => {
-                Err("RewardOptionGlobalDooot cannot write to the database".into())
-            }
             Dooot::RewardOptionUser(_s) => {
                 Err("RewardOptionUserDooot cannot write to the database".into())
-            }
-            Dooot::RewardOptionExerciseEvent(_s) => {
-                Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }
             Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
         }
@@ -235,6 +234,9 @@ impl ToSql for Dooot {
             Dooot::ClobUser(s) => s.to_sql_checked(ty, out),
             Dooot::LendingGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::LendingUser(s) => s.to_sql_checked(ty, out),
+            Dooot::RepeatingOrderUser(_s) => {
+                Err("RepeatingOrderUserDooot cannot write to postgres".into())
+            }
             Dooot::ClaimableBalanceUser(s) => s.to_sql(ty, out),
             Dooot::ClmmGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::ClmmUser(s) => s.to_sql_checked(ty, out),
@@ -249,14 +251,8 @@ impl ToSql for Dooot {
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }
-            Dooot::RewardOptionGlobal(_s) => {
-                Err("RewardOptionGlobalDooot cannot write to the database".into())
-            }
             Dooot::RewardOptionUser(_s) => {
                 Err("RewardOptionUserDooot cannot write to the database".into())
-            }
-            Dooot::RewardOptionExerciseEvent(_s) => {
-                Err("RewardOptionExerciseEventDooot cannot write to the database".into())
             }
             Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
         }

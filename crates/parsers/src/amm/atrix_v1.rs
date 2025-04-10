@@ -67,6 +67,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
                     step_ingestooor_sdk::dooot::CurveType::Stable
                 };
                 let lp_info = Dooot::LPInfo(LPInfoDooot {
+                    time,
                     curve_type,
                     lp_mint: Some(post_pool_acc.lp_mint.to_string()),
                     pool: acct.pubkey.into(),
@@ -185,6 +186,7 @@ impl StateSource for AtrixAmmV1 {
             lp_mints.insert(lp_mint_pk);
 
             let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
+                time: blocktime,
                 curve_type,
                 lp_mint: Some(pool_mint.clone()),
                 pool: pk.to_string(),

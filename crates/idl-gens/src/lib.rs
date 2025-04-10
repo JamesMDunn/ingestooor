@@ -81,3 +81,8 @@ pub mod reward_options {
     use anchor_lang::declare_program;
     declare_program!(reward_options);
 }
+
+pub mod flash_trade_gen {
+    use anchor_lang::declare_program;
+    declare_program!(flash_trade);
+}

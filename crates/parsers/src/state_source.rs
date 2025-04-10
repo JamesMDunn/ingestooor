@@ -23,11 +23,13 @@ use crate::lending::marginfi::Marginfi;
 use crate::lending::solend::parser::Solend;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
+use crate::repeating_order::JupiterDCA;
 use crate::spl::tokens::TokenTransfer;
+use crate::staking::flash::FlashTrade;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, Drift, MeteoraAMM, MeteoraFarms, MeteoraVaults};
+use crate::{AtrixAmmV1, Drift, JupiterValueAverage, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -56,10 +58,12 @@ impl StateSourceParserManager {
             StateSourcingParser::from(AtrixAmmV1),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
-            StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Solend),
             StateSourcingParser::from(RaydiumStaking),
             StateSourcingParser::from(Drift),
+            StateSourcingParser::from(JupiterDCA),
+            StateSourcingParser::from(JupiterValueAverage),
+            StateSourcingParser::from(FlashTrade),
         ]
     }
 
@@ -81,10 +85,6 @@ pub trait StateSource {
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
-
-    fn is_single_dooot(&self) -> bool {
-        false
-    }
 }
 
 #[enum_dispatch(StateSource)]
@@ -112,6 +112,9 @@ pub enum StateSourcingParser {
     Saros,
     RaydiumStaking,
     Drift,
+    JupiterDCA,
+    JupiterValueAverage,
+    FlashTrade,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
