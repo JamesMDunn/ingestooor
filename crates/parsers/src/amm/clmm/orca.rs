@@ -15,7 +15,10 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
-use step_ingestooor_idl_gens::orca_whirlies_gen::{InstructionUnion, Position, Whirlpool};
+use step_ingestooor_idl_gens::orca_whirlies_gen::orca_whirlies::{
+    accounts::{Position, Whirlpool},
+    utils::InstructionUnion,
+};
 use step_ingestooor_sdk::dooot::{
     ClmmGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault,
     LiquidityChangeEventDooot, SwapEventDooot,

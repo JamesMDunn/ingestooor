@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::atrix_v1_gen::PoolAccount;
+use step_ingestooor_idl_gens::atrix_v1_gen::atrix_v1::accounts::PoolAccount;
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,

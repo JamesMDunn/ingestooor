@@ -12,7 +12,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_idl_gens::{
     meteora_amm_gen::{self},
-    meteora_vaults_gen::Vault,
+    meteora_vaults_gen::meteora_vaults::accounts::Vault,
 };
 use step_ingestooor_sdk::{
     dooot::{

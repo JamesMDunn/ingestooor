@@ -5,14 +5,19 @@ use async_trait::async_trait;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use step_ingestooor_idl_gens::meteora_dlmm_gen::{Bin, BinArray, LbPair, PositionV2};
+use step_ingestooor_idl_gens::meteora_dlmm_gen::meteora_dlmm::{
+    accounts::{BinArray, LbPair, PositionV2},
+    types::Bin,
+};
 use step_ingestooor_sdk::{
     dooot::{
         CurveType, DLMMPart, DlmmGlobalDooot, DlmmUserDooot, Dooot, LPInfoDooot,
         LPInfoUnderlyingMintVault,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
+    trait_defs::{
+        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, pod_types::RefFromByteRef,
+        transaction::TransactionLike,
+    },
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
@@ -184,13 +189,13 @@ impl StateSource for MeteoraDLMM {
                 continue;
             };
 
-            if disc == LbPair::DISCRIMINATOR {
+            if disc == LbPair::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 pools.push((acct.pubkey, data_copy));
-            } else if disc == BinArray::DISCRIMINATOR {
+            } else if disc == BinArray::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 bin_arrays.push((acct.pubkey, data_copy));
-            } else if disc == PositionV2::DISCRIMINATOR {
+            } else if disc == PositionV2::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 positions.push(data_copy);
             }

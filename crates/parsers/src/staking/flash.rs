@@ -9,7 +9,7 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use std::sync::mpsc::SyncSender;
-use step_ingestooor_idl_gens::flash_trade_gen::Pool;
+use step_ingestooor_idl_gens::flash_trade_gen::flash_trade::accounts::Pool;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::cache::TimeSeriesCacheLike,

@@ -6,7 +6,7 @@ use solana_sdk::pubkey::Pubkey;
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
 use std::str::FromStr;
-use step_ingestooor_idl_gens::solayer_restake_gen::RestakingPool;
+use step_ingestooor_idl_gens::solayer_restake_gen::solayer_restake::accounts::RestakingPool;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot, SwapEventDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};

@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use solana_sdk::pubkey::Pubkey;
 use solana_sdk::{account::ReadableAccount, pubkey};
-use step_ingestooor_idl_gens::meteora_vaults_gen::Vault;
+use step_ingestooor_idl_gens::meteora_vaults_gen::meteora_vaults::accounts::Vault;
 
 use step_ingestooor_sdk::dooot::{VaultInfoDooot, VaultInfoUnderlyingMintVault};
 use step_ingestooor_sdk::{

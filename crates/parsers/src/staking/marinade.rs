@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
-use step_ingestooor_idl_gens::marinade_finance_gen::State;
+use step_ingestooor_idl_gens::marinade_finance_gen::marinade_finance::accounts::State;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;

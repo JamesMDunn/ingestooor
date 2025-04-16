@@ -55,9 +55,9 @@ pub struct JupiterValueAverageAccount {
 }
 
 impl Discriminatable for JupiterValueAverageAccount {
-    fn discriminator() -> (&'static Pubkey, &'static [u8]) {
+    fn discriminator() -> (Pubkey, &'static [u8]) {
         (
-            &JUPITER_VALUE_AVERAGE_PROGRAM_PUBKEY,
+            JUPITER_VALUE_AVERAGE_PROGRAM_PUBKEY,
             &[0xce, 0x0d, 0xc4, 0x65, 0xef, 0x56, 0x62, 0xae],
         )
     }
@@ -244,7 +244,7 @@ impl StateSource for JupiterValueAverage {
 
             // Check if account data matches the discriminator
             let (program_id, discriminator) = JupiterValueAverageAccount::discriminator();
-            if account.account.owner() != program_id {
+            if *account.account.owner() != program_id {
                 continue;
             }
 
