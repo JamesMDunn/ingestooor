@@ -1,6 +1,6 @@
 use std::{collections::HashMap, ops::Deref, str::FromStr};
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
@@ -49,7 +49,8 @@ impl TransactionParserTrait for MeteoraDLMM {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let (pools, pos) = txn.get_accounts_typed_2::<LbPair, PositionV2>()?;
+        let (pools, positions, bin_arrays) =
+            txn.get_accounts_typed_3::<LbPair, PositionV2, BinArray>()?;
         let pool_lookup = pools
             .into_iter()
             .map(|p| Ok((Pubkey::from_str(p.pubkey)?, p)))
@@ -63,7 +64,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             }
         });
 
-        let changed_positions = pos
+        let changed_positions = positions
             .into_iter()
             .filter(|p| p.is_changed && p.post_bytes_exist());
         let time = txn.get_block_time();
@@ -74,7 +75,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 .ok_or_else(|| anyhow!("UNREACHABLE - should find pool in lookup"))?;
 
             let Some(pool) = entry.get_post()? else {
-                bail!("Post datum not found for MeteoraDLMM!");
+                continue;
             };
 
             let token_x = pool.token_x_mint.to_string();
@@ -103,50 +104,36 @@ impl TransactionParserTrait for MeteoraDLMM {
             dooot.push(info_dooot);
         }
 
+        for acct in bin_arrays {
+            if !acct.is_changed {
+                continue;
+            }
+
+            let Some(bin_array) = acct.get_post()? else {
+                continue;
+            };
+
+            let parsed_parts = bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect();
+
+            let parts_dooot = Dooot::DlmmGlobal(DlmmGlobalDooot {
+                time,
+                pool_pubkey: bin_array.lb_pair.to_string(),
+                parts_account_pubkey: acct.pubkey.to_string(),
+                part_index: bin_array.index as i32,
+                parts: parsed_parts,
+            });
+
+            dooot.push(parts_dooot);
+        }
+
         for pos in changed_positions {
             let Some(pos_data) = pos.get_post()? else {
-                bail!("No post datum for MeteoraDLMM!");
+                continue;
             };
 
             let user_pubkey = pos_data.owner.to_string();
-            let pool_pubkey = pos_data.lb_pair.to_string();
 
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data.deref());
-
-            let lower_post_data = txn.get_account_data_after(&lower_pk.to_string());
-            let upper_post_data = txn.get_account_data_after(&upper_pk.to_string());
-
-            if let (Ok(lower_post), Ok(upper_post)) = (lower_post_data, upper_post_data) {
-                let (Some(lower_bin), Some(upper_bin)) = (lower_post, upper_post) else {
-                    bail!("Post data not found for MeteoraDLMM!");
-                };
-
-                let lower_bin = BinArray::from_bytes(&lower_bin[8..]).map_err(|e| anyhow!(e))?;
-                let upper_bin = BinArray::from_bytes(&upper_bin[8..]).map_err(|e| anyhow!(e))?;
-
-                // make pool parts dooots FIRST, or else sql will insert out of order and possibly break
-                let lower_parts_dooot = Dooot::DlmmGlobal(DlmmGlobalDooot {
-                    time,
-                    pool_pubkey: pool_pubkey.clone(),
-                    parts_account_pubkey: lower_pk.to_string(),
-                    part_index: lower_bin.index as i32,
-                    parts: lower_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
-                });
-
-                let upper_parts_dooot = Dooot::DlmmGlobal(DlmmGlobalDooot {
-                    time,
-                    pool_pubkey: pool_pubkey.clone(),
-                    parts_account_pubkey: upper_pk.to_string(),
-                    part_index: upper_bin.index as i32,
-                    parts: upper_bin.bins.iter().map(Self::bin_to_dlmm_part).collect(),
-                });
-
-                dooot.push(lower_parts_dooot);
-                dooot.push(upper_parts_dooot);
-            } else {
-                // skip because position can change but bin arrays might not, and won't be in the txn
-                continue;
-            };
 
             // Now create user position dooot to insert
             let dlmm_position_dooot = Dooot::DlmmUser(DlmmUserDooot {
@@ -287,6 +274,7 @@ impl MeteoraDLMM {
 
     #[inline]
     pub fn bin_to_dlmm_part(bin: &Bin) -> DLMMPart {
+        let price = bin.price;
         let fee_per_x = bin.fee_amount_x_per_token_stored;
         let fee_per_y = bin.fee_amount_y_per_token_stored;
         let liq = bin.liquidity_supply;
@@ -298,6 +286,7 @@ impl MeteoraDLMM {
             shares: liq.to_string(),
             token_amounts: vec![bin.amount_x.into(), bin.amount_y.into()],
             fee_amounts: vec![fees_x.into(), fees_y.into()],
+            price: price.to_string(),
         }
     }
 

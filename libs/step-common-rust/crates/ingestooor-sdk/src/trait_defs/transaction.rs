@@ -27,7 +27,9 @@ use super::{
     discriminatable::Discriminatable,
     pod_types::{AsBorsh, RefFromByteRef},
     step_option_helpers::StepOptionHelperTrait,
-    typed_accounts::{make_accounts_typed, make_accounts_typed_2, AccountTypedPrePost},
+    typed_accounts::{
+        make_accounts_typed, make_accounts_typed_2, make_accounts_typed_3, AccountTypedPrePost,
+    },
 };
 
 #[derive(Clone, Debug)]
@@ -667,6 +669,26 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
         T2: RefFromByteRef,
     {
         make_accounts_typed_2(self.iter_accounts())
+    }
+
+    #[inline]
+    #[allow(clippy::type_complexity)]
+    fn get_accounts_typed_3<'a, T1, T2, T3>(
+        &'a self,
+    ) -> Result<(
+        Vec<AccountTypedPrePost<'a, T1>>,
+        Vec<AccountTypedPrePost<'a, T2>>,
+        Vec<AccountTypedPrePost<'a, T3>>,
+    )>
+    where
+        T1: Discriminatable + 'a,
+        T1: RefFromByteRef,
+        T2: Discriminatable + 'a,
+        T2: RefFromByteRef,
+        T3: Discriminatable + 'a,
+        T3: RefFromByteRef,
+    {
+        make_accounts_typed_3(self.iter_accounts())
     }
 
     #[inline]
