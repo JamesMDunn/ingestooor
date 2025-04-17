@@ -3,7 +3,6 @@ use num_enum::{IntoPrimitive, TryFromPrimitive};
 #[derive(
     Eq, PartialEq, Copy, Clone, TryFromPrimitive, IntoPrimitive, Debug, borsh::BorshDeserialize,
 )]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[repr(u8)]
 pub enum Side {
     Bid = 0,
