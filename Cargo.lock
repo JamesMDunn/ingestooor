@@ -183,7 +183,7 @@ dependencies = [
 [[package]]
 name = "anchor-attribute-access-control"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-syn",
  "proc-macro2",
@@ -194,7 +194,7 @@ dependencies = [
 [[package]]
 name = "anchor-attribute-account"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-syn",
  "bs58",
@@ -206,7 +206,7 @@ dependencies = [
 [[package]]
 name = "anchor-attribute-constant"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-syn",
  "quote",
@@ -216,7 +216,7 @@ dependencies = [
 [[package]]
 name = "anchor-attribute-error"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-syn",
  "quote",
@@ -226,7 +226,7 @@ dependencies = [
 [[package]]
 name = "anchor-attribute-event"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-syn",
  "proc-macro2",
@@ -237,7 +237,7 @@ dependencies = [
 [[package]]
 name = "anchor-attribute-program"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-lang-idl",
  "anchor-syn",
@@ -253,7 +253,7 @@ dependencies = [
 [[package]]
 name = "anchor-derive-accounts"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-syn",
  "quote",
@@ -263,7 +263,7 @@ dependencies = [
 [[package]]
 name = "anchor-derive-serde"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-syn",
  "borsh-derive-internal",
@@ -275,7 +275,7 @@ dependencies = [
 [[package]]
 name = "anchor-derive-space"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -285,7 +285,7 @@ dependencies = [
 [[package]]
 name = "anchor-lang"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-attribute-access-control",
  "anchor-attribute-account",
@@ -307,7 +307,7 @@ dependencies = [
 [[package]]
 name = "anchor-lang-idl"
 version = "0.1.2"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anchor-lang-idl-spec",
  "anyhow",
@@ -320,7 +320,7 @@ dependencies = [
 [[package]]
 name = "anchor-lang-idl-spec"
 version = "0.1.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anyhow",
  "serde",
@@ -329,7 +329,7 @@ dependencies = [
 [[package]]
 name = "anchor-syn"
 version = "0.31.0"
-source = "git+https://github.com/step-finance/anchor?rev=2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c#2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c"
+source = "git+https://github.com/step-finance/anchor?rev=48ad313829ecc72438d80eb25070d2b6ba5dccab#48ad313829ecc72438d80eb25070d2b6ba5dccab"
 dependencies = [
  "anyhow",
  "bs58",
@@ -1343,11 +1343,11 @@ dependencies = [
 
 [[package]]
 name = "borsh"
-version = "1.5.3"
+version = "1.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2506947f73ad44e344215ccd6403ac2ae18cd8e046e581a441bf8d199f257f03"
+checksum = "ad8646f98db542e39fc66e68a20b2144f6a732636df7c2354e74645faaa433ce"
 dependencies = [
- "borsh-derive 1.5.3",
+ "borsh-derive 1.5.7",
  "cfg_aliases",
 ]
 
@@ -1366,9 +1366,9 @@ dependencies = [
 
 [[package]]
 name = "borsh-derive"
-version = "1.5.3"
+version = "1.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2593a3b8b938bd68373196c9832f516be11fa487ef4ae745eb282e6a56a7244"
+checksum = "fdd1d3c0c2f5833f22386f252fe8ed005c7f59fdcddeef025c01b4c3b9fd9ac3"
 dependencies = [
  "once_cell",
  "proc-macro-crate 3.2.0",
@@ -5290,7 +5290,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b082d80e3e3cc52b2ed634388d436fe1f4de6af5786cc2de9ba9737527bdf555"
 dependencies = [
  "arrayvec",
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "bytes",
  "num-traits",
  "postgres-types",
@@ -6035,7 +6035,7 @@ version = "2.1.16"
 source = "git+https://github.com/step-finance/agave?rev=9bd691f78d3e1a9c281a52e5358a5850b7372cca#9bd691f78d3e1a9c281a52e5358a5850b7372cca"
 dependencies = [
  "borsh 0.10.3",
- "borsh 1.5.3",
+ "borsh 1.5.7",
 ]
 
 [[package]]
@@ -6333,7 +6333,7 @@ name = "solana-hash"
 version = "2.1.16"
 source = "git+https://github.com/step-finance/agave?rev=9bd691f78d3e1a9c281a52e5358a5850b7372cca#9bd691f78d3e1a9c281a52e5358a5850b7372cca"
 dependencies = [
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "bs58",
  "bytemuck",
  "bytemuck_derive",
@@ -6369,7 +6369,7 @@ version = "2.1.16"
 source = "git+https://github.com/step-finance/agave?rev=9bd691f78d3e1a9c281a52e5358a5850b7372cca#9bd691f78d3e1a9c281a52e5358a5850b7372cca"
 dependencies = [
  "bincode",
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "getrandom 0.2.15",
  "js-sys",
  "num-traits",
@@ -6551,7 +6551,7 @@ dependencies = [
  "bitflags 2.6.0",
  "blake3",
  "borsh 0.10.3",
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "bs58",
  "bv",
  "bytemuck",
@@ -6629,7 +6629,7 @@ name = "solana-program-error"
 version = "2.1.16"
 source = "git+https://github.com/step-finance/agave?rev=9bd691f78d3e1a9c281a52e5358a5850b7372cca#9bd691f78d3e1a9c281a52e5358a5850b7372cca"
 dependencies = [
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "num-traits",
  "serde",
  "serde_derive",
@@ -6696,7 +6696,7 @@ version = "2.1.16"
 source = "git+https://github.com/step-finance/agave?rev=9bd691f78d3e1a9c281a52e5358a5850b7372cca#9bd691f78d3e1a9c281a52e5358a5850b7372cca"
 dependencies = [
  "borsh 0.10.3",
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "bs58",
  "bytemuck",
  "bytemuck_derive",
@@ -6959,7 +6959,7 @@ source = "git+https://github.com/step-finance/agave?rev=9bd691f78d3e1a9c281a52e5
 dependencies = [
  "bincode",
  "bitflags 2.6.0",
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "bs58",
  "bytemuck",
  "bytemuck_derive",
@@ -7031,7 +7031,7 @@ name = "solana-secp256k1-recover"
 version = "2.1.16"
 source = "git+https://github.com/step-finance/agave?rev=9bd691f78d3e1a9c281a52e5358a5850b7372cca#9bd691f78d3e1a9c281a52e5358a5850b7372cca"
 dependencies = [
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "libsecp256k1",
  "solana-define-syscall",
  "thiserror 1.0.69",
@@ -7370,7 +7370,7 @@ dependencies = [
  "Inflector",
  "base64 0.22.1",
  "bincode",
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "bs58",
  "lazy_static",
  "log",
@@ -7646,7 +7646,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "68034596cf4804880d265f834af1ff2f821ad5293e41fa0f8f59086c181fc38e"
 dependencies = [
  "assert_matches",
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "num-derive 0.4.2",
  "num-traits",
  "solana-program",
@@ -7705,7 +7705,7 @@ version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c704c88fc457fa649ba3aabe195c79d885c3f26709efaddc453c8de352c90b87"
 dependencies = [
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "bytemuck",
  "bytemuck_derive",
  "solana-program",
@@ -7825,7 +7825,7 @@ version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6c2318ddff97e006ed9b1291ebec0750a78547f870f62a69c56fe3b46a5d8fc"
 dependencies = [
- "borsh 1.5.3",
+ "borsh 1.5.7",
  "solana-program",
  "spl-discriminator",
  "spl-pod",
