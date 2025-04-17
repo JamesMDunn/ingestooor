@@ -51,9 +51,9 @@ pub struct JupiterDcaAccount {
     pub bump: u8,
 }
 impl Discriminatable for JupiterDcaAccount {
-    fn discriminator() -> (&'static Pubkey, &'static [u8]) {
+    fn discriminator() -> (Pubkey, &'static [u8]) {
         (
-            &JUPITER_DCA_PROGRAM_PUBKEY,
+            JUPITER_DCA_PROGRAM_PUBKEY,
             &[0x52, 0x5d, 0x5a, 0x7f, 0x28, 0x65, 0x91, 0x9a],
         )
     }

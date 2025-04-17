@@ -5,7 +5,7 @@ use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use std::{collections::HashMap, str::FromStr};
-use step_ingestooor_idl_gens::kamino_lend_gen::{Obligation, Reserve};
+use step_ingestooor_idl_gens::kamino_lend_gen::kamino_lend::accounts::{Obligation, Reserve};
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
@@ -14,8 +14,9 @@ use step_ingestooor_sdk::{
         lending::{LendingGlobalDooot, LendingUserDooot},
         Dooot,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::{
+        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+    },
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
@@ -65,7 +66,7 @@ impl TransactionParserTrait for KaminoLend {
 
             let key = acc.pubkey;
 
-            if disc == Reserve::DISCRIMINATOR {
+            if disc == Reserve::discriminator().1 {
                 // Deser all Reserves since we may need them
                 let res: &Reserve = try_from_bytes(&data[8..])
                     .map_err(|e| anyhow!("Error deserializing KL Reserve account: {e}"))?;
@@ -76,7 +77,7 @@ impl TransactionParserTrait for KaminoLend {
                 if acc.datum_changed {
                     changed_reserves.push(pk);
                 }
-            } else if disc == Obligation::DISCRIMINATOR && acc.datum_changed {
+            } else if disc == Obligation::discriminator().1 && acc.datum_changed {
                 // Only deser user accounts that changed.
                 let ob: &Obligation = try_from_bytes(&data[8..])
                     .map_err(|e| anyhow!("Error deserializing KL Obligation account: {e}"))?;
@@ -211,11 +212,11 @@ impl StateSource for KaminoLend {
                 continue;
             };
 
-            if discrim == Reserve::DISCRIMINATOR {
+            if discrim == Reserve::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 reserve_datums.insert(acct.pubkey, data_copy);
                 log::debug!("Found reserve acct");
-            } else if discrim == Obligation::DISCRIMINATOR {
+            } else if discrim == Obligation::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 obligation_datums.insert(acct.pubkey, data_copy);
                 log::debug!("Found obligation acct");

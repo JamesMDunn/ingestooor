@@ -80,30 +80,30 @@ cid = "0.11.1"
 array-init = "2.1.0"
 clickhouse = { version = "0.13.1", features = ["native-tls"] }
 
-anchor-lang = { version = "0.30.1", git = "https://github.com/step-finance/anchor", rev = "020a3046582944030f17b6524006eeaf26951cb8" }
+anchor-lang = { version = "0.31.0", git = "https://github.com/step-finance/anchor", rev = "2b6e73d1de2dff2e6ac38cc5f80c7063c561b42c" }
 
-solana-client = "=2.0.13"
-solana-sdk = "=2.0.13"
-solana-program = "=2.0.13"
-solana-transaction-status = "=2.0.13"
-solana-account-decoder = "=2.0.13"
-solana-ledger = "=2.0.13"
-solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "cd7f93a1a52f7d2fe2690b6fb1fa1d0a8064a93f" }
+solana-client = "=2.1.16"
+solana-sdk = "=2.1.16"
+solana-program = "=2.1.16"
+solana-transaction-status = "=2.1.16"
+solana-account-decoder = "=2.1.16"
+solana-ledger = "=2.1.16"
+solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "35df13fb86ef0d0ada45b8b2b2ba788a1ada7b3a" }
 
-indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "ab21fe1cdc75e260fb22ae8a6c14e06493afc8a0" }
+indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "24523349c8daad7ee916fb7a69b5dc8e783f8da9" }
 
 [patch.crates-io]
-solana-cost-model = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-merkle-tree = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-ledger = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-storage-bigtable = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-storage-proto = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-runtime = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-accounts-db = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-client = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-transaction-status = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-sdk = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-logger = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-program = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-metrics = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
-solana-account-decoder = { git = 'https://github.com/step-finance/agave', rev = "6eab71f06cd4cf6a8beef47ca8dd056ae3b1f011" }
+solana-cost-model = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-merkle-tree = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-ledger = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-storage-bigtable = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-storage-proto = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-runtime = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-accounts-db = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-client = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-transaction-status = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-sdk = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-logger = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-program = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-metrics = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }
+solana-account-decoder = { git = 'https://github.com/step-finance/agave', rev = "9bd691f78d3e1a9c281a52e5358a5850b7372cca" }

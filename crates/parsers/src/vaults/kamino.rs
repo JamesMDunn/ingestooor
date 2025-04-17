@@ -10,7 +10,7 @@ use borsh::BorshDeserialize;
 use rust_decimal::{prelude::ToPrimitive, Decimal};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::{
-    kamino_vaults_gen::{self, WhirlpoolStrategy},
+    kamino_vaults_gen::{self, kamino_vaults::accounts::WhirlpoolStrategy},
     meteora_dlmm_gen,
     orca_whirlies_gen::{self},
     raydium_clmm_gen,
@@ -66,7 +66,10 @@ impl TransactionParserTrait for KaminoVaults {
                 continue;
             }
 
-            let strategy = kamino_vaults_gen::WhirlpoolStrategy::deserialize(&mut &data[8..])?;
+            let strategy =
+                kamino_vaults_gen::kamino_vaults::accounts::WhirlpoolStrategy::deserialize(
+                    &mut &data[8..],
+                )?;
 
             let pool_addr = strategy.pool;
             let position_addr = strategy.position;
@@ -172,8 +175,10 @@ impl TransactionParserTrait for KaminoVaults {
                     };
 
                     let lower_bin_array =
-                        meteora_dlmm_gen::BinArray::from_bytes(&lower_bin_array_data[8..])
-                            .map_err(|e| anyhow!(e))?;
+                        meteora_dlmm_gen::meteora_dlmm::accounts::BinArray::from_bytes(
+                            &lower_bin_array_data[8..],
+                        )
+                        .map_err(|e| anyhow!(e))?;
 
                     let Some(upper_bin_array_data) =
                         txn.get_account_data_after(&tick_array_upper.to_string())?
@@ -186,8 +191,10 @@ impl TransactionParserTrait for KaminoVaults {
                     };
 
                     let upper_bin_array =
-                        meteora_dlmm_gen::BinArray::from_bytes(&upper_bin_array_data[8..])
-                            .map_err(|e| anyhow!(e))?;
+                        meteora_dlmm_gen::meteora_dlmm::accounts::BinArray::from_bytes(
+                            &upper_bin_array_data[8..],
+                        )
+                        .map_err(|e| anyhow!(e))?;
 
                     let bin_arrays = vec![lower_bin_array.deref(), upper_bin_array.deref()];
 
@@ -278,12 +285,17 @@ impl TransactionParserTrait for KaminoVaults {
 
 #[derive(Debug)]
 pub enum KaminoUnderlyingPlatformInfo<'a> {
-    MeteoraInfo(&'a meteora_dlmm_gen::PositionV2),
-    OrcaInfo(Box<(orca_whirlies_gen::Whirlpool, orca_whirlies_gen::Position)>),
+    MeteoraInfo(&'a meteora_dlmm_gen::meteora_dlmm::accounts::PositionV2),
+    OrcaInfo(
+        Box<(
+            orca_whirlies_gen::orca_whirlies::accounts::Whirlpool,
+            orca_whirlies_gen::orca_whirlies::accounts::Position,
+        )>,
+    ),
     RaydiumInfo(
         Box<(
-            raydium_clmm_gen::PoolState,
-            raydium_clmm_gen::PersonalPositionState,
+            raydium_clmm_gen::raydium_clmm::accounts::PoolState,
+            raydium_clmm_gen::raydium_clmm::accounts::PersonalPositionState,
         )>,
     ),
 }
@@ -294,14 +306,17 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
         position_bytes: &'a [u8],
     ) -> Result<Self> {
         // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
-        let meteora_position =
-            bytemuck::try_from_bytes::<meteora_dlmm_gen::PositionV2>(position_bytes);
+        let meteora_position = bytemuck::try_from_bytes::<
+            meteora_dlmm_gen::meteora_dlmm::accounts::PositionV2,
+        >(position_bytes);
         if let Ok(meteora_position) = meteora_position {
             return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
         }
 
-        let orca_pool = orca_whirlies_gen::Whirlpool::try_from_slice(pool_bytes);
-        let orca_position = orca_whirlies_gen::Position::try_from_slice(position_bytes);
+        let orca_pool =
+            orca_whirlies_gen::orca_whirlies::accounts::Whirlpool::try_from_slice(pool_bytes);
+        let orca_position =
+            orca_whirlies_gen::orca_whirlies::accounts::Position::try_from_slice(position_bytes);
         if let (Ok(orca_pool), Ok(orca_position)) = (orca_pool, orca_position) {
             return Ok(KaminoUnderlyingPlatformInfo::OrcaInfo(Box::new((
                 orca_pool,
@@ -309,9 +324,12 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
             ))));
         }
 
-        let raydium_pool = raydium_clmm_gen::PoolState::try_from_slice(pool_bytes);
+        let raydium_pool =
+            raydium_clmm_gen::raydium_clmm::accounts::PoolState::try_from_slice(pool_bytes);
         let raydium_position =
-            raydium_clmm_gen::PersonalPositionState::try_from_slice(position_bytes);
+            raydium_clmm_gen::raydium_clmm::accounts::PersonalPositionState::try_from_slice(
+                position_bytes,
+            );
         if let (Ok(raydium_pool), Ok(raydium_position)) = (raydium_pool, raydium_position) {
             return Ok(KaminoUnderlyingPlatformInfo::RaydiumInfo(Box::new((
                 raydium_pool,

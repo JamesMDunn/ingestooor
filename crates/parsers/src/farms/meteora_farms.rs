@@ -59,7 +59,9 @@ impl TransactionParserTrait for MeteoraFarms {
 
             match disc {
                 METEORA_FARM_DISCRIMINATOR => {
-                    let farm = meteora_farms_gen::Pool::deserialize(&mut &data[8..])?;
+                    let farm = meteora_farms_gen::meteora_farms::accounts::pool::deserialize(
+                        &mut &data[8..],
+                    )?;
 
                     let was_created = acct.pre_datum.is_none();
                     if was_created {
@@ -105,7 +107,9 @@ impl TransactionParserTrait for MeteoraFarms {
                     dooots.push(global_state);
                 }
                 METEORA_USER_POSITION_DISCRIMINATOR => {
-                    let user = meteora_farms_gen::User::deserialize(&mut &data[8..])?;
+                    let user = meteora_farms_gen::meteora_farms::accounts::user::deserialize(
+                        &mut &data[8..],
+                    )?;
 
                     let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,
@@ -165,7 +169,9 @@ impl StateSource for MeteoraFarms {
             match disc {
                 METEORA_FARM_DISCRIMINATOR => {
                     // Write lookup and gstate dooot
-                    let farm = meteora_farms_gen::Pool::deserialize(&mut &data[8..])?;
+                    let farm = meteora_farms_gen::meteora_farms::accounts::pool::deserialize(
+                        &mut &data[8..],
+                    )?;
 
                     let farm_info = Dooot::FarmInfo(FarmInfoDooot {
                         deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
@@ -203,7 +209,9 @@ impl StateSource for MeteoraFarms {
                 }
                 METEORA_USER_POSITION_DISCRIMINATOR => {
                     // Write user dooot
-                    let user = meteora_farms_gen::User::deserialize(&mut &data[8..])?;
+                    let user = meteora_farms_gen::meteora_farms::accounts::user::deserialize(
+                        &mut &data[8..],
+                    )?;
 
                     let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,

@@ -6,7 +6,9 @@ use borsh::BorshDeserialize;
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
-use step_ingestooor_idl_gens::reward_options::{CallOptionDistributor, InstructionUnion};
+use step_ingestooor_idl_gens::reward_options::reward_options::{
+    accounts::CallOptionDistributor, utils::InstructionUnion,
+};
 use step_ingestooor_sdk::{
     dooot::{Dooot, RewardOptionUserDooot},
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},

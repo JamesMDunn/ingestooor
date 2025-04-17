@@ -1,7 +1,13 @@
+use anchor_lang::declare_program;
 use anyhow::bail;
 
-declare_id!("Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB");
-anchor_gen::generate_cpi_crate!(idl_path = "./meteora_amm.json");
+declare_program!(meteora_amm);
+
+// making a custom here because meteora has properties on Stable
+pub enum CurveType {
+    ConstantProduct,
+    Stable,
+}
 
 impl TryFrom<u8> for CurveType {
     type Error = anyhow::Error;

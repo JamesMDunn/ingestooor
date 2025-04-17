@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use spl_token::solana_program::program_pack::Pack;
 use std::collections::HashMap;
-use step_ingestooor_idl_gens::solayer_avs_gen::EndoAvs;
+use step_ingestooor_idl_gens::solayer_avs_gen::solayer_avs::accounts::EndoAVS;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot, SwapEventDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
@@ -53,7 +53,7 @@ impl TransactionParserTrait for SolayerAvs {
                 continue;
             }
 
-            let avs_account = EndoAvs::deserialize(&mut &post_acct_data[8..])
+            let avs_account = EndoAVS::deserialize(&mut &post_acct_data[8..])
                 .context("Failed to deserialize EndAvs account")?;
 
             let avs_token_mint = &avs_account.avs_token_mint;
