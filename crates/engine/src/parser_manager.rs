@@ -85,7 +85,7 @@ impl ParserManager {
     pub fn get_parsers_for_transaction<'a>(
         &'a self,
         tx: &'a impl ProgramAndAccountIdsProvider,
-    ) -> impl Iterator<Item = &TransactionParser> + '_ {
+    ) -> impl Iterator<Item = &'a TransactionParser> + 'a {
         let program_parser_indexes = tx
             .get_program_ids()
             .into_iter()
