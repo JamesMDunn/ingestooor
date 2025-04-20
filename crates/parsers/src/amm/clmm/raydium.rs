@@ -1,7 +1,8 @@
 use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Context, Ok, Result};
+use anyhow::{anyhow, Context, Result};
+use std::result::Result::Ok;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use primitive_types::U256;
@@ -272,38 +273,22 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                 dooot.push(global_dooot);
 
-                let vault_a_pre = txn
-                    .get_pre_token_account_balance(&pool_state.token_vault0.to_string())?
-                    .ok_or_else(|| {
-                        anyhow!(
-                            "Missing pre token account balance for address: {}",
-                            pool_state.token_vault0
-                        )
-                    })?;
-                let vault_a_post = txn
-                    .get_post_token_account_balance(&pool_state.token_vault0.to_string())?
-                    .ok_or_else(|| {
-                        anyhow!(
-                            "Missing post token account balance for address: {}",
-                            pool_state.token_vault0
-                        )
-                    })?;
-                let vault_b_pre = txn
-                    .get_pre_token_account_balance(&pool_state.token_vault1.to_string())?
-                    .ok_or_else(|| {
-                        anyhow!(
-                            "Missing pre token account balance for address: {}",
-                            pool_state.token_vault1
-                        )
-                    })?;
-                let vault_b_post = txn
-                    .get_post_token_account_balance(&pool_state.token_vault1.to_string())?
-                    .ok_or_else(|| {
-                        anyhow!(
-                            "Missing post token account balance for address: {}",
-                            pool_state.token_vault1
-                        )
-                    })?;
+                let vault_a_pre = match txn.get_pre_token_account_balance(&pool_state.token_vault0.to_string()) {
+                    Ok(Some(pre)) => pre,
+                    _ => continue,
+                };
+                let vault_a_post = match txn.get_post_token_account_balance(&pool_state.token_vault0.to_string()) {
+                    Ok(Some(post)) => post,
+                    _ => continue,
+                };
+                let vault_b_pre = match txn.get_pre_token_account_balance(&pool_state.token_vault1.to_string()) {
+                    Ok(Some(pre)) => pre,
+                    _ => continue,
+                };
+                let vault_b_post = match txn.get_post_token_account_balance(&pool_state.token_vault1.to_string()) {
+                    Ok(Some(post)) => post,
+                    _ => continue,
+                };
 
                 let change_a = i128::from(vault_a_post) - i128::from(vault_a_pre);
                 let change_b = i128::from(vault_b_post) - i128::from(vault_b_pre);
@@ -576,6 +561,22 @@ mod tests {
     use super::*;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
+    #[tokio::test]
+    async fn failing() {
+        let cache = SimpleMemCache::new(None).await;
+        let path = "tests/raydium/failing.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser: RaydiumCLMM = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
     #[tokio::test]
     async fn invoke_increase_liq() {
         let cache = SimpleMemCache::new(None).await;
