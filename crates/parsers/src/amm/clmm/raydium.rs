@@ -2,12 +2,12 @@ use super::utils::mul_rsh;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Context, Result};
-use std::result::Result::Ok;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
+use std::result::Result::Ok;
 
 use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
@@ -273,19 +273,25 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                 dooot.push(global_dooot);
 
-                let vault_a_pre = match txn.get_pre_token_account_balance(&pool_state.token_vault0.to_string()) {
-                    Ok(Some(pre)) => pre,
-                    _ => continue,
-                };
-                let vault_a_post = match txn.get_post_token_account_balance(&pool_state.token_vault0.to_string()) {
+                let vault_a_pre =
+                    match txn.get_pre_token_account_balance(&pool_state.token_vault0.to_string()) {
+                        Ok(Some(pre)) => pre,
+                        _ => continue,
+                    };
+                let vault_a_post = match txn
+                    .get_post_token_account_balance(&pool_state.token_vault0.to_string())
+                {
                     Ok(Some(post)) => post,
                     _ => continue,
                 };
-                let vault_b_pre = match txn.get_pre_token_account_balance(&pool_state.token_vault1.to_string()) {
-                    Ok(Some(pre)) => pre,
-                    _ => continue,
-                };
-                let vault_b_post = match txn.get_post_token_account_balance(&pool_state.token_vault1.to_string()) {
+                let vault_b_pre =
+                    match txn.get_pre_token_account_balance(&pool_state.token_vault1.to_string()) {
+                        Ok(Some(pre)) => pre,
+                        _ => continue,
+                    };
+                let vault_b_post = match txn
+                    .get_post_token_account_balance(&pool_state.token_vault1.to_string())
+                {
                     Ok(Some(post)) => post,
                     _ => continue,
                 };
