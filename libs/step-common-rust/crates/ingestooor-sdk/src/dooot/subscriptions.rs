@@ -14,6 +14,10 @@ use ts_rs::TS;
     flush_ms = 2000
 )]
 pub struct SubscriptionPurchaseUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     #[topic]
     pub regarding_pubkey: String,
@@ -50,12 +54,12 @@ pub struct SubscriptionPurchaseEventDooot {
     #[topic]
     pub user_pubkey: String,
     pub payment_mint: String,
+    pub amount_paid: u64,
     pub name: String,
     #[topic]
     pub code: String,
     pub description: String,
     pub category: String,
-    pub amount_paid: u64,
     pub quantity: u64,
     pub expires_ts: i64,
 }

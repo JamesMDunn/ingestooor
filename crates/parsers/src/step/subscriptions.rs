@@ -1,0 +1,164 @@
+use std::{collections::HashMap, str::FromStr};
+
+use async_trait::async_trait;
+use borsh::BorshDeserialize;
+use solana_sdk::pubkey::Pubkey;
+use step_ingestooor_sdk::{
+    dooot::{Dooot, SubscriptionPurchaseUserDooot},
+    trait_defs::{
+        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+    },
+    utils::step_utils::StepUtils,
+};
+
+use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::{Context, Result};
+
+pub struct StepSubscriptions;
+
+pub const STEP_SUBS_PROGRAM_ID: &str = "SsubM7pGA83VRnCodXVrxU2GZNBQzBYgzPUYBssCwU1";
+
+#[derive(BorshDeserialize)]
+pub struct PurchaseHistory {
+    pub amount_paid: u64,
+    pub quantity: u8,
+    pub purchased_ts: i64,
+    pub refunded: Option<u64>,
+}
+
+#[derive(BorshDeserialize)]
+pub struct Purchase {
+    pub bump: u8,
+    pub owner: Pubkey,
+    pub product: Pubkey,
+    pub regarding: Pubkey,
+    pub expires_ts: i64,
+    pub history_10: Vec<PurchaseHistory>,
+    pub reserved: [u8; 64],
+}
+
+impl Discriminatable for Purchase {
+    fn discriminator() -> (Pubkey, &'static [u8]) {
+        (
+            Pubkey::from_str(STEP_SUBS_PROGRAM_ID).unwrap(),
+            &[0x21, 0xcb, 0x01, 0xfc, 0xe7, 0xe4, 0x08, 0x43],
+        )
+    }
+}
+
+#[derive(BorshDeserialize)]
+pub struct Product {
+    pub bump: u8,
+    pub active: bool,
+    pub code_16: String,
+    pub name_32: String,
+    pub blurb_128: String,
+    pub family_32: String,
+    pub upgrade_group_32: Option<String>,
+    pub created_ts: i64,
+    pub cost_mint: Pubkey,
+    pub cost: u64,
+    pub discount_bps: u64,
+    pub qty_for_discount: u8,
+    pub purchase_duration_secs: Option<i64>,
+    pub max_owned: u8,
+    pub total_paid: i64,
+    pub assigned_roles_6_a10: Vec<String>,
+    pub i64_a5: [i64; 5],
+    pub str_20_a5: Vec<String>,
+    pub purchase_qty: u64,
+    pub purchase_revenue: u64,
+    pub reserved: [u8; 240],
+}
+
+impl Discriminatable for Product {
+    fn discriminator() -> (Pubkey, &'static [u8]) {
+        (
+            Pubkey::from_str(STEP_SUBS_PROGRAM_ID).unwrap(),
+            &[0x66, 0x4c, 0x37, 0xfb, 0x26, 0x49, 0xe0, 0xe5],
+        )
+    }
+}
+#[async_trait]
+impl TransactionParserTrait for StepSubscriptions {
+    fn get_name(&self) -> &'static str {
+        "StepSubscriptions"
+    }
+
+    fn get_filters(&self) -> Vec<TransactionParserFilter> {
+        vec![TransactionParserFilter::ProgramId(
+            STEP_SUBS_PROGRAM_ID.to_string(),
+        )]
+    }
+
+    async fn invoke(
+        &self,
+        txn: &impl TransactionLike,
+        dooots: &mut Vec<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+        _step_utils: &StepUtils,
+    ) -> Result<()> {
+        let time = txn.get_block_time();
+        let (purchase_iter, product_iter) =
+            txn.get_accounts_typed_borsh_2::<Purchase, Product>()?;
+
+        let mut product_map = HashMap::new();
+        for product in product_iter {
+            product_map.insert(product.pubkey.to_string(), product);
+        }
+
+        for purchase in purchase_iter {
+            if !purchase.is_changed {
+                continue;
+            }
+
+            let Some(post_data) = purchase.get_post()? else {
+                continue;
+            };
+
+            let purchase = &post_data.0;
+
+            let Some(product) = product_map.get(&purchase.product.to_string()) else {
+                continue;
+            };
+
+            let product = product.get_post()?.context("Product not found")?;
+            let product = &product.0;
+
+            let product_name = &product.name_32;
+            let product_code = &product.code_16;
+            let product_family = &product.family_32;
+            let description = &product.blurb_128;
+            let payment_mint = &product.cost_mint;
+            let regarding = &purchase.regarding;
+            let owner = &purchase.owner;
+            let expires_ts = purchase.expires_ts;
+
+            let total_paid = purchase
+                .history_10
+                .iter()
+                .map(|h| h.amount_paid - h.refunded.unwrap_or(0))
+                .sum();
+            let quantity_purchased = purchase.history_10.iter().map(|h| h.quantity as u64).sum();
+
+            let sub_purchase_dooot =
+                Dooot::SubscriptionPurchaseUser(SubscriptionPurchaseUserDooot {
+                    time,
+                    regarding_pubkey: regarding.to_string(),
+                    user_pubkey: owner.to_string(),
+                    payment_mint: payment_mint.to_string(),
+                    total_paid,
+                    name: product_name.to_string(),
+                    code: product_code.to_string(),
+                    description: description.to_string(),
+                    category: product_family.to_string(),
+                    quantity_purchased,
+                    expires_ts,
+                });
+
+            dooots.push(sub_purchase_dooot);
+        }
+
+        return Ok(());
+    }
+}
