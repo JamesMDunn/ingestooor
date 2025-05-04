@@ -1,8 +1,9 @@
-use std::{collections::HashMap, str::FromStr};
+use std::collections::HashMap;
 
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use solana_sdk::pubkey::Pubkey;
+use spl_token::solana_program::pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, SubscriptionPurchaseUserDooot},
     trait_defs::{
@@ -17,6 +18,7 @@ use anyhow::{Context, Result};
 pub struct StepSubscriptions;
 
 pub const STEP_SUBS_PROGRAM_ID: &str = "SsubM7pGA83VRnCodXVrxU2GZNBQzBYgzPUYBssCwU1";
+pub const STEP_SUBS_PROGRAM_ID_PK: Pubkey = pubkey!("SsubM7pGA83VRnCodXVrxU2GZNBQzBYgzPUYBssCwU1");
 
 #[derive(BorshDeserialize)]
 pub struct PurchaseHistory {
@@ -40,7 +42,7 @@ pub struct Purchase {
 impl Discriminatable for Purchase {
     fn discriminator() -> (Pubkey, &'static [u8]) {
         (
-            Pubkey::from_str(STEP_SUBS_PROGRAM_ID).unwrap(),
+            STEP_SUBS_PROGRAM_ID_PK,
             &[0x21, 0xcb, 0x01, 0xfc, 0xe7, 0xe4, 0x08, 0x43],
         )
     }
@@ -74,7 +76,7 @@ pub struct Product {
 impl Discriminatable for Product {
     fn discriminator() -> (Pubkey, &'static [u8]) {
         (
-            Pubkey::from_str(STEP_SUBS_PROGRAM_ID).unwrap(),
+            STEP_SUBS_PROGRAM_ID_PK,
             &[0x66, 0x4c, 0x37, 0xfb, 0x26, 0x49, 0xe0, 0xe5],
         )
     }
