@@ -60,12 +60,13 @@ impl TransactionParserTrait for FlashTrade {
                 continue;
             }
             let pool = Pool::deserialize(&mut &data[8..])?;
-            let aum_usd = Decimal::from(pool.aum_usd);
+
+            let active_amount = Decimal::from(pool.compounding_stats.active_amount);
             let total_supply = Decimal::from(pool.compounding_stats.total_supply);
             let per_price = if total_supply.is_zero() {
                 Decimal::zero()
             } else {
-                aum_usd / total_supply
+                active_amount / total_supply
             };
             let dooot_underlying = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 time: txn.get_block_time(),
@@ -167,7 +168,7 @@ mod tests {
                 );
                 assert_eq!(
                     mint_underlying.mints_qty_per_one_parent,
-                    vec![2.6055519358770636]
+                    vec![1.0348844093504816]
                 );
                 assert_eq!(
                     mint_underlying.total_underlying_amounts,
