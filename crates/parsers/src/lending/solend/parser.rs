@@ -95,6 +95,10 @@ impl TransactionParserTrait for Solend {
 }
 
 impl StateSource for Solend {
+    fn get_name(&self) -> &'static str {
+        "Solend"
+    }
+
     fn get_state(
         &self,
         _config: Option<String>,
@@ -245,10 +249,6 @@ impl StateSource for Solend {
             }
         }
         Ok(())
-    }
-
-    fn get_name(&self) -> &'static str {
-        "Solend"
     }
 }
 
