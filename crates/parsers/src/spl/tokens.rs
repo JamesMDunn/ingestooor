@@ -3,6 +3,7 @@ use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 
 use std::collections::{HashMap, HashSet};
+use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 
 use async_trait::async_trait;
@@ -390,7 +391,7 @@ impl TransactionParserTrait for TokenTransfer {
                             .ok_or_else(|| anyhow!("Token account owner not found"))?;
                         destination = Some(destination_auth);
                         source = Some(transfer_ix.get_authority()?.to_string());
-                        amount = transfer_ix.token_amount.amount.parse()?;
+                        amount = Decimal::from_str(&transfer_ix.token_amount.amount)?;
                         mint = token_account_data.mint;
                     }
                     TokenParsedInstruction::TokenTransferCheckedWithFee(transfer_ix) => {
