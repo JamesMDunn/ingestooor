@@ -29,10 +29,6 @@ panic = "abort"
 panic = "abort"
 lto = true
 
-[profile.test]
-overflow-checks = true
-stack-size = 2000000000  # 2 GB stack size
-
 [workspace.dependencies]
 proc-macro2 = "1"
 quote = "1"
