@@ -105,9 +105,6 @@ impl TransactionParserTrait for FragmetricRestake {
 }
 
 impl StateSource for FragmetricRestake {
-    fn get_name(&self) -> &'static str {
-        "FlashTrade"
-    }
     fn get_state(
         &self,
         _config: Option<String>,
@@ -164,8 +161,10 @@ impl StateSource for FragmetricRestake {
         }
         Ok(())
     }
+    fn get_name(&self) -> &'static str {
+        "Fragmetric Restaking"
+    }
 }
-
 #[cfg(test)]
 mod tests {
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
