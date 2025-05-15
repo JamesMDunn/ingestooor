@@ -1,6 +1,7 @@
 use crate::state_source::AccountProvider;
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::Context;
 use anyhow::{Ok, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -177,5 +178,46 @@ mod tests {
             }
             _ => panic!("Expected MintUnderlyings"),
         }
+    }
+
+    #[tokio::test]
+    async fn swap_tx() {
+        let f_str = fs::read_to_string("./tests/flash/swap.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: FlashTrade = FlashTrade;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn swap_tx2() {
+        let f_str = fs::read_to_string("./tests/flash/swap2.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: FlashTrade = FlashTrade;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+        let dooot = dooot.first().unwrap();
+
+        let Dooot::MintUnderlyingsGlobal(mint_underlying) = dooot else {
+            panic!("Expected MintUnderlyings");
+        };
+        assert_eq!(
+            mint_underlying.mints_qty_per_one_parent,
+            vec![1.1829547471407411]
+        );
     }
 }
