@@ -12,7 +12,7 @@ pub struct ClmmTick {
     /// u128
     #[ts(type = "number")]
     pub liquidity_gross: String,
-    /// u128
+    /// i128
     #[ts(type = "number")]
     pub liquidity_net: String,
     /// u128
@@ -45,7 +45,7 @@ impl From<ClmmTick> for ValueWrapper {
 #[clickhouse(
     table = "incoming_clmm_tick_global_dooot",
     queue = "clmm_tick_global_dooot",
-    flush_ms = 5000
+    flush_ms = 2000
 )]
 pub struct ClmmTickGlobalDooot {
     #[serde(
