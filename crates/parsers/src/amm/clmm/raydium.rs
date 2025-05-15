@@ -8,6 +8,7 @@ use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use std::result::Result::Ok;
+use step_ingestooor_idl_gens::raydium_clmm_gen::raydium_clmm::accounts::TickArrayState;
 
 use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
@@ -17,8 +18,8 @@ use step_ingestooor_idl_gens::raydium_clmm_gen::raydium_clmm::{
     utils::InstructionUnion,
 };
 use step_ingestooor_sdk::dooot::{
-    ClmmGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault,
-    LiquidityChangeEventDooot, SwapEventDooot,
+    ClmmGlobalDooot, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
+    LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -33,6 +34,7 @@ pub const RAYDIUM_CLMM_PROGRAM_ID: &str = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7gr
 pub const RAYDIUM_CLMM_PERSONAL_POSITION_DISC: &[u8] =
     &[0x46, 0x6f, 0x96, 0x7e, 0xe6, 0x0f, 0x19, 0x75];
 pub const RAYDIUM_CLMM_POOL_STATE_DISC: &[u8] = &[0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46];
+pub const RAYDIUM_CLMM_TICK_ARRAY_DISC: &[u8] = &[0xc0, 0x9b, 0x55, 0xcd, 0x31, 0xf9, 0x81, 0x2a];
 
 impl RaydiumCLMM {
     /// See https://github.com/raydium-io/raydium-clmm/blob/master/programs/amm/src/libraries/liquidity_math.rs
@@ -343,6 +345,17 @@ impl TransactionParserTrait for RaydiumCLMM {
                 } else {
                     return Ok(());
                 }
+            } else if data.starts_with(RAYDIUM_CLMM_TICK_ARRAY_DISC) {
+                let tick_array = TickArrayState::deserialize(&mut &data[8..])
+                    .context("Failed to parse tick array")?;
+                let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
+                    time,
+                    pool_pubkey: acct.pubkey.to_string(),
+                    tick_index: tick_array.start_tick_index,
+                    ticks: tick_array.ticks.into_iter().map(|t| t.into()).collect(),
+                });
+
+                dooot.push(tick_dooot);
             }
         }
 
@@ -528,6 +541,17 @@ impl StateSource for RaydiumCLMM {
                     // for second pass
                     deferred_positions.push((pool_id.to_string(), data[8..].to_vec()));
                 }
+            } else if data.starts_with(RAYDIUM_CLMM_TICK_ARRAY_DISC) {
+                let tick_array = TickArrayState::deserialize(&mut &data[8..])
+                    .context("Failed to parse tick array")?;
+                let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
+                    time,
+                    pool_pubkey: acct.pubkey.to_string(),
+                    tick_index: tick_array.start_tick_index,
+                    ticks: tick_array.ticks.into_iter().map(|t| t.into()).collect(),
+                });
+
+                tx.send(tick_dooot)?;
             }
         }
 

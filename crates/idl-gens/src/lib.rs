@@ -6,6 +6,8 @@ pub mod marginfi_gen;
 pub mod meteora_amm_gen;
 pub mod meteora_dlmm_gen;
 pub mod meteora_farms_gen;
+pub mod orca_whirlies_gen;
+pub mod raydium_clmm_gen;
 
 pub mod jup_v6_gen {
     use anchor_lang::declare_program;
@@ -45,16 +47,6 @@ pub mod atrix_v1_gen {
 pub mod openbook_v2_gen {
     use anchor_lang::declare_program;
     declare_program!(openbook_v2);
-}
-
-pub mod orca_whirlies_gen {
-    use anchor_lang::declare_program;
-    declare_program!(orca_whirlies);
-}
-
-pub mod raydium_clmm_gen {
-    use anchor_lang::declare_program;
-    declare_program!(raydium_clmm);
 }
 
 pub mod meteora_vaults_gen {

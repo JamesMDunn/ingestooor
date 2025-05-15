@@ -68,6 +68,7 @@ define_ch_writer_lite! {
     (AccountMetadata, AccountInfoDooot, i_account_info),
     (ClmmGlobal, ClmmGlobalDooot, i_clmm_global),
     (ClmmUser, ClmmUserDooot, i_clmm_user),
+    (ClmmTickGlobal, ClmmTickGlobalDooot, i_clmm_tick_global),
     (ClobFillGlobal, ClobFillGlobalDooot, i_clob_fill_global),
     (OraclePriceEvent, OraclePriceEventDooot, i_oracle_price_event),
     (DlmmGlobal, DlmmGlobalDooot, i_dlmm_global),
