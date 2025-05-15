@@ -91,7 +91,7 @@ solana-ledger = "=2.2.0"
 solana-snapshot-etl = { package = "solana-snapshot-etl", git = "https://github.com/step-finance/solana-snapshot-etl.git", rev = "2262cb80424b6d4e45a9c9a59edd29d3b2036c1a" }
 # solana-snapshot-etl = { package = "solana-snapshot-etl", path = "../../../solana-snapshot-etl" }
 
-indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "24523349c8daad7ee916fb7a69b5dc8e783f8da9" }
+indexer_rabbitmq = { package = "holaplex-indexer-rabbitmq", git = "https://github.com/step-finance/indexer-geyser-plugin", rev = "d26417404b56b168dd2d11999ace1e4dcd5db4b4" }
 
 [patch.crates-io]
 solana-cost-model = { git = 'https://github.com/step-finance/agave', rev = "eaba9badbb32a312f2c4c476ae255775a651e631" }
