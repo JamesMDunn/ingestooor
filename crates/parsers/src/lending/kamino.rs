@@ -45,46 +45,147 @@ impl TransactionParserTrait for KaminoLend {
     ) -> Result<()> {
         let accounts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program.is_some_and(|v| v == KAMINO_LEND_PROGRAM))
+            // .filter(|a| a.owner_program == Some(KAMINO_LEND_PROGRAM))
             .map(|a| {
-                let unpacked = a
-                    .unpack_post_datum()
-                    .and_then(|pd| pd.ok_or_else(|| anyhow!("No post datum for KL acct!")))?;
+                // let unpacked_post_data = a
+                //     .unpack_post_datum()
+                //     .and_then(|pd| pd.ok_or_else(|| anyhow!("No post datum for KL acct!")))?;
+                //
+                // let unpacked_pre_data = a
+                //     .unpack_pre_datum()
+                //     .and_then(|pd| pd.ok_or_else(|| anyhow!("No pre datum for KL acct!")))?;
+                //
+                // Ok((a, unpacked_post_data, unpacked_pre_data))
 
-                Ok((a, unpacked))
+                // unpack and continue if error
+                let unpacked_pre_data = a.unpack_pre_datum().ok().flatten();
+
+                let unpacked_post_data = a.unpack_post_datum().ok().flatten();
+
+                Ok((a, unpacked_pre_data, unpacked_post_data))
             })
             .collect::<Result<Vec<_>>>()?;
 
         let mut reserve_accts = HashMap::new();
         // Make GState Dooots from this
         let mut changed_reserves = vec![];
+
         // Make UState Dooots from this
         let mut changed_user_accts = vec![];
 
-        for (acc, data) in accounts.iter() {
-            let disc = &data[0..8];
+        let mut post_borrows = HashMap::new();
+        let mut pre_borrows = HashMap::new();
+        let mut all_borrows = HashMap::new();
+
+        let mut post_deposits = HashMap::new();
+        let mut pre_deposits = HashMap::new();
+        let mut all_deposits = HashMap::new();
+
+        for (acc, data_pre, data_post) in accounts.iter() {
+            // let disc_pre = &data_pre[0..8];
+            // let disc_post = &data_post[0..8];
+            // disc should be either data_pre or data_post whichever exists
+            // let disc = match (data_pre, data_post) {
+            //     (Some(disc_pre), _) if !disc_pre.is_empty() => &disc_pre[0..8],
+            //     (_, Some(disc_post)) if !disc_post.is_empty() => &disc_post[0..8],
+            //     _ => continue,
+            // };
+
+            let disc = data_pre
+                .as_ref()
+                .and_then(|d| d.get(0..8))
+                .or(data_post.as_ref().and_then(|d| d.get(0..8)));
 
             let key = acc.pubkey;
 
-            if disc == Reserve::discriminator().1 {
-                // Deser all Reserves since we may need them
-                let res: &Reserve = try_from_bytes(&data[8..])
-                    .map_err(|e| anyhow!("Error deserializing KL Reserve account: {e}"))?;
+            match (data_pre, data_post) {
+                (Some(data_pre), Some(data_post)) => {
+                    if disc == Some(Reserve::discriminator().1) {
+                        // Deser all Reserves since we may need them
+                        let res: &Reserve = try_from_bytes(&data_post[8..])
+                            .map_err(|e| anyhow!("Error deserializing KL Reserve account: {e}"))?;
 
-                let pk = Pubkey::from_str(key)?;
-                reserve_accts.insert(pk, res);
+                        let pk = Pubkey::from_str(key)?;
+                        reserve_accts.insert(pk, res);
 
-                if acc.datum_changed {
-                    changed_reserves.push(pk);
+                        if acc.datum_changed {
+                            changed_reserves.push(pk);
+                        }
+                    } else if disc == Some(Obligation::discriminator().1) && acc.datum_changed {
+                        // Only deser user accounts that changed.
+                        let ob_post: &Obligation =
+                            try_from_bytes(&data_post[8..]).map_err(|e| {
+                                anyhow!("Error deserializing KL Obligation account: {e}")
+                            })?;
+
+                        let ob_pre: &Obligation = try_from_bytes(&data_pre[8..]).map_err(|e| {
+                            anyhow!("Error deserializing KL Obligation account: {e}")
+                        })?;
+
+                        changed_user_accts.push(ob_post);
+
+                        ob_pre.deposits.iter().for_each(|d| {
+                            pre_deposits.insert(d.deposit_reserve, (d, ob_pre));
+                        });
+
+                        ob_post.deposits.iter().for_each(|d| {
+                            post_deposits.insert(d.deposit_reserve, (d, ob_post));
+                        });
+
+                        ob_pre.borrows.iter().for_each(|b| {
+                            pre_borrows.insert(b.borrow_reserve, (b, ob_pre));
+                        });
+
+                        ob_post.borrows.iter().for_each(|b| {
+                            post_borrows.insert(b.borrow_reserve, (b, ob_post));
+                        });
+                    }
                 }
-            } else if disc == Obligation::discriminator().1 && acc.datum_changed {
-                // Only deser user accounts that changed.
-                let ob: &Obligation = try_from_bytes(&data[8..])
-                    .map_err(|e| anyhow!("Error deserializing KL Obligation account: {e}"))?;
+                (Some(data_pre), None) => {
+                    // we have pre but no post - deleted
+                    println!("YO");
 
-                changed_user_accts.push(ob);
-            }
+                    let obligation: &Obligation = try_from_bytes(&data_pre[8..])
+                        .map_err(|e| anyhow!("Error deserializing KL Obligation account: {e}"))?;
+
+                    // let Some(reserve) = reserve_accts.get(&borrow.borrow_reserve) else {
+                    //     // Not in `accounts` for this txn
+                    //     continue;
+                    // };
+
+                    let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
+                        borrows: Decimal::ZERO,
+                        deposits: Decimal::ZERO,
+                        mint,
+                        platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                        user_pubkey: obligation.owner.to_string(),
+                        time: txn.get_block_time(),
+                        pool_pubkey: reserve.lending_market.to_string(),
+                        borrow_shares: None,
+                        deposit_shares: None,
+                    });
+                }
+                _ => {}
+            };
         }
+        pre_borrows.iter().for_each(|(k, v)| {
+            all_borrows.insert(*k, v);
+        });
+        post_borrows.iter().for_each(|(k, v)| {
+            all_borrows.insert(*k, v);
+        });
+
+        pre_deposits.iter().for_each(|(k, v)| {
+            all_deposits.insert(*k, v);
+        });
+        post_deposits.iter().for_each(|(k, v)| {
+            all_deposits.insert(*k, v);
+        });
+
+        println!("Changed user accounts: {:?}", changed_user_accts);
+
+        println!("Pre deposits: {:#?}", pre_deposits);
+        println!("Post deposits: {:#?}", post_deposits);
 
         // Go through user accounts and create dooots
         for user_acc in changed_user_accts {
@@ -124,7 +225,7 @@ impl TransactionParserTrait for KaminoLend {
                 let amt = Self::sf_to_fixed(borrow.borrowed_amount_sf);
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = amt.to_num::<u64>().into();
-
+                println!("token amount: {} {:?}", token_amount, borrow.borrow_reserve);
                 let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
                     borrows: token_amount,
                     deposits: Decimal::ZERO,
@@ -138,6 +239,68 @@ impl TransactionParserTrait for KaminoLend {
                 });
 
                 dooots.push(borrow_dooot);
+            }
+        }
+
+        // loop through all borrows that doesn't exist in post borrows (meaning they were closed)
+        for id in all_borrows.keys() {
+            match (pre_borrows.get(id), post_borrows.get(id)) {
+                (Some(pre), None) => {
+                    let borrow = pre.0;
+                    let owner = pre.1.owner.to_string();
+                    let Some(reserve) = reserve_accts.get(&borrow.borrow_reserve) else {
+                        // Not in `accounts` for this txn
+                        continue;
+                    };
+                    let mint = reserve.liquidity.mint_pubkey.to_string();
+
+                    let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
+                        borrows: Decimal::ZERO,
+                        deposits: Decimal::ZERO,
+                        mint,
+                        platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                        user_pubkey: owner,
+                        time: txn.get_block_time(),
+                        pool_pubkey: reserve.lending_market.to_string(),
+                        borrow_shares: None,
+                        deposit_shares: None,
+                    });
+
+                    dooots.push(borrow_dooot);
+                }
+                (_, _) => {}
+            }
+        }
+
+        // loop through all deposits that doesn't exist in post deposits (meaning they were closed)
+        for id in all_deposits.keys() {
+            match (pre_deposits.get(id), post_deposits.get(id)) {
+                (Some(pre), None) => {
+                    let deposit = pre.0;
+                    let owner = pre.1.owner.to_string();
+                    let Some(reserve) = reserve_accts.get(&deposit.deposit_reserve) else {
+                        // Not in `accounts` for this txn
+                        continue;
+                    };
+                    let mint = reserve.liquidity.mint_pubkey.to_string();
+
+                    let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
+                        borrows: Decimal::ZERO,
+                        deposits: Decimal::ZERO,
+                        mint,
+                        platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                        user_pubkey: owner,
+                        time: txn.get_block_time(),
+                        pool_pubkey: reserve.lending_market.to_string(),
+                        borrow_shares: None,
+                        deposit_shares: None,
+                    });
+
+                    println!("ZERO DOOOT FOR DEPOSIT: {:#?}", deposit_dooot);
+
+                    dooots.push(deposit_dooot);
+                }
+                (_, _) => {}
             }
         }
 
@@ -316,5 +479,47 @@ impl StateSource for KaminoLend {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{KaminoLend, TransactionParserTrait};
+    use std::fs;
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
+
+    #[tokio::test]
+    async fn test_kamino_withdraw() {
+        let file =
+            fs::read_to_string("./tests/kamino/withdraw_all.json").expect("Unable to read file");
+        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        println!("{:?}", dooots);
+    }
+
+    #[tokio::test]
+    async fn test_kamino_withdraw_all_deposits() {
+        let file = fs::read_to_string("./tests/kamino/withdraw_all_deposits.json")
+            .expect("Unable to read file");
+        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        println!("{:?}", dooots);
     }
 }
