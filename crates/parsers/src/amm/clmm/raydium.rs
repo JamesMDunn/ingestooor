@@ -623,7 +623,7 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(schema.len(), 3);
+        assert_eq!(schema.len(), 5);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a clmm global dooot");
         };
@@ -683,7 +683,7 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(schema.len(), 2);
+        assert_eq!(schema.len(), 3);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a liquidity change dooot");
         };
@@ -779,9 +779,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(dooot.len(), 2);
+        assert_eq!(dooot.len(), 3);
 
-        let Dooot::ClmmGlobal(clmm_global) = &dooot[0] else {
+        let Dooot::ClmmGlobal(clmm_global) = &dooot[1] else {
             panic!("Expected a swap dooot");
         };
         let expected_pool_pk = "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj";
@@ -789,7 +789,7 @@ mod tests {
         assert_eq!(clmm_global.pool_pubkey, expected_pool_pk);
         assert_eq!(clmm_global.current_price, expected_current_price);
 
-        let Dooot::SwapEvent(swap_dooot) = &dooot[1] else {
+        let Dooot::SwapEvent(swap_dooot) = &dooot[2] else {
             panic!("Expected a swap dooot");
         };
         let expected_swap_auth_pubkey = "MfDuWeqSHEqTFVYZ7LoexgAK9dxk7cy4DFJWjWMGVWa";
