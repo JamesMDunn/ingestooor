@@ -350,7 +350,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                     .context("Failed to parse tick array")?;
                 let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
                     time,
-                    pool_pubkey: acct.pubkey.to_string(),
+                    pool_pubkey: tick_array.pool_id.to_string(),
+                    tick_account_pubkey: acct.pubkey.to_string(),
                     tick_index: tick_array.start_tick_index,
                     ticks: tick_array.ticks.into_iter().map(|t| t.into()).collect(),
                 });
@@ -546,7 +547,8 @@ impl StateSource for RaydiumCLMM {
                     .context("Failed to parse tick array")?;
                 let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
                     time,
-                    pool_pubkey: acct.pubkey.to_string(),
+                    pool_pubkey: tick_array.pool_id.to_string(),
+                    tick_account_pubkey: acct.pubkey.to_string(),
                     tick_index: tick_array.start_tick_index,
                     ticks: tick_array.ticks.into_iter().map(|t| t.into()).collect(),
                 });

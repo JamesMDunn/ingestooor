@@ -55,6 +55,8 @@ pub struct ClmmTickGlobalDooot {
     pub time: NaiveDateTime,
     #[topic]
     pub pool_pubkey: String,
+    #[topic]
+    pub tick_account_pubkey: String,
     pub tick_index: i32,
     pub ticks: Vec<ClmmTick>,
 }

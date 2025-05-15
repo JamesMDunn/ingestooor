@@ -1000,7 +1000,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                     let tick_array = TickArray::deserialize(&mut &data[8..])?;
                     let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
                         time: decoded_transaction.get_block_time(),
-                        pool_pubkey: acc.pubkey.to_string(),
+                        pool_pubkey: tick_array.whirlpool.to_string(),
+                        tick_account_pubkey: acc.pubkey.to_string(),
                         tick_index: tick_array.start_tick_index,
                         ticks: tick_array
                             .ticks
@@ -1077,7 +1078,8 @@ impl StateSource for OrcaWhirlies {
 
                     let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
                         time,
-                        pool_pubkey: acct.pubkey.to_string(),
+                        pool_pubkey: tick_array.whirlpool.to_string(),
+                        tick_account_pubkey: acct.pubkey.to_string(),
                         tick_index: tick_array.start_tick_index,
                         ticks: tick_array
                             .ticks
