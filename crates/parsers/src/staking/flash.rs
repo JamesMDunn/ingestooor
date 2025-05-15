@@ -1,7 +1,6 @@
 use crate::state_source::AccountProvider;
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::Context;
 use anyhow::{Ok, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
