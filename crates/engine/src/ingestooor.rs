@@ -668,6 +668,9 @@ impl Ingestooor {
             _ = vault_info_task => {
                 log::info!("Vault info task finished");
             }
+            _ = clmm_tick_task => {
+                log::info!("Clmm tick task finished");
+            }
         };
 
         Ok(())
