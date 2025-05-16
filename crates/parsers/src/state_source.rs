@@ -26,6 +26,7 @@ use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::repeating_order::JupiterDCA;
 use crate::spl::tokens::TokenTransfer;
 use crate::staking::flash::FlashTrade;
+use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
@@ -64,6 +65,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(JupiterDCA),
             StateSourcingParser::from(JupiterValueAverage),
             StateSourcingParser::from(FlashTrade),
+            StateSourcingParser::from(FragmetricRestake),
         ]
     }
 
@@ -115,6 +117,7 @@ pub enum StateSourcingParser {
     JupiterDCA,
     JupiterValueAverage,
     FlashTrade,
+    FragmetricRestake,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
