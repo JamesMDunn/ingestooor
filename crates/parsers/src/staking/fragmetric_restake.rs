@@ -3,7 +3,6 @@ use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{Ok, Result};
 use async_trait::async_trait;
-use num_traits::pow;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use std::str::FromStr;
