@@ -199,61 +199,55 @@ impl TransactionParserTrait for KaminoLend {
 
         // loop through all borrows that don't exist in post borrows anymore (meaning they were closed by 100% withdraw of that token)
         for id in all_borrows.keys() {
-            match (pre_borrows.get(id), post_borrows.get(id)) {
-                (Some(pre), None) => {
-                    let borrow = pre.0;
-                    let owner = pre.1.owner.to_string();
-                    let Some(reserve) = reserve_accts.get(&borrow.borrow_reserve) else {
-                        // Not in `accounts` for this txn
-                        continue;
-                    };
-                    let mint = reserve.liquidity.mint_pubkey.to_string();
+            if let (Some(pre), None) = (pre_borrows.get(id), post_borrows.get(id)) {
+                let borrow = pre.0;
+                let owner = pre.1.owner.to_string();
+                let Some(reserve) = reserve_accts.get(&borrow.borrow_reserve) else {
+                    // Not in `accounts` for this txn
+                    continue;
+                };
+                let mint = reserve.liquidity.mint_pubkey.to_string();
 
-                    let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
-                        borrows: Decimal::ZERO,
-                        deposits: Decimal::ZERO,
-                        mint,
-                        platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
-                        user_pubkey: owner,
-                        time: txn.get_block_time(),
-                        pool_pubkey: reserve.lending_market.to_string(),
-                        borrow_shares: None,
-                        deposit_shares: None,
-                    });
+                let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
+                    borrows: Decimal::ZERO,
+                    deposits: Decimal::ZERO,
+                    mint,
+                    platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                    user_pubkey: owner,
+                    time: txn.get_block_time(),
+                    pool_pubkey: reserve.lending_market.to_string(),
+                    borrow_shares: None,
+                    deposit_shares: None,
+                });
 
-                    dooots.push(borrow_dooot);
-                }
-                (_, _) => {}
+                dooots.push(borrow_dooot);
             }
         }
 
         // loop through all deposits that doesn't exist in post deposits (meaning they were closed)
         for id in all_deposits.keys() {
-            match (pre_deposits.get(id), post_deposits.get(id)) {
-                (Some(pre), None) => {
-                    let deposit = pre.0;
-                    let owner = pre.1.owner.to_string();
-                    let Some(reserve) = reserve_accts.get(&deposit.deposit_reserve) else {
-                        // Not in `accounts` for this txn
-                        continue;
-                    };
-                    let mint = reserve.liquidity.mint_pubkey.to_string();
+            if let (Some(pre), None) = (pre_deposits.get(id), post_deposits.get(id)) {
+                let deposit = pre.0;
+                let owner = pre.1.owner.to_string();
+                let Some(reserve) = reserve_accts.get(&deposit.deposit_reserve) else {
+                    // Not in `accounts` for this txn
+                    continue;
+                };
+                let mint = reserve.liquidity.mint_pubkey.to_string();
 
-                    let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
-                        borrows: Decimal::ZERO,
-                        deposits: Decimal::ZERO,
-                        mint,
-                        platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
-                        user_pubkey: owner,
-                        time: txn.get_block_time(),
-                        pool_pubkey: reserve.lending_market.to_string(),
-                        borrow_shares: None,
-                        deposit_shares: None,
-                    });
+                let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
+                    borrows: Decimal::ZERO,
+                    deposits: Decimal::ZERO,
+                    mint,
+                    platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                    user_pubkey: owner,
+                    time: txn.get_block_time(),
+                    pool_pubkey: reserve.lending_market.to_string(),
+                    borrow_shares: None,
+                    deposit_shares: None,
+                });
 
-                    dooots.push(deposit_dooot);
-                }
-                (_, _) => {}
+                dooots.push(deposit_dooot);
             }
         }
 
