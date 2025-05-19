@@ -1,4 +1,3 @@
-use crate::staking::marinade::SOL_MINT;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{Ok, Result};
@@ -31,6 +30,8 @@ impl FragmetricRestake {
         let receipt_token_supply_amount = reader.read_le_u64()?;
         reader.move_index_to(184 + 8);
         let one_receipt_token_as_sol = reader.read_le_u64()?;
+        reader.move_index_to(232);
+        let underlying_token_mint = reader.read_pubkey()?.to_string();
         reader.move_index_to(151184);
         let wrapped_token_mint = reader.read_pubkey()?.to_string();
         reader.move_index_to(151184 + 72);
@@ -40,6 +41,7 @@ impl FragmetricRestake {
             receipt_token_mint,
             receipt_token_supply_amount,
             one_receipt_token_as_sol,
+            underlying_token_mint,
             wrapped_token_mint,
             wrapped_token_supply_amount,
         })
@@ -49,6 +51,7 @@ struct RestakingInfos {
     receipt_token_mint: String,
     receipt_token_supply_amount: u64,
     one_receipt_token_as_sol: u64,
+    underlying_token_mint: String,
     wrapped_token_mint: String,
     wrapped_token_supply_amount: u64,
 }
@@ -88,7 +91,6 @@ impl TransactionParserTrait for FragmetricRestake {
             };
             let disc = &data[..DISC_LEN];
             let buf = &data[DISC_LEN..];
-
             if disc == FUND_ACCOUNT_DISC {
                 let info = Self::get_restake_informations(buf)?;
                 let tokens_per_sol = 1e9_f64 / (info.one_receipt_token_as_sol as f64);
@@ -97,7 +99,7 @@ impl TransactionParserTrait for FragmetricRestake {
                     time: txn.get_block_time(),
                     mint_pubkey: info.receipt_token_mint.to_string(),
                     platform_program_pubkey: FRAGMETRIC_PROGRAM_ID.to_string(),
-                    mints: vec![SOL_MINT.to_string()],
+                    mints: vec![info.underlying_token_mint.to_string()],
                     mints_qty_per_one_parent: vec![tokens_per_sol],
                     total_underlying_amounts: vec![info.receipt_token_supply_amount.into()],
                     discriminant_id: acct.pubkey.to_string(),
@@ -147,11 +149,12 @@ impl StateSource for FragmetricRestake {
                     time: timestamp,
                     mint_pubkey: info.receipt_token_mint.to_string(),
                     platform_program_pubkey: FRAGMETRIC_PROGRAM_ID.to_string(),
-                    mints: vec![SOL_MINT.to_string()],
+                    mints: vec![info.underlying_token_mint.to_string()],
                     mints_qty_per_one_parent: vec![tokens_per_sol],
                     total_underlying_amounts: vec![info.receipt_token_supply_amount.into()],
                     discriminant_id: acct.pubkey.to_string(),
                 });
+                println!("underlying_dooot {:#?}", underlying_dooot);
                 tx.send(underlying_dooot)?;
                 let wrapped_underlying_dooot =
                     Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
@@ -163,6 +166,7 @@ impl StateSource for FragmetricRestake {
                         total_underlying_amounts: vec![info.wrapped_token_supply_amount.into()],
                         discriminant_id: acct.pubkey.to_string(),
                     });
+                println!("wrapped_underlying_dooot {:#?}", wrapped_underlying_dooot);
                 tx.send(wrapped_underlying_dooot)?;
             }
         }
@@ -212,6 +216,7 @@ mod tests {
                 underlying.mints_qty_per_one_parent,
                 expected_mints_qty_per_one_parent
             );
+            assert_eq!(underlying.mints, vec!["11111111111111111111111111111111"]);
         } else {
             panic!("first dooot is not MintUnderlyingsGlobal");
         }
