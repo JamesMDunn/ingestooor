@@ -15,7 +15,9 @@ use step_ingestooor_sdk::{
         Dooot,
     },
     trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+        cache::TimeSeriesCacheLike,
+        discriminatable::Discriminatable,
+        transaction::{AccountDatumIterItem, TransactionLike},
     },
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -43,34 +45,10 @@ impl TransactionParserTrait for KaminoLend {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let accounts = txn
-            .iter_accounts()
-            // .filter(|a| a.owner_program == Some(KAMINO_LEND_PROGRAM))
-            .map(|a| {
-                // let unpacked_post_data = a
-                //     .unpack_post_datum()
-                //     .and_then(|pd| pd.ok_or_else(|| anyhow!("No post datum for KL acct!")))?;
-                //
-                // let unpacked_pre_data = a
-                //     .unpack_pre_datum()
-                //     .and_then(|pd| pd.ok_or_else(|| anyhow!("No pre datum for KL acct!")))?;
-                //
-                // Ok((a, unpacked_post_data, unpacked_pre_data))
+        let accounts = get_accounts_data(txn).await?;
 
-                // unpack and continue if error
-                let unpacked_pre_data = a.unpack_pre_datum().ok().flatten();
-
-                let unpacked_post_data = a.unpack_post_datum().ok().flatten();
-
-                Ok((a, unpacked_pre_data, unpacked_post_data))
-            })
-            .collect::<Result<Vec<_>>>()?;
-
-        let mut reserve_accts = HashMap::new();
-        // Make GState Dooots from this
-        let mut changed_reserves = vec![];
-
-        // Make UState Dooots from this
+        let mut reserve_accts: HashMap<Pubkey, &Reserve> = HashMap::new();
+        let mut changed_reserves: Vec<Pubkey> = vec![];
         let mut changed_user_accts = vec![];
 
         let mut post_borrows = HashMap::new();
@@ -81,26 +59,20 @@ impl TransactionParserTrait for KaminoLend {
         let mut pre_deposits = HashMap::new();
         let mut all_deposits = HashMap::new();
 
+        let mut closed_obligations = vec![];
+
+        // First iteration over accounts to collect reserves and changed user accounts
         for (acc, data_pre, data_post) in accounts.iter() {
-            // let disc_pre = &data_pre[0..8];
-            // let disc_post = &data_post[0..8];
-            // disc should be either data_pre or data_post whichever exists
-            // let disc = match (data_pre, data_post) {
-            //     (Some(disc_pre), _) if !disc_pre.is_empty() => &disc_pre[0..8],
-            //     (_, Some(disc_post)) if !disc_post.is_empty() => &disc_post[0..8],
-            //     _ => continue,
-            // };
-
-            let disc = data_pre
-                .as_ref()
-                .and_then(|d| d.get(0..8))
-                .or(data_post.as_ref().and_then(|d| d.get(0..8)));
-
             let key = acc.pubkey;
 
+            let Some(disc) = get_discriminator_from_pre_or_post(data_pre, data_post)? else {
+                continue;
+            };
+
             match (data_pre, data_post) {
+                // we have both pre and post
                 (Some(data_pre), Some(data_post)) => {
-                    if disc == Some(Reserve::discriminator().1) {
+                    if disc == Reserve::discriminator().1 {
                         // Deser all Reserves since we may need them
                         let res: &Reserve = try_from_bytes(&data_post[8..])
                             .map_err(|e| anyhow!("Error deserializing KL Reserve account: {e}"))?;
@@ -111,7 +83,7 @@ impl TransactionParserTrait for KaminoLend {
                         if acc.datum_changed {
                             changed_reserves.push(pk);
                         }
-                    } else if disc == Some(Obligation::discriminator().1) && acc.datum_changed {
+                    } else if disc == Obligation::discriminator().1 && acc.datum_changed {
                         // Only deser user accounts that changed.
                         let ob_post: &Obligation =
                             try_from_bytes(&data_post[8..]).map_err(|e| {
@@ -142,35 +114,22 @@ impl TransactionParserTrait for KaminoLend {
                     }
                 }
                 (Some(data_pre), None) => {
-                    // we have pre but no post - deleted
-                    println!("YO");
-
+                    // account closed, meaning the entire position was withdrawn (last deposit in obligation)
                     let obligation: &Obligation = try_from_bytes(&data_pre[8..])
                         .map_err(|e| anyhow!("Error deserializing KL Obligation account: {e}"))?;
 
-                    // let Some(reserve) = reserve_accts.get(&borrow.borrow_reserve) else {
-                    //     // Not in `accounts` for this txn
-                    //     continue;
-                    // };
-
-                    let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
-                        borrows: Decimal::ZERO,
-                        deposits: Decimal::ZERO,
-                        mint,
-                        platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
-                        user_pubkey: obligation.owner.to_string(),
-                        time: txn.get_block_time(),
-                        pool_pubkey: reserve.lending_market.to_string(),
-                        borrow_shares: None,
-                        deposit_shares: None,
-                    });
+                    closed_obligations.push(obligation);
                 }
-                _ => {}
-            };
+                _ => {
+                    continue;
+                }
+            }
         }
+
         pre_borrows.iter().for_each(|(k, v)| {
             all_borrows.insert(*k, v);
         });
+
         post_borrows.iter().for_each(|(k, v)| {
             all_borrows.insert(*k, v);
         });
@@ -178,14 +137,10 @@ impl TransactionParserTrait for KaminoLend {
         pre_deposits.iter().for_each(|(k, v)| {
             all_deposits.insert(*k, v);
         });
+
         post_deposits.iter().for_each(|(k, v)| {
             all_deposits.insert(*k, v);
         });
-
-        println!("Changed user accounts: {:?}", changed_user_accts);
-
-        println!("Pre deposits: {:#?}", pre_deposits);
-        println!("Post deposits: {:#?}", post_deposits);
 
         // Go through user accounts and create dooots
         for user_acc in changed_user_accts {
@@ -225,7 +180,7 @@ impl TransactionParserTrait for KaminoLend {
                 let amt = Self::sf_to_fixed(borrow.borrowed_amount_sf);
                 let mint = reserve.liquidity.mint_pubkey.to_string();
                 let token_amount = amt.to_num::<u64>().into();
-                println!("token amount: {} {:?}", token_amount, borrow.borrow_reserve);
+
                 let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
                     borrows: token_amount,
                     deposits: Decimal::ZERO,
@@ -242,7 +197,7 @@ impl TransactionParserTrait for KaminoLend {
             }
         }
 
-        // loop through all borrows that doesn't exist in post borrows (meaning they were closed)
+        // loop through all borrows that don't exist in post borrows anymore (meaning they were closed by 100% withdraw of that token)
         for id in all_borrows.keys() {
             match (pre_borrows.get(id), post_borrows.get(id)) {
                 (Some(pre), None) => {
@@ -296,13 +251,34 @@ impl TransactionParserTrait for KaminoLend {
                         deposit_shares: None,
                     });
 
-                    println!("ZERO DOOOT FOR DEPOSIT: {:#?}", deposit_dooot);
-
                     dooots.push(deposit_dooot);
                 }
                 (_, _) => {}
             }
         }
+
+        // go through closed_obligations and create zero dooots
+        closed_obligations.iter().for_each(|obligation| {
+            let Some(reserve) = reserve_accts.get(&obligation.deposits[0].deposit_reserve) else {
+                return;
+            };
+
+            let mint = reserve.liquidity.mint_pubkey.to_string();
+
+            let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
+                borrows: Decimal::ZERO,
+                deposits: Decimal::ZERO,
+                mint,
+                platform_program_pubkey: KAMINO_LEND_PROGRAM.into(),
+                user_pubkey: obligation.owner.to_string(),
+                time: txn.get_block_time(),
+                pool_pubkey: reserve.lending_market.to_string(),
+                borrow_shares: None,
+                deposit_shares: None,
+            });
+
+            dooots.push(deposit_dooot);
+        });
 
         // Make global states from changed Reserves
         for res_key in changed_reserves {
@@ -334,9 +310,36 @@ impl TransactionParserTrait for KaminoLend {
 
             dooots.push(g_dooot);
         }
-
         Ok(())
     }
+}
+
+// function that gets accounts
+async fn get_accounts_data(
+    txn: &impl TransactionLike,
+) -> Result<Vec<(AccountDatumIterItem, Option<Vec<u8>>, Option<Vec<u8>>)>> {
+    let accounts = txn
+        .iter_accounts()
+        .map(|a| {
+            let unpacked_pre_data = a.unpack_pre_datum().ok().flatten();
+            let unpacked_post_data = a.unpack_post_datum().ok().flatten();
+            Ok((a, unpacked_pre_data, unpacked_post_data))
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    Ok(accounts)
+}
+
+fn get_discriminator_from_pre_or_post<'a>(
+    data_pre: &'a Option<Vec<u8>>,
+    data_post: &'a Option<Vec<u8>>,
+) -> Result<Option<&'a [u8]>> {
+    let disc = data_pre
+        .as_ref()
+        .and_then(|d| d.get(0..8))
+        .or(data_post.as_ref().and_then(|d| d.get(0..8)));
+
+    Ok(disc)
 }
 
 impl KaminoLend {
@@ -485,30 +488,17 @@ impl StateSource for KaminoLend {
 #[cfg(test)]
 mod tests {
     use crate::{KaminoLend, TransactionParserTrait};
+    use rust_decimal::Decimal;
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::dooot::Dooot;
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
 
+    // Repaying part of EURC (HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr) borrow position,
+    // should result in having LendingUserDooot with that mint and borrows 500000
     #[tokio::test]
-    async fn test_kamino_withdraw() {
-        let file =
-            fs::read_to_string("./tests/kamino/withdraw_all.json").expect("Unable to read file");
-        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
-        let kamino = KaminoLend;
-        let mut dooots = vec![];
-        let (step_utils, cache) = init_test_extras_bare().await;
-
-        kamino
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
-
-        println!("{:?}", dooots);
-    }
-
-    #[tokio::test]
-    async fn test_kamino_withdraw_all_deposits() {
-        let file = fs::read_to_string("./tests/kamino/withdraw_all_deposits.json")
+    async fn test_kamino_repay_part_of_borrow() {
+        let file = fs::read_to_string("./tests/kamino/borrow_repay_part.json")
             .expect("Unable to read file");
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let kamino = KaminoLend;
@@ -520,6 +510,159 @@ mod tests {
             .await
             .unwrap();
 
-        println!("{:?}", dooots);
+        // find dooot with EURC mint
+        let dooot = dooots.iter().find(|d| match d {
+            Dooot::LendingUser(du) => du.mint == "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+            _ => false,
+        });
+
+        // Check if new balance is 500000
+        if let Some(Dooot::LendingUser(du)) = dooot {
+            assert_eq!(du.borrows, Decimal::from(500000));
+        }
+    }
+
+    // Repaying entire EURC (HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr) borrow position,
+    // should result in having LendingUserDooot with that mint and borrows and deposits of 0
+    #[tokio::test]
+    async fn test_kamino_repay_single_borrow_fully() {
+        let file = fs::read_to_string("./tests/kamino/borrow_repay_single_fully.json")
+            .expect("Unable to read file");
+        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        // find dooot with EURC mint
+        let dooot = dooots.iter().find(|d| match d {
+            Dooot::LendingUser(du) => du.mint == "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+            _ => false,
+        });
+
+        // Check if new balance is 0
+        if let Some(Dooot::LendingUser(du)) = dooot {
+            assert_eq!(du.borrows, Decimal::ZERO);
+            assert_eq!(du.deposits, Decimal::ZERO);
+        }
+    }
+
+    // Repaying entire PYUSD (2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo) borrow position,
+    // should result in having LendingUserDooot with that mint and borrows and deposits of 0
+    // this is also the last borrow position after which the user is fully repaid and has no borrows
+    #[tokio::test]
+    async fn test_kamino_repay_last_fully() {
+        let file = fs::read_to_string("./tests/kamino/borrow_repay_last_fully.json")
+            .expect("Unable to read file");
+        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        // find dooot with EURC mint
+        let dooot = dooots.iter().find(|d| match d {
+            Dooot::LendingUser(du) => du.mint == "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+            _ => false,
+        });
+
+        // Check if new balance is 0
+        if let Some(Dooot::LendingUser(du)) = dooot {
+            assert_eq!(du.borrows, Decimal::ZERO);
+            assert_eq!(du.deposits, Decimal::ZERO);
+        }
+    }
+
+    // Withdraw part of USDC (EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v) deposit position,
+    // should result in having LendingUserDooot with that mint and deposits 500850
+    #[tokio::test]
+    async fn test_kamino_withdraw_part_of_deposit() {
+        let file = fs::read_to_string("./tests/kamino/deposit_withdraw_part.json")
+            .expect("Unable to read file");
+        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        // find dooot with USDC mint
+        let dooot = dooots.iter().find(|d| match d {
+            Dooot::LendingUser(du) => du.mint == "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            _ => panic!("No LendingUserDooot with USDC mint"),
+        });
+
+        // Check if new balance is 500000
+        if let Some(Dooot::LendingUser(du)) = dooot {
+            assert_eq!(du.deposits, Decimal::from(500850));
+        }
+    }
+
+    // Withdraw all USDC (EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v) deposit position,
+    // should result in having LendingUserDooot with that mint and deposits of 0
+    #[tokio::test]
+    async fn test_kamino_withdraw_single_deposit_fully() {
+        let file = fs::read_to_string("./tests/kamino/deposit_withdraw_single_fully.json")
+            .expect("Unable to read file");
+        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        // find dooot with USDC mint or fail test
+        let dooot = dooots.iter().find(|d| match d {
+            Dooot::LendingUser(du) => du.mint == "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            _ => panic!("USDC lending user dooot not found"),
+        });
+
+        // Check if new balance is 0
+        if let Some(Dooot::LendingUser(du)) = dooot {
+            assert_eq!(du.deposits, Decimal::ZERO);
+        }
+    }
+
+    // Withdraw entire SOL (So11111111111111111111111111111111111111112) deposit position,
+    // should result in having LendingUserDooot with that mint and deposits of 0
+    // this is also the last deposit position after which the user is fully repaid and has no deposits
+    #[tokio::test]
+    async fn test_kamino_withdraw_last_fully() {
+        let file = fs::read_to_string("./tests/kamino/deposit_withdraw_last_fully.json")
+            .expect("Unable to read file");
+        let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        // find dooot with SOL mint or fail test
+        let dooot = dooots.iter().find(|d| match d {
+            Dooot::LendingUser(du) => du.mint == "So11111111111111111111111111111111111111112",
+            _ => panic!("SOL lending user dooot not found"),
+        });
+
+        // Check if new balance is 0
+        if let Some(Dooot::LendingUser(du)) = dooot {
+            assert_eq!(du.deposits, Decimal::ZERO);
+        }
     }
 }
