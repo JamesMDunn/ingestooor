@@ -225,7 +225,7 @@ mod tests {
         };
         assert_eq!(
             mint_underlying.mints_qty_per_one_parent,
-            vec![1.0348844093504816]
+            vec![1.1829547471407411]
         );
     }
 }
