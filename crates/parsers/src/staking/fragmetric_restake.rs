@@ -91,15 +91,14 @@ impl TransactionParserTrait for FragmetricRestake {
 
             if disc == FUND_ACCOUNT_DISC {
                 let info = Self::get_restake_informations(buf)?;
+                let tokens_per_sol = 1e9_f64 / (info.one_receipt_token_as_sol as f64);
 
                 let underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time: txn.get_block_time(),
                     mint_pubkey: info.receipt_token_mint.to_string(),
                     platform_program_pubkey: FRAGMETRIC_PROGRAM_ID.to_string(),
                     mints: vec![SOL_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![
-                        (info.one_receipt_token_as_sol as f64) * 10_f64.powi(9),
-                    ],
+                    mints_qty_per_one_parent: vec![tokens_per_sol],
                     total_underlying_amounts: vec![info.receipt_token_supply_amount.into()],
                     discriminant_id: acct.pubkey.to_string(),
                 });
@@ -142,15 +141,14 @@ impl StateSource for FragmetricRestake {
             if data.starts_with(FUND_ACCOUNT_DISC) {
                 let buf = &data[DISC_LEN..];
                 let info = Self::get_restake_informations(buf)?;
+                let tokens_per_sol = 1e9_f64 / (info.one_receipt_token_as_sol as f64);
 
                 let underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time: timestamp,
                     mint_pubkey: info.receipt_token_mint.to_string(),
                     platform_program_pubkey: FRAGMETRIC_PROGRAM_ID.to_string(),
                     mints: vec![SOL_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![
-                        (info.one_receipt_token_as_sol as f64) * 10_f64.powi(9),
-                    ],
+                    mints_qty_per_one_parent: vec![tokens_per_sol],
                     total_underlying_amounts: vec![info.receipt_token_supply_amount.into()],
                     discriminant_id: acct.pubkey.to_string(),
                 });
@@ -201,7 +199,7 @@ mod tests {
 
         if let Dooot::MintUnderlyingsGlobal(underlying) = &dooot[0] {
             let expected_total_underlying_amount = vec![Decimal::from(1050053596818338u64)];
-            let expected_mints_qty_per_one_parent = vec![1.049805619e18];
+            let expected_mints_qty_per_one_parent = vec![0.9525572943232646];
             assert_eq!(
                 underlying.mint_pubkey,
                 "FRAGSEthVFL7fdqM8hxfxkfCZzUvmg21cqPJVvC1qdbo"
