@@ -309,6 +309,7 @@ impl TransactionParserTrait for KaminoLend {
 }
 
 // function that gets accounts
+#[allow(clippy::type_complexity)]
 fn get_accounts_data(
     txn: &impl TransactionLike,
 ) -> Result<Vec<(AccountDatumIterItem, Option<Vec<u8>>, Option<Vec<u8>>)>> {
