@@ -45,7 +45,7 @@ impl TransactionParserTrait for KaminoLend {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let accounts = get_accounts_data(txn).await?;
+        let accounts = get_accounts_data(txn)?;
 
         let mut reserve_accts: HashMap<Pubkey, &Reserve> = HashMap::new();
         let mut changed_reserves: Vec<Pubkey> = vec![];
@@ -309,7 +309,7 @@ impl TransactionParserTrait for KaminoLend {
 }
 
 // function that gets accounts
-async fn get_accounts_data(
+fn get_accounts_data(
     txn: &impl TransactionLike,
 ) -> Result<Vec<(AccountDatumIterItem, Option<Vec<u8>>, Option<Vec<u8>>)>> {
     let accounts = txn
