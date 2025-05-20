@@ -126,7 +126,7 @@ impl TransactionParserTrait for Solend {
                     let post_acct_data = acct.unpack_post_datum()?;
 
                     match (pre_acct_data, post_acct_data) {
-                        // both pre and post are Some so lets diff them to not a bunch of the same unchanged deposits or borrows
+                        // both pre and post are Some so lets diff them to not resave the same unchanged deposits or borrows
                         (Some(pre_acct_data), Some(post_acct_data)) => {
                             let obligation_pre = Obligation::unpack_from_slice(&pre_acct_data)?;
                             let obligation_post = Obligation::unpack_from_slice(&post_acct_data)?;
