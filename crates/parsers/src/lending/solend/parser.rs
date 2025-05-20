@@ -52,15 +52,11 @@ impl TransactionParserTrait for Solend {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let accts = decoded_transaction
-            .iter_accounts()
-            .filter(|p| p.owner_program == Some(SOLEND_PROTOCOL_ID))
-            .collect::<Vec<_>>();
         let time = decoded_transaction.get_block_time();
 
         let mut reserves: HashMap<String, Reserve> = HashMap::new();
 
-        for acct in &accts {
+        for acct in decoded_transaction.iter_accounts() {
             let pre = acct.unpack_pre_datum()?;
             let post = acct.unpack_post_datum()?;
 
@@ -111,7 +107,8 @@ impl TransactionParserTrait for Solend {
             }
         }
 
-        for acct in &accts {
+        for acct in decoded_transaction.iter_accounts() {
+            // skip reserves we already processed
             if reserves.contains_key(acct.pubkey) {
                 continue;
             }
