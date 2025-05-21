@@ -596,8 +596,6 @@ mod tests {
 
     use super::*;
     use crate::TokenTransfer;
-
-
     #[tokio::test]
     async fn update_field() {
         let cache = SimpleMemCache::new(None).await;
