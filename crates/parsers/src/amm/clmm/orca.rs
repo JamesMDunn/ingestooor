@@ -15,13 +15,14 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
+use step_ingestooor_idl_gens::orca_whirlies_gen::orca_whirlies::accounts::TickArray;
 use step_ingestooor_idl_gens::orca_whirlies_gen::orca_whirlies::{
     accounts::{Position, Whirlpool},
     utils::InstructionUnion,
 };
 use step_ingestooor_sdk::dooot::{
-    ClmmGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault,
-    LiquidityChangeEventDooot, SwapEventDooot,
+    ClmmGlobalDooot, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
+    LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -36,8 +37,9 @@ use step_ingestooor_sdk::utils::util_fns::{
 pub struct OrcaWhirlies;
 
 pub const ORCA_WHIRLPOOL_PROGRAM: &str = "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc";
-pub const POSITION_DISC: [u8; 8] = [170, 188, 143, 228, 122, 64, 247, 208];
-pub const WHIRLPOOL_DISC: [u8; 8] = [63, 149, 209, 12, 225, 128, 99, 9];
+pub const POSITION_DISC: &[u8] = &[170, 188, 143, 228, 122, 64, 247, 208];
+pub const WHIRLPOOL_DISC: &[u8] = &[63, 149, 209, 12, 225, 128, 99, 9];
+pub const TICK_ARRAY_DISC: &[u8] = &[0x45, 0x61, 0xbd, 0xbe, 0x6e, 0x07, 0x42, 0xbb];
 
 impl OrcaWhirlies {
     #[inline]
@@ -939,62 +941,79 @@ impl TransactionParserTrait for OrcaWhirlies {
             };
         }
 
-        let acct_iter: Vec<_> = decoded_transaction
+        let acct_iter = decoded_transaction
             .iter_accounts()
-            .filter(|acc| {
-                acc.owner_program
-                    .is_some_and(|program| program == ORCA_WHIRLPOOL_PROGRAM)
-            })
-            .collect();
+            .filter(|acc| acc.owner_program == Some(ORCA_WHIRLPOOL_PROGRAM) && acc.datum_changed);
         for acc in acct_iter {
             let Some(data) = acc.unpack_post_datum()? else {
                 continue;
             };
 
-            if data[..8] == WHIRLPOOL_DISC {
-                let whirlpool = Whirlpool::try_from_slice(&data[8..])?;
-                let global_clmm_state = Dooot::ClmmGlobal(ClmmGlobalDooot {
-                    time: decoded_transaction.get_block_time(),
-                    pool_pubkey: acc.pubkey.to_string(),
-                    total_liquidity_shares: Some(whirlpool.liquidity.to_string()),
-                    current_price: whirlpool.sqrt_price.to_string(),
-                });
+            let disc = &data[..8];
+            match disc {
+                WHIRLPOOL_DISC => {
+                    let whirlpool = Whirlpool::try_from_slice(&data[8..])?;
+                    let global_clmm_state = Dooot::ClmmGlobal(ClmmGlobalDooot {
+                        time: decoded_transaction.get_block_time(),
+                        pool_pubkey: acc.pubkey.to_string(),
+                        total_liquidity_shares: Some(whirlpool.liquidity.to_string()),
+                        current_price: whirlpool.sqrt_price.to_string(),
+                    });
 
-                dooot.push(global_clmm_state);
-            }
+                    dooot.push(global_clmm_state);
+                }
+                POSITION_DISC => {
+                    let position = Position::try_from_slice(&data[8..])?;
 
-            if data[..8] == POSITION_DISC {
-                let position = Position::try_from_slice(&data[8..])?;
-
-                if let OptionSerializer::Some(post_balances) =
-                    decoded_transaction.get_post_token_balances()
-                {
-                    if let Some(balance) = post_balances
-                        .iter()
-                        .find(|balance| balance.mint == position.position_mint.to_string())
+                    if let OptionSerializer::Some(post_balances) =
+                        decoded_transaction.get_post_token_balances()
                     {
-                        if balance.ui_token_amount.amount == "0" {
-                            continue;
-                        }
-                        if let OptionSerializer::Some(owner) = &balance.owner {
-                            let upper_price_sqrt =
-                                Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
-                            let lower_price_sqrt =
-                                Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
+                        if let Some(balance) = post_balances
+                            .iter()
+                            .find(|balance| balance.mint == position.position_mint.to_string())
+                        {
+                            if balance.ui_token_amount.amount == "0" {
+                                continue;
+                            }
+                            if let OptionSerializer::Some(owner) = &balance.owner {
+                                let upper_price_sqrt =
+                                    Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
+                                let lower_price_sqrt =
+                                    Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
 
-                            let user_clmm_state = Dooot::ClmmUser(ClmmUserDooot {
-                                time: decoded_transaction.get_block_time(),
-                                pool_pubkey: position.whirlpool.to_string(),
-                                user_pubkey: owner.to_string(),
-                                position_mint: Some(position.position_mint.to_string()),
-                                upper_price: upper_price_sqrt.to_string(),
-                                lower_price: lower_price_sqrt.to_string(),
-                                liquidity_shares: position.liquidity.to_string(),
-                            });
+                                let user_clmm_state = Dooot::ClmmUser(ClmmUserDooot {
+                                    time: decoded_transaction.get_block_time(),
+                                    pool_pubkey: position.whirlpool.to_string(),
+                                    user_pubkey: owner.to_string(),
+                                    position_mint: Some(position.position_mint.to_string()),
+                                    upper_price: upper_price_sqrt.to_string(),
+                                    lower_price: lower_price_sqrt.to_string(),
+                                    liquidity_shares: position.liquidity.to_string(),
+                                });
 
-                            dooot.push(user_clmm_state);
+                                dooot.push(user_clmm_state);
+                            }
                         }
                     }
+                }
+                TICK_ARRAY_DISC => {
+                    let tick_array = TickArray::deserialize(&mut &data[8..])?;
+                    let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
+                        time: decoded_transaction.get_block_time(),
+                        pool_pubkey: tick_array.whirlpool.to_string(),
+                        tick_account_pubkey: acc.pubkey.to_string(),
+                        tick_index: tick_array.start_tick_index,
+                        ticks: tick_array
+                            .ticks
+                            .into_iter()
+                            .map(|tick| tick.into())
+                            .collect(),
+                    });
+
+                    dooot.push(tick_dooot);
+                }
+                _ => {
+                    continue;
                 }
             }
         }
@@ -1015,39 +1034,64 @@ impl StateSource for OrcaWhirlies {
         let mut positions: HashMap<String, Position> = HashMap::new();
         for acct in acct_provider.program_accounts(ORCA_WHIRLPOOL_PROGRAM.try_into()?, None) {
             let data = acct.account.data();
-            if data[..8] == WHIRLPOOL_DISC {
-                if let Ok(pool_data) = Whirlpool::try_from_slice(&data[8..]) {
-                    let dooot = Dooot::LPInfo(LPInfoDooot {
-                        time,
-                        pool: acct.pubkey.to_string(),
-                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
-                        lp_mint: None,
-                        underlyings: vec![
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_data.token_mint_a.to_string(),
-                                vault: pool_data.token_vault_a.to_string(),
-                            },
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_data.token_mint_b.to_string(),
-                                vault: pool_data.token_vault_b.to_string(),
-                            },
-                        ],
-                        curve_type: CurveType::ConcentratedLiquidity,
-                    });
-                    let _ = tx.send(dooot);
-                    let global_clmm_state = Dooot::ClmmGlobal(ClmmGlobalDooot {
-                        time,
-                        pool_pubkey: acct.pubkey.to_string(),
-                        total_liquidity_shares: Some(pool_data.liquidity.to_string()),
-                        current_price: pool_data.sqrt_price.to_string(),
-                    });
-                    let _ = tx.send(global_clmm_state);
-                }
-            }
+            let disc = &data[..8];
 
-            if data[..8] == POSITION_DISC {
-                if let Ok(position) = Position::try_from_slice(&data[8..]) {
-                    positions.insert(position.position_mint.to_string(), position);
+            match disc {
+                WHIRLPOOL_DISC => {
+                    if let Ok(pool_data) = Whirlpool::deserialize(&mut &data[8..]) {
+                        let dooot = Dooot::LPInfo(LPInfoDooot {
+                            time,
+                            pool: acct.pubkey.to_string(),
+                            program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                            lp_mint: None,
+                            underlyings: vec![
+                                LPInfoUnderlyingMintVault {
+                                    mint: pool_data.token_mint_a.to_string(),
+                                    vault: pool_data.token_vault_a.to_string(),
+                                },
+                                LPInfoUnderlyingMintVault {
+                                    mint: pool_data.token_mint_b.to_string(),
+                                    vault: pool_data.token_vault_b.to_string(),
+                                },
+                            ],
+                            curve_type: CurveType::ConcentratedLiquidity,
+                        });
+                        let _ = tx.send(dooot);
+                        let global_clmm_state = Dooot::ClmmGlobal(ClmmGlobalDooot {
+                            time,
+                            pool_pubkey: acct.pubkey.to_string(),
+                            total_liquidity_shares: Some(pool_data.liquidity.to_string()),
+                            current_price: pool_data.sqrt_price.to_string(),
+                        });
+                        let _ = tx.send(global_clmm_state);
+                    }
+                }
+                POSITION_DISC => {
+                    if let Ok(position) = Position::deserialize(&mut &data[8..]) {
+                        positions.insert(position.position_mint.to_string(), position);
+                    }
+                }
+                TICK_ARRAY_DISC => {
+                    let Ok(tick_array) = TickArray::deserialize(&mut &data[8..]) else {
+                        continue;
+                    };
+
+                    let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
+                        time,
+                        pool_pubkey: tick_array.whirlpool.to_string(),
+                        tick_account_pubkey: acct.pubkey.to_string(),
+                        tick_index: tick_array.start_tick_index,
+                        ticks: tick_array
+                            .ticks
+                            .into_iter()
+                            .map(|tick| tick.into())
+                            .collect(),
+                    });
+
+                    tx.send(tick_dooot)?;
+                }
+                _ => {
+                    continue;
                 }
             }
         }
