@@ -55,7 +55,7 @@ impl TransactionParserTrait for OkxSwap {
         for (node, ix) in okx_nodes {
             // Get the first 5 accounts which are required for OKX swaps
             if ix.accounts.len() < 5 {
-                log::warn!("OKX swap instruction has less than 5 accounts");
+                // log::warn!("OKX swap instruction has less than 5 accounts");
                 continue;
             }
 
