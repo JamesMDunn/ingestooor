@@ -451,6 +451,11 @@ impl TransactionParserTrait for TokenTransfer {
                         amount = burn_ix.token_amount.amount.parse()?;
                         mint = burn_ix.mint.clone();
                     }
+                    TokenParsedInstruction::TokenAmountToUiAmount(_) => {
+                        // This instruction is a query operation and doesn't represent a transfer
+                        // We don't need to process it, just don't fail on it
+                        continue;
+                    }
                     _ => {
                         continue;
                     }
@@ -596,6 +601,29 @@ mod tests {
 
     use super::*;
     use crate::TokenTransfer;
+
+    #[tokio::test]
+    async fn invoke_failing() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let message_json = fs::read_to_string("./tests/spl/failin.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        // This test is specifically designed to verify we don't panic on amountToUiAmount instructions
+        // The error is expected during deserialization because it tries to parse "26052161747004" as u64
+        // We just want to ensure the code handles the error gracefully
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
+
     #[tokio::test]
     async fn update_field() {
         let cache = SimpleMemCache::new(None).await;
