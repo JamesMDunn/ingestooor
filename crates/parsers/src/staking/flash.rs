@@ -1,6 +1,7 @@
 use crate::state_source::AccountProvider;
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::Context;
 use anyhow::{Ok, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -60,19 +61,25 @@ impl TransactionParserTrait for FlashTrade {
                 continue;
             }
             let pool = Pool::deserialize(&mut &data[8..])?;
-            let aum_usd = Decimal::from(pool.aum_usd);
+
+            let active_amount = Decimal::from(pool.compounding_stats.active_amount);
             let total_supply = Decimal::from(pool.compounding_stats.total_supply);
             let per_price = if total_supply.is_zero() {
-                Decimal::zero()
+                Decimal::ZERO
             } else {
-                aum_usd / total_supply
+                active_amount / total_supply
             };
+            let per_price = per_price.to_f64().context(format!(
+                "Failed to convert per price to f64 got {:?}",
+                per_price
+            ))?;
+
             let dooot_underlying = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 time: txn.get_block_time(),
                 mint_pubkey: pool.lp_mint.to_string(),
                 platform_program_pubkey: FLASH_PROGRAM_ID.to_string(),
                 mints: vec![pool.compounding_mint.to_string()],
-                mints_qty_per_one_parent: vec![per_price.to_f64().unwrap_or(0.0)],
+                mints_qty_per_one_parent: vec![per_price],
                 total_underlying_amounts: vec![total_supply],
                 discriminant_id: acct.pubkey.to_string(),
             });
@@ -103,19 +110,20 @@ impl StateSource for FlashTrade {
             let data = acct.account.data();
             if data.starts_with(FLASH_POOL_DISC) {
                 let pool = Pool::deserialize(&mut &data[8..])?;
-                let aum_usd = Decimal::from(pool.aum_usd);
+                let aum_usd = Decimal::from(pool.compounding_stats.active_amount);
                 let total_supply = Decimal::from(pool.compounding_stats.total_supply);
                 let per_price = if total_supply.is_zero() {
-                    Decimal::zero()
+                    Decimal::ZERO
                 } else {
                     aum_usd / total_supply
                 };
+                let per_price = per_price.to_f64().unwrap_or(0.0);
                 let dooot_underlying = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time: timestamp,
                     mint_pubkey: pool.lp_mint.to_string(),
                     platform_program_pubkey: FLASH_PROGRAM_ID.to_string(),
                     mints: vec![pool.compounding_mint.to_string()],
-                    mints_qty_per_one_parent: vec![per_price.to_f64().unwrap_or(0.0)],
+                    mints_qty_per_one_parent: vec![per_price],
                     total_underlying_amounts: vec![total_supply],
                     discriminant_id: acct.pubkey.to_string(),
                 });
@@ -128,7 +136,9 @@ impl StateSource for FlashTrade {
 
 #[cfg(test)]
 mod tests {
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
+    use step_ingestooor_sdk::{
+        structs::simple_mem_cache::SimpleMemCache, utils::test_utils::init_test_extras_bare,
+    };
 
     use super::*;
     use std::{fs, rc::Rc};
@@ -167,7 +177,7 @@ mod tests {
                 );
                 assert_eq!(
                     mint_underlying.mints_qty_per_one_parent,
-                    vec![2.6055519358770636]
+                    vec![1.0348844093504816]
                 );
                 assert_eq!(
                     mint_underlying.total_underlying_amounts,
@@ -176,5 +186,46 @@ mod tests {
             }
             _ => panic!("Expected MintUnderlyings"),
         }
+    }
+
+    #[tokio::test]
+    async fn swap_tx() {
+        let f_str = fs::read_to_string("./tests/flash/swap.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: FlashTrade = FlashTrade;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn swap_tx2() {
+        let f_str = fs::read_to_string("./tests/flash/swap2.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: FlashTrade = FlashTrade;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
+        let dooot = dooot.first().unwrap();
+
+        let Dooot::MintUnderlyingsGlobal(mint_underlying) = dooot else {
+            panic!("Expected MintUnderlyings");
+        };
+        assert_eq!(
+            mint_underlying.mints_qty_per_one_parent,
+            vec![1.1829547471407411]
+        );
     }
 }

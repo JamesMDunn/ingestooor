@@ -8,6 +8,7 @@ use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use std::result::Result::Ok;
+use step_ingestooor_idl_gens::raydium_clmm_gen::raydium_clmm::accounts::TickArrayState;
 
 use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
@@ -17,8 +18,8 @@ use step_ingestooor_idl_gens::raydium_clmm_gen::raydium_clmm::{
     utils::InstructionUnion,
 };
 use step_ingestooor_sdk::dooot::{
-    ClmmGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault,
-    LiquidityChangeEventDooot, SwapEventDooot,
+    ClmmGlobalDooot, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
+    LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
@@ -33,6 +34,7 @@ pub const RAYDIUM_CLMM_PROGRAM_ID: &str = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7gr
 pub const RAYDIUM_CLMM_PERSONAL_POSITION_DISC: &[u8] =
     &[0x46, 0x6f, 0x96, 0x7e, 0xe6, 0x0f, 0x19, 0x75];
 pub const RAYDIUM_CLMM_POOL_STATE_DISC: &[u8] = &[0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46];
+pub const RAYDIUM_CLMM_TICK_ARRAY_DISC: &[u8] = &[0xc0, 0x9b, 0x55, 0xcd, 0x31, 0xf9, 0x81, 0x2a];
 
 impl RaydiumCLMM {
     /// See https://github.com/raydium-io/raydium-clmm/blob/master/programs/amm/src/libraries/liquidity_math.rs
@@ -223,6 +225,7 @@ impl TransactionParserTrait for RaydiumCLMM {
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = txn.get_block_time();
+
         for acct in txn
             .iter_accounts()
             .filter(|a| a.datum_changed && a.owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
@@ -237,8 +240,6 @@ impl TransactionParserTrait for RaydiumCLMM {
                     continue;
                 }
             };
-
-            let time = txn.get_block_time();
 
             if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
                 let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])
@@ -264,6 +265,27 @@ impl TransactionParserTrait for RaydiumCLMM {
             } else if data.starts_with(RAYDIUM_CLMM_POOL_STATE_DISC) {
                 let pool_state =
                     PoolState::try_from_slice(&data[8..]).context("Failed to parse pool state")?;
+
+                if acct.was_created {
+                    let lp_info = Dooot::LPInfo(LPInfoDooot {
+                        time,
+                        pool: acct.pubkey.to_string(),
+                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_state.token_mint0.to_string(),
+                                vault: pool_state.token_vault0.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_state.token_mint1.to_string(),
+                                vault: pool_state.token_vault1.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    dooot.push(lp_info);
+                }
 
                 let global_dooot = Dooot::ClmmGlobal(ClmmGlobalDooot {
                     time,
@@ -305,29 +327,6 @@ impl TransactionParserTrait for RaydiumCLMM {
                     continue;
                 }
 
-                let was_created = acct.pre_datum.is_none();
-                if was_created {
-                    let lp_info = Dooot::LPInfo(LPInfoDooot {
-                        time,
-                        pool: acct.pubkey.to_string(),
-                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-                        lp_mint: None,
-                        underlyings: vec![
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_state.token_mint0.to_string(),
-                                vault: pool_state.token_vault0.to_string(),
-                            },
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_state.token_mint1.to_string(),
-                                vault: pool_state.token_vault1.to_string(),
-                            },
-                        ],
-                        curve_type: CurveType::ConcentratedLiquidity,
-                    });
-                    dooot.push(lp_info);
-                    continue;
-                }
-
                 if let Some(nft_owner) = txn.get_first_signer() {
                     let liq_change = Dooot::LiquidityChangeEvent(LiquidityChangeEventDooot {
                         time,
@@ -343,6 +342,18 @@ impl TransactionParserTrait for RaydiumCLMM {
                 } else {
                     return Ok(());
                 }
+            } else if data.starts_with(RAYDIUM_CLMM_TICK_ARRAY_DISC) {
+                let tick_array = TickArrayState::deserialize(&mut &data[8..])
+                    .context("Failed to parse tick array")?;
+                let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
+                    time,
+                    pool_pubkey: tick_array.pool_id.to_string(),
+                    tick_account_pubkey: acct.pubkey.to_string(),
+                    tick_index: tick_array.start_tick_index,
+                    ticks: tick_array.ticks.into_iter().map(|t| t.into()).collect(),
+                });
+
+                dooot.push(tick_dooot);
             }
         }
 
@@ -528,6 +539,18 @@ impl StateSource for RaydiumCLMM {
                     // for second pass
                     deferred_positions.push((pool_id.to_string(), data[8..].to_vec()));
                 }
+            } else if data.starts_with(RAYDIUM_CLMM_TICK_ARRAY_DISC) {
+                let tick_array = TickArrayState::deserialize(&mut &data[8..])
+                    .context("Failed to parse tick array")?;
+                let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
+                    time,
+                    pool_pubkey: tick_array.pool_id.to_string(),
+                    tick_account_pubkey: acct.pubkey.to_string(),
+                    tick_index: tick_array.start_tick_index,
+                    ticks: tick_array.ticks.into_iter().map(|t| t.into()).collect(),
+                });
+
+                tx.send(tick_dooot)?;
             }
         }
 
@@ -597,7 +620,7 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(schema.len(), 3);
+        assert_eq!(schema.len(), 5);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a clmm global dooot");
         };
@@ -657,7 +680,7 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(schema.len(), 2);
+        assert_eq!(schema.len(), 3);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a liquidity change dooot");
         };
@@ -753,9 +776,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(dooot.len(), 2);
+        assert_eq!(dooot.len(), 3);
 
-        let Dooot::ClmmGlobal(clmm_global) = &dooot[0] else {
+        let Dooot::ClmmGlobal(clmm_global) = &dooot[1] else {
             panic!("Expected a swap dooot");
         };
         let expected_pool_pk = "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj";
@@ -763,7 +786,7 @@ mod tests {
         assert_eq!(clmm_global.pool_pubkey, expected_pool_pk);
         assert_eq!(clmm_global.current_price, expected_current_price);
 
-        let Dooot::SwapEvent(swap_dooot) = &dooot[1] else {
+        let Dooot::SwapEvent(swap_dooot) = &dooot[2] else {
             panic!("Expected a swap dooot");
         };
         let expected_swap_auth_pubkey = "MfDuWeqSHEqTFVYZ7LoexgAK9dxk7cy4DFJWjWMGVWa";
