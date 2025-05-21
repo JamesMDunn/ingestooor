@@ -1455,7 +1455,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        let Dooot::LPInfo(lp_info) = &dooot[0] else {
+        let Dooot::LPInfo(lp_info) = &dooot[7] else {
             panic!("Expected a LPInfoGState dooot");
         };
 
