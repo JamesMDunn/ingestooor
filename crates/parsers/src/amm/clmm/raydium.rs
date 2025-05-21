@@ -225,6 +225,7 @@ impl TransactionParserTrait for RaydiumCLMM {
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = txn.get_block_time();
+
         for acct in txn
             .iter_accounts()
             .filter(|a| a.datum_changed && a.owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
@@ -239,8 +240,6 @@ impl TransactionParserTrait for RaydiumCLMM {
                     continue;
                 }
             };
-
-            let time = txn.get_block_time();
 
             if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
                 let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])
@@ -266,6 +265,27 @@ impl TransactionParserTrait for RaydiumCLMM {
             } else if data.starts_with(RAYDIUM_CLMM_POOL_STATE_DISC) {
                 let pool_state =
                     PoolState::try_from_slice(&data[8..]).context("Failed to parse pool state")?;
+
+                if acct.was_created {
+                    let lp_info = Dooot::LPInfo(LPInfoDooot {
+                        time,
+                        pool: acct.pubkey.to_string(),
+                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_state.token_mint0.to_string(),
+                                vault: pool_state.token_vault0.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_state.token_mint1.to_string(),
+                                vault: pool_state.token_vault1.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    dooot.push(lp_info);
+                }
 
                 let global_dooot = Dooot::ClmmGlobal(ClmmGlobalDooot {
                     time,
@@ -304,29 +324,6 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                 // skip liquidity event if one vault increases and the other decreases (swap pattern)
                 if change_a * change_b < 0 {
-                    continue;
-                }
-
-                let was_created = acct.pre_datum.is_none();
-                if was_created {
-                    let lp_info = Dooot::LPInfo(LPInfoDooot {
-                        time,
-                        pool: acct.pubkey.to_string(),
-                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-                        lp_mint: None,
-                        underlyings: vec![
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_state.token_mint0.to_string(),
-                                vault: pool_state.token_vault0.to_string(),
-                            },
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_state.token_mint1.to_string(),
-                                vault: pool_state.token_vault1.to_string(),
-                            },
-                        ],
-                        curve_type: CurveType::ConcentratedLiquidity,
-                    });
-                    dooot.push(lp_info);
                     continue;
                 }
 

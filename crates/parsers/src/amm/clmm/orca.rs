@@ -347,11 +347,6 @@ impl TransactionParserTrait for OrcaWhirlies {
                 .get_ix_parent_program_id(decoded_transaction)
                 .cloned();
 
-            let token_mint_a: &String;
-            let token_mint_b: &String;
-            let token_vault_a: &String;
-            let token_vault_b: &String;
-
             match parsed_swap_ix {
                 InstructionUnion::Swap(_) => {
                     //a standalone swap is simple, we output one dooot for it and that's it
@@ -645,59 +640,6 @@ impl TransactionParserTrait for OrcaWhirlies {
                     });
                     dooot.push(dooot_sec);
                 }
-                InstructionUnion::InitializePool(_) => {
-                    token_mint_a = &swap_decoded_ix.accounts[1];
-                    token_vault_a = &swap_decoded_ix.accounts[5];
-                    token_mint_b = &swap_decoded_ix.accounts[2];
-                    token_vault_b = &swap_decoded_ix.accounts[6];
-                    let pool_addr = &swap_decoded_ix.accounts[4];
-
-                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
-                        time,
-                        pool: pool_addr.to_string(),
-                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
-                        lp_mint: None,
-                        underlyings: vec![
-                            LPInfoUnderlyingMintVault {
-                                mint: token_mint_a.to_string(),
-                                vault: token_vault_a.to_string(),
-                            },
-                            LPInfoUnderlyingMintVault {
-                                mint: token_mint_b.to_string(),
-                                vault: token_vault_b.to_string(),
-                            },
-                        ],
-                        curve_type: CurveType::ConcentratedLiquidity,
-                    });
-                    dooot.push(lp_info_dooot);
-                }
-                InstructionUnion::InitializePoolV2(_) => {
-                    token_mint_a = &swap_decoded_ix.accounts[1];
-                    token_vault_a = &swap_decoded_ix.accounts[7];
-                    token_mint_b = &swap_decoded_ix.accounts[2];
-                    token_vault_b = &swap_decoded_ix.accounts[8];
-                    let pool_addr = &swap_decoded_ix.accounts[6];
-
-                    let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
-                        time,
-                        pool: pool_addr.to_string(),
-                        program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
-                        lp_mint: None,
-                        underlyings: vec![
-                            LPInfoUnderlyingMintVault {
-                                mint: token_mint_a.to_string(),
-                                vault: token_vault_a.to_string(),
-                            },
-                            LPInfoUnderlyingMintVault {
-                                mint: token_mint_b.to_string(),
-                                vault: token_vault_b.to_string(),
-                            },
-                        ],
-                        curve_type: CurveType::ConcentratedLiquidity,
-                    });
-                    dooot.push(lp_info_dooot);
-                }
-
                 InstructionUnion::IncreaseLiquidity(_) => {
                     let pool_owner = &swap_decoded_ix.accounts[2];
                     let token_owner_acc_a = &swap_decoded_ix.accounts[5];
@@ -961,6 +903,28 @@ impl TransactionParserTrait for OrcaWhirlies {
                     });
 
                     dooot.push(global_clmm_state);
+
+                    if acc.was_created {
+                        let lp_info = Dooot::LPInfo(LPInfoDooot {
+                            time,
+                            pool: acc.pubkey.to_string(),
+                            program: ORCA_WHIRLPOOL_PROGRAM.to_string(),
+                            lp_mint: None,
+                            curve_type: CurveType::ConcentratedLiquidity,
+                            underlyings: vec![
+                                LPInfoUnderlyingMintVault {
+                                    mint: whirlpool.token_mint_a.to_string(),
+                                    vault: whirlpool.token_vault_a.to_string(),
+                                },
+                                LPInfoUnderlyingMintVault {
+                                    mint: whirlpool.token_mint_b.to_string(),
+                                    vault: whirlpool.token_vault_b.to_string(),
+                                },
+                            ],
+                        });
+
+                        dooot.push(lp_info);
+                    }
                 }
                 POSITION_DISC => {
                     let position = Position::try_from_slice(&data[8..])?;
