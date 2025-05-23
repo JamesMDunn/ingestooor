@@ -472,6 +472,7 @@ impl StateSource for Solend {
         let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID)?;
         let solend_main_pool_vault_pk =
             Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby")?;
+        let mut reserve_mint_map = HashMap::new();
         let mut reserve_map = HashMap::new();
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         for account in acct_provider.all_accounts() {
@@ -498,7 +499,8 @@ impl StateSource for Solend {
             };
 
             let mint_pubkey = reserve.collateral.supply_pubkey;
-            reserve_map.insert(mint_pubkey, (account.pubkey, reserve));
+            reserve_mint_map.insert(mint_pubkey, (account.pubkey, reserve.clone()));
+            reserve_map.insert(account.pubkey, (account.pubkey, reserve));
         }
 
         let token_program_pubkey = match Pubkey::from_str(TOKEN_PROGRAM_ID) {
@@ -565,7 +567,7 @@ impl StateSource for Solend {
 
             if (acct.account.owner() == &token_program_pubkey
                 || acct.account.owner() == &token_2022_program_pubkey)
-                && reserve_map.contains_key(&acct.pubkey)
+                && reserve_mint_map.contains_key(&acct.pubkey)
             {
                 let data = acct.account.data();
 
@@ -596,7 +598,7 @@ impl StateSource for Solend {
                             continue;
                         }
 
-                        let (reserve_pubkey, reserve) = match reserve_map.get(&acct.pubkey) {
+                        let (reserve_pubkey, reserve) = match reserve_mint_map.get(&acct.pubkey) {
                             Some(reserve) => reserve,
                             None => {
                                 log::error!("Reserve not found for account {}", acct.pubkey);
