@@ -21,6 +21,7 @@ pub struct ClmmTick {
     /// u128
     #[ts(type = "number")]
     pub fee_growth_outside_b: String,
+    pub initialized: Option<bool>,
 }
 
 impl From<ClmmTick> for ValueWrapper {

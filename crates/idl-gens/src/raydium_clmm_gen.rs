@@ -11,6 +11,7 @@ impl From<TickState> for ClmmTick {
             liquidity_net: value.liquidity_net.to_string(),
             fee_growth_outside_a: value.fee_growth_outside0_x64.to_string(),
             fee_growth_outside_b: value.fee_growth_outside1_x64.to_string(),
+            initialized: None,
         }
     }
 }
