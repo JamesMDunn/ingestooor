@@ -8,17 +8,22 @@ use anyhow::{anyhow, Result};
 use arrayref::array_ref;
 use arrayref::array_refs;
 use borsh::{BorshDeserialize, BorshSerialize};
+use num_traits::FromPrimitive;
+use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 use solana_sdk::pubkey::PUBKEY_BYTES;
 use std::cmp::{max, min};
+use std::ops::Div;
 use std::str::FromStr;
 
 use super::TryAdd;
 use super::TrySub;
+use super::WAD;
 
 pub const MAX_PROTOCOL_LIQUIDATION_FEE_DECA_BPS: u8 = 100;
 pub const RESERVE_LEN: usize = 619;
 pub const PROGRAM_VERSION: u8 = 1;
+
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct Reserve {
@@ -368,6 +373,53 @@ impl Reserve {
             rate_limiter: RateLimiter::unpack_from_slice(rate_limiter)?,
             attributed_borrow_value: unpack_solend_decimal(attributed_borrow_value),
         })
+    }
+
+    pub fn calc_utilization_ratio(&self) -> Result<Decimal> {
+        // Use borrowed_amount_wads directly without dividing by WAD
+        let borrowed_f64 = self.liquidity.borrowed_amount_wads.to_scaled_val()? as f64 / WAD as f64;
+        let available_f64 = self.liquidity.available_amount as f64;
+
+        // Calculate utilization ratio
+        let total_f64 = borrowed_f64 + available_f64;
+        if total_f64 == 0.0 {
+            return Ok(Decimal::ZERO);
+        }
+
+        let ratio = borrowed_f64 / total_f64;
+        Ok(Decimal::from_f64(ratio).ok_or(anyhow::anyhow!("failed to convert decimal f64"))?)
+    }
+
+    pub fn calc_supply_apr(&self) -> Result<Decimal> {
+        let utilization = self.calc_utilization_ratio()?;
+        let borrow = self.calc_borrow_apr()?;
+        Ok(utilization * borrow)
+    }
+
+    pub fn calc_borrow_apr(&self) -> Result<Decimal> {
+        let utilization = self.calc_utilization_ratio()?;
+
+        let optimal = Decimal::from(self.config.optimal_utilization_rate).div(Decimal::from(100));
+
+        let one = Decimal::ONE;
+
+        let min_rate = Decimal::from(self.config.min_borrow_rate).div(Decimal::from(100));
+        let opt_rate = Decimal::from(self.config.optimal_borrow_rate).div(Decimal::from(100));
+        let max_rate = Decimal::from(self.config.max_borrow_rate).div(Decimal::from(100));
+
+        if utilization.is_zero() {
+            return Ok(min_rate);
+        }
+
+        let apr = if utilization <= optimal {
+            let factor = utilization / optimal;
+            factor * (opt_rate - min_rate) + min_rate
+        } else {
+            let factor = (utilization - optimal) / (one - optimal);
+            factor * (max_rate - opt_rate) + opt_rate
+        };
+
+        Ok(apr)
     }
 }
 

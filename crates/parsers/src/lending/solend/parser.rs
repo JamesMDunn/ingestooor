@@ -1,6 +1,7 @@
 use crate::lending::solend::state::{ObligationCollateral, ObligationLiquidity, Reserve};
 use anyhow::Result;
 use async_trait::async_trait;
+use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use std::{
     collections::{HashMap, HashSet},
@@ -10,7 +11,7 @@ use std::{
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
-    dooot::{Dooot, LendingUserDooot, MintUnderlyingsGlobalDooot},
+    dooot::{Dooot, LendingGlobalDooot, LendingUserDooot, MintUnderlyingsGlobalDooot},
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
@@ -101,6 +102,28 @@ impl TransactionParserTrait for Solend {
                                 discriminant_id: acct.pubkey.to_string(),
                             });
                         dooot.push(mint_underlying_dooot);
+
+                        let global_doot = Dooot::LendingGlobal(LendingGlobalDooot {
+                            time,
+                            mint: underlying_mint.to_string(),
+                            platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                            total_deposits: Decimal::from(
+                                reserve_post.collateral.mint_total_supply,
+                            ),
+                            total_borrows: Decimal::from(
+                                reserve_post
+                                    .liquidity
+                                    .borrowed_amount_wads
+                                    .try_round_u64()?,
+                            ),
+                            supply_apr: reserve_post.calc_supply_apr()?.to_f64().unwrap_or(0.0),
+                            borrow_apr: reserve_post.calc_borrow_apr()?.to_f64().unwrap_or(0.0),
+                            pool_pubkey: acct.pubkey.to_string(),
+                            supply_value_ratio: None,
+                            borrow_value_ratio: None,
+                        });
+
+                        dooot.push(global_doot);
                     }
                 }
                 _ => continue,
@@ -182,7 +205,7 @@ impl TransactionParserTrait for Solend {
                                 match (pre_deposits.get(reserve), post_deposits.get(reserve)) {
                                     // Same Position exists in both pre and post
                                     (Some(pre_deposit), Some(post_deposit)) => {
-                                        let Some(reserve) = reserves.get(reserve) else {
+                                        let Some(reserve_data) = reserves.get(reserve) else {
                                             continue;
                                         };
                                         let pre_amount = pre_deposit.deposited_amount;
@@ -193,7 +216,7 @@ impl TransactionParserTrait for Solend {
                                                 Dooot::LendingUser(LendingUserDooot {
                                                     borrows: Decimal::ZERO,
                                                     deposits: Decimal::from(post_amount),
-                                                    mint: reserve
+                                                    mint: reserve_data
                                                         .collateral
                                                         .mint_pubkey
                                                         .to_string(),
@@ -201,9 +224,7 @@ impl TransactionParserTrait for Solend {
                                                         .to_string(),
                                                     user_pubkey: obligation_post.owner.to_string(),
                                                     time,
-                                                    pool_pubkey: obligation_post
-                                                        .lending_market
-                                                        .to_string(),
+                                                    pool_pubkey: reserve.to_string(),
                                                     borrow_shares: None,
                                                     deposit_shares: None,
                                                 });
@@ -212,17 +233,17 @@ impl TransactionParserTrait for Solend {
                                     }
                                     // Position exists in pre but not in post
                                     (Some(_), None) => {
-                                        let Some(reserve) = reserves.get(reserve) else {
+                                        let Some(reserve_data) = reserves.get(reserve) else {
                                             continue;
                                         };
                                         let deposit_doot = Dooot::LendingUser(LendingUserDooot {
                                             borrows: Decimal::ZERO,
                                             deposits: Decimal::ZERO,
-                                            mint: reserve.collateral.mint_pubkey.to_string(),
+                                            mint: reserve_data.collateral.mint_pubkey.to_string(),
                                             platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                             user_pubkey: obligation_post.owner.to_string(),
                                             time,
-                                            pool_pubkey: obligation_post.lending_market.to_string(),
+                                            pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
                                         });
@@ -230,17 +251,17 @@ impl TransactionParserTrait for Solend {
                                     }
                                     // Position exists in post but not in pre
                                     (None, Some(post_deposit)) => {
-                                        let Some(reserve) = reserves.get(reserve) else {
+                                        let Some(reserve_data) = reserves.get(reserve) else {
                                             continue;
                                         };
                                         let deposit_doot = Dooot::LendingUser(LendingUserDooot {
                                             borrows: Decimal::ZERO,
                                             deposits: Decimal::from(post_deposit.deposited_amount),
-                                            mint: reserve.collateral.mint_pubkey.to_string(),
+                                            mint: reserve_data.collateral.mint_pubkey.to_string(),
                                             platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                             user_pubkey: obligation_post.owner.to_string(),
                                             time,
-                                            pool_pubkey: obligation_post.lending_market.to_string(),
+                                            pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
                                         });
@@ -253,7 +274,7 @@ impl TransactionParserTrait for Solend {
                                 match (pre_borrows.get(reserve), post_borrows.get(reserve)) {
                                     // Same Position exists in both pre and post
                                     (Some(pre_borrow), Some(post_borrow)) => {
-                                        let Some(reserve) = reserves.get(reserve) else {
+                                        let Some(reserve_data) = reserves.get(reserve) else {
                                             continue;
                                         };
                                         let pre_amount = pre_borrow.borrowed_amount_wads;
@@ -266,14 +287,15 @@ impl TransactionParserTrait for Solend {
                                                         post_amount.try_round_u64()?,
                                                     ),
                                                     deposits: Decimal::ZERO,
-                                                    mint: reserve.liquidity.mint_pubkey.to_string(),
+                                                    mint: reserve_data
+                                                        .liquidity
+                                                        .mint_pubkey
+                                                        .to_string(),
                                                     platform_program_pubkey: SOLEND_PROTOCOL_ID
                                                         .to_string(),
                                                     user_pubkey: obligation_post.owner.to_string(),
                                                     time,
-                                                    pool_pubkey: obligation_post
-                                                        .lending_market
-                                                        .to_string(),
+                                                    pool_pubkey: reserve.to_string(),
                                                     borrow_shares: None,
                                                     deposit_shares: None,
                                                 });
@@ -282,17 +304,17 @@ impl TransactionParserTrait for Solend {
                                     }
                                     //Position exists in pre but not in post
                                     (Some(_), None) => {
-                                        let Some(reserve) = reserves.get(reserve) else {
+                                        let Some(reserve_data) = reserves.get(reserve) else {
                                             continue;
                                         };
                                         let borrow_doot = Dooot::LendingUser(LendingUserDooot {
                                             borrows: Decimal::ZERO,
                                             deposits: Decimal::ZERO,
-                                            mint: reserve.liquidity.mint_pubkey.to_string(),
+                                            mint: reserve_data.liquidity.mint_pubkey.to_string(),
                                             platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                             user_pubkey: obligation_pre.owner.to_string(),
                                             time,
-                                            pool_pubkey: obligation_pre.lending_market.to_string(),
+                                            pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
                                         });
@@ -300,7 +322,7 @@ impl TransactionParserTrait for Solend {
                                     }
                                     //Position exists in post but not in pre
                                     (None, Some(post_borrow)) => {
-                                        let Some(reserve) = reserves.get(reserve) else {
+                                        let Some(reserve_data) = reserves.get(reserve) else {
                                             continue;
                                         };
                                         let borrow_doot = Dooot::LendingUser(LendingUserDooot {
@@ -308,11 +330,11 @@ impl TransactionParserTrait for Solend {
                                                 post_borrow.borrowed_amount_wads.try_round_u64()?,
                                             ),
                                             deposits: Decimal::ZERO,
-                                            mint: reserve.liquidity.mint_pubkey.to_string(),
+                                            mint: reserve_data.liquidity.mint_pubkey.to_string(),
                                             platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                             user_pubkey: obligation_post.owner.to_string(),
                                             time,
-                                            pool_pubkey: obligation_post.lending_market.to_string(),
+                                            pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
                                         });
@@ -327,12 +349,12 @@ impl TransactionParserTrait for Solend {
                         (Some(pre_acct_data), None) => {
                             let obligation_pre = Obligation::unpack_from_slice(&pre_acct_data)?;
                             for deposit in &obligation_pre.deposits {
-                                let Some(reserve) =
+                                let Some(reserve_data) =
                                     reserves.get(&deposit.deposit_reserve.to_string())
                                 else {
                                     continue;
                                 };
-                                let mint = reserve.collateral.mint_pubkey.to_string();
+                                let mint = reserve_data.collateral.mint_pubkey.to_string();
 
                                 let deposit_doot = Dooot::LendingUser(LendingUserDooot {
                                     borrows: Decimal::ZERO,
@@ -341,7 +363,7 @@ impl TransactionParserTrait for Solend {
                                     platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                     user_pubkey: obligation_pre.owner.to_string(),
                                     time,
-                                    pool_pubkey: reserve.lending_market.to_string(),
+                                    pool_pubkey: deposit.deposit_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
                                 });
@@ -349,12 +371,12 @@ impl TransactionParserTrait for Solend {
                                 dooot.push(deposit_doot);
                             }
                             for borrow in &obligation_pre.borrows {
-                                let Some(reserve) =
+                                let Some(reserve_data) =
                                     reserves.get(&borrow.borrow_reserve.to_string())
                                 else {
                                     continue;
                                 };
-                                let mint = reserve.liquidity.mint_pubkey.to_string();
+                                let mint = reserve_data.liquidity.mint_pubkey.to_string();
 
                                 let borrow_doot = Dooot::LendingUser(LendingUserDooot {
                                     borrows: Decimal::from(
@@ -365,7 +387,7 @@ impl TransactionParserTrait for Solend {
                                     platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                     user_pubkey: obligation_pre.owner.to_string(),
                                     time,
-                                    pool_pubkey: reserve.lending_market.to_string(),
+                                    pool_pubkey: borrow.borrow_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
                                 });
@@ -377,12 +399,12 @@ impl TransactionParserTrait for Solend {
                         (None, Some(post_acct_data)) => {
                             let obligation_post = Obligation::unpack_from_slice(&post_acct_data)?;
                             for deposit in &obligation_post.deposits {
-                                let Some(reserve) =
+                                let Some(reserve_data) =
                                     reserves.get(&deposit.deposit_reserve.to_string())
                                 else {
                                     continue;
                                 };
-                                let mint = reserve.collateral.mint_pubkey.to_string();
+                                let mint = reserve_data.collateral.mint_pubkey.to_string();
 
                                 let deposit_doot = Dooot::LendingUser(LendingUserDooot {
                                     borrows: Decimal::ZERO,
@@ -391,7 +413,7 @@ impl TransactionParserTrait for Solend {
                                     platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                     user_pubkey: obligation_post.owner.to_string(),
                                     time,
-                                    pool_pubkey: reserve.lending_market.to_string(),
+                                    pool_pubkey: deposit.deposit_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
                                 });
@@ -399,12 +421,12 @@ impl TransactionParserTrait for Solend {
                                 dooot.push(deposit_doot);
                             }
                             for borrow in &obligation_post.borrows {
-                                let Some(reserve) =
+                                let Some(reserve_data) =
                                     reserves.get(&borrow.borrow_reserve.to_string())
                                 else {
                                     continue;
                                 };
-                                let mint = reserve.liquidity.mint_pubkey.to_string();
+                                let mint = reserve_data.liquidity.mint_pubkey.to_string();
 
                                 let borrow_doot = Dooot::LendingUser(LendingUserDooot {
                                     borrows: Decimal::from(
@@ -415,7 +437,7 @@ impl TransactionParserTrait for Solend {
                                     platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
                                     user_pubkey: obligation_post.owner.to_string(),
                                     time,
-                                    pool_pubkey: reserve.lending_market.to_string(),
+                                    pool_pubkey: borrow.borrow_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
                                 });
@@ -447,23 +469,11 @@ impl StateSource for Solend {
         tx: SyncSender<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
-        let solend_protocol_pubkey = match Pubkey::from_str(SOLEND_PROTOCOL_ID) {
-            Ok(pubkey) => pubkey,
-            Err(_e) => {
-                return Err(anyhow::anyhow!("Invalid Solend protocol pubkey"));
-            }
-        };
-
+        let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID)?;
         let solend_main_pool_vault_pk =
-            match Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby") {
-                Ok(pubkey) => pubkey,
-                Err(_e) => {
-                    return Err(anyhow::anyhow!("Invalid Solend main pool vault pubkey"));
-                }
-            };
-
+            Pubkey::from_str("DdZR6zRFiUt4S5mg7AV1uKB2z1f1WzcNYCaTEEWPAuby")?;
         let mut reserve_map = HashMap::new();
-
+        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         for account in acct_provider.all_accounts() {
             if account.account.owner() != &solend_protocol_pubkey {
                 continue;
@@ -506,6 +516,53 @@ impl StateSource for Solend {
         };
 
         for acct in acct_provider.all_accounts() {
+            if acct.account.owner() == &solend_protocol_pubkey {
+                let data = acct.account.data();
+                if data.len() == OBLIGATION_LEN {
+                    let obligation_post =
+                        Obligation::unpack_from_slice(&data).expect("failed to unpack obligation");
+                    for deposit in &obligation_post.deposits {
+                        let Some(reserve) = reserve_map.get(&deposit.deposit_reserve) else {
+                            continue;
+                        };
+                        let mint = reserve.1.collateral.mint_pubkey.to_string();
+
+                        let deposit_dooot = Dooot::LendingUser(LendingUserDooot {
+                            borrows: Decimal::ZERO,
+                            deposits: Decimal::from(deposit.deposited_amount),
+                            mint,
+                            platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                            user_pubkey: obligation_post.owner.to_string(),
+                            time,
+                            pool_pubkey: reserve.0.to_string(),
+                            borrow_shares: None,
+                            deposit_shares: None,
+                        });
+                        tx.send(deposit_dooot)?;
+                    }
+
+                    for borrow in &obligation_post.borrows {
+                        let Some(reserve) = reserve_map.get(&borrow.borrow_reserve) else {
+                            continue;
+                        };
+                        let mint = reserve.1.liquidity.mint_pubkey.to_string();
+
+                        let borrow_dooot = Dooot::LendingUser(LendingUserDooot {
+                            borrows: Decimal::from(borrow.borrowed_amount_wads.try_round_u64()?),
+                            deposits: Decimal::ZERO,
+                            mint,
+                            platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                            user_pubkey: obligation_post.owner.to_string(),
+                            time,
+                            pool_pubkey: reserve.0.to_string(),
+                            borrow_shares: None,
+                            deposit_shares: None,
+                        });
+                        tx.send(borrow_dooot)?;
+                    }
+                }
+            }
+
             if (acct.account.owner() == &token_program_pubkey
                 || acct.account.owner() == &token_2022_program_pubkey)
                 && reserve_map.contains_key(&acct.pubkey)
@@ -584,6 +641,22 @@ impl StateSource for Solend {
                                 discriminant_id: reserve_pubkey.to_string(),
                             });
                         let _ = tx.send(mint_underlying_dooot);
+
+                        let global_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
+                            time,
+                            mint: supply_mint.to_string(),
+                            platform_program_pubkey: SOLEND_PROTOCOL_ID.to_string(),
+                            total_deposits: Decimal::from(reserve.collateral.mint_total_supply),
+                            total_borrows: Decimal::from(
+                                reserve.liquidity.borrowed_amount_wads.try_round_u64()?,
+                            ),
+                            supply_apr: reserve.calc_supply_apr()?.to_f64().unwrap_or(0.0),
+                            borrow_apr: reserve.calc_borrow_apr()?.to_f64().unwrap_or(0.0),
+                            pool_pubkey: acct.pubkey.to_string(),
+                            supply_value_ratio: None,
+                            borrow_value_ratio: None,
+                        });
+                        let _ = tx.send(global_dooot);
                     }
                     _ => continue,
                 }
@@ -633,8 +706,9 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 2);
-        let Dooot::LendingUser(dooot_lending) = &dooot[1] else {
+        assert_eq!(dooot.len(), 3);
+
+        let Dooot::LendingUser(dooot_lending) = &dooot[2] else {
             panic!("Expected a lending dooot");
         };
         assert_eq!(dooot_lending.deposits, Decimal::from(12077503));
@@ -656,8 +730,8 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 2);
-        let Dooot::LendingUser(dooot_lending) = &dooot[1] else {
+        assert_eq!(dooot.len(), 3);
+        let Dooot::LendingUser(dooot_lending) = &dooot[2] else {
             panic!("Expected a lending dooot");
         };
         assert_eq!(dooot_lending.deposits, Decimal::from(0));
@@ -680,9 +754,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(dooot.len(), 2);
+        assert_eq!(dooot.len(), 3);
 
-        let Dooot::LendingUser(dooot_lending) = &dooot[1] else {
+        let Dooot::LendingUser(dooot_lending) = &dooot[2] else {
             panic!("Expected a lending dooot");
         };
         // expect 0s because we repaid all borrows and there are no deposits for this market
@@ -706,9 +780,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(dooot.len(), 2);
+        assert_eq!(dooot.len(), 3);
 
-        let Dooot::LendingUser(dooot_lending) = &dooot[1] else {
+        let Dooot::LendingUser(dooot_lending) = &dooot[2] else {
             panic!("Expected a lending dooot");
         };
         assert_eq!(dooot_lending.deposits, Decimal::from(0));
@@ -731,9 +805,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(dooot.len(), 2);
+        assert_eq!(dooot.len(), 3);
 
-        let Dooot::LendingUser(dooot_lending) = &dooot[1] else {
+        let Dooot::LendingUser(dooot_lending) = &dooot[2] else {
             panic!("Expected a lending dooot");
         };
         assert_eq!(dooot_lending.deposits, Decimal::from(804214));
