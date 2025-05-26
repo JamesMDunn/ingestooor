@@ -18,6 +18,7 @@ use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
 use crate::dex::openbook_v2::parser::OpenbookV2;
+use crate::lending::hubble::HubbleLend;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
 use crate::lending::solend::parser::Solend;
@@ -53,6 +54,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(MeteoraFarms),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(HubbleLend),
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
@@ -103,6 +105,7 @@ pub enum StateSourcingParser {
     OrcaWhirlies,
     MeteoraFarms,
     KaminoLend,
+    HubbleLend,
     TokenTransfer,
     OpenbookV2,
     RaydiumCLMM,
