@@ -387,7 +387,7 @@ impl Reserve {
         }
 
         let ratio = borrowed_f64 / total_f64;
-        Ok(Decimal::from_f64(ratio).ok_or(anyhow::anyhow!("failed to convert decimal f64"))?)
+        Decimal::from_f64(ratio).ok_or(anyhow::anyhow!("failed to convert decimal f64"))
     }
 
     pub fn calc_supply_apr(&self) -> Result<Decimal> {

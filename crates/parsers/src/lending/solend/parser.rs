@@ -522,7 +522,7 @@ impl StateSource for Solend {
                 let data = acct.account.data();
                 if data.len() == OBLIGATION_LEN {
                     let obligation_post =
-                        Obligation::unpack_from_slice(&data).expect("failed to unpack obligation");
+                        Obligation::unpack_from_slice(data).expect("failed to unpack obligation");
                     for deposit in &obligation_post.deposits {
                         let Some(reserve) = reserve_map.get(&deposit.deposit_reserve) else {
                             continue;
