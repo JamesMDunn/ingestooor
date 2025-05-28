@@ -92,6 +92,8 @@ pub struct ClmmGlobalDooot {
     /// u128
     #[ts(type = "number")]
     pub current_price: String,
+    pub current_tick_index: i32,
+    pub tick_spacing: u32,
 }
 
 #[derive(
