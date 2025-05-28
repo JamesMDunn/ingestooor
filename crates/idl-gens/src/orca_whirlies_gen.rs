@@ -11,7 +11,6 @@ impl From<Tick> for ClmmTick {
             fee_growth_outside_b: value.fee_growth_outside_b.to_string(),
             liquidity_gross: value.liquidity_gross.to_string(),
             liquidity_net: value.liquidity_net.to_string(),
-            initialized: Some(value.initialized),
         }
     }
 }
