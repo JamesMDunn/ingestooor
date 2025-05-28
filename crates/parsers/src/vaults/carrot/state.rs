@@ -1,7 +1,7 @@
-use anyhow::{ anyhow, Result };
+use anyhow::{anyhow, Result};
 use solana_sdk::pubkey::Pubkey;
 
-use super::{ math::{ shares_earned } };
+use super::math::shares_earned;
 
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
@@ -55,9 +55,8 @@ impl Vault {
         offset += 4;
         let mut strategies = Vec::with_capacity(strategies_len as usize);
         for _ in 0..strategies_len {
-            let strategy = StrategyRecord::load(
-                &account_data[offset..offset + StrategyRecord::SPACE]
-            )?;
+            let strategy =
+                StrategyRecord::load(&account_data[offset..offset + StrategyRecord::SPACE])?;
             strategies.push(strategy);
             offset += StrategyRecord::SPACE;
         }
@@ -102,7 +101,7 @@ impl Vault {
         &self,
         shares_supply: u64,
         shares_decimals: u8,
-        vault_tvl: u128
+        vault_tvl: u128,
     ) -> Result<u64> {
         let mut performance_fee_accumulated: u64 = 0;
         for strategy in self.strategies.iter() {
@@ -111,7 +110,7 @@ impl Vault {
                 strategy.net_earnings,
                 shares_supply,
                 shares_decimals,
-                vault_tvl
+                vault_tvl,
             )?;
             performance_fee_accumulated = performance_fee_accumulated
                 .checked_add(strategy_performance_fee)
@@ -207,22 +206,19 @@ impl Fee {
         let redemption_fee_bps = u16::from_le_bytes(account_data[offset..offset + 2].try_into()?);
         offset += 2;
 
-        let redemption_fee_accumulated = u64::from_le_bytes(
-            account_data[offset..offset + 8].try_into()?
-        );
+        let redemption_fee_accumulated =
+            u64::from_le_bytes(account_data[offset..offset + 8].try_into()?);
         offset += 8;
 
         let management_fee_bps = u16::from_le_bytes(account_data[offset..offset + 2].try_into()?);
         offset += 2;
 
-        let management_fee_last_update = i64::from_le_bytes(
-            account_data[offset..offset + 8].try_into()?
-        );
+        let management_fee_last_update =
+            i64::from_le_bytes(account_data[offset..offset + 8].try_into()?);
         offset += 8;
 
-        let management_fee_accumulated = u64::from_le_bytes(
-            account_data[offset..offset + 8].try_into()?
-        );
+        let management_fee_accumulated =
+            u64::from_le_bytes(account_data[offset..offset + 8].try_into()?);
         offset += 8;
 
         let performance_fee_bps = u16::from_le_bytes(account_data[offset..offset + 2].try_into()?);
@@ -244,7 +240,7 @@ impl Fee {
         &self,
         tvl: u128,
         shares_supply: u64,
-        shares_decimals: u8
+        shares_decimals: u8,
     ) -> Result<u64> {
         // TODO: can i do this?
         let current_time = chrono::Utc::now().timestamp();
@@ -270,13 +266,8 @@ impl Fee {
         }
 
         // convert usd cents to shares ui based on NAV
-        let shares_amount = shares_earned(
-            fee_usd_cents,
-            shares_supply,
-            shares_decimals,
-            tvl,
-            true
-        ).ok_or(anyhow!("CARROT VAULT: Invalid token calculation"))?;
+        let shares_amount = shares_earned(fee_usd_cents, shares_supply, shares_decimals, tvl, true)
+            .ok_or(anyhow!("CARROT VAULT: Invalid token calculation"))?;
 
         Ok(shares_amount)
     }
@@ -287,7 +278,7 @@ impl Fee {
         net_earnings: i64,
         shares_supply: u64,
         shares_decimals: u8,
-        vault_tvl: u128
+        vault_tvl: u128,
     ) -> Result<u64> {
         // if we lost/didnt make any money dont charge a fee
         if net_earnings.le(&0) {
@@ -297,9 +288,8 @@ impl Fee {
         // calculate performance fee
         let fee_amount = self.calc_performance_fee(net_earnings as u128)?;
 
-        shares_earned(fee_amount, shares_supply, shares_decimals, vault_tvl, true).ok_or(
-            anyhow!("CARROT VAULT: Invalid token calculation")
-        )
+        shares_earned(fee_amount, shares_supply, shares_decimals, vault_tvl, true)
+            .ok_or(anyhow!("CARROT VAULT: Invalid token calculation"))
     }
 
     // inflates the shares_supply by the amount of unrealized fees accrued by the protocol
@@ -307,7 +297,7 @@ impl Fee {
     pub fn adjust_shares_by_fees(
         &self,
         shares_supply: u64,
-        total_performance_fees_accumulated: u64
+        total_performance_fees_accumulated: u64,
     ) -> Result<u64> {
         shares_supply
             .checked_add(total_performance_fees_accumulated)

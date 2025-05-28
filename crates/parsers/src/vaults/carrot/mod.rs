@@ -1,3 +1,3 @@
-pub mod parser;
 mod math;
+pub mod parser;
 mod state;

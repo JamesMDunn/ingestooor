@@ -4,7 +4,7 @@ pub fn shares_earned(
     shares_supply: u64,
     shares_decimals: u8,
     vault_tvl: u128,
-    round_up: bool
+    round_up: bool,
 ) -> Option<u64> {
     if vault_tvl.le(&0) || shares_supply.le(&0) {
         // if vault_tvl or shares_supply is 0 or less, just mint 100 shares

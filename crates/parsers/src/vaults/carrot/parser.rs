@@ -1,17 +1,13 @@
-use std::{ array::TryFromSliceError };
+use std::array::TryFromSliceError;
 
-use crate::{
-    vaults::carrot::{ state::AssetState },
-    TransactionParserFilter,
-    TransactionParserTrait,
-};
-use anyhow::{ anyhow, Result };
+use crate::{vaults::carrot::state::AssetState, TransactionParserFilter, TransactionParserTrait};
+use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use rust_decimal::{ Decimal };
+use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
-    dooot::{ Dooot, MintUnderlyingsGlobalDooot },
-    trait_defs::{ cache::TimeSeriesCacheLike, transaction::TransactionLike },
-    utils::{ step_utils::StepUtils },
+    dooot::{Dooot, MintUnderlyingsGlobalDooot},
+    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    utils::step_utils::StepUtils,
 };
 
 use super::state::Vault;
@@ -31,7 +27,9 @@ impl TransactionParserTrait for CarrotVault {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(CARROT_VAULT_PROGRAM_ID.into())]
+        vec![TransactionParserFilter::ProgramId(
+            CARROT_VAULT_PROGRAM_ID.into(),
+        )]
     }
 
     async fn invoke(
@@ -39,7 +37,7 @@ impl TransactionParserTrait for CarrotVault {
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
-        _step_utils: &StepUtils
+        _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
         let accts = txn
@@ -71,7 +69,8 @@ impl TransactionParserTrait for CarrotVault {
                     Ok(u64::from_le_bytes(supply_bytes))
                 })
                 .transpose()
-                .map_err(|e: TryFromSliceError| anyhow!(e))? else {
+                .map_err(|e: TryFromSliceError| anyhow!(e))?
+            else {
                 continue;
             };
 
@@ -103,21 +102,20 @@ impl TransactionParserTrait for CarrotVault {
             let accumulated_performance_fee = vault.calculate_accumulated_performance_fee(
                 crt_token_supply,
                 CRT_DECIMALS,
-                vault_tvl
+                vault_tvl,
             )?;
 
             // adjust shares supply by unminted fees accrued
             // this is just used to have an accurate supply to calculate the management fee
-            let adjusted_shares_supply_before_mgmt_fee = vault.fee.adjust_shares_by_fees(
-                crt_token_supply,
-                accumulated_performance_fee
-            )?;
+            let adjusted_shares_supply_before_mgmt_fee = vault
+                .fee
+                .adjust_shares_by_fees(crt_token_supply, accumulated_performance_fee)?;
 
             // calculate management fee before deposit
             let fee_amount = vault.fee.calculate_management_fee(
                 vault_tvl,
                 adjusted_shares_supply_before_mgmt_fee,
-                CRT_DECIMALS
+                CRT_DECIMALS,
             )?;
 
             // adjust shares supply by unminted fees accrued
@@ -126,7 +124,7 @@ impl TransactionParserTrait for CarrotVault {
                 crt_token_supply
                     .checked_add(fee_amount)
                     .ok_or(anyhow!("CARROT VAULT: Invalid fee calculation"))?,
-                accumulated_performance_fee
+                accumulated_performance_fee,
             )?;
 
             let amts_per_parent = underlying_balances
@@ -150,10 +148,7 @@ impl TransactionParserTrait for CarrotVault {
                 time,
                 mint_pubkey: vault.shares.to_string(),
                 platform_program_pubkey: CARROT_VAULT_PROGRAM_ID.to_string(),
-                mints: vault.assets
-                    .iter()
-                    .map(|a| a.mint.to_string())
-                    .collect(),
+                mints: vault.assets.iter().map(|a| a.mint.to_string()).collect(),
                 mints_qty_per_one_parent: amts_per_parent,
                 total_underlying_amounts: underlying_balances
                     .iter()
@@ -174,8 +169,7 @@ mod tests {
     use std::fs;
 
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction,
-        utils::test_utils::init_test_extras_bare,
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
     };
 
     use crate::vaults::carrot::parser::CarrotVault;
@@ -192,7 +186,10 @@ mod tests {
 
         let carrot_vault = CarrotVault;
         let mut dooot = vec![];
-        carrot_vault.invoke(&txn, &mut dooot, &cache, &step_utils).await.unwrap();
+        carrot_vault
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
 
         assert_eq!(dooot.len(), 1);
     }
@@ -207,7 +204,10 @@ mod tests {
 
         let carrot_vault = CarrotVault;
         let mut dooot = vec![];
-        carrot_vault.invoke(&txn, &mut dooot, &cache, &step_utils).await.unwrap();
+        carrot_vault
+            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
 
         assert_eq!(dooot.len(), 1);
     }
