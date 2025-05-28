@@ -20,6 +20,7 @@ pub const CARROT_VAULT_PROGRAM_ID: &str = "CarrotwivhMpDnm27EHmRLeQ683Z1PufuqEmB
 pub const CARROT_VAULT: &str = "FfCRL34rkJiMiX5emNDrYp3MdWH2mES3FvDQyFppqgpJ";
 pub const CRT_MINT: &str = "CRTx1JouZhzSU6XytsE42UQraoGqiHgxabocVfARTy2s";
 pub const VAULT_ACCOUNT_DISCRIMINATOR: [u8; 8] = [0xd3, 0x08, 0xe8, 0x2b, 0x02, 0x98, 0x75, 0x77];
+pub const CRT_DECIMALS: u8 = 9;
 
 pub struct CarrotVault;
 
@@ -46,12 +47,12 @@ impl TransactionParserTrait for CarrotVault {
             .filter(|a| a.owner_program == Some(CARROT_VAULT_PROGRAM_ID));
 
         for acct in accts {
-            let Some(pre_data) = acct.unpack_pre_datum()? else {
+            let Some(post_data) = acct.unpack_post_datum()? else {
                 log::warn!("CARROT VAULT: Missing pre datum (could be closed)");
                 continue;
             };
 
-            let Some(disc) = pre_data.get(..8) else {
+            let Some(disc) = post_data.get(..8) else {
                 log::warn!("CARROT VAULT: Missing discriminator");
                 continue;
             };
@@ -74,7 +75,7 @@ impl TransactionParserTrait for CarrotVault {
                 continue;
             };
 
-            let vault = Vault::load(&pre_data)?;
+            let vault = Vault::load(&post_data)?;
 
             let mut asset_state: Vec<AssetState> = Vec::with_capacity(vault.assets.len());
             for asset in vault.assets.iter() {
@@ -101,7 +102,7 @@ impl TransactionParserTrait for CarrotVault {
             // calculate unminted performance fees, used to adjust the shares supply
             let accumulated_performance_fee = vault.calculate_accumulated_performance_fee(
                 crt_token_supply,
-                9,
+                CRT_DECIMALS,
                 vault_tvl
             )?;
 
@@ -116,7 +117,7 @@ impl TransactionParserTrait for CarrotVault {
             let fee_amount = vault.fee.calculate_management_fee(
                 vault_tvl,
                 adjusted_shares_supply_before_mgmt_fee,
-                9
+                CRT_DECIMALS
             )?;
 
             // adjust shares supply by unminted fees accrued
