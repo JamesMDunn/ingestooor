@@ -38,6 +38,12 @@ impl<'a> StepAccountReader<'a> {
         self.current_index = self.current_index.saturating_sub(by);
     }
 
+    /// Returns the current byte‐offset in the buffer.
+    ///
+    pub fn index(&self) -> usize {
+        self.current_index
+    }
+
     /// Read `count` bytes from the data at the current index.
     ///
     /// Returns an error if the read would go out of bounds.
@@ -72,12 +78,29 @@ impl<'a> StepAccountReader<'a> {
         bytes
     }
 
+    /// Reads a little-endian u32 from the data.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_le_u32(&self) -> Result<u32> {
+        let bytes = self.read_bytes(4)?;
+        Ok(u32::from_le_bytes(bytes.try_into()?))
+    }
+
     /// Reads a little-endian u64 from the data.
     ///
     /// Returns an error if the read would go out of bounds.
     pub fn read_le_u64(&self) -> Result<u64> {
         let bytes = self.read_bytes(8)?;
         Ok(u64::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian u32 from the data and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_u32(&mut self) -> Result<u32> {
+        let value = self.read_le_u32()?;
+        self.advance(4);
+        Ok(value)
     }
 
     /// Reads a little-endian u64 from the data and advances the index.
