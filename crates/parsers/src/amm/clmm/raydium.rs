@@ -292,6 +292,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                     pool_pubkey: acct.pubkey.to_string(),
                     total_liquidity_shares: Some(pool_state.liquidity.to_string()),
                     current_price: pool_state.sqrt_price_x64.to_string(),
+                    current_tick_index: pool_state.tick_current,
+                    tick_spacing: pool_state.tick_spacing as u32,
                 });
 
                 dooot.push(global_dooot);
@@ -517,6 +519,8 @@ impl StateSource for RaydiumCLMM {
                     pool_pubkey: acct.pubkey.to_string(),
                     total_liquidity_shares: Some(pool.liquidity.to_string()),
                     current_price: pool.sqrt_price_x64.to_string(),
+                    current_tick_index: pool.tick_current,
+                    tick_spacing: pool.tick_spacing as u32,
                 });
                 tx.send(global_dooot)?;
                 pools.insert(acct.pubkey.to_string(), pool);
