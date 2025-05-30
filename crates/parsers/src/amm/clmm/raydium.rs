@@ -417,6 +417,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                         platform_referral_fee: None,
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);
                 }
@@ -458,6 +460,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                         platform_referral_fee: None,
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);
                 }

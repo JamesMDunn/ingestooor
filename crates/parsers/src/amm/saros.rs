@@ -7,7 +7,7 @@ use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::dooot::{
     LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingsGlobalDooot,
-    SwapEventDooot,
+    SwapEventDooot, SwapFees,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -34,6 +34,8 @@ pub struct SarosPoolInfo {
     pub pool_mint: String,
     pub token_a_mint: String,
     pub token_b_mint: String,
+    pub trade_fee_numerator: u64,
+    pub trade_fee_denominator: u64,
 }
 impl Saros {
     fn get_info_from_acct_data(data: &[u8]) -> Result<SarosPoolInfo> {
@@ -53,6 +55,8 @@ impl Saros {
         let token_b_mint = Pubkey::from_bytes(&info_slice[128..160])
             .map(|pk| pk.to_string())
             .map_err(|e| anyhow!(e))?;
+        let trade_fee_numerator = u64::from_le_bytes(info_slice[192..200].try_into()?);
+        let trade_fee_denominator = u64::from_le_bytes(info_slice[200..208].try_into()?);
 
         Ok(SarosPoolInfo {
             token_a,
@@ -60,6 +64,8 @@ impl Saros {
             pool_mint,
             token_a_mint,
             token_b_mint,
+            trade_fee_numerator,
+            trade_fee_denominator,
         })
     }
 }
@@ -112,6 +118,8 @@ impl TransactionParserTrait for Saros {
                 pool_mint,
                 token_a_mint,
                 token_b_mint,
+                trade_fee_numerator,
+                trade_fee_denominator,
             } = Saros::get_info_from_acct_data(&post)?;
 
             let was_created = acct.pre_datum.is_none();
@@ -255,6 +263,13 @@ impl TransactionParserTrait for Saros {
                                 parent_amm_program_pubkey: parent_id,
                                 referring_platform_account_pubkey: None,
                                 platform_referral_fee: None,
+                                fees: vec![SwapFees {
+                                    mint: mint_in.to_string(),
+                                    amount: Decimal::from(
+                                        amount_in * trade_fee_numerator / trade_fee_denominator,
+                                    ),
+                                }],
+                                tx_sig: decoded_transaction.get_signature().to_string(),
                             });
                             dooot.push(swap_row);
                         }
