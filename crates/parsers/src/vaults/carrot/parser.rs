@@ -61,7 +61,7 @@ impl TransactionParserTrait for CarrotVault {
             }
 
             let Some(crt_token_supply) = txn
-                .get_account_data_after(&CRT_MINT)
+                .get_account_data_after(CRT_MINT)
                 .ok()
                 .flatten()
                 .map(|b| {

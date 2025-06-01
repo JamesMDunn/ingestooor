@@ -73,7 +73,7 @@ impl Vault {
         })
     }
 
-    pub fn get_underlying_balances(&self, asset_state: &Vec<AssetState>) -> Result<Vec<u64>> {
+    pub fn get_underlying_balances(&self, asset_state: &[AssetState]) -> Result<Vec<u64>> {
         // loop assets and sum their ata amounts with the strategy balances for their asset
         let mut balances = Vec::with_capacity(self.assets.len());
 
