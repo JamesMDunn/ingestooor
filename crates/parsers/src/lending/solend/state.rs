@@ -3,21 +3,27 @@ use crate::lending::solend::RateLimiter;
 use crate::lending::solend::RATE_LIMITER_LEN;
 use crate::lending::solend::{unpack_bool, unpack_solend_decimal};
 
+use anyhow::bail;
 use anyhow::{anyhow, Result};
 use arrayref::array_ref;
 use arrayref::array_refs;
 use borsh::{BorshDeserialize, BorshSerialize};
+use num_traits::FromPrimitive;
+use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 use solana_sdk::pubkey::PUBKEY_BYTES;
 use std::cmp::{max, min};
+use std::ops::Div;
 use std::str::FromStr;
 
 use super::TryAdd;
 use super::TrySub;
+use super::WAD;
 
 pub const MAX_PROTOCOL_LIQUIDATION_FEE_DECA_BPS: u8 = 100;
 pub const RESERVE_LEN: usize = 619;
 pub const PROGRAM_VERSION: u8 = 1;
+
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct Reserve {
@@ -30,8 +36,7 @@ pub struct Reserve {
     pub rate_limiter: RateLimiter,
     pub attributed_borrow_value: SolendDecimal,
 }
-
-#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone)]
+#[derive(BorshDeserialize, BorshSerialize, Debug, Default, Clone, PartialEq)]
 pub struct LastUpdate {
     pub slot: u64,
     pub stale: bool,
@@ -369,4 +374,276 @@ impl Reserve {
             attributed_borrow_value: unpack_solend_decimal(attributed_borrow_value),
         })
     }
+
+    pub fn calc_utilization_ratio(&self) -> Result<Decimal> {
+        // Use borrowed_amount_wads directly without dividing by WAD
+        let borrowed_f64 = self.liquidity.borrowed_amount_wads.to_scaled_val()? as f64 / WAD as f64;
+        let available_f64 = self.liquidity.available_amount as f64;
+
+        // Calculate utilization ratio
+        let total_f64 = borrowed_f64 + available_f64;
+        if total_f64 == 0.0 {
+            return Ok(Decimal::ZERO);
+        }
+
+        let ratio = borrowed_f64 / total_f64;
+        Decimal::from_f64(ratio).ok_or(anyhow::anyhow!("failed to convert decimal f64"))
+    }
+
+    pub fn calc_supply_apr(&self) -> Result<Decimal> {
+        let utilization = self.calc_utilization_ratio()?;
+        let borrow = self.calc_borrow_apr()?;
+        Ok(utilization * borrow)
+    }
+
+    pub fn calc_borrow_apr(&self) -> Result<Decimal> {
+        let utilization = self.calc_utilization_ratio()?;
+
+        let optimal = Decimal::from(self.config.optimal_utilization_rate).div(Decimal::from(100));
+
+        let one = Decimal::ONE;
+
+        let min_rate = Decimal::from(self.config.min_borrow_rate).div(Decimal::from(100));
+        let opt_rate = Decimal::from(self.config.optimal_borrow_rate).div(Decimal::from(100));
+        let max_rate = Decimal::from(self.config.max_borrow_rate).div(Decimal::from(100));
+
+        if utilization.is_zero() {
+            return Ok(min_rate);
+        }
+
+        let apr = if utilization <= optimal {
+            let factor = utilization / optimal;
+            factor * (opt_rate - min_rate) + min_rate
+        } else {
+            let factor = (utilization - optimal) / (one - optimal);
+            factor * (max_rate - opt_rate) + opt_rate
+        };
+
+        Ok(apr)
+    }
+}
+
+/// Lending market state
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LendingMarket {
+    /// Version of lending market
+    pub version: u8,
+    /// Bump seed for derived authority address
+    pub bump_seed: u8,
+    /// Owner authority which can add new reserves
+    pub owner: Pubkey,
+    /// Currency market prices are quoted in
+    /// e.g. "USD" null padded (`*b"USD\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"`) or a SPL token mint pubkey
+    pub quote_currency: [u8; 32],
+    /// Token program id
+    pub token_program_id: Pubkey,
+    /// Oracle (Pyth) program id
+    pub oracle_program_id: Pubkey,
+    /// Oracle (Switchboard) program id
+    pub switchboard_oracle_program_id: Pubkey,
+    /// Outflow rate limiter denominated in dollars
+    pub rate_limiter: RateLimiter,
+    /// whitelisted liquidator
+    pub whitelisted_liquidator: Option<Pubkey>,
+    /// risk authority (additional pubkey used for setting params)
+    pub risk_authority: Pubkey,
+}
+
+/// Max number of collateral and liquidity reserve accounts combined for an obligation
+pub const MAX_OBLIGATION_RESERVES: usize = 10;
+
+/// Lending market obligation state
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Obligation {
+    /// Version of the struct
+    pub version: u8,
+    /// Last update to collateral, liquidity, or their market values
+    pub last_update: LastUpdate,
+    /// Lending market address
+    pub lending_market: Pubkey,
+    /// Owner authority which can borrow liquidity
+    pub owner: Pubkey,
+    /// Deposited collateral for the obligation, unique by deposit reserve address
+    pub deposits: Vec<ObligationCollateral>,
+    /// Borrowed liquidity for the obligation, unique by borrow reserve address
+    pub borrows: Vec<ObligationLiquidity>,
+    /// Market value of deposits
+    pub deposited_value: SolendDecimal,
+    /// Risk-adjusted market value of borrows.
+    /// ie sum(b.borrowed_amount * b.current_spot_price * b.borrow_weight for b in borrows)
+    pub borrowed_value: SolendDecimal,
+    /// True borrow value. Ie, not risk adjusted like "borrowed_value"
+    pub unweighted_borrowed_value: SolendDecimal,
+    /// Risk-adjusted upper bound market value of borrows.
+    /// ie sum(b.borrowed_amount * max(b.current_spot_price, b.smoothed_price) * b.borrow_weight for b in borrows)
+    pub borrowed_value_upper_bound: SolendDecimal,
+    /// The maximum open borrow value.
+    /// ie sum(d.deposited_amount * d.ltv * min(d.current_spot_price, d.smoothed_price) for d in deposits)
+    /// if borrowed_value_upper_bound >= allowed_borrow_value, then the obligation is unhealthy and
+    /// borrows and withdraws are disabled.
+    pub allowed_borrow_value: SolendDecimal,
+    /// The dangerous borrow value at the weighted average liquidation threshold.
+    /// ie sum(d.deposited_amount * d.liquidation_threshold * d.current_spot_price for d in deposits)
+    /// if borrowed_value >= unhealthy_borrow_value, the obligation can be liquidated
+    pub unhealthy_borrow_value: SolendDecimal,
+    /// ie sum(d.deposited_amount * d.max_liquidation_threshold * d.current_spot_price for d in
+    /// deposits). This field is used to calculate the liquidator bonus.
+    /// An obligation with a borrowed value >= super_unhealthy_borrow_value is eligible for the max
+    /// bonus
+    pub super_unhealthy_borrow_value: SolendDecimal,
+    /// True if the obligation is currently borrowing an isolated tier asset
+    pub borrowing_isolated_asset: bool,
+    /// Obligation can be marked as closeable
+    pub closeable: bool,
+}
+
+/// Obligation collateral state
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ObligationCollateral {
+    /// Reserve collateral is deposited to
+    pub deposit_reserve: Pubkey,
+    /// Amount of collateral deposited
+    pub deposited_amount: u64,
+    /// Collateral market value in quote currency
+    pub market_value: SolendDecimal,
+    /// How much borrow is attributed to this collateral (USD)
+    pub attributed_borrow_value: SolendDecimal,
+}
+
+/// Obligation liquidity state
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ObligationLiquidity {
+    /// Reserve liquidity is borrowed from
+    pub borrow_reserve: Pubkey,
+    /// Borrow rate used for calculating interest
+    pub cumulative_borrow_rate_wads: SolendDecimal,
+    /// Amount of liquidity borrowed plus interest
+    pub borrowed_amount_wads: SolendDecimal,
+    /// Liquidity market value in quote currency
+    pub market_value: SolendDecimal,
+}
+
+const OBLIGATION_COLLATERAL_LEN: usize = 88; // 32 + 8 + 16 + 32
+const OBLIGATION_LIQUIDITY_LEN: usize = 112; // 32 + 16 + 16 + 16 + 32
+const OBLIGATION_LEN: usize = 1300; // 1 + 8 + 1 + 32 + 32 + 16 + 16 + 16 + 16 + 64 + 1 + 1 + (88 * 1) + (112 * 9)
+                                    // @TODO: break this up by obligation / collateral / liquidity https://git.io/JOCca
+impl Obligation {
+    /// Unpacks a byte buffer into an [ObligationInfo](struct.ObligationInfo.html).
+    pub fn unpack_from_slice(src: &[u8]) -> Result<Self> {
+        let input = array_ref![src, 0, OBLIGATION_LEN];
+        #[allow(clippy::ptr_offset_with_cast)]
+        let (
+            version,
+            last_update_slot,
+            last_update_stale,
+            lending_market,
+            owner,
+            deposited_value,
+            borrowed_value,
+            allowed_borrow_value,
+            unhealthy_borrow_value,
+            borrowed_value_upper_bound,
+            borrowing_isolated_asset,
+            super_unhealthy_borrow_value,
+            unweighted_borrowed_value,
+            closeable,
+            _padding,
+            deposits_len,
+            borrows_len,
+            data_flat,
+        ) = array_refs![
+            input,
+            1,
+            8,
+            1,
+            PUBKEY_BYTES,
+            PUBKEY_BYTES,
+            16,
+            16,
+            16,
+            16,
+            16,
+            1,
+            16,
+            16,
+            1,
+            14,
+            1,
+            1,
+            OBLIGATION_COLLATERAL_LEN + (OBLIGATION_LIQUIDITY_LEN * (MAX_OBLIGATION_RESERVES - 1))
+        ];
+
+        let version = u8::from_le_bytes(*version);
+        if version > PROGRAM_VERSION {
+            bail!("Obligation version does not match lending program version");
+        }
+
+        let deposits_len = u8::from_le_bytes(*deposits_len);
+        let borrows_len = u8::from_le_bytes(*borrows_len);
+        let mut deposits = Vec::with_capacity(deposits_len as usize + 1);
+        let mut borrows = Vec::with_capacity(borrows_len as usize + 1);
+
+        let mut offset = 0;
+        for _ in 0..deposits_len {
+            let deposits_flat = array_ref![data_flat, offset, OBLIGATION_COLLATERAL_LEN];
+            #[allow(clippy::ptr_offset_with_cast)]
+            let (
+                deposit_reserve,
+                deposited_amount,
+                market_value,
+                attributed_borrow_value,
+                _padding_deposit,
+            ) = array_refs![deposits_flat, PUBKEY_BYTES, 8, 16, 16, 16];
+            deposits.push(ObligationCollateral {
+                deposit_reserve: Pubkey::from(*deposit_reserve),
+                deposited_amount: u64::from_le_bytes(*deposited_amount),
+                market_value: unpack_decimal(market_value),
+                attributed_borrow_value: unpack_decimal(attributed_borrow_value),
+            });
+            offset += OBLIGATION_COLLATERAL_LEN;
+        }
+        for _ in 0..borrows_len {
+            let borrows_flat = array_ref![data_flat, offset, OBLIGATION_LIQUIDITY_LEN];
+            #[allow(clippy::ptr_offset_with_cast)]
+            let (
+                borrow_reserve,
+                cumulative_borrow_rate_wads,
+                borrowed_amount_wads,
+                market_value,
+                _padding_borrow,
+            ) = array_refs![borrows_flat, PUBKEY_BYTES, 16, 16, 16, 32];
+            borrows.push(ObligationLiquidity {
+                borrow_reserve: Pubkey::from(*borrow_reserve),
+                cumulative_borrow_rate_wads: unpack_decimal(cumulative_borrow_rate_wads),
+                borrowed_amount_wads: unpack_decimal(borrowed_amount_wads),
+                market_value: unpack_decimal(market_value),
+            });
+            offset += OBLIGATION_LIQUIDITY_LEN;
+        }
+
+        Ok(Self {
+            version,
+            last_update: LastUpdate {
+                slot: u64::from_le_bytes(*last_update_slot),
+                stale: unpack_bool(last_update_stale)?,
+            },
+            lending_market: Pubkey::new_from_array(*lending_market),
+            owner: Pubkey::new_from_array(*owner),
+            deposits,
+            borrows,
+            deposited_value: unpack_decimal(deposited_value),
+            borrowed_value: unpack_decimal(borrowed_value),
+            unweighted_borrowed_value: unpack_decimal(unweighted_borrowed_value),
+            borrowed_value_upper_bound: unpack_decimal(borrowed_value_upper_bound),
+            allowed_borrow_value: unpack_decimal(allowed_borrow_value),
+            unhealthy_borrow_value: unpack_decimal(unhealthy_borrow_value),
+            super_unhealthy_borrow_value: unpack_decimal(super_unhealthy_borrow_value),
+            borrowing_isolated_asset: unpack_bool(borrowing_isolated_asset)?,
+            closeable: unpack_bool(closeable)?,
+        })
+    }
+}
+
+fn unpack_decimal(src: &[u8; 16]) -> SolendDecimal {
+    SolendDecimal::from_scaled_val(u128::from_le_bytes(*src))
 }
