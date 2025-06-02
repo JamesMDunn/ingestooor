@@ -137,8 +137,6 @@ impl Asset {
     pub const SPACE: usize = 2 + 32 + 1 + 32 + 32;
 
     pub fn load(account_data: &[u8]) -> Result<Self> {
-        assert_eq!(account_data.len(), Self::SPACE);
-
         let asset_id = u16::from_le_bytes(account_data[0..2].try_into()?);
         let mint = Pubkey::new_from_array(account_data[2..34].try_into()?);
         let decimals = account_data[34];
@@ -166,8 +164,6 @@ impl StrategyRecord {
     pub const SPACE: usize = 2 + 2 + 8 + 8;
 
     pub fn load(account_data: &[u8]) -> Result<Self> {
-        assert_eq!(account_data.len(), Self::SPACE);
-
         let strategy_id = u16::from_le_bytes(account_data[0..2].try_into()?);
         let asset_id = u16::from_le_bytes(account_data[2..4].try_into()?);
         let balance = u64::from_le_bytes(account_data[4..12].try_into()?);
@@ -200,8 +196,6 @@ impl Fee {
     const SECONDS_IN_YEAR: f64 = 31557600.0;
 
     pub fn load(account_data: &[u8]) -> Result<Self> {
-        assert_eq!(account_data.len(), Self::SPACE);
-
         let mut offset = 0;
 
         // Deserialize each field from the byte slice

@@ -140,10 +140,10 @@ impl TransactionParserTrait for CarrotVault {
                 })
                 .collect::<Result<Vec<_>>>()?;
 
-            println!("crt_token_supply: {}", crt_token_supply);
-            println!("underlying_balances: {:#?}", underlying_balances);
-            println!("adjusted_shares_supply: {}", adjusted_shares_supply);
-            println!("amts_per_parent: {:#?}", amts_per_parent);
+            //println!("crt_token_supply: {}", crt_token_supply);
+            //println!("underlying_balances: {:#?}", underlying_balances);
+            //println!("adjusted_shares_supply: {}", adjusted_shares_supply);
+            //println!("amts_per_parent: {:#?}", amts_per_parent);
 
             // NOTE: mints_qty_per_one_parent needs to be summed up to get true ratio when calculating user positions
             let mint_underlying_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
