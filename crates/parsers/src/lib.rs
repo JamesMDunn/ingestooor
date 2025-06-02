@@ -52,6 +52,7 @@ pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
 pub use repeating_order::JupiterDCA;
 pub use repeating_order::JupiterValueAverage;
+pub use staking::jupiter::JupiterStaking;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::solayer_avs::SolayerAvs;
 pub use staking::solayer::solayer_restake::SolayerRestake;
@@ -136,6 +137,7 @@ pub enum TransactionParser {
     RewardOptions,
     JupiterDCA,
     JupiterValueAverage,
+    JupiterStaking,
     FlashTrade,
     FragmetricRestake,
 }
@@ -208,6 +210,9 @@ impl Clone for TransactionParser {
             TransactionParser::JupiterValueAverage(_) => {
                 TransactionParser::JupiterValueAverage(JupiterValueAverage {})
             }
+            TransactionParser::JupiterStaking(_) => {
+                TransactionParser::JupiterStaking(JupiterStaking {})
+            }
             TransactionParser::FlashTrade(_) => TransactionParser::FlashTrade(FlashTrade {}),
             TransactionParser::FragmetricRestake(_) => {
                 TransactionParser::FragmetricRestake(FragmetricRestake {})
@@ -259,6 +264,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
         TransactionParser::from(JupiterValueAverage),
+        TransactionParser::from(JupiterStaking),
         TransactionParser::from(FlashTrade),
         TransactionParser::from(FragmetricRestake),
     ]
