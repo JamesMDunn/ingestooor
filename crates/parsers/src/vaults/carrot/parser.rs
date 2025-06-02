@@ -116,6 +116,7 @@ impl TransactionParserTrait for CarrotVault {
                 vault_tvl,
                 adjusted_shares_supply_before_mgmt_fee,
                 CRT_DECIMALS,
+                time.and_utc().timestamp(),
             )?;
 
             // adjust shares supply by unminted fees accrued

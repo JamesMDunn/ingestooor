@@ -1,3 +1,5 @@
+// code adapted from https://github.com/DeFi-Carrot/jup-carrot-integration/blob/main/amm/src/math.rs
+
 // calculate the shares earned from depositing the usd
 pub fn shares_earned(
     usd_value: u128,

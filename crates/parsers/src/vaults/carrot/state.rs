@@ -1,3 +1,4 @@
+// code adapted from https://github.com/DeFi-Carrot/jup-carrot-integration/blob/main/amm/src/state.rs
 use anyhow::{anyhow, Result};
 use solana_sdk::pubkey::Pubkey;
 
@@ -132,6 +133,7 @@ pub struct Asset {
 }
 
 impl Asset {
+    // last 32 bytes are oracle data, which we dont use
     pub const SPACE: usize = 2 + 32 + 1 + 32 + 32;
 
     pub fn load(account_data: &[u8]) -> Result<Self> {
@@ -241,12 +243,10 @@ impl Fee {
         tvl: u128,
         shares_supply: u64,
         shares_decimals: u8,
+        block_time: i64,
     ) -> Result<u64> {
-        // TODO: can i do this?
-        let current_time = chrono::Utc::now().timestamp();
-
         // require a delta of over 60 seconds
-        let time_delta = current_time - self.management_fee_last_update;
+        let time_delta = block_time - self.management_fee_last_update;
         if time_delta <= 60 {
             return Ok(0);
         }
