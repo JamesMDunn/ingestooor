@@ -1,4 +1,3 @@
-use crate::staking::fragmetric_restake::FRAGMETRIC_PROGRAM_ID;
 use crate::state_source::AccountProvider;
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
@@ -7,10 +6,8 @@ use chrono::Utc;
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use rust_decimal::RoundingStrategy;
-use solana_sdk::account::{Account, ReadableAccount};
+use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
-use std::collections::{HashMap, HashSet};
-use std::iter::Chain;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
 use step_ingestooor_sdk::{
@@ -86,7 +83,7 @@ struct FormattedLendingPool {
 }
 #[derive(Debug, Clone)]
 struct LendingPool {
-    pub nx_market: String,
+    pub _nx_market: String,
     pub token_mint: String,
     pub borrow_tokens: Decimal,
     pub borrow_notes: Decimal,
@@ -96,7 +93,7 @@ struct LendingPool {
     pub borrow_interest: Decimal,
     pub protocol_fee: Decimal,
     pub accrued_until: i64,
-    pub utilization_flag: Decimal,
+    pub _utilization_flag: Decimal,
     pub interest_rate_configs: Vec<InterestRateData>,
 }
 #[derive(Debug, Clone)]
@@ -108,19 +105,19 @@ struct InterestRateData {
 
 #[derive(Debug)]
 struct SolayerPool {
-    pub nx_market: String,
+    pub _nx_market: String,
     pub lrt_mint: String,
     pub amount: Decimal,
-    pub total_nx_slayer_points: Decimal,
-    pub last_update_time: u64,
+    pub _total_nx_slayer_points: Decimal,
+    pub _last_update_time: u64,
 }
 #[derive(Debug)]
 struct SolayerUserAccount {
-    pub nx_market: String,
+    pub _nx_market: String,
     pub lrt_mint: String,
     pub amount: Decimal,
-    pub nx_slayer_points: Decimal,
-    pub last_update_time: u64,
+    pub _nx_slayer_points: Decimal,
+    pub _last_update_time: u64,
     pub withdrawal_sol_amounts: Vec<Decimal>,
 }
 
@@ -256,7 +253,7 @@ impl Nx {
     fn solayer_pool_reader(data: &[u8]) -> Result<SolayerPool> {
         let mut reader = StepAccountReader::new(data);
 
-        let nx_market = reader.read_pubkey()?.to_string();
+        let _nx_market = reader.read_pubkey()?.to_string();
 
         reader.move_index_to(32);
         let lrt_mint = reader.read_pubkey()?.to_string();
@@ -265,38 +262,33 @@ impl Nx {
         let amount = Decimal::from(reader.read_next_le_u64()?);
 
         reader.move_index_to(72);
-        let total_nx_slayer_points = Decimal::from(reader.read_next_le_u64()?);
+        let _total_nx_slayer_points = Decimal::from(reader.read_next_le_u64()?);
 
         reader.move_index_to(80);
-        let last_update_time = reader.read_next_le_u64()?;
+        let _last_update_time = reader.read_next_le_u64()?;
 
         Ok(SolayerPool {
-            nx_market,
+            _nx_market,
             lrt_mint,
             amount,
-            total_nx_slayer_points,
-            last_update_time,
+            _total_nx_slayer_points,
+            _last_update_time,
         })
     }
     pub fn position_reader(data: &[u8]) -> Result<Position> {
         let mut reader = StepAccountReader::new(data);
 
-        // 1) Two Pubkeys: nxMarket (32 bytes) + owner (32 bytes)
         let nx_market = reader.read_next_pubkey()?.to_string();
         let owner = reader.read_next_pubkey()?.to_string();
 
-        // 2) "positions: Vec<PositionDetail>" → first a u32 length
         let positions_count = reader.read_next_le_u32()? as usize;
         let mut positions = Vec::with_capacity(positions_count);
 
-        // 3) For each PositionDetail, read fields in order:
         for _ in 0..positions_count {
-            //   a) collateralMint, borrowMint, leverageMint (each 32‐byte Pubkey)
             let collateral_mint = reader.read_next_pubkey()?.to_string();
             let borrow_mint = reader.read_next_pubkey()?.to_string();
             let leverage_mint = reader.read_next_pubkey()?.to_string();
 
-            //   b) Eight u64s → Decimal::from(u64)
             let collateral_note = Decimal::from(reader.read_next_le_u64()?);
             let collateral_tokens = Decimal::from(reader.read_next_le_u64()?);
             let borrow_note = Decimal::from(reader.read_next_le_u64()?);
@@ -306,7 +298,6 @@ impl Nx {
             let liquidation_flag = Decimal::from(reader.read_next_le_u64()?);
             let leverage_multiples = Decimal::from(reader.read_next_le_u64()?);
 
-            //   c) positionType: Borsh‐encoded as a u32 variant index
             let variant_idx = reader.read_next_le_u8()?;
             let position_type = PositionType::from_u8(variant_idx)?;
 
@@ -326,9 +317,7 @@ impl Nx {
             });
         }
 
-        // 4) Everything left in `data` is swapTemp (2048 bytes total minus what we've read).
         let mut swap_temp = Vec::new();
-        // We rely on StepAccountReader having a `get_index()` method that returns the current byte offset.
         let bytes_read = reader.index();
         if bytes_read > data.len() {
             return Err(anyhow!(
@@ -337,7 +326,6 @@ impl Nx {
                 data.len()
             ));
         }
-        // Copy the remainder into `swap_temp`
         let remaining = &data[bytes_read..];
         swap_temp.extend_from_slice(remaining);
 
@@ -351,7 +339,7 @@ impl Nx {
     fn solayer_user_account_reader(data: &[u8]) -> Result<SolayerUserAccount> {
         let mut reader = StepAccountReader::new(data);
 
-        let nx_market = reader.read_pubkey()?.to_string();
+        let _nx_market = reader.read_pubkey()?.to_string();
 
         reader.move_index_to(32);
         let lrt_mint = reader.read_pubkey()?.to_string();
@@ -360,10 +348,10 @@ impl Nx {
         let amount = Decimal::from(reader.read_next_le_u64()?);
 
         reader.move_index_to(72);
-        let nx_slayer_points = Decimal::from(reader.read_next_le_u64()?);
+        let _nx_slayer_points = Decimal::from(reader.read_next_le_u64()?);
 
         reader.move_index_to(80);
-        let last_update_time = reader.read_next_le_u64()?;
+        let _last_update_time = reader.read_next_le_u64()?;
 
         reader.move_index_to(92);
         let outer_count = reader.read_next_le_u32()? as usize;
@@ -374,25 +362,24 @@ impl Nx {
             for _ in 0..inner_count {
                 // skip stakeAccount pubkey
                 let _ = reader.read_pubkey()?;
-                // read solAmount
                 let sol_amount = Decimal::from(reader.read_next_le_u64()?);
                 sol_amounts.push(sol_amount);
             }
         }
 
         Ok(SolayerUserAccount {
-            nx_market,
+            _nx_market,
             lrt_mint,
             amount,
-            nx_slayer_points,
-            last_update_time,
+            _nx_slayer_points,
+            _last_update_time,
             withdrawal_sol_amounts: sol_amounts,
         })
     }
     fn lending_pool_reader(data: &[u8]) -> Result<LendingPool> {
         let mut reader = StepAccountReader::new(data);
 
-        let nx_market = reader.read_next_pubkey()?.to_string();
+        let _nx_market = reader.read_next_pubkey()?.to_string();
         let token_mint = reader.read_next_pubkey()?.to_string();
 
         let borrow_tokens = Decimal::from(reader.read_next_le_u64()?);
@@ -408,7 +395,7 @@ impl Nx {
             raw as i64
         };
 
-        let utilization_flag = {
+        let _utilization_flag = {
             let lo = reader.read_next_single_byte()? as u16;
             let hi = reader.read_next_single_byte()? as u16;
             Decimal::from((hi << 8) | lo)
@@ -428,7 +415,7 @@ impl Nx {
         }
 
         Ok(LendingPool {
-            nx_market,
+            _nx_market,
             token_mint,
             borrow_tokens,
             borrow_notes,
@@ -438,7 +425,7 @@ impl Nx {
             borrow_interest,
             protocol_fee,
             accrued_until,
-            utilization_flag,
+            _utilization_flag,
             interest_rate_configs,
         })
     }
@@ -460,7 +447,7 @@ impl Nx {
         (borrow_apr * util_rate).round_dp_with_strategy(4, RoundingStrategy::ToZero)
     }
 
-    fn get_m(pool: &MarginPool) -> Decimal {
+    fn _get_m(pool: &MarginPool) -> Decimal {
         let util_rate = if pool.deposit_tokens.is_zero() {
             Decimal::ZERO
         } else {
@@ -474,34 +461,34 @@ impl Nx {
 
         // m = apr * elapsed / 31_536_000 * (borrowed_tokens / 10^6) - m is the interest amount you owe on your borrow (interest accured)
         apr.checked_mul(elapsed)
-            .unwrap()
+            .expect("overflow")
             .checked_div(Decimal::new(31_536_000, 0))
-            .unwrap()
+            .expect("overflow")
             .checked_mul(pool.borrowed_tokens / Decimal::new(10_i64.pow(6), 0))
-            .unwrap()
+            .expect("overflow")
     }
 
-    fn get_loan_interest(pool: &MarginPool) -> Decimal {
+    fn _get_loan_interest(pool: &MarginPool) -> Decimal {
         // pool.loan_interest is an integer scaled by 10^6
         let base = pool.loan_interest / Decimal::new(10_i64.pow(6), 0);
-        base + Self::get_m(pool)
+        base + Self::_get_m(pool)
     }
 
-    fn get_deposit_interest(pool: &MarginPool) -> Decimal {
+    fn _get_deposit_interest(pool: &MarginPool) -> Decimal {
         let base = pool.deposit_interest / Decimal::new(10_i64.pow(6), 0);
-        base + Self::get_m(pool)
+        base + Self::_get_m(pool)
     }
 
-    fn get_supply_note_rate(pool: &MarginPool) -> Decimal {
-        let deposit_interest = Self::get_deposit_interest(pool);
+    fn _get_supply_note_rate(pool: &MarginPool) -> Decimal {
+        let deposit_interest = Self::_get_deposit_interest(pool);
         let tokens = pool.deposit_tokens / Decimal::new(10_i64.pow(6), 0);
         let notes = pool.deposit_notes / Decimal::new(10_i64.pow(6), 0);
 
         (tokens + deposit_interest) / notes
     }
 
-    fn get_borrow_note_rate(pool: &MarginPool) -> Decimal {
-        let loan_interest = Self::get_loan_interest(pool);
+    fn _get_borrow_note_rate(pool: &MarginPool) -> Decimal {
+        let loan_interest = Self::_get_loan_interest(pool);
         let tokens = pool.borrowed_tokens / Decimal::new(10_i64.pow(6), 0);
         let notes = pool.loan_notes / Decimal::new(10_i64.pow(6), 0);
 
@@ -609,10 +596,8 @@ impl TransactionParserTrait for Nx {
     ) -> Result<()> {
         println!("we got txn");
         let time = txn.get_block_time();
-        let accts_iter = txn.iter_accounts().filter(|a| match a.owner_program {
-            Some(p) if p == NX_LENDING_PROGRAM || p == NX_LEVERAGE_PROGRAM => true,
-            _ => false,
-        });
+        let accts_iter = txn.iter_accounts().filter(|a| matches!(a.owner_program, Some(p) if p == NX_LENDING_PROGRAM || p == NX_LEVERAGE_PROGRAM)
+    );
 
         for acct in accts_iter {
             let Some(post) = acct.unpack_post_datum()? else {
@@ -665,12 +650,15 @@ impl TransactionParserTrait for Nx {
                         time,
                         mint: info.token_mint.to_string(),
                         pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct.owner_program.unwrap().to_string(),
+                        platform_program_pubkey: acct
+                            .owner_program
+                            .expect("nx - cannot resolved the owner program")
+                            .to_string(),
                         supply_apr,
-                        supply_value_ratio: Some(Decimal::from(info.deposit_interest)),
+                        supply_value_ratio: Some(info.deposit_interest),
                         total_deposits: info.deposit_tokens,
                         borrow_apr,
-                        borrow_value_ratio: Some(Decimal::from(info.loan_interest)),
+                        borrow_value_ratio: Some(info.loan_interest),
                         total_borrows: info.borrowed_tokens,
                     });
                     println!("{:#?}", global_pool_dooot);
@@ -678,14 +666,15 @@ impl TransactionParserTrait for Nx {
                 }
                 SOLAYER_POOL_DISC => {
                     let info = Self::solayer_pool_reader(data)?;
-                    println!("SOLAYER_POOL_DISC, acct size {}", post.len());
-                    println!("SOLAYER_POOL_DISC, info {:#?}", info);
 
                     let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
                         time,
                         mint: info.lrt_mint.to_string(),
                         pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct.owner_program.unwrap().to_string(),
+                        platform_program_pubkey: acct
+                            .owner_program
+                            .expect("nx - cannot resolved the owner program")
+                            .to_string(),
                         supply_apr: 0.0,
                         supply_value_ratio: Some(Decimal::zero()),
                         total_deposits: info.amount,
@@ -697,14 +686,8 @@ impl TransactionParserTrait for Nx {
                     dooot.push(global_pool_dooot);
                 }
                 SOLAYER_ACC_DISC => {
-                    println!(
-                        "SOLAYER_ACC_DISC, acct size {} of {}",
-                        post.len(),
-                        acct.pubkey
-                    );
                     let info = Self::solayer_user_account_reader(data)?;
                     println!("info from position reader{:#?}", info);
-                    println!("SOLAYER_ACC_DISC, info {:#?}", info);
                     let user_pubkey = txn
                         .get_first_signer()
                         .ok_or(anyhow!("Unreachable - No signer?"))?;
@@ -727,11 +710,6 @@ impl TransactionParserTrait for Nx {
                     dooot.push(user_lending_dooot);
                 }
                 POSITION_ACC_DISC => {
-                    println!(
-                        "SOLAYER_ACC_DISC, acct size {} of {}",
-                        post.len(),
-                        acct.pubkey
-                    );
                     let info = Self::position_reader(data)?;
                     let positions = info.positions;
 
@@ -755,12 +733,7 @@ impl TransactionParserTrait for Nx {
                     }
                 }
                 LENDING_POOL_DISC => {
-                    println!(
-                        "LENDING_POOL_DISC, acct size {} of {}",
-                        post.len(),
-                        acct.pubkey
-                    );
-                    let info = Self::lending_pool_reader(&data)?;
+                    let info = Self::lending_pool_reader(data)?;
                     let formatted_lending_pool = Self::format_lending_pool(&info);
                     println!("LENDING_POOL_DISC, info {:#?}", formatted_lending_pool);
 
@@ -768,16 +741,15 @@ impl TransactionParserTrait for Nx {
                         time,
                         mint: info.token_mint.to_string(),
                         pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct.owner_program.unwrap().to_string(),
+                        platform_program_pubkey: acct
+                            .owner_program
+                            .expect("nx - cannot resolved the owner program")
+                            .to_string(),
                         supply_apr: formatted_lending_pool.apr.to_f64().unwrap_or(0.0),
-                        supply_value_ratio: Some(Decimal::from(
-                            formatted_lending_pool.deposit_note_rate,
-                        )),
+                        supply_value_ratio: Some(formatted_lending_pool.deposit_note_rate),
                         total_deposits: info.deposit_tokens,
                         borrow_apr: formatted_lending_pool.borrow_apr.to_f64().unwrap_or(0.0),
-                        borrow_value_ratio: Some(Decimal::from(
-                            formatted_lending_pool.borrow_note_rate,
-                        )),
+                        borrow_value_ratio: Some(formatted_lending_pool.borrow_note_rate),
                         total_borrows: info.borrow_tokens,
                     });
                     println!("{:#?}", global_pool_dooot);
@@ -811,30 +783,7 @@ impl StateSource for Nx {
             let raw_data = acct.account.data();
             let disc = &raw_data[..DISC_BYTE];
             let data = &raw_data[DISC_BYTE..];
-            if raw_data.len() == 2048 {
-                println!(
-                    "SOLAYER_ACC_DISC, acct size {} of {}",
-                    raw_data.len(),
-                    acct.pubkey
-                );
-                let info = Self::solayer_user_account_reader(data)?;
-                println!("SOLAYER_ACC_DISC, info {:#?}", info);
 
-                // let user_pubkey; //todo
-                let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
-                    time,
-                    mint: info.lrt_mint.clone(),
-                    platform_program_pubkey: acct.account.owner().to_string(),
-                    user_pubkey: "me".to_string(), //todo
-                    deposits: info.amount,
-                    borrows: Decimal::zero(),
-                    deposit_shares: None,
-                    borrow_shares: None,
-                    pool_pubkey: acct.pubkey.to_string(),
-                });
-                println!("{:#?}", user_lending_dooot);
-                tx.send(user_lending_dooot)?;
-            }
             match disc {
                 MARGIN_ACC_DISC => {
                     let info = Self::margin_account_reader(data)?;
@@ -873,10 +822,10 @@ impl StateSource for Nx {
                         pool_pubkey: acct.pubkey.to_string(),
                         platform_program_pubkey: acct.account.owner().to_string(),
                         supply_apr,
-                        supply_value_ratio: Some(Decimal::from(info.deposit_interest)),
+                        supply_value_ratio: Some(info.deposit_interest),
                         total_deposits: info.deposit_tokens,
                         borrow_apr,
-                        borrow_value_ratio: Some(Decimal::from(info.loan_interest)),
+                        borrow_value_ratio: Some(info.loan_interest),
                         total_borrows: info.borrowed_tokens,
                     });
                     println!("{:#?}", global_pool_dooot);
@@ -884,7 +833,6 @@ impl StateSource for Nx {
                 }
                 SOLAYER_POOL_DISC => {
                     let info = Self::solayer_pool_reader(data)?;
-                    println!("SOLAYER_POOL_DISC, acct size {}", raw_data.len());
                     println!("SOLAYER_POOL_DISC, info {:#?}", info);
 
                     let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
@@ -928,11 +876,6 @@ impl StateSource for Nx {
                 //     dooot.push(user_lending_dooot);
                 // }
                 POSITION_ACC_DISC => {
-                    println!(
-                        "SOLAYER_ACC_DISC, acct size {} of {}",
-                        raw_data.len(),
-                        acct.pubkey
-                    );
                     let info = Self::position_reader(data)?;
                     let positions = info.positions;
 
@@ -953,12 +896,7 @@ impl StateSource for Nx {
                     }
                 }
                 LENDING_POOL_DISC => {
-                    println!(
-                        "LENDING_POOL_DISC, acct size {} of {}",
-                        raw_data.len(),
-                        acct.pubkey
-                    );
-                    let info = Self::lending_pool_reader(&data)?;
+                    let info = Self::lending_pool_reader(data)?;
                     let formatted_lending_pool = Self::format_lending_pool(&info);
                     println!("LENDING_POOL_DISC, info {:#?}", formatted_lending_pool);
 
@@ -968,14 +906,10 @@ impl StateSource for Nx {
                         pool_pubkey: acct.pubkey.to_string(),
                         platform_program_pubkey: acct.account.owner().to_string(),
                         supply_apr: formatted_lending_pool.apr.to_f64().unwrap_or(0.0),
-                        supply_value_ratio: Some(Decimal::from(
-                            formatted_lending_pool.deposit_note_rate,
-                        )),
+                        supply_value_ratio: Some(formatted_lending_pool.deposit_note_rate),
                         total_deposits: info.deposit_tokens,
                         borrow_apr: formatted_lending_pool.borrow_apr.to_f64().unwrap_or(0.0),
-                        borrow_value_ratio: Some(Decimal::from(
-                            formatted_lending_pool.borrow_note_rate,
-                        )),
+                        borrow_value_ratio: Some(formatted_lending_pool.borrow_note_rate),
                         total_borrows: info.borrow_tokens,
                     });
                     println!("{:#?}", global_pool_dooot);
