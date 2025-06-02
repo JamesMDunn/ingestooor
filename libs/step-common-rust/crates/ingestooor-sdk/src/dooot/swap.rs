@@ -22,7 +22,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[dooot(name = "SwapEvent", proc = "indexer.fn_insert_time_token_swaps")]
+#[dooot(name = "SwapEvent")]
 #[clickhouse(
     table = "incoming_swap_event_dooot",
     queue = "swap_event_dooot",
