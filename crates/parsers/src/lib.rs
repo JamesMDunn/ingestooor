@@ -58,6 +58,7 @@ pub use staking::solayer::solayer_restake::SolayerRestake;
 pub use staking::xstep::XStepStaking;
 pub use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
+pub use vaults::carrot::parser::CarrotVault;
 pub use vaults::kamino::KaminoVaults;
 pub use vaults::meteora_vaults::MeteoraVaults;
 
@@ -138,6 +139,7 @@ pub enum TransactionParser {
     JupiterValueAverage,
     FlashTrade,
     FragmetricRestake,
+    CarrotVault,
 }
 
 impl Clone for TransactionParser {
@@ -212,6 +214,7 @@ impl Clone for TransactionParser {
             TransactionParser::FragmetricRestake(_) => {
                 TransactionParser::FragmetricRestake(FragmetricRestake {})
             }
+            TransactionParser::CarrotVault(_) => TransactionParser::CarrotVault(CarrotVault {}),
         }
     }
 }
@@ -261,5 +264,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupiterValueAverage),
         TransactionParser::from(FlashTrade),
         TransactionParser::from(FragmetricRestake),
+        TransactionParser::from(CarrotVault),
     ]
 }
