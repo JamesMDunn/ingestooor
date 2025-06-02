@@ -31,11 +31,37 @@ pub fn shares_earned(
     }
 }
 
+/// Converts a UI value (floating point) to an amount with the specified decimal places.
+///
+/// # Arguments
+/// * `ui` - The UI value to convert (must be non-negative)
+/// * `decimal` - The number of decimal places to use (must be <= 20)
+///
+/// # Returns
+/// * `Option<u64>` - The converted amount, or None if:
+///   - The input is negative
+///   - The decimal places are invalid
+///   - The conversion would overflow
+///   - The result would be too large for u64
 fn ui_to_amount(ui: f64, decimal: u8) -> Option<u64> {
+    // Validate inputs
+    if ui < 0.0 || decimal > 20 {
+        return None;
+    }
+
     // Convert the floating-point to an integer without losing precision
     let multiplier = (10u64).checked_pow(decimal as u32)?;
-    let ui_int = (ui * (multiplier as f64)).round() as u64;
 
-    // Check for overflow during conversion
-    ui_int.checked_mul(multiplier)
+    // Check if the multiplication would overflow
+    if ui > (u64::MAX as f64) / (multiplier as f64) {
+        return None;
+    }
+
+    // Perform the conversion with overflow check
+    let ui_int = (ui * (multiplier as f64)).round();
+    if ui_int > (u64::MAX as f64) {
+        return None;
+    }
+
+    Some(ui_int as u64)
 }
