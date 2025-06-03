@@ -102,7 +102,7 @@ pub struct TokenTransferEventDooot {
 }
 
 /// This dooot represents a Solana token account balance change.
-/// The topic prefix is `SplTokenBalance`.
+/// The topic prefix is `TokenBalanceUser`.
 #[derive(
     Serialize,
     Deserialize,

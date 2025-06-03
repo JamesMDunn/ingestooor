@@ -18,9 +18,12 @@ use step_ingestooor_sdk::{
 
 pub struct FragmetricRestake;
 
-pub const FRAGMETRIC_PROGRAM_ID: &str = "fragnAis7Bp6FTsMoa6YcH8UffhEw43Ph79qAiK3iF3";
-pub const FUND_ACCOUNT_DISC: &[u8] = &[0x31, 0x68, 0xa8, 0xd6, 0x86, 0xb4, 0xad, 0x9a];
-pub const SOL_MINT: &str = "So11111111111111111111111111111111111111112";
+const FRAGMETRIC_PROGRAM_ID: &str = "fragnAis7Bp6FTsMoa6YcH8UffhEw43Ph79qAiK3iF3";
+const FUND_ACCOUNT_DISC: &[u8] = &[0x31, 0x68, 0xa8, 0xd6, 0x86, 0xb4, 0xad, 0x9a];
+const WSOL: &str = "So11111111111111111111111111111111111111112";
+const SOL: &str = "11111111111111111111111111111111";
+const JTO: &str = "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL";
+const Z_BTC: &str = "zBTCug3er3tLyffELcvDNrKkCymbPWysGcWihESYfLg";
 
 const DISC_LEN: usize = 8;
 const RECEIPT_TOKEN_VALUE_OFFSET: usize = 208;
@@ -75,12 +78,12 @@ impl FragmetricRestake {
 
             let tokens_per_sol: f64;
             // token-to-sol ratio based on amounts
-            if token_amount == 0 && sol_amount > 0 {
+            if token_amount == 0 && sol_amount > 0 && token_mint == SOL {
                 // one_receipt_token_as_sol for price when only sol_amount has value
                 tokens_per_sol = 1e9_f64 / (one_receipt_token_as_sol as f64);
-                token_mint = SOL_MINT.to_string();
+                token_mint = WSOL.to_string();
                 token_amount = sol_amount;
-            } else if token_amount > 0 {
+            } else if token_amount > 0 && (token_mint == JTO || token_mint == Z_BTC) {
                 // ratio as numerator/denominator when token_amount is non-zero
                 tokens_per_sol = (token_amount as f64) / (denominator as f64)
             } else {
@@ -254,7 +257,8 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 6);
+        println!("{:#?}", dooot);
+        assert_eq!(dooot.len(), 2);
 
         if let Dooot::MintUnderlyingsGlobal(underlying) = &dooot[0] {
             let expected_total_underlying_amount = vec![Decimal::from(110005168931u64)];
@@ -274,6 +278,26 @@ mod tests {
             assert_eq!(
                 underlying.mints,
                 vec!["So11111111111111111111111111111111111111112"]
+            );
+        }
+        if let Dooot::MintUnderlyingsGlobal(underlying) = &dooot[1] {
+            let expected_total_underlying_amount = vec![Decimal::from(740411898395385u64)];
+            let expected_mints_qty_per_one_parent = vec![1.0];
+            assert_eq!(
+                underlying.mint_pubkey,
+                "WFRGSWjaz8tbAxsJitmbfRuFV2mSNwy7BMWcCwaA28U"
+            );
+            assert_eq!(
+                underlying.total_underlying_amounts,
+                expected_total_underlying_amount
+            );
+            assert_eq!(
+                underlying.mints_qty_per_one_parent,
+                expected_mints_qty_per_one_parent
+            );
+            assert_eq!(
+                underlying.mints,
+                vec!["FRAGSEthVFL7fdqM8hxfxkfCZzUvmg21cqPJVvC1qdbo"]
             );
         }
     }
