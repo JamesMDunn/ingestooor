@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     str::FromStr,
 };
 
@@ -7,17 +7,18 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_idl_gens::{
-    meteora_amm_gen::{self},
+    meteora_amm_gen::{self, meteora_amm::events::Swap},
     meteora_vaults_gen::meteora_vaults::accounts::Vault,
 };
 use step_ingestooor_sdk::{
     dooot::{
         self, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, SwapEventDooot,
+        MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
     trait_defs::{
         cache::TimeSeriesCacheLike,
@@ -70,6 +71,12 @@ impl TransactionParserTrait for MeteoraAMM {
 
         let mut pools = HashMap::new();
         let mut vault_ata_infos = HashMap::new();
+
+        let mut swap_events: VecDeque<_> = txn
+            .get_program_events_from_logs(METEORA_AMM_PROGRAM_ID)
+            .iter()
+            .filter_map(|e| Swap::try_from_slice(e).ok())
+            .collect();
 
         for acct in accts {
             let post_pool_data = acct
@@ -374,6 +381,15 @@ impl TransactionParserTrait for MeteoraAMM {
                             continue;
                         }
 
+                        let fees = if let Some(fee_data) = swap_events.pop_front() {
+                            vec![SwapFees {
+                                mint: in_mint.to_string(),
+                                amount: Decimal::from(fee_data.trade_fee),
+                            }]
+                        } else {
+                            vec![]
+                        };
+
                         let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                             time,
                             in_amount: in_amount.into(),
@@ -386,6 +402,8 @@ impl TransactionParserTrait for MeteoraAMM {
                             parent_amm_program_pubkey: parent_program_id,
                             referring_platform_account_pubkey: None,
                             platform_referral_fee: None,
+                            fees,
+                            tx_sig: txn.get_signature().to_string(),
                         });
 
                         doots.push(swap_dooot);

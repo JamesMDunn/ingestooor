@@ -206,6 +206,8 @@ impl TransactionParserTrait for SolayerRestake {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(pool_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);
@@ -226,6 +228,8 @@ impl TransactionParserTrait for SolayerRestake {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(pool_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);
