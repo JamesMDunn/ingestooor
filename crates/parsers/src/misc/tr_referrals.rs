@@ -66,10 +66,11 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
             let decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
                 Ok(decoded) => decoded,
                 Err(err) => {
-                    log::debug!(
-                        "Failed to deserialize instruction for program {}: {}",
+                    log::info!(
+                        "Failed to deserialize instruction for program {}: {}\n{:?}",
                         part_dec.program_id,
-                        err
+                        err,
+                        ix_bytes
                     );
                     continue;
                 }
@@ -353,7 +354,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-
+        println!("dooot: {:#?}", dooot);
         assert_eq!(dooot.len(), 0);
     }
 }
