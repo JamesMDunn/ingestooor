@@ -78,3 +78,8 @@ pub mod flash_trade_gen {
     use anchor_lang::declare_program;
     declare_program!(flash_trade);
 }
+
+pub mod kamino_farms_gen {
+    use anchor_lang::declare_program;
+    declare_program!(kamino_farms);
+}
