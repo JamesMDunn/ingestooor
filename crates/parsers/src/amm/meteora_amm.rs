@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     str::FromStr,
 };
 
@@ -7,17 +7,18 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_idl_gens::{
-    meteora_amm_gen::{self},
+    meteora_amm_gen::{self, meteora_amm::events::Swap},
     meteora_vaults_gen::meteora_vaults::accounts::Vault,
 };
 use step_ingestooor_sdk::{
     dooot::{
         self, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, SwapEventDooot,
+        MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
     trait_defs::{
         cache::TimeSeriesCacheLike,
@@ -70,6 +71,12 @@ impl TransactionParserTrait for MeteoraAMM {
 
         let mut pools = HashMap::new();
         let mut vault_ata_infos = HashMap::new();
+
+        let mut swap_events: VecDeque<_> = txn
+            .get_program_events_from_logs(METEORA_AMM_PROGRAM_ID)
+            .iter()
+            .filter_map(|e| Swap::try_from_slice(e).ok())
+            .collect();
 
         for acct in accts {
             let post_pool_data = acct
@@ -193,6 +200,10 @@ impl TransactionParserTrait for MeteoraAMM {
                 .ok()
                 .flatten()
             else {
+                log::warn!(
+                    "Meteora txn {} missing lp supply in cache",
+                    txn.get_signature()
+                );
                 // TODO: Figure out why there's a race condition with the dooot queue providing supplies,
                 // but then other parsers are not hitting it.
                 continue;
@@ -370,6 +381,15 @@ impl TransactionParserTrait for MeteoraAMM {
                             continue;
                         }
 
+                        let fees = if let Some(fee_data) = swap_events.pop_front() {
+                            vec![SwapFees {
+                                mint: in_mint.to_string(),
+                                amount: Decimal::from(fee_data.trade_fee),
+                            }]
+                        } else {
+                            vec![]
+                        };
+
                         let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                             time,
                             in_amount: in_amount.into(),
@@ -382,6 +402,8 @@ impl TransactionParserTrait for MeteoraAMM {
                             parent_amm_program_pubkey: parent_program_id,
                             referring_platform_account_pubkey: None,
                             platform_referral_fee: None,
+                            fees,
+                            tx_sig: txn.get_signature().to_string(),
                         });
 
                         doots.push(swap_dooot);
@@ -613,7 +635,7 @@ mod tests {
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction,
         dooot::{Dooot, LiquidityChangeEventDooot},
-        trait_defs::transaction::TransactionLike,
+        trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
         utils::test_utils::init_test_extras_bare,
     };
 
@@ -692,5 +714,22 @@ mod tests {
         } else {
             panic!("dooot is not a LiquidityChangeEventDooot");
         }
+    }
+
+    #[tokio::test]
+    async fn swap_mint_underlyings() {
+        let file = fs::read_to_string("./tests/meteora_amm/swap_mu.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut d = vec![];
+
+        parser
+            .invoke(&txn, &mut d, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        assert!(!d.is_empty());
     }
 }

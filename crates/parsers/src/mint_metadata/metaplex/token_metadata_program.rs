@@ -307,10 +307,7 @@ impl MetaplexTokenMetadata {
             };
 
         // V1.3
-        let collection_details = match collection_details_res {
-            Ok(details) => details,
-            Err(_) => None,
-        };
+        let collection_details = collection_details_res.unwrap_or_default();
 
         // Programmable Config
         let programmable_config = programmable_config_res.unwrap_or(None);

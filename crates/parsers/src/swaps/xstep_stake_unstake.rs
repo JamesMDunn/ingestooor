@@ -124,6 +124,8 @@ impl TransactionParserTrait for StepStakingSwap {
                 referring_platform_account_pubkey: None,
                 parent_amm_program_pubkey: parent_program,
                 market_pubkey: Some(XSTEP_PROGRAM_ID.to_string()),
+                fees: vec![],
+                tx_sig: decoded_transaction.get_signature().to_string(),
             }));
         }
         Ok(())
