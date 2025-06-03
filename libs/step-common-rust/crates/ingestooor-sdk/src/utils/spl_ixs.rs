@@ -739,25 +739,21 @@ impl HasAuthority for TokenDepositConfidentialTransferIx {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenWithdrawConfidentialTransferIx {
-    pub source: String,
-    pub destination: String,
-    pub mint: String,
     pub amount: u64,
     pub decimals: u8,
+    pub destination: String,
+    pub mint: String,
+    pub owner: String,
+    pub source: String,
+    pub equality_proof_context_state_account: String,
+    pub equality_proof_instruction_offset: u64,
+    pub range_proof_instruction_offset: u64,
     pub new_decryptable_available_balance: String,
-    pub proof_instruction_offset: i8,
-    pub owner: Option<String>,
-    pub multisig_owner: Option<String>,
 }
 
 impl HasAuthority for TokenWithdrawConfidentialTransferIx {
     fn get_authority(&self) -> Result<&String> {
-        self.owner
-            .as_ref()
-            .or(self.multisig_owner.as_ref())
-            .ok_or_else(|| {
-                anyhow!("Cannot find authority in TokenWithdrawConfidentialTransferIx instruction!")
-            })
+        Ok(&self.owner)
     }
 }
 
