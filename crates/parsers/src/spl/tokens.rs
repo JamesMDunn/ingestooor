@@ -619,4 +619,23 @@ mod tests {
         // 1 supply change for mint (init from None to Some(0))
         assert_eq!(dooot.len(), 4);
     }
+
+    #[tokio::test]
+    async fn invoke_withdraw_confidential_transfer() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let message_json = fs::read_to_string("./tests/spl/withdraw-conf.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
 }
