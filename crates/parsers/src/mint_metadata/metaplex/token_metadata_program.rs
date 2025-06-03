@@ -53,19 +53,19 @@ impl MetaplexJSONMetadata {
             name: self
                 .name
                 .as_ref()
-                .map(MetaplexTokenMetadata::trim_padding_bytes),
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
             symbol: self
                 .symbol
                 .as_ref()
-                .map(MetaplexTokenMetadata::trim_padding_bytes),
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
             description: self
                 .description
                 .as_ref()
-                .map(MetaplexTokenMetadata::trim_padding_bytes),
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
             image: self
                 .image
                 .as_ref()
-                .map(MetaplexTokenMetadata::trim_padding_bytes),
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
         }
     }
 }
@@ -198,7 +198,7 @@ impl MetaplexTokenMetadata {
     }
 
     #[inline]
-    pub fn trim_padding_bytes(string: &String) -> String {
+    pub fn trim_padding_bytes(string: &str) -> String {
         string.replace('\0', "")
     }
 
