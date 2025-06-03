@@ -298,6 +298,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority: Some(mint_authority),
                         metadata_uri: None,
                         metadata_fetch_success: None,
+                        nft_collection_key: None,
                     });
 
                     //push these to the real dooot vec so they are always first
@@ -323,6 +324,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority,
                         metadata_uri: Some(uri.replace('\0', "")),
                         metadata_fetch_success: None,
+                        nft_collection_key: None,
                     });
                     dooot.push(metadata_row);
                 }
@@ -364,6 +366,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority: None,
                         metadata_uri: uri,
                         metadata_fetch_success: None,
+                        nft_collection_key: None,
                     });
                     dooot.push(metadata_row);
                 }
