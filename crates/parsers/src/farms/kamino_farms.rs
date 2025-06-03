@@ -81,7 +81,6 @@ impl TransactionParserTrait for KaminoFarms {
                                 vault: reward_info.rewards_vault.to_string(),
                             })
                             .collect();
-
                         let farm_info_doot = Dooot::FarmInfo(FarmInfoDooot {
                             farm_pubkey: acct.pubkey.to_string(),
                             program_pubkey: KAMINO_FARMS_PROGRAM_ID.to_string(),
@@ -116,15 +115,13 @@ impl TransactionParserTrait for KaminoFarms {
                     let reward_tokens_per_token_stored: Vec<String> = reward_infos
                         .iter()
                         .enumerate()
-                        .map(|(index, reward_info)| {
-                            if reward_info.rewards_available == 0 {
-                                // If there's nothing available, avoid division:
-                                Decimal::ZERO.to_string()
-                            } else {
-                                // Safe to divide
-                                (reward_rates[index] / Decimal::from(reward_info.rewards_available))
-                                    .to_string()
-                            }
+                        .filter_map(|(index, reward_info)| {
+                            reward_rates
+                                .get(index)
+                                .and_then(|rr| {
+                                    rr.checked_div(Decimal::from(reward_info.rewards_available))
+                                })
+                                .map(|dec| dec.to_string())
                         })
                         .collect();
 
@@ -148,7 +145,7 @@ impl TransactionParserTrait for KaminoFarms {
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| Decimal::from_str(&x.to_string()).unwrap_or(Decimal::ZERO))
+                        .map(|&x| Decimal::from(x))
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
@@ -204,7 +201,6 @@ impl StateSource for KaminoFarms {
                             vault: reward_info.rewards_vault.to_string(),
                         })
                         .collect();
-
                     let farm_info_doot = Dooot::FarmInfo(FarmInfoDooot {
                         farm_pubkey: acct.pubkey.to_string(),
                         program_pubkey: KAMINO_FARMS_PROGRAM_ID.to_string(),
@@ -238,13 +234,13 @@ impl StateSource for KaminoFarms {
                     let reward_tokens_per_token_stored: Vec<String> = reward_infos
                         .iter()
                         .enumerate()
-                        .map(|(index, reward_info)| {
-                            if reward_info.rewards_available == 0 {
-                                Decimal::ZERO.to_string()
-                            } else {
-                                (reward_rates[index] / Decimal::from(reward_info.rewards_available))
-                                    .to_string()
-                            }
+                        .filter_map(|(index, reward_info)| {
+                            reward_rates
+                                .get(index)
+                                .and_then(|rr| {
+                                    rr.checked_div(Decimal::from(reward_info.rewards_available))
+                                })
+                                .map(|dec| dec.to_string())
                         })
                         .collect();
 
@@ -268,7 +264,7 @@ impl StateSource for KaminoFarms {
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| Decimal::from_str(&x.to_string()).unwrap_or(Decimal::ZERO))
+                        .map(|&x| Decimal::from(x))
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
@@ -300,7 +296,6 @@ impl StateSource for KaminoFarms {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{TimeZone, Utc};
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
