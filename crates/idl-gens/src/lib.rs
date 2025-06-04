@@ -83,3 +83,8 @@ pub mod jupiter_staking_gen {
     use anchor_lang::declare_program;
     declare_program!(jupiter_staking);
 }
+
+pub mod kamino_farms_gen {
+    use anchor_lang::declare_program;
+    declare_program!(kamino_farms);
+}
