@@ -79,6 +79,7 @@ pub struct FarmGlobalDooot {
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
     )]
     pub last_updated_slot: Option<Decimal>,
+    #[topic]
     pub farm_pubkey: String,
     /// u64s
     #[ts(type = "number[]")]
@@ -124,7 +125,9 @@ pub struct FarmUserDooot {
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
     )]
     pub last_updated_slot: Option<Decimal>,
+    #[topic]
     pub farm_pubkey: String,
+    #[topic]
     pub user_pubkey: String,
     /// u64s
     #[ts(type = "number[]")]
