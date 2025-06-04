@@ -85,6 +85,7 @@ pub struct ClmmGlobalDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    #[topic]
     pub pool_pubkey: String,
     /// u128
     #[ts(type = "number", optional)]
@@ -120,7 +121,9 @@ pub struct ClmmUserDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    #[topic]
     pub pool_pubkey: String,
+    #[topic]
     pub user_pubkey: String,
     #[ts(optional)]
     pub position_mint: Option<String>,

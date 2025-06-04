@@ -60,6 +60,7 @@ pub struct LendingGlobalDooot {
     /// Decimal
     #[ts(type = "number", optional)]
     pub borrow_value_ratio: Option<Decimal>,
+    #[topic]
     pub pool_pubkey: String,
 }
 
@@ -117,5 +118,6 @@ pub struct LendingUserDooot {
     /// Decimal
     #[ts(type = "number", optional)]
     pub borrow_shares: Option<Decimal>,
+    #[topic]
     pub pool_pubkey: String,
 }
