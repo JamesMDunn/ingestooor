@@ -75,7 +75,10 @@ impl TransactionParserTrait for KaminoFarms {
                         let reward_token_vaults = kamino_farm_state
                             .reward_infos
                             .iter()
-                            .filter(|reward_info| reward_info.token.decimals > 0)
+                            .filter(|reward_info| {
+                                reward_info.token.mint.to_string()
+                                    == "11111111111111111111111111111111"
+                            })
                             .map(|reward_info| FarmInfoUnderlyingMintVault {
                                 mint: reward_info.token.mint.to_string(),
                                 vault: reward_info.rewards_vault.to_string(),
@@ -96,7 +99,9 @@ impl TransactionParserTrait for KaminoFarms {
                     let reward_infos: Vec<&_> = kamino_farm_state
                         .reward_infos
                         .iter()
-                        .filter(|reward_info| reward_info.token.decimals > 0)
+                        .filter(|reward_info| {
+                            reward_info.token.mint.to_string() == "11111111111111111111111111111111"
+                        })
                         .collect();
 
                     let reward_rates: Vec<Decimal> = reward_infos
@@ -195,7 +200,9 @@ impl StateSource for KaminoFarms {
                     let reward_token_vaults = kamino_farm_state
                         .reward_infos
                         .iter()
-                        .filter(|reward_info| reward_info.token.decimals > 0)
+                        .filter(|reward_info| {
+                            reward_info.token.mint.to_string() == "11111111111111111111111111111111"
+                        })
                         .map(|reward_info| FarmInfoUnderlyingMintVault {
                             mint: reward_info.token.mint.to_string(),
                             vault: reward_info.rewards_vault.to_string(),
@@ -215,7 +222,9 @@ impl StateSource for KaminoFarms {
                     let reward_infos: Vec<&_> = kamino_farm_state
                         .reward_infos
                         .iter()
-                        .filter(|reward_info| reward_info.token.decimals > 0)
+                        .filter(|reward_info| {
+                            reward_info.token.mint.to_string() == "11111111111111111111111111111111"
+                        })
                         .collect();
 
                     let reward_rates: Vec<Decimal> = reward_infos
