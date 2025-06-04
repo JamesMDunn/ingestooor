@@ -31,6 +31,7 @@ pub struct DlmmGlobalDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    #[topic]
     pub pool_pubkey: String,
     pub parts_account_pubkey: String,
     pub part_index: i32,
@@ -111,8 +112,11 @@ pub struct DlmmUserDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    #[topic]
     pub lower_part_account_pubkey: String,
+    #[topic]
     pub upper_part_account_pubkey: String,
+    #[topic]
     pub user_pubkey: String,
     /// u128s
     #[ts(type = "number[]")]
