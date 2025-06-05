@@ -166,7 +166,7 @@ impl StateSource for TeamRaccoonsReferrals {
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         info!("begin get state for team raccoons referrals");
-        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), None, None)?;
+        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];
         debug!("project disc is {:?}", disc_project);
         let disc_referral =
