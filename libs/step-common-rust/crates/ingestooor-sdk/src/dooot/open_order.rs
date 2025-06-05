@@ -18,8 +18,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_user_open_order")]
-#[dooot(name = "ClobUser", proc = "indexer.fn_insert_time_user_open_order")]
+#[dooot(name = "ClobUser")]
 #[clickhouse(
     table = "incoming_clob_user_dooot",
     queue = "clob_user_dooot",

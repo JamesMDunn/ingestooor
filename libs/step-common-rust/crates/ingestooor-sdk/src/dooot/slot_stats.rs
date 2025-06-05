@@ -19,10 +19,8 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_slot_stats")]
 #[dooot(
     name = "SlotStatsGlobal",
-    proc = "indexer.fn_insert_time_slot_stats",
     topic
 )]
 #[clickhouse(
