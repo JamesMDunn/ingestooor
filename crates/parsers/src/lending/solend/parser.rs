@@ -28,7 +28,6 @@ use crate::{
 use super::state::Obligation;
 
 /// structure, impl functions and the other files that exist in solend has taken from this repo -> https://github.com/solendprotocol/solana-program-library/tree/mainnet/token-lending/sdk/src
-
 pub struct Solend;
 pub const SOLEND_PROTOCOL_ID: &str = "So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo";
 pub const RESERVE_LEN: usize = 619;
