@@ -1,13 +1,13 @@
-use crate::state_source::{AccountProvider, StateSource};
+use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{Context, Result};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use bytemuck::checked::try_from_bytes;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use std::collections::HashMap;
-use std::io::Write;
 use std::str::FromStr;
 use step_ingestooor_idl_gens::hubble_lending_gen::hubble_lending::accounts::{
     BorrowingMarketState, BorrowingVaultsNew, GlobalConfig, UserMetadata,
@@ -45,12 +45,241 @@ impl TransactionParserTrait for HubbleLend {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        _dooots: &mut Vec<Dooot>,
+        dooots: &mut Vec<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let time = txn.get_block_time();
         let accounts = get_accounts_data(txn)?;
-        println!("accounts: {:#?}", accounts);
+        // println!("accounts: {:#?}", accounts);
+
+        let mut user_metadata: HashMap<&str, UserMetadata> = HashMap::new();
+        let mut global_config: Option<GlobalConfig> = None;
+        let mut borrowing_vaults: HashMap<&str, BorrowingVaultsNew> = HashMap::new();
+        let mut borrowing_market: HashMap<&str, BorrowingMarketState> = HashMap::new();
+        let mut collateral_mints: [Pubkey; 500] = [Pubkey::default(); 500];
+
+        // Loop through accounts and save deserialized data
+        for (acc, data_pre, data_post) in accounts.iter() {
+            let key = acc.pubkey;
+            let Some(disc) = get_discriminator_from_pre_or_post(data_pre, data_post)? else {
+                continue;
+            };
+
+            // TODO - remove this, otherwise we're skipping accounts that got deleted
+            let Some(data_post) = data_post else {
+                println!("skipping deleted account: {:#?} {:#?}", key, disc);
+                continue;
+            };
+
+            if disc == GlobalConfig::discriminator().1 {
+                let data_copy = data_post[8..].to_vec();
+                let global_config_data = GlobalConfig::deserialize(&mut &data_copy[..])
+                    .context("Failed to deserialize global config")?;
+
+                global_config = Some(global_config_data);
+            } else if disc == BorrowingVaultsNew::discriminator().1 {
+                let data_copy = data_post[8..].to_vec();
+                let borrowing_vaults_data = BorrowingVaultsNew::deserialize(&mut &data_copy[..])
+                    .context("Failed to deserialize borrowing vaults")?;
+
+                borrowing_vaults.insert(key, borrowing_vaults_data);
+            } else if disc == UserMetadata::discriminator().1 {
+                let data_copy = data_post[8..].to_vec();
+                let user_meta = UserMetadata::deserialize(&mut &data_copy[..])
+                    .context("Failed to deserialize market")?;
+
+                user_metadata.insert(key, user_meta);
+            } else if disc == BorrowingMarketState::discriminator().1 {
+                let data_copy = data_post[8..].to_vec();
+                let market_data = BorrowingMarketState::deserialize(&mut &data_copy[..])
+                    .context("Failed to deserialize market")?;
+
+                borrowing_market.insert(key, market_data);
+            }
+        }
+
+        // println!("global config: {:#?}", global_config);
+        // println!("borrowing vaults: {:#?}", borrowing_vaults);
+        // println!("user metadata: {:#?}", user_metadata);
+        // println!("borrowing market: {:#?}", borrowing_market);
+
+        // loop borrowing market state and create global dooots
+        for (borrowing_market_key, borrowing_market_data) in borrowing_market.iter() {
+            let borrow_value_ratio = borrowing_market_data.stablecoin_borrowed as f64
+                / borrowing_market_data.total_stake as f64;
+
+            let borrowing_vault = match borrowing_vaults
+                .get(borrowing_market_data.borrowing_vaults.to_string().as_str())
+            {
+                Some(borrowing_vaults) => borrowing_vaults,
+                None => continue,
+            };
+
+            println!(
+                "borrow_value_ratio: {:#?} {:#?}",
+                borrowing_market_key, borrow_value_ratio
+            );
+
+            let mut amount_map: HashMap<Pubkey, u64> = HashMap::new();
+
+            for (i, amount) in borrowing_market_data
+                .deposited_collateral
+                .amounts
+                .iter()
+                .enumerate()
+            {
+                let mint = borrowing_vault.collateral_mints[i];
+
+                amount_map.insert(mint, *amount);
+            }
+
+            // inactive collateral
+            for (i, amount) in borrowing_market_data
+                .inactive_collateral
+                .amounts
+                .iter()
+                .enumerate()
+            {
+                let mint = borrowing_vault.collateral_mints[i];
+                let old_amount = amount_map.get(&mint).unwrap_or(&0);
+                amount_map.insert(mint, old_amount + amount);
+            }
+
+            // global dooot for stablecoin borrows
+            let global_lending_state = Dooot::LendingGlobal(LendingGlobalDooot {
+                mint: borrowing_market_data.stablecoin_mint.to_string(),
+                platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
+                time,
+                total_borrows: Decimal::from(borrowing_market_data.stablecoin_borrowed),
+                total_deposits: Decimal::ZERO,
+                borrow_apr: 0.0,
+                supply_apr: 0.0,
+                supply_value_ratio: None,
+                borrow_value_ratio: Some(borrow_value_ratio.try_into()?),
+                pool_pubkey: borrowing_market_key.to_string(),
+            });
+            dooots.push(global_lending_state);
+
+            // global dooots for collateral deposits
+            for (mint, amount) in amount_map.iter() {
+                if amount > &0 {
+                    let g_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
+                        time,
+                        mint: mint.to_string(),
+                        platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
+                        total_deposits: Decimal::from(*amount),
+                        total_borrows: Decimal::ZERO,
+                        supply_apr: 0.0,
+                        borrow_apr: 0.0,
+                        supply_value_ratio: None,
+                        borrow_value_ratio: None,
+                        pool_pubkey: borrowing_market_key.to_string(),
+                    });
+
+                    dooots.push(g_dooot);
+                }
+            }
+        }
+
+        for (user_metadata_key, user_metadata_data) in user_metadata.iter() {
+            let borrowing_market = match borrowing_market.get(
+                user_metadata_data
+                    .borrowing_market_state
+                    .to_string()
+                    .as_str(),
+            ) {
+                Some(borrowing_market) => borrowing_market,
+                None => continue,
+            };
+
+            let borrowing_vault = match borrowing_vaults
+                .get(borrowing_market.borrowing_vaults.to_string().as_str())
+            {
+                Some(borrowing_vault) => borrowing_vault,
+                None => continue,
+            };
+
+            /*
+            userStake - 80848
+            totalStake - 185445341713
+
+            user/total = 0.000000435966734
+
+            user borrowed - 100500
+            total stablecoin borrowed - 230521780964
+
+
+            100,499.8279627385
+
+
+
+            stablecoinBorrowed - 230522013040
+            totalStake - 185445341713
+
+            ratio = 1.2430725459
+
+            ratio * userStake = 100,499.9291909232
+                         */
+
+            /**
+                        example dooot
+                        let user_lending_state = Dooot::LendingUser(LendingUserDooot {
+                                            borrows,
+                                            deposits,
+                                            time,
+                                            platform_program_pubkey: MARGINFI_PROGRAM.to_string(),
+                                            mint: bank.mint.to_string(),
+                                            user_pubkey: post_user.authority.to_string(),
+                                            borrow_shares,
+                                            deposit_shares,
+                                            pool_pubkey: bank.group.to_string(),
+                                        });
+            */
+            let user_share =
+                user_metadata_data.user_stake as f64 / borrowing_market.total_stake as f64;
+
+            let borrowed_stablecoin = user_metadata_data.borrowed_stablecoin as f64;
+
+            // borrow dooot
+            let user_lending_state = Dooot::LendingUser(LendingUserDooot {
+                time,
+                platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
+                mint: borrowing_market.stablecoin_mint.to_string(),
+                user_pubkey: user_metadata_key.to_string(),
+                borrows: borrowed_stablecoin.try_into()?,
+                deposits: Decimal::ZERO,
+                borrow_shares: Some(user_share.try_into()?),
+                deposit_shares: Some(Decimal::ZERO),
+                pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
+            });
+
+            dooots.push(user_lending_state);
+
+            let amount_map = collateral_to_amount_map(
+                user_metadata_data.inactive_collateral,
+                user_metadata_data.deposited_collateral,
+                borrowing_vault.collateral_mints,
+            )?;
+
+            for (mint, amount) in amount_map.iter() {
+                if amount > &0 {
+                    let user_lending_state = Dooot::LendingUser(LendingUserDooot {
+                        time,
+                        platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
+                        mint: mint.to_string(),
+                        user_pubkey: user_metadata_key.to_string(),
+                        borrows: Decimal::ZERO,
+                        deposits: Decimal::from(*amount),
+                        borrow_shares: None,
+                        deposit_shares: None,
+                        pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
+                    });
+
+                    dooots.push(user_lending_state);
+                }
+            }
+        }
 
         Ok(())
     }
@@ -258,6 +487,18 @@ fn get_accounts_data(
     Ok(accounts)
 }
 
+fn get_discriminator_from_pre_or_post<'a>(
+    data_pre: &'a Option<Vec<u8>>,
+    data_post: &'a Option<Vec<u8>>,
+) -> Result<Option<&'a [u8]>> {
+    let disc = data_pre
+        .as_ref()
+        .and_then(|d| d.get(0..8))
+        .or(data_post.as_ref().and_then(|d| d.get(0..8)));
+
+    Ok(disc)
+}
+
 fn collateral_to_amount_map(
     inactive_collateral: UserCollateralAmounts,
     deposited_collateral: UserCollateralAmounts,
@@ -293,7 +534,8 @@ fn collateral_to_amount_map(
     // loop through deposited_collateral and match mint using token_id
     for collateral in deposited_collateral.extra_collaterals.iter() {
         let mint = collateral_mints[collateral.token_id as usize];
-        amount_map.insert(mint, collateral.amount);
+        let old_amount = amount_map.get(&mint).copied().unwrap_or(0);
+        amount_map.insert(mint, old_amount + collateral.amount);
     }
 
     Ok(amount_map)
