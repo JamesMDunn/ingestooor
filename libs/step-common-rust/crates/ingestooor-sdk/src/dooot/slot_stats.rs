@@ -19,10 +19,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[dooot(
-    name = "SlotStatsGlobal",
-    topic
-)]
+#[dooot(name = "SlotStatsGlobal", topic)]
 #[clickhouse(
     table = "incoming_slot_stats_global_dooot",
     queue = "slot_stats_global_dooot",
