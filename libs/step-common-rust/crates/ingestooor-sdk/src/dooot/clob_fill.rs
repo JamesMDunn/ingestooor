@@ -19,8 +19,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_clob_fill")]
-#[dooot(name = "ClobFillGlobal", proc = "indexer.fn_insert_time_clob_fill")]
+#[dooot(name = "ClobFillGlobal")]
 #[clickhouse(
     table = "incoming_clob_fill_global_dooot",
     queue = "clob_fill_global_dooot",
