@@ -18,8 +18,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_sol_balance")]
-#[dooot(name = "SolBalanceUser", proc = "indexer.fn_insert_time_sol_balance")]
+#[dooot(name = "SolBalanceUser")]
 #[clickhouse(
     table = "incoming_sol_balance_user_dooot",
     queue = "sol_balance_user_dooot",

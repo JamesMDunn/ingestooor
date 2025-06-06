@@ -20,11 +20,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_liquidity_pool_changes")]
-#[dooot(
-    name = "LiquidityChangeEvent",
-    proc = "indexer.fn_insert_time_liquidity_pool_change"
-)]
+#[dooot(name = "LiquidityChangeEvent")]
 #[clickhouse(
     table = "incoming_liquidity_change_event_dooot",
     queue = "liquidity_change_event_dooot",

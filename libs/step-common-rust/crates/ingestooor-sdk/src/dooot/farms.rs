@@ -33,8 +33,7 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_farm_info")]
-#[dooot(name = "FarmInfo", proc = "indexer.fn_insert_lookup_farm_info")]
+#[dooot(name = "FarmInfo")]
 #[clickhouse(
     table = "incoming_lookup_farm_info_dooot",
     queue = "lookup_farm_info_dooot",
