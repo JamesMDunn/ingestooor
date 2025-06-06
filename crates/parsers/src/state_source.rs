@@ -18,7 +18,7 @@ use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
 use crate::dex::openbook_v2::parser::OpenbookV2;
-use crate::lending::hubble::HubbleLend;
+use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
 use crate::lending::solend::parser::Solend;
