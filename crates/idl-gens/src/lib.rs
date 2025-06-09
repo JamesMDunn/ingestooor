@@ -83,3 +83,8 @@ pub mod hubble_lending_gen {
     use anchor_lang::declare_program;
     declare_program!(hubble_lending);
 }
+
+pub mod kamino_farms_gen {
+    use anchor_lang::declare_program;
+    declare_program!(kamino_farms);
+}

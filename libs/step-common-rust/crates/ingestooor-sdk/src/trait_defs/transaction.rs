@@ -47,7 +47,7 @@ pub struct AccountDatumIterItem<'a> {
     pub was_created: bool,
 }
 
-impl<'a> AccountDatumIterItem<'a> {
+impl AccountDatumIterItem<'_> {
     fn unpack_datum(&self, pre_or_post: TxAccountInfoStage) -> Result<Option<Vec<u8>>> {
         let datum = match pre_or_post {
             TxAccountInfoStage::Pre => self.pre_datum,
@@ -286,7 +286,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
     fn get_non_parsed_program_ixs<'a>(
         &'a self,
         program_pubkeys: &'a [String],
-    ) -> impl Iterator<Item = &UiPartiallyDecodedInstruction> {
+    ) -> impl Iterator<Item = &'a UiPartiallyDecodedInstruction> {
         self.get_flattened_ixs()
             .filter_map(move |ix| match ix.instruction {
                 UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(ref ix)) => {
@@ -600,7 +600,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
     fn iter_accounts_filtered<'a, F>(
         &'a self,
         filter: F,
-    ) -> impl Iterator<Item = AccountDatumIterItem> + '_ + Send + Sync
+    ) -> impl Iterator<Item = AccountDatumIterItem<'a>> + 'a + Send + Sync
     where
         F: Fn(&ParsedAccount) -> bool + 'a + Send + Sync,
     {
@@ -620,9 +620,8 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-                let was_created = pre_datum.is_none()
-                    && post_datum.is_some()
-                    && post_datum.as_ref().map_or(false, |d| !d.is_empty());
+                let was_created =
+                    pre_datum.is_none() && post_datum.as_ref().is_some_and(|d| !d.is_empty());
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
@@ -1051,9 +1050,9 @@ struct HandleLogData<'a> {
 #[allow(clippy::unwrap_used)]
 fn handle_log<'a>(stack: &SimpleStack<&str>, log: &str, program_id: &'a str) -> HandleLogData<'a> {
     if stack.length() > 0 && stack.current().unwrap() == &program_id {
-        return handle_program_log(log, program_id);
+        handle_program_log(log, program_id)
     } else {
-        return handle_system_log(log, program_id);
+        handle_system_log(log, program_id)
     }
 }
 

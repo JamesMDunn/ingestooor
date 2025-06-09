@@ -247,7 +247,7 @@ pub enum MetadataInstruction {
     ///
     /// For Fungible assets:
     /// - Only the token account, if all tokens are burned.
-    /// 41
+    ///     41
     Burn(BurnArgs),
 
     /// Creates the metadata and associated accounts for a new or existing mint account.
@@ -276,13 +276,13 @@ pub enum MetadataInstruction {
     ///      `Utility` actions (pda of ["metadata", program id, mint id, "persistent_delegate", token owner id])
     ///   2. Multiple delegates: for `Authority`, `Collection`, `Update` and `Uses` actions (pda of ["metadata",
     ///      program id, mint id, role, update authority id, delegate owner id])
-    /// 44
+    ///         44
     Delegate(DelegateArgs),
 
     /// Revokes a delegate.
     ///
     /// A delegate can revoke itself by signing the transaction as the 'approver'.
-    /// 45
+    ///     45
     Revoke(RevokeArgs),
 
     /// Locks an asset. For non-programmable assets, this will also freeze the token account.
