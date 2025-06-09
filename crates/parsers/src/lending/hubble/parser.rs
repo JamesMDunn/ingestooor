@@ -325,10 +325,6 @@ impl StateSource for HubbleLend {
             let user_metadata = UserMetadata::deserialize(&mut &datum[..])
                 .context("Failed to deserialize user_metadata")?;
 
-            if user_metadata.owner.to_string() == "BoRiSxtNsHGQNKzic4sBa6779wPpp5e8UXywSVdHhpEG" {
-                println!();
-                println!("IDEMO {:#?}", user_metadata);
-            }
             // Skip this iteration if the borrowing market state doesn't exist
             let borrowing_market =
                 match borrowing_market_datums.get(&user_metadata.borrowing_market_state) {
