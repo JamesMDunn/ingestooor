@@ -13,7 +13,7 @@ use solana_sdk::pubkey::Pubkey;
 use std::collections::HashMap;
 use std::str::FromStr;
 use step_ingestooor_idl_gens::hubble_lending_gen::hubble_lending::accounts::{
-    BorrowingMarketState, BorrowingVaultsNew, GlobalConfig, UserMetadata,
+    BorrowingMarketState, BorrowingVaultsNew, UserMetadata,
 };
 use step_ingestooor_sdk::{
     dooot::{
