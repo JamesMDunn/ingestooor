@@ -900,6 +900,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         pool_pubkey: acc.pubkey.to_string(),
                         total_liquidity_shares: Some(whirlpool.liquidity.to_string()),
                         current_price: whirlpool.sqrt_price.to_string(),
+                        current_tick_index: whirlpool.tick_current_index,
+                        tick_spacing: whirlpool.tick_spacing as u32,
                     });
 
                     dooot.push(global_clmm_state);
@@ -1026,6 +1028,8 @@ impl StateSource for OrcaWhirlies {
                             pool_pubkey: acct.pubkey.to_string(),
                             total_liquidity_shares: Some(pool_data.liquidity.to_string()),
                             current_price: pool_data.sqrt_price.to_string(),
+                            current_tick_index: pool_data.tick_current_index,
+                            tick_spacing: pool_data.tick_spacing as u32,
                         });
                         let _ = tx.send(global_clmm_state);
                     }
