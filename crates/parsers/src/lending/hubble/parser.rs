@@ -53,7 +53,6 @@ impl TransactionParserTrait for HubbleLend {
         let accounts = get_accounts_data(txn)?;
 
         let mut user_metadata: HashMap<&str, UserMetadata> = HashMap::new();
-        let mut global_config: Option<GlobalConfig> = None;
         let mut borrowing_vaults: HashMap<&str, BorrowingVaultsNew> = HashMap::new();
         let mut borrowing_market: HashMap<&str, BorrowingMarketState> = HashMap::new();
 
@@ -70,13 +69,7 @@ impl TransactionParserTrait for HubbleLend {
                 continue;
             };
 
-            if disc == GlobalConfig::discriminator().1 {
-                let data_copy = data_post[8..].to_vec();
-                let global_config_data = GlobalConfig::deserialize(&mut &data_copy[..])
-                    .context("Failed to deserialize global config")?;
-
-                global_config = Some(global_config_data);
-            } else if disc == BorrowingVaultsNew::discriminator().1 {
+            if disc == BorrowingVaultsNew::discriminator().1 {
                 let data_copy = data_post[8..].to_vec();
                 let borrowing_vaults_data = BorrowingVaultsNew::deserialize(&mut &data_copy[..])
                     .context("Failed to deserialize borrowing vaults")?;
@@ -234,7 +227,6 @@ impl StateSource for HubbleLend {
         let hubble_pubkey = Pubkey::from_str(HUBBLE_LEND_PROGRAM)?;
         let acct_iter = acct_provider.program_accounts(hubble_pubkey, None);
 
-        let mut global_config_datum: Vec<u8> = vec![];
         let mut borrowing_vaults_datums = HashMap::new();
         let mut user_metadata_datums = HashMap::new();
         let mut borrowing_market_datums = HashMap::new();
@@ -247,10 +239,7 @@ impl StateSource for HubbleLend {
                 continue;
             };
 
-            if discrim == GlobalConfig::discriminator().1 {
-                let data_copy = data[8..].to_vec();
-                global_config_datum = data_copy;
-            } else if discrim == UserMetadata::discriminator().1 {
+            if discrim == UserMetadata::discriminator().1 {
                 let data_copy = data[8..].to_vec();
                 user_metadata_datums.insert(acct.pubkey, data_copy);
             } else if discrim == BorrowingVaultsNew::discriminator().1 {
@@ -266,10 +255,11 @@ impl StateSource for HubbleLend {
             let market_data = BorrowingMarketState::deserialize(&mut &datum[..])
                 .context("Failed to deserialize market")?;
 
-            // let deposits = HashMap::new();
-            let borrowing_vault = borrowing_vaults_datums
-                .get(&market_data.borrowing_vaults)
-                .context("Should not happen")?;
+            let borrowing_vault = match borrowing_vaults_datums.get(&market_data.borrowing_vaults) {
+                Some(vault) => vault,
+                None => continue,
+            };
+
             let borrowing_vault_data = BorrowingVaultsNew::deserialize(&mut &borrowing_vault[..])
                 .context("Failed to deserialize vault")?;
 
@@ -330,15 +320,15 @@ impl StateSource for HubbleLend {
             }
         }
 
-        if global_config_datum.is_empty() {
-            panic!("global_config_datum is empty, this should not happen");
-        }
-
         // loop through user_metadata_datums and create dooots
         for (_user_metadata_pubkey, datum) in user_metadata_datums.iter() {
             let user_metadata = UserMetadata::deserialize(&mut &datum[..])
                 .context("Failed to deserialize user_metadata")?;
 
+            if user_metadata.owner.to_string() == "BoRiSxtNsHGQNKzic4sBa6779wPpp5e8UXywSVdHhpEG" {
+                println!();
+                println!("IDEMO {:#?}", user_metadata);
+            }
             // Skip this iteration if the borrowing market state doesn't exist
             let borrowing_market =
                 match borrowing_market_datums.get(&user_metadata.borrowing_market_state) {
