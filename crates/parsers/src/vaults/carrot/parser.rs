@@ -56,7 +56,6 @@ impl TransactionParserTrait for CarrotVault {
             };
 
             if disc != VAULT_ACCOUNT_DISCRIMINATOR {
-                log::warn!("CARROT VAULT: Not a vault account");
                 continue;
             }
 
