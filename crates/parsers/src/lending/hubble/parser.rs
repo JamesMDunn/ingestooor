@@ -108,6 +108,8 @@ impl TransactionParserTrait for HubbleLend {
                 borrowing_vault.collateral_mints,
             )?;
 
+            let borrow_apr = borrowing_market_data.stability_fee_bps as f64 / 10_000.0;
+
             // global dooot for stablecoin borrows
             let global_lending_state = Dooot::LendingGlobal(LendingGlobalDooot {
                 mint: borrowing_market_data.stablecoin_mint.to_string(),
@@ -115,7 +117,7 @@ impl TransactionParserTrait for HubbleLend {
                 time,
                 total_borrows: Decimal::from(borrowing_market_data.stablecoin_borrowed),
                 total_deposits: Decimal::ZERO,
-                borrow_apr: 0.0,
+                borrow_apr,
                 supply_apr: 0.0,
                 supply_value_ratio: None,
                 borrow_value_ratio: Some(borrow_value_ratio),
@@ -283,6 +285,8 @@ impl StateSource for HubbleLend {
             let borrow_value_ratio = Decimal::from(market_data.stablecoin_borrowed)
                 / Decimal::from(market_data.total_stake);
 
+            let borrow_apr = market_data.stability_fee_bps as f64 / 10_000.0;
+
             // Global dooot for stablecoin borrows
             let borrow_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
                 time: blocktime,
@@ -291,7 +295,7 @@ impl StateSource for HubbleLend {
                 total_deposits: Decimal::ZERO,
                 total_borrows: Decimal::from(market_data.stablecoin_borrowed),
                 supply_apr: 0.0,
-                borrow_apr: 0.0,
+                borrow_apr,
                 supply_value_ratio: None,
                 borrow_value_ratio: Some(borrow_value_ratio),
                 pool_pubkey: borrowing_market_pubkey.to_string(),
