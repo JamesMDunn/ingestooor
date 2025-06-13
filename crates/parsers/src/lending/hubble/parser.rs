@@ -363,6 +363,7 @@ impl StateSource for HubbleLend {
                     pool_pubkey: user_metadata.borrowing_market_state.to_string(),
                     borrow_shares: Some(user_share),
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
                 tx.send(u_dooot)?;
             }
@@ -380,6 +381,7 @@ impl StateSource for HubbleLend {
                         pool_pubkey: user_metadata.borrowing_market_state.to_string(),
                         borrow_shares: None,
                         deposit_shares: None,
+                        lending_address_pubkey: None,
                     });
                     tx.send(u_dooot)?;
                 }

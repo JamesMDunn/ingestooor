@@ -120,4 +120,6 @@ pub struct LendingUserDooot {
     pub borrow_shares: Option<Decimal>,
     #[topic]
     pub pool_pubkey: String,
+    #[ts(optional)]
+    pub lending_address_pubkey: Option<String>,
 }
