@@ -9,6 +9,11 @@ pub mod meteora_farms_gen;
 pub mod orca_whirlies_gen;
 pub mod raydium_clmm_gen;
 
+pub mod defituna_gen {
+    use anchor_lang::declare_program;
+    declare_program!(defituna);
+}
+
 pub mod jup_v6_gen {
     use anchor_lang::declare_program;
     declare_program!(jup_v6);
