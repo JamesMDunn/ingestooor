@@ -398,6 +398,7 @@ impl StateSource for HubbleLend {
 mod tests {
     use crate::lending::hubble::parser::HubbleLend;
     use crate::TransactionParserTrait;
+    use rust_decimal::Decimal;
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use step_ingestooor_sdk::dooot::Dooot;
@@ -419,10 +420,139 @@ mod tests {
         dooots
     }
 
+    // Initial deposit of 0.2 SOL (200,000,000 lamports)
+    // should result in having LendingUserDooot with that mint and deposits of 200,000,000
     #[tokio::test]
     async fn test_hubble_deposit() {
         let dooots = setup_hubble_test("deposit.json").await;
 
-        println!("Dooots: {:#?}", dooots);
+        // find dooot with SOL mint
+        let dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "So11111111111111111111111111111111111111112",
+                _ => false,
+            })
+            .expect("Unable to find dooot");
+
+        // Check if the new balance is 200,000,000
+        if let Dooot::LendingUser(du) = dooot {
+            assert_eq!(du.deposits, Decimal::from(200000000));
+        }
+    }
+
+    // Withdraw of 0.05 SOL against the existing 0.1 SOL position
+    // should result in having LendingUserDooot with that mint and deposits of 50,000,000
+    #[tokio::test]
+    async fn test_hubble_deposit_withdraw_part() {
+        let dooots = setup_hubble_test("deposit_withdraw_part.json").await;
+
+        let dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "So11111111111111111111111111111111111111112",
+                _ => false,
+            })
+            .expect("Unable to find dooot");
+
+        // Check if the new balance is 50,000,000
+        if let Dooot::LendingUser(du) = dooot {
+            assert_eq!(du.deposits, Decimal::from(50000000));
+        }
+    }
+
+    // Initial deposit of 0.1 SOL (100,000,000 lamports) and borrow of 0.1 USDH (USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX)
+    // should reuslt in having two LendingUserDooots with SOL and USDH mints and the corresponding balances
+    // usdh borrow should include 0.5% fee (amount = 1,005,000)
+    #[tokio::test]
+    async fn test_hubble_deposit_plus_borrow() {
+        let dooots = setup_hubble_test("deposit_plus_borrow.json").await;
+
+        // find dooot with SOL mint
+        let sol_dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "So11111111111111111111111111111111111111112",
+                _ => false,
+            })
+            .expect("Unable to find SOL dooot");
+
+        let usdh_dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX",
+                _ => false,
+            })
+            .expect("Unable to find USDH dooot");
+
+        if let Dooot::LendingUser(du) = sol_dooot {
+            assert_eq!(du.deposits, Decimal::from(100000000));
+        }
+
+        if let Dooot::LendingUser(du) = usdh_dooot {
+            assert_eq!(du.borrows, Decimal::from(1005000));
+        }
+    }
+
+    // Borrow of 1 USDH (USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX) against existing position
+    // should result in having LendingUserDooot with that mint and borrows of 2,010,005 (last borrow + new borrow + 0.5% fee))
+    #[tokio::test]
+    async fn test_hubble_borrow() {
+        let dooots = setup_hubble_test("borrow.json").await;
+
+        // find dooot with USDH mint
+        let dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX",
+                _ => false,
+            })
+            .expect("Unable to find dooot");
+
+        // Check if the new balance is 2,010,005
+        if let Dooot::LendingUser(du) = dooot {
+            assert_eq!(du.borrows, Decimal::from(2010005));
+        }
+    }
+
+    #[tokio::test]
+    // Repay of 1 USDH (USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX)
+    // should result in having LendingUserDooot with that mint and borrows of 1,010,007
+    async fn test_hubble_borrow_repay_part() {
+        let dooots = setup_hubble_test("borrow_repay_part.json").await;
+
+        let dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX",
+                _ => false,
+            })
+            .expect("Unable to find dooot");
+
+        // Check if the new balance is 1,010,007
+        if let Dooot::LendingUser(du) = dooot {
+            assert_eq!(du.borrows, Decimal::from(1010007));
+        }
+    }
+
+    // Repay USDH fully (USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX)
+    // should result in having LendingUserDooot with that mint and borrows of 0 (borrow shares should be Some(0))
+    #[tokio::test]
+    async fn test_hubble_borrow_repay_fully_part() {
+        let dooots = setup_hubble_test("borrow_repay_fully.json").await;
+
+        let dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX",
+                _ => false,
+            })
+            .expect("Unable to find dooot");
+
+        // Check if the new balance is 0
+        if let Dooot::LendingUser(du) = dooot {
+            assert_eq!(du.borrows, Decimal::from(0));
+            assert_eq!(du.borrow_shares, Some(Decimal::from(0)));
+        }
     }
 }

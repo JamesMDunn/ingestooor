@@ -63,7 +63,8 @@ pub fn user_collateral_to_amount_map(
     // loop through inactive_collateral and match mint using token_id
     for collateral in inactive_collateral.extra_collaterals.iter() {
         let mint = collateral_mints[collateral.token_id as usize];
-        amount_map.insert(mint, collateral.amount);
+        let old_amount = amount_map.get(&mint).copied().unwrap_or(0);
+        amount_map.insert(mint, old_amount + collateral.amount);
     }
 
     // loop through deposited_collateral and match mint using token_id
