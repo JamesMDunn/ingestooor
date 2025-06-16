@@ -178,6 +178,10 @@ pub enum TokenParsedInstruction {
     TokenInitializeTokenGroupMember(TokenInitializeTokenGroupMemberIx),
     #[serde(alias = "initializeScaledUiAmountConfig")]
     TokenInitializeScaledUiAmountConfig(TokenInitializeScaledUiAmountConfigIx),
+    #[serde(alias = "initializeTokenGroup")]
+    TokenInitializeTokenGroup(TokenInitializeTokenGroupIx),
+    #[serde(alias = "initializePausableConfig")]
+    TokenInitializePausableConfig(TokenInitializePausableConfigIx),
 }
 
 pub fn get_parsed_token_program_instruction(
@@ -514,7 +518,7 @@ pub struct TokenInitializeImmutableOwnerIx {
 #[serde(rename_all = "camelCase")]
 pub struct TokenAmountToUiAmountIx {
     pub mint: String,
-    pub amount: u64,
+    pub amount: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -772,7 +776,7 @@ pub struct TokenConfidentialTransferIx {
     pub new_source_decryptable_available_balance: String,
     pub owner: Option<String>,
     pub range_proof_instruction_offset: u64,
-    pub signers: Vec<String>,
+    pub signers: Option<Vec<String>>,
     pub source: String,
 }
 
@@ -1218,11 +1222,11 @@ impl HasAuthority for TokenUpdateFieldIx {
 #[serde(rename_all = "camelCase")]
 pub struct TokenInitializeTokenMetadataIx {
     pub metadata: String,
-    pub update_authority: Option<String>,
     pub mint: String,
     pub mint_authority: Option<String>,
     pub name: String,
     pub symbol: String,
+    pub update_authority: Option<String>,
     pub uri: String,
 }
 
@@ -1305,6 +1309,35 @@ pub struct TokenInitializeScaledUiAmountConfigIx {
 }
 
 impl HasAuthority for TokenInitializeScaledUiAmountConfigIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializeTokenGroupIx {
+    pub group: String,
+    pub max_size: u64,
+    pub mint: String,
+    pub mint_authority: String,
+    pub update_authority: Option<String>,
+}
+
+impl HasAuthority for TokenInitializeTokenGroupIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.mint_authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializePausableConfigIx {
+    pub authority: String,
+    pub mint: String,
+}
+
+impl HasAuthority for TokenInitializePausableConfigIx {
     fn get_authority(&self) -> Result<&String> {
         Ok(&self.authority)
     }
