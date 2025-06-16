@@ -77,7 +77,7 @@ impl TransactionParserTrait for SaberPools {
                 token_b_mint,
             } = SaberPools::get_info_from_account_data(&post)?;
 
-            let was_created = acct.pre_datum.is_none();
+            let was_created = acct.was_created;
 
             if was_created {
                 let lp_info = Dooot::LPInfo(LPInfoDooot {
