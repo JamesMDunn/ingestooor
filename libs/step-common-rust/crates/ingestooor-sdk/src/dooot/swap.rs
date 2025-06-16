@@ -2,6 +2,7 @@ use chrono::NaiveDateTime;
 use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use step_common_rust::evalexpr::ValueWrapper;
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
@@ -21,7 +22,6 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_swap")]
 #[dooot(name = "SwapEvent", proc = "indexer.fn_insert_time_token_swaps")]
 #[clickhouse(
     table = "incoming_swap_event_dooot",
@@ -77,4 +77,26 @@ pub struct SwapEventDooot {
     #[topic]
     #[ts(optional)]
     pub market_pubkey: Option<String>,
+    pub fees: Vec<SwapFees>,
+    pub tx_sig: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+pub struct SwapFees {
+    pub mint: String,
+    #[ts(type = "number")]
+    #[serde(
+        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
+        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
+    )]
+    pub amount: Decimal,
+}
+
+#[allow(clippy::unwrap_used)]
+impl From<SwapFees> for ValueWrapper {
+    fn from(fees: SwapFees) -> Self {
+        let m = ValueWrapper::from(fees.mint);
+        let d = ValueWrapper::from(fees.amount);
+        ValueWrapper::from(vec![m, d])
+    }
 }
