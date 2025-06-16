@@ -205,22 +205,20 @@ impl TransactionParserTrait for HubbleLend {
             )?;
 
             for (mint, amount) in amount_map.iter() {
-                if amount > &0 {
-                    let user_lending_state = Dooot::LendingUser(LendingUserDooot {
-                        time,
-                        platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
-                        mint: mint.to_string(),
-                        user_pubkey: user_metadata_key.to_string(),
-                        borrows: Decimal::ZERO,
-                        deposits: Decimal::from(*amount),
-                        borrow_shares: None,
-                        deposit_shares: None,
-                        pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
-                        lending_address_pubkey: Some(user_metadata_data.metadata_pk.to_string()),
-                    });
+                let user_lending_state = Dooot::LendingUser(LendingUserDooot {
+                    time,
+                    platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
+                    mint: mint.to_string(),
+                    user_pubkey: user_metadata_key.to_string(),
+                    borrows: Decimal::ZERO,
+                    deposits: Decimal::from(*amount),
+                    borrow_shares: None,
+                    deposit_shares: None,
+                    pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
+                    lending_address_pubkey: Some(user_metadata_data.metadata_pk.to_string()),
+                });
 
-                    dooots.push(user_lending_state);
-                }
+                dooots.push(user_lending_state);
             }
         }
 
@@ -550,6 +548,39 @@ mod tests {
         // Check if the new balance is 0
         if let Dooot::LendingUser(du) = dooot {
             assert_eq!(du.deposits, Decimal::ZERO);
+        }
+    }
+
+    // Withdraw last 0.1 SOL collateral, while the position still has 0.01 daoSOL collateral remaining (GEJpt3Wjmr628FqXxTgxMce1pLntcPV4uFi8ksxMyPQh)
+    // should result in having LendingUserDooot with SOL mint and deposits of 0
+    #[tokio::test]
+    async fn test_hubble_deposit_withdraw_single_fully() {
+        let dooots = setup_hubble_test("deposit_withdraw_single_fully.json").await;
+
+        let sol_dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "So11111111111111111111111111111111111111112",
+                _ => false,
+            })
+            .expect("Unable to find SOL dooot");
+
+        let dao_dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "GEJpt3Wjmr628FqXxTgxMce1pLntcPV4uFi8ksxMyPQh",
+                _ => false,
+            })
+            .expect("Unable to find daoSOL dooot");
+
+        // Check if the new SOL balance is 0
+        if let Dooot::LendingUser(du) = sol_dooot {
+            assert_eq!(du.deposits, Decimal::ZERO);
+        }
+
+        // Check if the new daoSOL balance is still 0.01 (10000000)
+        if let Dooot::LendingUser(du) = dao_dooot {
+            assert_eq!(du.deposits, Decimal::from(10000000));
         }
     }
 
