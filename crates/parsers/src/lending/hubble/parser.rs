@@ -180,6 +180,7 @@ impl TransactionParserTrait for HubbleLend {
                 borrow_shares: Some(user_share),
                 deposit_shares: Some(Decimal::ZERO),
                 pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
+                lending_address_pubkey: Some(user_metadata_data.metadata_pk.to_string()),
             });
 
             dooots.push(user_lending_state);
@@ -202,6 +203,7 @@ impl TransactionParserTrait for HubbleLend {
                         borrow_shares: None,
                         deposit_shares: None,
                         pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
+                        lending_address_pubkey: Some(user_metadata_data.metadata_pk.to_string()),
                     });
 
                     dooots.push(user_lending_state);
@@ -363,7 +365,7 @@ impl StateSource for HubbleLend {
                     pool_pubkey: user_metadata.borrowing_market_state.to_string(),
                     borrow_shares: Some(user_share),
                     deposit_shares: None,
-                    lending_address_pubkey: None,
+                    lending_address_pubkey: Some(user_metadata.metadata_pk.to_string()),
                 });
                 tx.send(u_dooot)?;
             }
@@ -381,7 +383,7 @@ impl StateSource for HubbleLend {
                         pool_pubkey: user_metadata.borrowing_market_state.to_string(),
                         borrow_shares: None,
                         deposit_shares: None,
-                        lending_address_pubkey: None,
+                        lending_address_pubkey: Some(user_metadata.metadata_pk.to_string()),
                     });
                     tx.send(u_dooot)?;
                 }
