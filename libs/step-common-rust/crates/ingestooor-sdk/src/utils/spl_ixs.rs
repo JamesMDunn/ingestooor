@@ -176,6 +176,8 @@ pub enum TokenParsedInstruction {
     //https://github.com/step-finance/agave/blob/step-plugin-2.0.18-triton/transaction-status/src/parse_token/extension/token_group.rs#L58
     #[serde(alias = "initializeTokenGroupMember")]
     TokenInitializeTokenGroupMember(TokenInitializeTokenGroupMemberIx),
+    // #[serde(alias = "initializeScaledUiAmountConfig")]
+
 }
 
 pub fn get_parsed_token_program_instruction(
@@ -760,13 +762,18 @@ impl HasAuthority for TokenWithdrawConfidentialTransferIx {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenConfidentialTransferIx {
-    pub source: String,
+    pub ciphertext_validity_proof_context_state_account: String,
+    pub ciphertext_validity_proof_instruction_offset: u64,
     pub destination: String,
+    pub equality_proof_context_state_account: String,
+    pub equality_proof_instruction_offset: u64,
     pub mint: String,
-    pub new_source_decryptable_available_balance: String,
-    pub proof_instruction_offset: i8,
-    pub owner: Option<String>,
     pub multisig_owner: Option<String>,
+    pub new_source_decryptable_available_balance: String,
+    pub owner: Option<String>,
+    pub range_proof_instruction_offset: u64,
+    pub signers: Vec<String>,
+    pub source: String,
 }
 
 impl HasAuthority for TokenConfidentialTransferIx {
