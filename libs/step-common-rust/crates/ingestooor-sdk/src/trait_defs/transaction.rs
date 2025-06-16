@@ -620,8 +620,9 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-                let was_created =
-                    pre_datum.is_none() && post_datum.as_ref().is_some_and(|d| !d.is_empty());
+                let was_created = (pre_datum.is_none()
+                    || pre_datum.as_ref().is_some_and(|d| d.is_empty()))
+                    && post_datum.as_ref().is_some_and(|d| !d.is_empty());
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
