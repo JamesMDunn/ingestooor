@@ -53,6 +53,7 @@ impl TransactionParserTrait for HubbleLend {
         let accounts = get_accounts_data(txn)?;
 
         let mut user_metadata: HashMap<&str, UserMetadata> = HashMap::new();
+        let mut deleted_user_metadata: HashMap<&str, UserMetadata> = HashMap::new();
         let mut borrowing_vaults: HashMap<&str, BorrowingVaultsNew> = HashMap::new();
         let mut borrowing_market: HashMap<&str, BorrowingMarketState> = HashMap::new();
 
@@ -63,9 +64,21 @@ impl TransactionParserTrait for HubbleLend {
                 continue;
             };
 
-            // TODO - remove this, otherwise we're skipping accounts that got deleted
             let Some(data_post) = data_post else {
-                println!("skipping deleted account: {:#?} {:#?}", key, disc);
+                // This happens when an account is deleted, meaning a user has withdrawn entire collateral
+                let Some(data_pre) = data_pre else {
+                    continue;
+                };
+
+                // save deleted user metadata, so we can emit zero balance dooot for collateral
+                if disc == UserMetadata::discriminator().1 {
+                    let data_copy = data_pre[8..].to_vec();
+                    let user_meta = UserMetadata::deserialize(&mut &data_copy[..])
+                        .context("Failed to deserialize market")?;
+
+                    deleted_user_metadata.insert(key, user_meta);
+                }
+
                 continue;
             };
 
@@ -200,6 +213,65 @@ impl TransactionParserTrait for HubbleLend {
                         user_pubkey: user_metadata_key.to_string(),
                         borrows: Decimal::ZERO,
                         deposits: Decimal::from(*amount),
+                        borrow_shares: None,
+                        deposit_shares: None,
+                        pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
+                        lending_address_pubkey: Some(user_metadata_data.metadata_pk.to_string()),
+                    });
+
+                    dooots.push(user_lending_state);
+                }
+            }
+        }
+
+        for (user_metadata_key, user_metadata_data) in deleted_user_metadata.iter() {
+            let borrowing_market = match borrowing_market.get(
+                user_metadata_data
+                    .borrowing_market_state
+                    .to_string()
+                    .as_str(),
+            ) {
+                Some(borrowing_market) => borrowing_market,
+                None => continue,
+            };
+
+            let borrowing_vault = match borrowing_vaults
+                .get(borrowing_market.borrowing_vaults.to_string().as_str())
+            {
+                Some(borrowing_vault) => borrowing_vault,
+                None => continue,
+            };
+
+            let user_lending_state = Dooot::LendingUser(LendingUserDooot {
+                time,
+                platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
+                mint: borrowing_market.stablecoin_mint.to_string(),
+                user_pubkey: user_metadata_key.to_string(),
+                borrows: Decimal::ZERO,
+                deposits: Decimal::ZERO,
+                borrow_shares: Some(Decimal::ZERO),
+                deposit_shares: Some(Decimal::ZERO),
+                pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
+                lending_address_pubkey: Some(user_metadata_data.metadata_pk.to_string()),
+            });
+
+            dooots.push(user_lending_state);
+
+            let amount_map = user_collateral_to_amount_map(
+                user_metadata_data.inactive_collateral,
+                user_metadata_data.deposited_collateral,
+                borrowing_vault.collateral_mints,
+            )?;
+
+            for (mint, amount) in amount_map.iter() {
+                if amount > &0 {
+                    let user_lending_state = Dooot::LendingUser(LendingUserDooot {
+                        time,
+                        platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
+                        mint: mint.to_string(),
+                        user_pubkey: user_metadata_key.to_string(),
+                        borrows: Decimal::ZERO,
+                        deposits: Decimal::ZERO,
                         borrow_shares: None,
                         deposit_shares: None,
                         pool_pubkey: user_metadata_data.borrowing_market_state.to_string(),
@@ -458,6 +530,26 @@ mod tests {
         // Check if the new balance is 50,000,000
         if let Dooot::LendingUser(du) = dooot {
             assert_eq!(du.deposits, Decimal::from(50000000));
+        }
+    }
+
+    // Withdraw last 0.05 SOL collateral, which closes an account and your position
+    // should result in having LendingUserDooot with that mint and deposits of 0
+    #[tokio::test]
+    async fn test_hubble_deposit_withdraw_fully() {
+        let dooots = setup_hubble_test("deposit_withdraw_fully.json").await;
+
+        let dooot = dooots
+            .iter()
+            .find(|d| match d {
+                Dooot::LendingUser(du) => du.mint == "So11111111111111111111111111111111111111112",
+                _ => false,
+            })
+            .expect("Unable to find dooot");
+
+        // Check if the new balance is 0
+        if let Dooot::LendingUser(du) = dooot {
+            assert_eq!(du.deposits, Decimal::ZERO);
         }
     }
 
