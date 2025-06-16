@@ -182,6 +182,12 @@ pub enum TokenParsedInstruction {
     TokenInitializeTokenGroup(TokenInitializeTokenGroupIx),
     #[serde(alias = "initializePausableConfig")]
     TokenInitializePausableConfig(TokenInitializePausableConfigIx),
+    #[serde(alias = "resume")]
+    TokenResume(TokenResumeIx),
+    #[serde(alias = "pause")]
+    TokenPause(TokenPauseIx),
+    #[serde(alias = "updateMultiplier")]
+    TokenUpdateMultiplier(TokenUpdateMultiplierIx),
 }
 
 pub fn get_parsed_token_program_instruction(
@@ -1338,6 +1344,47 @@ pub struct TokenInitializePausableConfigIx {
 }
 
 impl HasAuthority for TokenInitializePausableConfigIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenResumeIx {
+    pub authority: String,
+    pub mint: String,
+}
+
+impl HasAuthority for TokenResumeIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenPauseIx {
+    pub authority: String,
+    pub mint: String,
+}
+
+impl HasAuthority for TokenPauseIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUpdateMultiplierIx {
+    pub authority: String,
+    pub mint: String,
+    pub new_multiplier: String,
+    pub new_multiplier_timestamp: i64,
+}
+
+impl HasAuthority for TokenUpdateMultiplierIx {
     fn get_authority(&self) -> Result<&String> {
         Ok(&self.authority)
     }
