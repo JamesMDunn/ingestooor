@@ -3749,6 +3749,61 @@
       }
     },
     {
+      "name": "ObligationOrder",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c",
+        "packed": true
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "conditionThresholdSf",
+            "type": "u128"
+          },
+          {
+            "name": "opportunityParameterSf",
+            "type": "u128"
+          },
+          {
+            "name": "minExecutionBonusBps",
+            "type": "u16"
+          },
+          {
+            "name": "maxExecutionBonusBps",
+            "type": "u16"
+          },
+          {
+            "name": "conditionType",
+            "type": "u8"
+          },
+          {
+            "name": "opportunityType",
+            "type": "u8"
+          },
+          {
+            "name": "padding1",
+            "type": {
+              "array": [
+                "u8",
+                10
+              ]
+            }
+          },
+          {
+            "name": "padding2",
+            "type": {
+              "array": [
+                "u128",
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "Obligation",
       "serialization": "bytemuck",
       "repr": {
@@ -3880,11 +3935,28 @@
             "type": "u64"
           },
           {
+            "name": "autodeleverage_margin_call_started_timestamp",
+            "type": "u64"
+          },
+          {
+            "name": "orders",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "ObligationOrder"
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
             "name": "padding3",
             "type": {
               "array": [
                 "u64",
-                126
+                93
               ]
             }
           }
