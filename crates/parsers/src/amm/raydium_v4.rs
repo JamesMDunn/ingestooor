@@ -23,10 +23,9 @@ use solana_transaction_status::{
 use step_ingestooor_sdk::{
     dooot::{
         CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, MintUnderlyingsGlobalDooot,
-        SwapEventDooot,
+        SwapEventDooot, SwapFees,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -59,8 +58,8 @@ struct RaydiumAmmPoolV4 {
     pub _trade_fee_denominator: u64,
     pub _pnl_numerator: u64,
     pub _pnl_denominator: u64,
-    pub _swap_fee_numerator: u64,
-    pub _swap_fee_denominator: u64,
+    pub swap_fee_numerator: u64,
+    pub swap_fee_denominator: u64,
     // OutPutData
     pub need_take_pnl_coin: u64,
     pub need_take_pnl_pc: u64,
@@ -139,6 +138,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         let mut pool_pubkeys = HashSet::new();
         //the raydium ixs, and their parent program id
         let mut ray_ixs = vec![];
+        let mut pool_map: HashMap<String, (u64, u64)> = HashMap::new();
 
         //iterate the ixs and build our 2 lists
         let root = ixs
@@ -198,6 +198,10 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
                 Some(Ok(pool)) => {
                     let pool_info = get_lp_info(pool_pubkey, &pool, time);
                     dooot.push(Dooot::LPInfo(pool_info));
+                    pool_map.insert(
+                        pool_pubkey.to_string(),
+                        (pool.swap_fee_numerator, pool.swap_fee_denominator),
+                    );
 
                     //get the underlying info
                     let u = get_underlying_info(pool_pubkey, &pool, decoded_transaction).await;
@@ -212,7 +216,7 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
 
         //create the token swap for any swap ixs
         for node in ray_ixs {
-            let swap = get_token_swap(decoded_transaction, &node);
+            let swap = get_token_swap(decoded_transaction, &node, &pool_map);
             if let Ok(Some(swap)) = swap {
                 dooot.push(Dooot::SwapEvent(swap));
             } else if let Err(e) = swap {
@@ -245,6 +249,7 @@ fn get_pool_account(partial_dec: &UiPartiallyDecodedInstruction) -> Option<&Stri
 fn get_token_swap(
     decoded_transaction: &impl TransactionLike,
     node: &NodeRef<Option<&UiInstruction>>,
+    pool_map: &HashMap<String, (u64, u64)>,
 ) -> Result<Option<SwapEventDooot>> {
     let ix = match node
         .data()
@@ -321,6 +326,21 @@ fn get_token_swap(
 
             let pool_pubkey = get_pool_account(ix);
 
+            let Some(pool_pubkey) = pool_pubkey else {
+                return Err(anyhow::anyhow!(
+                    "Raydium AMM V4 swap instruction has no poolId",
+                ));
+            };
+
+            let fees = if let Some((num, denom)) = pool_map.get(pool_pubkey) {
+                vec![SwapFees {
+                    mint: in_mint.to_string(),
+                    amount: Decimal::from(in_amt * num / denom),
+                }]
+            } else {
+                vec![]
+            };
+
             let swap = SwapEventDooot {
                 time: decoded_transaction.get_block_time(),
                 program_pubkey: RAYDIUM_AMM_V4_PROGRAM.to_string(),
@@ -332,7 +352,9 @@ fn get_token_swap(
                 parent_amm_program_pubkey: parent,
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
-                market_pubkey: pool_pubkey.cloned(),
+                market_pubkey: Some(pool_pubkey.to_string()),
+                fees,
+                tx_sig: decoded_transaction.get_signature().to_string(),
             };
 
             Some(swap)

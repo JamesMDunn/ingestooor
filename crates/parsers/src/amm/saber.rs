@@ -13,10 +13,11 @@ use crate::{state_source::StateSource, TransactionParserFilter, TransactionParse
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingsGlobalDooot, SwapEventDooot,
+        MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::{pod_types::RefFromByteRef, transaction::TransactionLike},
+    trait_defs::{
+        cache::TimeSeriesCacheLike, pod_types::RefFromByteRef, transaction::TransactionLike,
+    },
     utils::{
         step_utils::StepUtils,
         util_fns::{
@@ -51,6 +52,7 @@ impl TransactionParserTrait for SaberPools {
             .iter_accounts()
             .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
             .collect();
+        let mut pool_map = HashMap::new();
 
         let time = txn.get_block_time();
         for acct in accts {
@@ -75,9 +77,15 @@ impl TransactionParserTrait for SaberPools {
                 pool_mint,
                 token_a_mint,
                 token_b_mint,
+                trade_fee_numerator,
+                trade_fee_denominator,
             } = SaberPools::get_info_from_account_data(&post)?;
 
-            let was_created = acct.pre_datum.is_none();
+            let was_created = acct.was_created;
+            pool_map.insert(
+                pool_id.to_string(),
+                (trade_fee_numerator, trade_fee_denominator),
+            );
 
             if was_created {
                 let lp_info = Dooot::LPInfo(LPInfoDooot {
@@ -207,6 +215,10 @@ impl TransactionParserTrait for SaberPools {
                     let amount_in = txfer_amounts.get_in_amount_u64(&mint_in, user);
                     let amount_out = txfer_amounts.get_out_amount_u64(&mint_out, user);
 
+                    let (trade_fee_numerator, trade_fee_denominator) = pool_map
+                        .get(pool)
+                        .context("UNREACHABLE - Pool should be in map")?;
+
                     let swap_row = Dooot::SwapEvent(SwapEventDooot {
                         time,
                         in_amount: amount_in.into(),
@@ -219,6 +231,13 @@ impl TransactionParserTrait for SaberPools {
                         parent_amm_program_pubkey: parent_id,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
+                        fees: vec![SwapFees {
+                            mint: mint_in.to_string(),
+                            amount: Decimal::from(
+                                amount_in * trade_fee_numerator / trade_fee_denominator,
+                            ),
+                        }],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_row);
@@ -292,6 +311,8 @@ pub struct SaberPoolInfo {
     pub pool_mint: String,
     pub token_a_mint: String,
     pub token_b_mint: String,
+    pub trade_fee_numerator: u64,
+    pub trade_fee_denominator: u64,
 }
 
 impl SaberPools {
@@ -313,6 +334,8 @@ impl SaberPools {
         let token_b_mint = Pubkey::from_bytes(&info_slice[128..160])
             .map(|pk| pk.to_string())
             .map_err(|e| anyhow!(e))?;
+        let trade_fee_numerator = u64::from_le_bytes(info_slice[192..200].try_into()?);
+        let trade_fee_denominator = u64::from_le_bytes(info_slice[200..208].try_into()?);
 
         Ok(SaberPoolInfo {
             token_a_reserve,
@@ -320,6 +343,8 @@ impl SaberPools {
             pool_mint,
             token_a_mint,
             token_b_mint,
+            trade_fee_numerator,
+            trade_fee_denominator,
         })
     }
 }
