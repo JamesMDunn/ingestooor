@@ -247,8 +247,6 @@ mod tests {
 
     #[tokio::test]
     async fn test_basic_operations() {
-        let _config = Config::new();
-        let _cache = SimpleMemCache::new(None).await;
         let cache = SimpleMemCache::new(None).await;
         let now = Utc::now().naive_utc();
 

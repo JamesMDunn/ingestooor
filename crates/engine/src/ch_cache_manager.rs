@@ -100,7 +100,7 @@ impl TimeSeriesCacheLike for ChCacheManager {
                 .query(query)
                 .bind(&key)
                 .bind(&value_str)
-                .bind(&reference_time)
+                .bind(reference_time)
                 .execute(),
         )
         .await
@@ -137,7 +137,7 @@ impl TimeSeriesCacheLike for ChCacheManager {
                 .query(query)
                 .bind(key)
                 .bind(&value_str)
-                .bind(&as_of)
+                .bind(as_of)
                 .execute(),
         )
         .await
