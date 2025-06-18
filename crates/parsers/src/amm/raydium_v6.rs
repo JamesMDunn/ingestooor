@@ -50,7 +50,7 @@ impl TransactionParserTrait for RaydiumV6 {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -283,7 +283,7 @@ impl StateSource for RaydiumV6 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_V6.parse::<Pubkey>()?;

@@ -2,15 +2,14 @@ use anyhow::Result;
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
 use deadpool_postgres::tokio_postgres::types::ToSql;
-use deadpool_postgres::Config;
 use serde::{de::DeserializeOwned, Serialize};
 use std::future::Future;
 
-use crate::{structs::ts_cache_error::TsCacheError, trait_defs::transaction::TransactionLike};
+use crate::{structs::ch_cache_error::CHCacheError, trait_defs::transaction::TransactionLike};
 
 #[async_trait]
 pub trait TimeSeriesCacheLike: Send + Sync {
-    async fn new(db_config: Option<Config>) -> Self;
+    async fn new(ch: Option<clickhouse::Client>) -> Self;
 
     /// Get a value from the cache with optional time constraints
     ///
@@ -26,7 +25,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         key: K,
         reference_time: Option<NaiveDateTime>,
         max_age_seconds: Option<u64>,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: DeserializeOwned + Send,
         K: ToSql + Into<String> + Send + Sync;
@@ -39,7 +38,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         key: String,
         value: V,
         reference_time: NaiveDateTime,
-    ) -> Result<(), TsCacheError>;
+    ) -> Result<(), CHCacheError>;
 
     /// Set a value in the cache with a timestamp
     ///
@@ -50,7 +49,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         value: V,
         as_of: NaiveDateTime,
         max_age: Option<u64>, // Ignored for Postgres implementation
-    ) -> Result<(), TsCacheError>;
+    ) -> Result<(), CHCacheError>;
 
     /// Get or set a value in the cache with a timestamp
     /// Used for caching on-chain state at specific times (like OpenBook market state)
@@ -60,7 +59,7 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         reference_time: NaiveDateTime,
         ttl: Option<u64>,
         get_value_callback: F,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
@@ -73,32 +72,32 @@ pub trait TimeSeriesCacheLike: Send + Sync {
         key: &str,
         reference_time: NaiveDateTime,
         get_value_callback: F,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
         Fut: Future<Output = Result<V>> + Send;
 
     /// Delete a key from the cache
-    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), TsCacheError>;
+    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), CHCacheError>;
     // Utility methods
-    async fn get_mint_decimals(&self, mint: &str) -> Result<u64, TsCacheError>;
+    async fn get_mint_decimals(&self, mint: &str) -> Result<u64, CHCacheError>;
 
     async fn get_supply(
         &self,
         mint: &str,
         reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>, TsCacheError>;
+    ) -> Result<Option<u64>, CHCacheError>;
 
     async fn get_token_account_balance(
         &self,
         token_account: &str,
         reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>, TsCacheError>;
+    ) -> Result<Option<u64>, CHCacheError>;
 
     async fn get_post_lp_mint_supply_with_cache(
         &self,
         decoded_transaction: &impl TransactionLike,
         mint: &str,
-    ) -> Result<Option<u64>, TsCacheError>;
+    ) -> Result<Option<u64>, CHCacheError>;
 }

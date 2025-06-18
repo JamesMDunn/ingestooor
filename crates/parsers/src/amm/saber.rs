@@ -44,7 +44,7 @@ impl TransactionParserTrait for SaberPools {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accts: Vec<_> = txn
@@ -101,7 +101,7 @@ impl TransactionParserTrait for SaberPools {
                 dooots.push(lp_info);
             }
 
-            match ts_cache
+            match ch_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool_mint)
                 .await?
             {
@@ -334,7 +334,7 @@ impl StateSource for SaberPools {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let saber_pk = SABER_PROGRAM_ID.parse::<Pubkey>()?;

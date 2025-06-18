@@ -49,7 +49,7 @@ impl TransactionParserTrait for Solend {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -466,7 +466,7 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID)?;
         let solend_main_pool_vault_pk =
