@@ -79,6 +79,11 @@ pub mod flash_trade_gen {
     declare_program!(flash_trade);
 }
 
+pub mod hubble_lending_gen {
+    use anchor_lang::declare_program;
+    declare_program!(hubble_lending);
+}
+
 pub mod jupiter_staking_gen {
     use anchor_lang::declare_program;
     declare_program!(jupiter_staking);
