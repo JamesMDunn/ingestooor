@@ -159,7 +159,7 @@ impl TransactionParserTrait for HubbleLend {
             }
         }
 
-        for (user_metadata_key, user_metadata_data) in user_metadata.iter() {
+        for (_user_metadata_key, user_metadata_data) in user_metadata.iter() {
             let borrowing_market = match borrowing_market.get(
                 user_metadata_data
                     .borrowing_market_state
@@ -222,7 +222,7 @@ impl TransactionParserTrait for HubbleLend {
             }
         }
 
-        for (user_metadata_key, user_metadata_data) in deleted_user_metadata.iter() {
+        for (_user_metadata_key, user_metadata_data) in deleted_user_metadata.iter() {
             let borrowing_market = match borrowing_market.get(
                 user_metadata_data
                     .borrowing_market_state
