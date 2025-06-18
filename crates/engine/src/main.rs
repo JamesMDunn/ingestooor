@@ -138,9 +138,9 @@ async fn main() -> Result<()> {
     env_logger::init();
 
     //setup metrics
-    if let Err(e) = step_common_rust::init_metrics("Ingestooor").await {
-        log::error!("Error initializing metrics: {}", e);
-    }
+    // if let Err(e) = step_common_rust::init_metrics("Ingestooor").await {
+    //     log::error!("Error initializing metrics: {}", e);
+    // }
 
     let args = IngestooorArgs::parse();
 
