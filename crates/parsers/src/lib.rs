@@ -22,6 +22,7 @@ pub use dex::manifest::Manifest;
 pub use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
+pub use lending::hubble::parser::HubbleLend;
 pub use lending::kamino::KaminoLend;
 pub use lending::marginfi::Marginfi;
 pub use staking::flash::FlashTrade;
@@ -53,6 +54,7 @@ pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
 pub use repeating_order::JupiterDCA;
 pub use repeating_order::JupiterValueAverage;
+pub use staking::jupiter::JupiterStaking;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::solayer_avs::SolayerAvs;
 pub use staking::solayer::solayer_restake::SolayerRestake;
@@ -126,6 +128,7 @@ pub enum TransactionParser {
     StakePool,
     OrcaWhirlies,
     KaminoLend,
+    HubbleLend,
     MeteoraDLMM,
     RaydiumCLMM,
     SaberPools,
@@ -138,6 +141,7 @@ pub enum TransactionParser {
     RewardOptions,
     JupiterDCA,
     JupiterValueAverage,
+    JupiterStaking,
     FlashTrade,
     FragmetricRestake,
     CarrotVault,
@@ -198,6 +202,7 @@ impl Clone for TransactionParser {
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
             TransactionParser::SaberPools(_) => TransactionParser::SaberPools(SaberPools {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
+            TransactionParser::HubbleLend(_) => TransactionParser::HubbleLend(HubbleLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
             TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
             TransactionParser::RaydiumStaking(_) => {
@@ -211,6 +216,9 @@ impl Clone for TransactionParser {
             TransactionParser::JupiterDCA(_) => TransactionParser::JupiterDCA(JupiterDCA {}),
             TransactionParser::JupiterValueAverage(_) => {
                 TransactionParser::JupiterValueAverage(JupiterValueAverage {})
+            }
+            TransactionParser::JupiterStaking(_) => {
+                TransactionParser::JupiterStaking(JupiterStaking {})
             }
             TransactionParser::FlashTrade(_) => TransactionParser::FlashTrade(FlashTrade {}),
             TransactionParser::FragmetricRestake(_) => {
@@ -255,6 +263,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
+        TransactionParser::from(HubbleLend),
         TransactionParser::from(MeteoraDLMM),
         TransactionParser::from(SaberPools),
         TransactionParser::from(Saros),
@@ -265,6 +274,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
         TransactionParser::from(JupiterValueAverage),
+        TransactionParser::from(JupiterStaking),
         TransactionParser::from(FlashTrade),
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
