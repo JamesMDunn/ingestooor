@@ -22,6 +22,7 @@ pub use dex::manifest::Manifest;
 pub use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
 
+pub use lending::hubble::parser::HubbleLend;
 pub use lending::kamino::KaminoLend;
 pub use lending::marginfi::Marginfi;
 pub use staking::flash::FlashTrade;
@@ -125,6 +126,7 @@ pub enum TransactionParser {
     StakePool,
     OrcaWhirlies,
     KaminoLend,
+    HubbleLend,
     MeteoraDLMM,
     RaydiumCLMM,
     SaberPools,
@@ -196,6 +198,7 @@ impl Clone for TransactionParser {
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
             TransactionParser::SaberPools(_) => TransactionParser::SaberPools(SaberPools {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
+            TransactionParser::HubbleLend(_) => TransactionParser::HubbleLend(KaminoLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
             TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
             TransactionParser::RaydiumStaking(_) => {
@@ -252,6 +255,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
+        TransactionParser::from(HubbleLend)
         TransactionParser::from(MeteoraDLMM),
         TransactionParser::from(SaberPools),
         TransactionParser::from(Saros),
