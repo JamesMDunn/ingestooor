@@ -159,7 +159,7 @@ impl TransactionParserTrait for HubbleLend {
             }
         }
 
-        for (user_metadata_key, user_metadata_data) in user_metadata.iter() {
+        for (_user_metadata_key, user_metadata_data) in user_metadata.iter() {
             let borrowing_market = match borrowing_market.get(
                 user_metadata_data
                     .borrowing_market_state
@@ -187,7 +187,7 @@ impl TransactionParserTrait for HubbleLend {
                 time,
                 platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
                 mint: borrowing_market.stablecoin_mint.to_string(),
-                user_pubkey: user_metadata_key.to_string(),
+                user_pubkey: user_metadata_data.owner.to_string(),
                 borrows: borrowed_stablecoin.try_into()?,
                 deposits: Decimal::ZERO,
                 borrow_shares: Some(user_share),
@@ -209,7 +209,7 @@ impl TransactionParserTrait for HubbleLend {
                     time,
                     platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
                     mint: mint.to_string(),
-                    user_pubkey: user_metadata_key.to_string(),
+                    user_pubkey: user_metadata_data.owner.to_string(),
                     borrows: Decimal::ZERO,
                     deposits: Decimal::from(*amount),
                     borrow_shares: None,
@@ -222,7 +222,7 @@ impl TransactionParserTrait for HubbleLend {
             }
         }
 
-        for (user_metadata_key, user_metadata_data) in deleted_user_metadata.iter() {
+        for (_user_metadata_key, user_metadata_data) in deleted_user_metadata.iter() {
             let borrowing_market = match borrowing_market.get(
                 user_metadata_data
                     .borrowing_market_state
@@ -244,7 +244,7 @@ impl TransactionParserTrait for HubbleLend {
                 time,
                 platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
                 mint: borrowing_market.stablecoin_mint.to_string(),
-                user_pubkey: user_metadata_key.to_string(),
+                user_pubkey: user_metadata_data.owner.to_string(),
                 borrows: Decimal::ZERO,
                 deposits: Decimal::ZERO,
                 borrow_shares: Some(Decimal::ZERO),
@@ -267,7 +267,7 @@ impl TransactionParserTrait for HubbleLend {
                         time,
                         platform_program_pubkey: HUBBLE_LEND_PROGRAM.into(),
                         mint: mint.to_string(),
-                        user_pubkey: user_metadata_key.to_string(),
+                        user_pubkey: user_metadata_data.owner.to_string(),
                         borrows: Decimal::ZERO,
                         deposits: Decimal::ZERO,
                         borrow_shares: None,
