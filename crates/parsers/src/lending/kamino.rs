@@ -168,6 +168,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(deposit_dooot);
@@ -193,6 +194,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(borrow_dooot);
@@ -220,6 +222,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: reserve.lending_market.to_string(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(borrow_dooot);
@@ -247,6 +250,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: reserve.lending_market.to_string(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(deposit_dooot);
@@ -271,6 +275,7 @@ impl TransactionParserTrait for KaminoLend {
                 pool_pubkey: reserve.lending_market.to_string(),
                 borrow_shares: None,
                 deposit_shares: None,
+                lending_address_pubkey: None,
             });
 
             dooots.push(deposit_dooot);
@@ -446,6 +451,7 @@ impl StateSource for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 tx.send(deposit_dooot)?;
@@ -472,6 +478,7 @@ impl StateSource for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 tx.send(borrow_dooot)?;

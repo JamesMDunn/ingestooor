@@ -226,6 +226,7 @@ impl TransactionParserTrait for Solend {
                                                     pool_pubkey: reserve.to_string(),
                                                     borrow_shares: None,
                                                     deposit_shares: None,
+                                                    lending_address_pubkey: None,
                                                 });
                                             dooot.push(deposit_doot);
                                         }
@@ -245,6 +246,7 @@ impl TransactionParserTrait for Solend {
                                             pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
+                                            lending_address_pubkey: None,
                                         });
                                         dooot.push(deposit_doot);
                                     }
@@ -263,6 +265,7 @@ impl TransactionParserTrait for Solend {
                                             pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
+                                            lending_address_pubkey: None,
                                         });
                                         dooot.push(deposit_doot);
                                     }
@@ -297,6 +300,7 @@ impl TransactionParserTrait for Solend {
                                                     pool_pubkey: reserve.to_string(),
                                                     borrow_shares: None,
                                                     deposit_shares: None,
+                                                    lending_address_pubkey: None,
                                                 });
                                             dooot.push(borrow_doot);
                                         }
@@ -316,6 +320,7 @@ impl TransactionParserTrait for Solend {
                                             pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
+                                            lending_address_pubkey: None,
                                         });
                                         dooot.push(borrow_doot);
                                     }
@@ -336,6 +341,7 @@ impl TransactionParserTrait for Solend {
                                             pool_pubkey: reserve.to_string(),
                                             borrow_shares: None,
                                             deposit_shares: None,
+                                            lending_address_pubkey: None,
                                         });
                                         dooot.push(borrow_doot);
                                     }
@@ -365,6 +371,7 @@ impl TransactionParserTrait for Solend {
                                     pool_pubkey: deposit.deposit_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
+                                    lending_address_pubkey: None,
                                 });
 
                                 dooot.push(deposit_doot);
@@ -389,6 +396,7 @@ impl TransactionParserTrait for Solend {
                                     pool_pubkey: borrow.borrow_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
+                                    lending_address_pubkey: None,
                                 });
 
                                 dooot.push(borrow_doot);
@@ -415,6 +423,7 @@ impl TransactionParserTrait for Solend {
                                     pool_pubkey: deposit.deposit_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
+                                    lending_address_pubkey: None,
                                 });
 
                                 dooot.push(deposit_doot);
@@ -439,6 +448,7 @@ impl TransactionParserTrait for Solend {
                                     pool_pubkey: borrow.borrow_reserve.to_string(),
                                     borrow_shares: None,
                                     deposit_shares: None,
+                                    lending_address_pubkey: None,
                                 });
 
                                 dooot.push(borrow_doot);
@@ -538,6 +548,7 @@ impl StateSource for Solend {
                             pool_pubkey: reserve.0.to_string(),
                             borrow_shares: None,
                             deposit_shares: None,
+                            lending_address_pubkey: None,
                         });
                         tx.send(deposit_dooot)?;
                     }
@@ -558,6 +569,7 @@ impl StateSource for Solend {
                             pool_pubkey: reserve.0.to_string(),
                             borrow_shares: None,
                             deposit_shares: None,
+                            lending_address_pubkey: None,
                         });
                         tx.send(borrow_dooot)?;
                     }
