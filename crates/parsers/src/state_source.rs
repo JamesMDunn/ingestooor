@@ -17,6 +17,7 @@ use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
+use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
@@ -69,6 +70,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(JupiterLimitOrderV2),
         ]
     }
 
@@ -122,6 +124,7 @@ pub enum StateSourcingParser {
     FlashTrade,
     FragmetricRestake,
     KaminoFarms,
+    JupiterLimitOrderV2,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

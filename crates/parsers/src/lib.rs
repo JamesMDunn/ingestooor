@@ -20,6 +20,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 pub use dex::manifest::Manifest;
 pub use dex::openbook_v2::parser::OpenbookV2;
+pub use dex::jupiter::JupiterLimitOrderV2;
 use enum_dispatch::enum_dispatch;
 
 pub use lending::kamino::KaminoLend;
@@ -142,6 +143,7 @@ pub enum TransactionParser {
     FragmetricRestake,
     CarrotVault,
     KaminoFarms,
+    JupiterLimitOrderV2,
 }
 
 impl Clone for TransactionParser {
@@ -218,6 +220,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::CarrotVault(_) => TransactionParser::CarrotVault(CarrotVault {}),
             TransactionParser::KaminoFarms(_) => TransactionParser::KaminoFarms(KaminoFarms {}),
+            TransactionParser::JupiterLimitOrderV2(_) => TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {}),
         }
     }
 }
@@ -269,5 +272,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
+        TransactionParser::from(JupiterLimitOrderV2),
     ]
 }
