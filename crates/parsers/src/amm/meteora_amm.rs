@@ -61,7 +61,7 @@ impl TransactionParserTrait for MeteoraAMM {
         &self,
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -194,7 +194,7 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
-            let Some(lp_supply) = ts_cache
+            let Some(lp_supply) = ch_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
                 .await
                 .ok()
@@ -434,7 +434,7 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {

@@ -65,7 +65,7 @@ impl TransactionParserTrait for MarinadeFinance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let mut accounts = decoded_transaction

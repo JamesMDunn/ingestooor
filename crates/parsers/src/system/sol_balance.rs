@@ -25,7 +25,7 @@ impl TransactionParserTrait for SolBalance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let account_keys = decoded_transaction.get_account_keys();
@@ -58,7 +58,7 @@ impl StateSource for SolBalance {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;

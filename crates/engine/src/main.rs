@@ -4,19 +4,19 @@ use std::{
 };
 
 use anyhow::Result;
+use ch_cache_manager::ChCacheManager;
 use clap::Parser;
 use data_access::PGDataWriter;
 use log::info;
 use step_ingestooor_sdk::{trait_defs::cache::TimeSeriesCacheLike, utils::step_utils::StepUtils};
-use ts_cache_manager::TsCacheManager;
 
+mod ch_cache_manager;
+mod ch_cache_sql;
 mod data_access;
 mod ingestooor;
 mod parser_manager;
 mod rabbit_factory;
 mod slot_stats;
-mod ts_cache_manager;
-mod ts_cache_sql;
 
 #[derive(Parser, PartialEq, Eq, Debug)]
 pub struct IngestooorArgs {
@@ -185,25 +185,6 @@ async fn main() -> Result<()> {
         None
     };
 
-    // setup postgres for caching
-    let cache_pg_client = if pg_params.pg_host.is_some() {
-        let mut config = deadpool_postgres::Config::new();
-        config.host.clone_from(&pg_params.pg_host);
-        config.port = pg_params.pg_port;
-        config.user.clone_from(&pg_params.pg_user);
-        config.password.clone_from(&pg_params.pg_password);
-        config.dbname.clone_from(&pg_params.pg_database);
-        config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: pg_params.pg_cache_pool_size,
-            ..Default::default()
-        });
-        Some(config)
-    } else {
-        None
-    };
-
-    let cache_manager = Arc::new(TsCacheManager::new(cache_pg_client).await);
-
     // Setup clickhouse, don't connect if clickhouse_writes is false;
     let clickhouse_client = if args.enable_clickhouse_writes {
         let clickhouse_params = &args.clickhouse_params;
@@ -218,6 +199,8 @@ async fn main() -> Result<()> {
     } else {
         None
     };
+
+    let cache_manager = Arc::new(ChCacheManager::new(clickhouse_client.clone()).await);
 
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));

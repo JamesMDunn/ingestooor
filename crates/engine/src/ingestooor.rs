@@ -43,9 +43,9 @@ use tokio::sync::mpsc::Receiver;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
 
+use crate::ch_cache_manager::CacheInstance;
 use crate::data_access::{CHDataWriter, PGDataWriter};
 use crate::rabbit_factory::UserRabbitQueueInfo;
-use crate::ts_cache_manager::CacheInstance;
 
 const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 
