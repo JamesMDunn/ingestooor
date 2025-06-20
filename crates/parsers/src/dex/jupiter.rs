@@ -1,10 +1,15 @@
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{Ok, Result};
 use async_trait::async_trait;
+use log;
 use rust_decimal::Decimal;
+use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use std::str::FromStr;
+use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
+use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{ClobUserDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
@@ -96,15 +101,15 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
             let disc = &data[..DISC_LEN];
             let buf = &data[DISC_LEN..];
             if disc == ORDER_ACCOUNT_DISC {
-                write_txn_to_local_file(txn, "jup-lov2".to_string());
-                println!("byte {}", data.len());
                 let info = Self::get_order_information(buf)?;
-                println!("info {:#?}", info);
                 let price = Decimal::from(info.taking_amount / info.making_amount);
                 let unfilled_qty = Decimal::from(info.ori_making_amount - info.ori_taking_amount);
                 let clob_user_dooot = ClobUserDooot {
                     time,
-                    program: acct.owner_program.unwrap().to_string(),
+                    program: acct
+                        .owner_program
+                        .expect("failed to get owner program")
+                        .to_string(),
                     market: "".to_string(), //todo
                     account: acct.pubkey.to_string(),
                     owner: info.maker,
@@ -120,30 +125,6 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
         }
         Ok(())
     }
-}
-use crate::state_source::{AccountProvider, StateSource};
-use log;
-use solana_sdk::account::ReadableAccount;
-use std::fs;
-use std::sync::mpsc::SyncSender;
-use std::time::{SystemTime, UNIX_EPOCH};
-use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
-
-fn write_txn_to_local_file(decoded_transaction: &impl TransactionLike, str: String) {
-    let signature = decoded_transaction.get_signature();
-    let file_name = if signature.is_empty() {
-        let start = SystemTime::now();
-        let since_the_epoch = start.duration_since(UNIX_EPOCH).unwrap();
-        format!("txn_{}_{}.json", str, since_the_epoch.as_secs())
-    } else {
-        format!("txn_{}_{}.json", str, signature)
-    };
-
-    log::info!("writing txn to file: {}", file_name);
-
-    // Serialize the transaction and write to the file
-    let serialized_txn = serde_json::to_string(decoded_transaction).unwrap();
-    fs::write(file_name, serialized_txn).unwrap();
 }
 
 impl StateSource for JupiterLimitOrderV2 {
