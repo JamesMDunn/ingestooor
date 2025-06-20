@@ -135,10 +135,10 @@ impl crate::TransactionParserTrait for JupiterDCA {
                 if parsed.program_id != JUPITER_DCA_PROGRAM {
                     continue;
                 }
-                if parsed.data != "4ghUJ6hQoVk" {
+                if parsed.data != "4ghUJ6hQoVk" && parsed.data != "Exy129dPfhn" {
                     continue;
                 }
-                //this is a close accoutn ix, so we know the 2nd acct is the dca acct
+                //this is a close account ix, so we know the 2nd acct is the dca acct
                 let acct = &parsed.accounts[1];
                 let dca: JupiterDcaAccount = txn.get_account_data_parsed_borsh(
                     acct,
@@ -147,8 +147,13 @@ impl crate::TransactionParserTrait for JupiterDCA {
                     TxAccountInfoStage::Pre,
                     None,
                 )?;
-                let dooot =
-                    create_repeating_order_dooot(&dca, acct.clone(), txn.get_block_time(), true)?;
+                let dooot = create_repeating_order_dooot(
+                    &dca,
+                    acct.clone(),
+                    txn.get_block_time(),
+                    true,
+                    parsed.data == "Exy129dPfhn", //an endAndClose tx does a final swap, then closes the dca
+                )?;
                 dooots.push(Dooot::RepeatingOrderUser(dooot));
             }
         }
@@ -162,6 +167,7 @@ fn create_repeating_order_dooot(
     position_pubkey: String,
     block_time: NaiveDateTime,
     is_closed: bool,
+    is_end_and_close: bool, //an endAndClose tx does a final swap, then closes the dca
 ) -> Result<RepeatingOrderUserDooot> {
     // Convert Unix timestamps to NaiveDateTime using the new method
     let created_at_dt = DateTime::from_timestamp(dca.created_at, 0)
@@ -201,7 +207,11 @@ fn create_repeating_order_dooot(
         closed: is_closed,
     };
 
-    if is_closed {
+    if is_end_and_close {
+        //in this case, a final swap was done before closing, and that intermediate state was completely lost.
+        //so we have to pick it out of a cpi log
+        
+    } else if is_closed {
         //in the case of an early close, we can't capture the update to the withdrawn fields
         //so we have to calculate them from the deposited values since all must be withdrawn
         dooot.in_withdrawn = dca.in_deposited - dca.in_used;
@@ -248,6 +258,7 @@ impl StateSource for JupiterDCA {
                             .unwrap_or_default()
                             .naive_utc(),
                         false, // Not closed during state init
+                        false, // Not endAndClose during state init
                     )?;
 
                     tx.send(Dooot::RepeatingOrderUser(dooot))?;
@@ -516,6 +527,63 @@ mod tests {
             assert_eq!(ro.created_at.to_string(), "2025-04-04 04:39:42");
             assert_eq!(ro.next_order_at, None);
             assert_eq!(ro.order_interval, 60);
+            assert!(ro.closed);
+        } else {
+            panic!("Expected a RepeatingOrderUser dooot");
+        }
+    }
+
+    #[tokio::test]
+    async fn test_dca_end_and_close() {
+        // Test parsing a transaction that closes a DCA position
+        let dooots = run_test_case("dca_end_and_close").await;
+
+        assert!(
+            !dooots.is_empty(),
+            "Expected at least one dooot for DCA close"
+        );
+
+        if let Dooot::RepeatingOrderUser(ro) = &dooots[0] {
+            assert_eq!(ro.time.to_string(), "2025-06-19 05:10:23.001280");
+            assert_eq!(ro.program_pubkey, JUPITER_DCA_PROGRAM);
+            assert_eq!(ro.strategy_type, "dca");
+            assert_eq!(
+                ro.user_pubkey,
+                "3VpWnVhLYX7RkBhu2Af7oaa4FwuX1DbFKzJymLoXYuxi"
+            );
+            assert_eq!(
+                ro.position_pubkey,
+                "6H3UmRxVCWJwP3YDQK11FTLCYkJd7hHYgvYZ9GwWzSMn"
+            );
+            assert_eq!(
+                ro.input_mint_pubkey,
+                "4ELGifwr2jHtEaFZUXXvQLAYiE6W5bvpWYZbJTRSpump"
+            );
+            assert_eq!(
+                ro.input_account_pubkey,
+                "Gw8CYW9FMxtbiW3DEd4Xcz1s4nTngzTN5KMZwHdb1hzu"
+            );
+            assert_eq!(
+                ro.output_mint_pubkey,
+                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+            );
+            assert_eq!(
+                ro.output_account_pubkey,
+                "CcnpDU1sxh326qBWyta2g98aSLbai1UkpU7Dfv2S71ej"
+            );
+            assert_eq!(
+                ro.sale_amount_mint_pubkey,
+                "4ELGifwr2jHtEaFZUXXvQLAYiE6W5bvpWYZbJTRSpump"
+            );
+            assert_eq!(ro.sale_amount_per_cycle, 107266982549);
+            assert_eq!(ro.in_deposited, 1287203790594);
+            assert_eq!(ro.in_withdrawn, 0);
+            assert_eq!(ro.in_used, 1287203790594);
+            assert_eq!(ro.out_received, 808311905);
+            assert_eq!(ro.out_withdrawn, 808311905);
+            assert_eq!(ro.created_at.to_string(), "2025-04-04 04:35:23");
+            assert_eq!(ro.next_order_at, None);
+            assert_eq!(ro.order_interval, 3600);
             assert!(ro.closed);
         } else {
             panic!("Expected a RepeatingOrderUser dooot");
