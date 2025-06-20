@@ -176,6 +176,18 @@ pub enum TokenParsedInstruction {
     //https://github.com/step-finance/agave/blob/step-plugin-2.0.18-triton/transaction-status/src/parse_token/extension/token_group.rs#L58
     #[serde(alias = "initializeTokenGroupMember")]
     TokenInitializeTokenGroupMember(TokenInitializeTokenGroupMemberIx),
+    #[serde(alias = "initializeScaledUiAmountConfig")]
+    TokenInitializeScaledUiAmountConfig(TokenInitializeScaledUiAmountConfigIx),
+    #[serde(alias = "initializeTokenGroup")]
+    TokenInitializeTokenGroup(TokenInitializeTokenGroupIx),
+    #[serde(alias = "initializePausableConfig")]
+    TokenInitializePausableConfig(TokenInitializePausableConfigIx),
+    #[serde(alias = "resume")]
+    TokenResume(TokenResumeIx),
+    #[serde(alias = "pause")]
+    TokenPause(TokenPauseIx),
+    #[serde(alias = "updateMultiplier")]
+    TokenUpdateMultiplier(TokenUpdateMultiplierIx),
 }
 
 pub fn get_parsed_token_program_instruction(
@@ -512,7 +524,7 @@ pub struct TokenInitializeImmutableOwnerIx {
 #[serde(rename_all = "camelCase")]
 pub struct TokenAmountToUiAmountIx {
     pub mint: String,
-    pub amount: u64,
+    pub amount: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -739,38 +751,39 @@ impl HasAuthority for TokenDepositConfidentialTransferIx {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenWithdrawConfidentialTransferIx {
-    pub source: String,
-    pub destination: String,
-    pub mint: String,
     pub amount: u64,
     pub decimals: u8,
+    pub destination: String,
+    pub mint: String,
+    pub owner: String,
+    pub source: String,
+    pub equality_proof_context_state_account: String,
+    pub equality_proof_instruction_offset: u64,
+    pub range_proof_instruction_offset: u64,
     pub new_decryptable_available_balance: String,
-    pub proof_instruction_offset: i8,
-    pub owner: Option<String>,
-    pub multisig_owner: Option<String>,
 }
 
 impl HasAuthority for TokenWithdrawConfidentialTransferIx {
     fn get_authority(&self) -> Result<&String> {
-        self.owner
-            .as_ref()
-            .or(self.multisig_owner.as_ref())
-            .ok_or_else(|| {
-                anyhow!("Cannot find authority in TokenWithdrawConfidentialTransferIx instruction!")
-            })
+        Ok(&self.owner)
     }
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenConfidentialTransferIx {
-    pub source: String,
+    pub ciphertext_validity_proof_context_state_account: String,
+    pub ciphertext_validity_proof_instruction_offset: u64,
     pub destination: String,
+    pub equality_proof_context_state_account: String,
+    pub equality_proof_instruction_offset: u64,
     pub mint: String,
-    pub new_source_decryptable_available_balance: String,
-    pub proof_instruction_offset: i8,
-    pub owner: Option<String>,
     pub multisig_owner: Option<String>,
+    pub new_source_decryptable_available_balance: String,
+    pub owner: Option<String>,
+    pub range_proof_instruction_offset: u64,
+    pub signers: Option<Vec<String>>,
+    pub source: String,
 }
 
 impl HasAuthority for TokenConfidentialTransferIx {
@@ -1215,11 +1228,11 @@ impl HasAuthority for TokenUpdateFieldIx {
 #[serde(rename_all = "camelCase")]
 pub struct TokenInitializeTokenMetadataIx {
     pub metadata: String,
-    pub update_authority: Option<String>,
     pub mint: String,
     pub mint_authority: Option<String>,
     pub name: String,
     pub symbol: String,
+    pub update_authority: Option<String>,
     pub uri: String,
 }
 
@@ -1290,5 +1303,89 @@ impl HasAuthority for TokenInitializeTokenGroupMemberIx {
         self.member_mint_authority.as_ref().ok_or_else(|| {
             anyhow!("Cannot find authority in TokenInitializeTokenGroupMemberIx instruction!")
         })
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializeScaledUiAmountConfigIx {
+    pub authority: String,
+    pub mint: String,
+    pub multiplier: String,
+}
+
+impl HasAuthority for TokenInitializeScaledUiAmountConfigIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializeTokenGroupIx {
+    pub group: String,
+    pub max_size: u64,
+    pub mint: String,
+    pub mint_authority: String,
+    pub update_authority: Option<String>,
+}
+
+impl HasAuthority for TokenInitializeTokenGroupIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.mint_authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializePausableConfigIx {
+    pub authority: String,
+    pub mint: String,
+}
+
+impl HasAuthority for TokenInitializePausableConfigIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenResumeIx {
+    pub authority: String,
+    pub mint: String,
+}
+
+impl HasAuthority for TokenResumeIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenPauseIx {
+    pub authority: String,
+    pub mint: String,
+}
+
+impl HasAuthority for TokenPauseIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUpdateMultiplierIx {
+    pub authority: String,
+    pub mint: String,
+    pub new_multiplier: String,
+    pub new_multiplier_timestamp: i64,
+}
+
+impl HasAuthority for TokenUpdateMultiplierIx {
+    fn get_authority(&self) -> Result<&String> {
+        Ok(&self.authority)
     }
 }

@@ -60,7 +60,7 @@ pub enum OrderState {
     Skipped,
 }
 
-impl<'a> BookSideIterItem<'a> {
+impl BookSideIterItem<'_> {
     pub fn is_valid(&self) -> bool {
         self.state == OrderState::Valid
     }

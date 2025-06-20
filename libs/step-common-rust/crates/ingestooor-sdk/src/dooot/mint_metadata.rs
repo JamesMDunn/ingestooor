@@ -59,4 +59,6 @@ pub struct MintInfoDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time_opt"
     )]
     pub metadata_fetch_success: Option<NaiveDateTime>,
+    #[ts(optional)]
+    pub nft_collection_key: Option<String>,
 }

@@ -137,8 +137,8 @@ pub fn get_queue_info(
 }
 
 #[allow(clippy::unwrap_used)]
-pub async fn assert_amqp_topology<'a>(
-    rabbit: &'a Connection,
+pub async fn assert_amqp_topology(
+    rabbit: &Connection,
     queue_info: &UserRabbitQueueInfo,
 ) -> Result<()> {
     let UserRabbitQueueInfo {

@@ -155,6 +155,7 @@ impl TransactionParserTrait for Marginfi {
                     borrow_shares,
                     deposit_shares,
                     pool_pubkey: bank.group.to_string(),
+                    lending_address_pubkey: None,
                 });
 
                 dooot.push(user_lending_state);
@@ -197,6 +198,7 @@ impl TransactionParserTrait for Marginfi {
                     borrow_shares,
                     deposit_shares,
                     pool_pubkey: bank.group.to_string(),
+                    lending_address_pubkey: None,
                 });
 
                 dooot.push(user_lending_state);
@@ -366,6 +368,7 @@ impl StateSource for Marginfi {
                         pool_pubkey: market,
                         borrow_shares,
                         deposit_shares,
+                        lending_address_pubkey: None,
                     });
 
                     tx.send(user_lending_state)?;
@@ -401,6 +404,7 @@ impl StateSource for Marginfi {
                     pool_pubkey: market,
                     borrow_shares,
                     deposit_shares,
+                    lending_address_pubkey: None,
                 });
 
                 tx.send(user_lending_state)?;

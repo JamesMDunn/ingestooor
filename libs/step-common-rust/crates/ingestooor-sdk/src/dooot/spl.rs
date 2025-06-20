@@ -20,11 +20,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_sol_transfer")]
-#[dooot(
-    name = "SolTransferEvent",
-    proc = "indexer.fn_insert_time_sol_transfer"
-)]
+#[dooot(name = "SolTransferEvent")]
 #[clickhouse(
     table = "incoming_sol_transfer_event_dooot",
     queue = "sol_transfer_event_dooot",
@@ -61,11 +57,7 @@ pub struct SolTransferEventDooot {
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_token_transfer")]
-#[dooot(
-    name = "TokenTransferEvent",
-    proc = "indexer.fn_insert_time_token_transfer"
-)]
+#[dooot(name = "TokenTransferEvent")]
 #[clickhouse(
     table = "incoming_token_transfer_event_dooot",
     queue = "token_transfer_event_dooot",
@@ -102,7 +94,7 @@ pub struct TokenTransferEventDooot {
 }
 
 /// This dooot represents a Solana token account balance change.
-/// The topic prefix is `SplTokenBalance`.
+/// The topic prefix is `TokenBalanceUser`.
 #[derive(
     Serialize,
     Deserialize,
@@ -115,11 +107,7 @@ pub struct TokenTransferEventDooot {
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_token_balance")]
-#[dooot(
-    name = "TokenBalanceUser",
-    proc = "indexer.fn_insert_time_token_balance"
-)]
+#[dooot(name = "TokenBalanceUser")]
 #[clickhouse(
     table = "incoming_token_balance_user_dooot",
     queue = "token_balance_user_dooot",

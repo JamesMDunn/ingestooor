@@ -21,14 +21,14 @@ use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
 use step_ingestooor_sdk::dooot::{
-    AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmUserDooot,
-    ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot,
-    DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
-    LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
-    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot,
-    RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
-    SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
-    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
+    ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
+    DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
+    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
+    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
+    OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot,
+    SolBalanceUserDooot, SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot,
+    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -475,25 +475,33 @@ impl Ingestooor {
                 let dooot_strings = delivery.data.split(|a| *a == b'\n');
                 let message = dooot_strings
                     .map(serde_json::from_slice)
+                    .filter_ok(|d: &Dooot|d.get_proc_name().is_some())
                     .collect::<Result<Vec<Dooot>, _>>();
                 match message {
                     Ok(dooots) => {
                         log::debug!("received dooots of length: {:#?}", dooots.len());
-                        let result = data_writer.write_many(&dooots).await;
-                        match result {
-                            Ok(_) => {
-                                log::trace!("acked message after writing dooots");
-                                delivery
-                                    .ack(BasicAckOptions::default())
+                        if dooots.is_empty() { //could be filtered out by proc_name requirement, we dont write everything to tsdb
+                            delivery
+                                .ack(BasicAckOptions::default())
+                                .await
+                                .expect("failed to ack message");
+                        } else {
+                            let result = data_writer.write_many(&dooots).await;
+                            match result {
+                                Ok(_) => {
+                                    log::trace!("acked message after writing dooots");
+                                    delivery
+                                        .ack(BasicAckOptions::default())
                                     .await
                                     .expect("failed to ack message");
-                            }
-                            Err(e) => {
-                                log::error!("failed to write dooots; nacking messages: {e}");
-                                delivery
-                                    .nack(BasicNackOptions::default())
-                                    .await
+                                }
+                                Err(e) => {
+                                    log::error!("failed to write dooots; nacking messages: {e}");
+                                    delivery
+                                        .nack(BasicNackOptions::default())
+                                        .await
                                     .expect("failed to nack message");
+                                }
                             }
                         }
                     }
@@ -569,6 +577,7 @@ impl Ingestooor {
         let reward_option_user_task =
             ch_data_writer.make_inserter_task::<RewardOptionUserDooot>()?;
         let vault_info_task = ch_data_writer.make_inserter_task::<VaultInfoDooot>()?;
+        let clmm_tick_task = ch_data_writer.make_inserter_task::<ClmmTickGlobalDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -666,6 +675,9 @@ impl Ingestooor {
             }
             _ = vault_info_task => {
                 log::info!("Vault info task finished");
+            }
+            _ = clmm_tick_task => {
+                log::info!("Clmm tick task finished");
             }
         };
 
