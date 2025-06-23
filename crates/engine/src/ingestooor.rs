@@ -475,25 +475,33 @@ impl Ingestooor {
                 let dooot_strings = delivery.data.split(|a| *a == b'\n');
                 let message = dooot_strings
                     .map(serde_json::from_slice)
+                    .filter_ok(|d: &Dooot|d.get_proc_name().is_some())
                     .collect::<Result<Vec<Dooot>, _>>();
                 match message {
                     Ok(dooots) => {
                         log::debug!("received dooots of length: {:#?}", dooots.len());
-                        let result = data_writer.write_many(&dooots).await;
-                        match result {
-                            Ok(_) => {
-                                log::trace!("acked message after writing dooots");
-                                delivery
-                                    .ack(BasicAckOptions::default())
+                        if dooots.is_empty() { //could be filtered out by proc_name requirement, we dont write everything to tsdb
+                            delivery
+                                .ack(BasicAckOptions::default())
+                                .await
+                                .expect("failed to ack message");
+                        } else {
+                            let result = data_writer.write_many(&dooots).await;
+                            match result {
+                                Ok(_) => {
+                                    log::trace!("acked message after writing dooots");
+                                    delivery
+                                        .ack(BasicAckOptions::default())
                                     .await
                                     .expect("failed to ack message");
-                            }
-                            Err(e) => {
-                                log::error!("failed to write dooots; nacking messages: {e}");
-                                delivery
-                                    .nack(BasicNackOptions::default())
-                                    .await
+                                }
+                                Err(e) => {
+                                    log::error!("failed to write dooots; nacking messages: {e}");
+                                    delivery
+                                        .nack(BasicNackOptions::default())
+                                        .await
                                     .expect("failed to nack message");
+                                }
                             }
                         }
                     }

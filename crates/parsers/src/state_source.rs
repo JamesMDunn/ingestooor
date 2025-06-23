@@ -18,6 +18,7 @@ use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
 use crate::dex::openbook_v2::parser::OpenbookV2;
+use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
 use crate::lending::solend::parser::Solend;
@@ -30,7 +31,9 @@ use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, Drift, JupiterValueAverage, MeteoraAMM, MeteoraFarms, MeteoraVaults};
+use crate::{
+    AtrixAmmV1, Drift, JupiterValueAverage, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults,
+};
 
 pub struct StateSourceParserManager;
 
@@ -53,6 +56,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(MeteoraFarms),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(HubbleLend),
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
@@ -66,6 +70,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(JupiterValueAverage),
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
+            StateSourcingParser::from(KaminoFarms),
         ]
     }
 
@@ -103,6 +108,7 @@ pub enum StateSourcingParser {
     OrcaWhirlies,
     MeteoraFarms,
     KaminoLend,
+    HubbleLend,
     TokenTransfer,
     OpenbookV2,
     RaydiumCLMM,
@@ -118,6 +124,7 @@ pub enum StateSourcingParser {
     JupiterValueAverage,
     FlashTrade,
     FragmetricRestake,
+    KaminoFarms,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

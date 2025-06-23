@@ -83,25 +83,27 @@ impl TransactionParserTrait for MeteoraDLMM {
             let vault_x = pool.reserve_x.to_string();
             let vault_y = pool.reserve_y.to_string();
 
-            let info_dooot = Dooot::LPInfo(LPInfoDooot {
-                time,
-                curve_type: CurveType::DynamicLiquidity,
-                lp_mint: None,
-                pool: pool_key.to_string(),
-                program: METEORA_DLMM_PROGRAM.to_string(),
-                underlyings: vec![
-                    LPInfoUnderlyingMintVault {
-                        mint: token_x.clone(),
-                        vault: vault_x.clone(),
-                    },
-                    LPInfoUnderlyingMintVault {
-                        mint: token_y.clone(),
-                        vault: vault_y.clone(),
-                    },
-                ],
-            });
+            if entry.was_created {
+                let info_dooot = Dooot::LPInfo(LPInfoDooot {
+                    time,
+                    curve_type: CurveType::DynamicLiquidity,
+                    lp_mint: None,
+                    pool: pool_key.to_string(),
+                    program: METEORA_DLMM_PROGRAM.to_string(),
+                    underlyings: vec![
+                        LPInfoUnderlyingMintVault {
+                            mint: token_x.clone(),
+                            vault: vault_x.clone(),
+                        },
+                        LPInfoUnderlyingMintVault {
+                            mint: token_y.clone(),
+                            vault: vault_y.clone(),
+                        },
+                    ],
+                });
 
-            dooot.push(info_dooot);
+                dooot.push(info_dooot);
+            }
         }
 
         for acct in bin_arrays {

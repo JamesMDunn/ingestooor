@@ -21,11 +21,7 @@ use ts_rs::TS;
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_time_mint_underlyings")]
-#[dooot(
-    name = "MintUnderlyingsGlobal",
-    proc = "indexer.fn_insert_time_mint_underlyings"
-)]
+#[dooot(name = "MintUnderlyingsGlobal")]
 #[clickhouse(
     table = "incoming_mint_underlyings_global_dooot",
     queue = "mint_underlyings_global_dooot",
