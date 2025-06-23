@@ -397,6 +397,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
+                        fees: vec![],
+                        tx_sig: decoded_transaction.get_signature().to_string(),
                     }));
                 }
                 InstructionUnion::SwapV2(_) => {
@@ -455,6 +457,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
+                        fees: vec![],
+                        tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(swap_sec.clone());
                 }
@@ -517,6 +521,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                             program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                             platform_referral_fee: None,
                             referring_platform_account_pubkey: None,
+                            fees: vec![],
+                            tx_sig: decoded_transaction.get_signature().to_string(),
                         }));
 
                         //hold onto things we need for our routed swap
@@ -547,6 +553,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
+                        fees: vec![],
+                        tx_sig: decoded_transaction.get_signature().to_string(),
                     }));
                 }
                 InstructionUnion::TwoHopSwapV2(_) => {
@@ -599,6 +607,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
+                        fees: vec![],
+                        tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(dooot_sec);
 
@@ -620,6 +630,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
+                        fees: vec![],
+                        tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(dooot_sec);
 
@@ -637,6 +649,8 @@ impl TransactionParserTrait for OrcaWhirlies {
                         program_pubkey: ORCA_WHIRLPOOL_PROGRAM.to_string(),
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
+                        fees: vec![],
+                        tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(dooot_sec);
                 }
