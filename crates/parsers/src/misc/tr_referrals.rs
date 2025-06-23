@@ -63,7 +63,18 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
             }
 
             let ix_bytes = bs58::decode(&part_dec.data).into_vec()?;
-            let decoded = InstructionUnion::try_from_slice(&ix_bytes)?;
+            let decoded = match InstructionUnion::try_from_slice(&ix_bytes) {
+                Ok(decoded) => decoded,
+                Err(err) => {
+                    log::info!(
+                        "Failed to deserialize instruction for program {}: {}\n{:?}",
+                        part_dec.program_id,
+                        err,
+                        ix_bytes
+                    );
+                    continue;
+                }
+            };
 
             let new_dooot = match decoded {
                 InstructionUnion::InitializeProject(a) => {
@@ -155,7 +166,7 @@ impl StateSource for TeamRaccoonsReferrals {
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         info!("begin get state for team raccoons referrals");
-        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), None, None)?;
+        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let disc_project = &solana_sdk::hash::hash("account:Project".as_bytes()).to_bytes()[0..8];
         debug!("project disc is {:?}", disc_project);
         let disc_referral =
@@ -314,5 +325,36 @@ impl StateSource for TeamRaccoonsReferrals {
         debug!("done with state source!");
 
         Ok(())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+    use std::{fs, rc::Rc};
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
+        utils::step_utils::StepUtils,
+    };
+
+    use super::*;
+    #[tokio::test]
+    async fn failing_dlq_txn() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let message_json = fs::read_to_string("./tests/team_racoon_reff/failing.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TeamRaccoonsReferrals;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        println!("dooot: {:#?}", dooot);
+        assert_eq!(dooot.len(), 0);
     }
 }

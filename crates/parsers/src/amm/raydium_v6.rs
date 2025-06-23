@@ -81,7 +81,7 @@ impl TransactionParserTrait for RaydiumV6 {
             let token_0_vault = pool_state.token0_vault.to_string();
             let token_1_vault = pool_state.token1_vault.to_string();
             let lp_mint = pool_state.lp_mint.to_string();
-            let was_created = acct.pre_datum.is_none();
+            let was_created = acct.was_created;
             if was_created {
                 let lp_info = Dooot::LPInfo(LPInfoDooot {
                     time,

@@ -81,7 +81,7 @@ impl TransactionParserTrait for SaberPools {
                 trade_fee_denominator,
             } = SaberPools::get_info_from_account_data(&post)?;
 
-            let was_created = acct.pre_datum.is_none();
+            let was_created = acct.was_created;
             pool_map.insert(
                 pool_id.to_string(),
                 (trade_fee_numerator, trade_fee_denominator),

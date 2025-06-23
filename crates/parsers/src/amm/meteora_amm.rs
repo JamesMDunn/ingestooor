@@ -107,7 +107,7 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b = vault_b_pk.to_string();
             let vault_a_lp = vault_a_lp_pk.to_string();
             let vault_b_lp = vault_b_lp_pk.to_string();
-            let was_created = acct.pre_datum.is_none();
+            let was_created = acct.was_created;
 
             let curve_type = Self::get_pool_curve_type(&post_pool_data)?;
 
