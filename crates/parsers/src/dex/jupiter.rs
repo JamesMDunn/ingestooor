@@ -4,7 +4,6 @@ use anyhow::{anyhow, Ok, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDateTime};
 use log;
-use num_traits::FromPrimitive;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -127,15 +126,19 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
             if disc == ORDER_ACCOUNT_DISC {
                 let info = Self::get_order_information(buf)?;
 
-                let price = if info.making_amount == 0 {
-                    Decimal::ZERO
-                } else {
-                    Decimal::from_u64(info.taking_amount)
-                        .and_then(|t| Decimal::from_u64(info.making_amount).map(|m| t / m))
-                        .unwrap_or(Decimal::ZERO)
-                };
+                let price = Decimal::from(info.taking_amount as i128)
+                    .checked_div(Decimal::from(info.making_amount as i128))
+                    .ok_or_else(|| anyhow!("Failed to calculate price: making_amount was zero"))?;
 
-                let unfilled_qty = Decimal::from(info.ori_making_amount - info.ori_taking_amount);
+                let unfilled_qty = Decimal::from(info.ori_making_amount as i128)
+                    .checked_sub(Decimal::from(info.ori_taking_amount as i128))
+                    .ok_or_else(|| {
+                        anyhow!(
+        "Failed to calculate unfilled_qty: ori_taking_amount ({}) > ori_making_amount ({})",
+        info.ori_taking_amount,
+        info.ori_making_amount
+    )
+                    })?;
                 let clob_user_dooot = ClobUserDooot {
                     time,
                     program: owner_program.clone(),
@@ -176,15 +179,19 @@ impl StateSource for JupiterLimitOrderV2 {
                 let info = Self::get_order_information(data)?;
                 let owner_program = acct.account.owner().to_string();
 
-                let price = if info.making_amount == 0 {
-                    Decimal::ZERO
-                } else {
-                    Decimal::from_u64(info.taking_amount)
-                        .and_then(|t| Decimal::from_u64(info.making_amount).map(|m| t / m))
-                        .unwrap_or(Decimal::ZERO)
-                };
+                let price = Decimal::from(info.taking_amount as i128)
+                    .checked_div(Decimal::from(info.making_amount as i128))
+                    .ok_or_else(|| anyhow!("Failed to calculate price: making_amount was zero"))?;
 
-                let unfilled_qty = Decimal::from(info.ori_making_amount - info.ori_taking_amount);
+                let unfilled_qty = Decimal::from(info.ori_making_amount as i128)
+                    .checked_sub(Decimal::from(info.ori_taking_amount as i128))
+                    .ok_or_else(|| {
+                        anyhow!(
+        "Failed to calculate unfilled_qty: ori_taking_amount ({}) > ori_making_amount ({})",
+        info.ori_taking_amount,
+        info.ori_making_amount
+    )
+                    })?;
                 let clob_user_dooot = ClobUserDooot {
                     time: timestamp,
                     program: owner_program.clone(),
