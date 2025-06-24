@@ -268,8 +268,7 @@ impl StateSource for StepSubscriptions {
 mod tests {
     use std::fs;
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction,
-        utils::test_utils::init_test_extras_bare,
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
     };
 
     use crate::{StepSubscriptions, TransactionParserTrait as _};

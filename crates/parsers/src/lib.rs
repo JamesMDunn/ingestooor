@@ -282,6 +282,4 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
     ]
 }
 
-mod test{
-    
-}
+mod test {}
