@@ -7,13 +7,13 @@ use ts_rs::TS;
 #[derive(
     Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[dooot(name = "SubscriptionPurchaseUser")]
+#[dooot(name = "SubscriptionUser")]
 #[clickhouse(
-    table = "incoming_subscription_purchase_user_dooot",
-    queue = "subscription_purchase_user_dooot",
+    table = "incoming_subscription_user_dooot",
+    queue = "subscription_user_dooot",
     flush_ms = 2000
 )]
-pub struct SubscriptionPurchaseUserDooot {
+pub struct SubscriptionUserDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"

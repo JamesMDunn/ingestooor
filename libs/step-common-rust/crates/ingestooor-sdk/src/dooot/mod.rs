@@ -141,7 +141,7 @@ pub enum Dooot {
     TokenPriceGlobal(TokenPriceGlobalDooot),
     RewardOptionUser(RewardOptionUserDooot),
     VaultInfo(VaultInfoDooot),
-    SubscriptionPurchaseUser(SubscriptionPurchaseUserDooot),
+    SubscriptionUser(SubscriptionUserDooot),
     SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot),
 }
 
@@ -203,8 +203,8 @@ impl ToSql for Dooot {
                 Err("RewardOptionUserDooot cannot write to the database".into())
             }
             Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
-            Dooot::SubscriptionPurchaseUser(_s) => {
-                Err("SubscriptionPurchaseUserDooot cannot write to postgres".into())
+            Dooot::SubscriptionUser(_s) => {
+                Err("SubscriptionUserDooot cannot write to postgres".into())
             }
             Dooot::SubscriptionPurchaseEvent(_s) => {
                 Err("SubscriptionPurchaseEventDooot cannot write to postgres".into())
@@ -270,8 +270,8 @@ impl ToSql for Dooot {
                 Err("RewardOptionUserDooot cannot write to the database".into())
             }
             Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
-            Dooot::SubscriptionPurchaseUser(_s) => {
-                Err("SubscriptionPurchaseUserDooot cannot write to postgres".into())
+            Dooot::SubscriptionUser(_s) => {
+                Err("SubscriptionUserDooot cannot write to postgres".into())
             }
             Dooot::SubscriptionPurchaseEvent(_s) => {
                 Err("SubscriptionPurchaseEventDooot cannot write to postgres".into())

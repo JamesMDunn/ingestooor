@@ -99,8 +99,8 @@ define_ch_writer_lite! {
     (TokenPriceGlobal, TokenPriceGlobalDooot, i_token_price_global),
     (RewardOptionUser, RewardOptionUserDooot, i_reward_option_user),
     (VaultInfo, VaultInfoDooot, i_vault_info),
-    (SubscriptionPurchaseUser, SubscriptionPurchaseUserDooot, i_subscription_purchase_user),
-    (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_purchase_event)
+    (SubscriptionUser, SubscriptionUserDooot, i_subscription_purchase_user),
+    (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event)
 }
 
 pub struct CHWriterLite {

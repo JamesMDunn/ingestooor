@@ -1,24 +1,30 @@
-use std::collections::HashMap;
-
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use solana_sdk::pubkey::Pubkey;
 use spl_token::solana_program::pubkey;
+use std::collections::HashMap;
+use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, SubscriptionPurchaseUserDooot},
+    dooot::{Dooot, SubscriptionUserDooot},
     trait_defs::{
         cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
     },
     utils::step_utils::StepUtils,
 };
 
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{Context, Result};
+use anyhow::{anyhow, Context, Result};
+use solana_sdk::account::ReadableAccount;
+use step_ingestooor_sdk::dooot::SubscriptionPurchaseEventDooot;
+use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 
 pub struct StepSubscriptions;
 
 pub const STEP_SUBS_PROGRAM_ID: &str = "SsubM7pGA83VRnCodXVrxU2GZNBQzBYgzPUYBssCwU1";
 pub const STEP_SUBS_PROGRAM_ID_PK: Pubkey = pubkey!("SsubM7pGA83VRnCodXVrxU2GZNBQzBYgzPUYBssCwU1");
+pub const PURCHASE_DISC: &[u8] = &[0x21, 0xcb, 0x01, 0xfc, 0xe7, 0xe4, 0x08, 0x43];
+pub const PRODUCT_DISC: &[u8] = &[0x66, 0x4c, 0x37, 0xfb, 0x26, 0x49, 0xe0, 0xe5];
 
 #[derive(BorshDeserialize)]
 pub struct PurchaseHistory {
@@ -135,6 +141,7 @@ impl TransactionParserTrait for StepSubscriptions {
             let regarding = &purchase.regarding;
             let owner = &purchase.owner;
             let expires_ts = purchase.expires_ts;
+            let amount_paid = product.cost;
 
             let total_paid = purchase
                 .history_10
@@ -143,24 +150,144 @@ impl TransactionParserTrait for StepSubscriptions {
                 .sum();
             let quantity_purchased = purchase.history_10.iter().map(|h| h.quantity as u64).sum();
 
-            let sub_purchase_dooot =
-                Dooot::SubscriptionPurchaseUser(SubscriptionPurchaseUserDooot {
-                    time,
-                    regarding_pubkey: regarding.to_string(),
-                    user_pubkey: owner.to_string(),
-                    payment_mint: payment_mint.to_string(),
-                    total_paid,
-                    name: product_name.to_string(),
-                    code: product_code.to_string(),
-                    description: description.to_string(),
-                    category: product_family.to_string(),
-                    quantity_purchased,
-                    expires_ts,
-                });
-
+            let sub_purchase_dooot = Dooot::SubscriptionUser(SubscriptionUserDooot {
+                time,
+                regarding_pubkey: regarding.to_string(),
+                user_pubkey: owner.to_string(),
+                payment_mint: payment_mint.to_string(),
+                total_paid,
+                name: product_name.to_string(),
+                code: product_code.to_string(),
+                description: description.to_string(),
+                category: product_family.to_string(),
+                quantity_purchased,
+                expires_ts,
+            });
+            let purchase_dooot = Dooot::SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot {
+                time,
+                regarding_pubkey: regarding.to_string(),
+                user_pubkey: owner.to_string(),
+                payment_mint: payment_mint.to_string(),
+                amount_paid,
+                name: product_name.to_string(),
+                code: product_code.to_string(),
+                description: description.to_string(),
+                category: product_family.to_string(),
+                quantity: quantity_purchased,
+                expires_ts,
+            });
             dooots.push(sub_purchase_dooot);
+            dooots.push(purchase_dooot);
         }
 
         return Ok(());
+    }
+}
+impl StateSource for StepSubscriptions {
+    fn get_state(
+        &self,
+        _config: Option<String>,
+        acct_provider: impl AccountProvider,
+        tx: SyncSender<Dooot>,
+        _ts_cache: &impl TimeSeriesCacheLike,
+    ) -> Result<()> {
+        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
+            .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;
+
+        let mut product_map: HashMap<String, Vec<u8>> = HashMap::new();
+        for product in acct_provider.program_accounts(STEP_SUBS_PROGRAM_ID_PK, Some(PRODUCT_DISC)) {
+            product_map.insert(product.pubkey.to_string(), product.account.data().to_vec());
+        }
+
+        for purchase in acct_provider.program_accounts(STEP_SUBS_PROGRAM_ID_PK, Some(PURCHASE_DISC))
+        {
+            let purchase_data = &purchase.account.data();
+            let purchase = Purchase::try_from_slice(&purchase_data[8..])?;
+
+            let Some(product_data) = product_map.get(&purchase.product.to_string()) else {
+                continue;
+            };
+            let product = Product::try_from_slice(&product_data[8..])?;
+
+            let product_name = &product.name_32;
+            let product_code = &product.code_16;
+            let product_family = &product.family_32;
+            let description = &product.blurb_128;
+            let payment_mint = &product.cost_mint;
+            let regarding = &purchase.regarding;
+            let owner = &purchase.owner;
+            let expires_ts = purchase.expires_ts;
+            let amount_paid = product.cost;
+
+            let total_paid = purchase
+                .history_10
+                .iter()
+                .map(|h| h.amount_paid - h.refunded.unwrap_or(0))
+                .sum();
+            let quantity_purchased = purchase.history_10.iter().map(|h| h.quantity as u64).sum();
+
+            let sub_purchase_dooot = Dooot::SubscriptionUser(SubscriptionUserDooot {
+                time,
+                regarding_pubkey: regarding.to_string(),
+                user_pubkey: owner.to_string(),
+                payment_mint: payment_mint.to_string(),
+                total_paid,
+                name: product_name.to_string(),
+                code: product_code.to_string(),
+                description: description.to_string(),
+                category: product_family.to_string(),
+                quantity_purchased,
+                expires_ts,
+            });
+            let purchase_dooot = Dooot::SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot {
+                time,
+                regarding_pubkey: regarding.to_string(),
+                user_pubkey: owner.to_string(),
+                payment_mint: payment_mint.to_string(),
+                amount_paid,
+                name: product_name.to_string(),
+                code: product_code.to_string(),
+                description: description.to_string(),
+                category: product_family.to_string(),
+                quantity: quantity_purchased,
+                expires_ts,
+            });
+
+            tx.send(sub_purchase_dooot)?;
+            tx.send(purchase_dooot)?;
+        }
+
+        Ok(())
+    }
+
+    fn get_name(&self) -> &'static str {
+        "Step Subscriptions"
+    }
+}
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction,
+        utils::test_utils::init_test_extras_bare,
+    };
+
+    use crate::{StepSubscriptions, TransactionParserTrait as _};
+
+    #[tokio::test]
+    async fn invoke_test() {
+        let txn_file = fs::read_to_string("tests/step/step_subs.json").unwrap();
+        let json = serde_json::from_str(&txn_file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        let parser = StepSubscriptions;
+        let mut dooots = vec![];
+        parser
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooots.len(), 2);
     }
 }
