@@ -4,6 +4,7 @@ use anyhow::{anyhow, Ok, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDateTime};
 use log;
+use num_traits::FromPrimitive;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -125,7 +126,15 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
 
             if disc == ORDER_ACCOUNT_DISC {
                 let info = Self::get_order_information(buf)?;
-                let price = Decimal::from(info.taking_amount / info.making_amount);
+
+                let price = if info.making_amount == 0 {
+                    Decimal::ZERO
+                } else {
+                    Decimal::from_u64(info.taking_amount)
+                        .and_then(|t| Decimal::from_u64(info.making_amount).map(|m| t / m))
+                        .unwrap_or(Decimal::ZERO)
+                };
+
                 let unfilled_qty = Decimal::from(info.ori_making_amount - info.ori_taking_amount);
                 let clob_user_dooot = ClobUserDooot {
                     time,
@@ -165,12 +174,21 @@ impl StateSource for JupiterLimitOrderV2 {
             let data = acct.account.data();
             if data.starts_with(ORDER_ACCOUNT_DISC) {
                 let info = Self::get_order_information(data)?;
-                let price = Decimal::from(info.taking_amount / info.making_amount);
+                let owner_program = acct.account.owner().to_string();
+
+                let price = if info.making_amount == 0 {
+                    Decimal::ZERO
+                } else {
+                    Decimal::from_u64(info.taking_amount)
+                        .and_then(|t| Decimal::from_u64(info.making_amount).map(|m| t / m))
+                        .unwrap_or(Decimal::ZERO)
+                };
+
                 let unfilled_qty = Decimal::from(info.ori_making_amount - info.ori_taking_amount);
                 let clob_user_dooot = ClobUserDooot {
                     time: timestamp,
-                    program: acct.account.owner().to_string(),
-                    market: "".to_string(), //todo
+                    program: owner_program.clone(),
+                    market: owner_program,
                     account: acct.pubkey.to_string(),
                     owner: info.maker,
                     order_id: info.unique_id,
