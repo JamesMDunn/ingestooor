@@ -72,7 +72,7 @@ impl<'a> StepAccountReader<'a> {
         bytes
     }
 
-    /// Reads a little-endian u64 from the data.
+    /// Reads a little-endian u8 from the data.
     ///
     /// Returns an error if the read would go out of bounds.
     pub fn read_le_u8(&self) -> Result<u8> {
@@ -80,7 +80,7 @@ impl<'a> StepAccountReader<'a> {
         Ok(u8::from_le_bytes(bytes.try_into()?))
     }
 
-    /// Reads a little-endian u64 from the data and advances the index.
+    /// Reads a little-endian u8 from the data and advances the index.
     ///
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_u8(&mut self) -> Result<u8> {
