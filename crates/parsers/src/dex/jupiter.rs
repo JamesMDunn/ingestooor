@@ -1,7 +1,8 @@
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{Ok, Result};
+use anyhow::{anyhow, Ok, Result};
 use async_trait::async_trait;
+use chrono::{DateTime, NaiveDateTime};
 use log;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
@@ -37,6 +38,20 @@ impl JupiterLimitOrderV2 {
         let making_amount = reader.read_next_le_u64()?;
         let taking_amount = reader.read_next_le_u64()?;
 
+        reader.move_index_to(240);
+        let expired_tag = reader.read_next_le_u8()?;
+        let expiry_ts = if expired_tag == 0 {
+            None
+        } else {
+            let raw = reader.read_next_le_i64()?;
+            Some(
+                DateTime::from_timestamp(raw, 0)
+                    .ok_or(anyhow!(
+                        "Failed to convert expiry to datetime in JupiterLimitOrderV2"
+                    ))?
+                    .naive_utc(),
+            )
+        };
         Ok(OrderInfo {
             maker,
             input_mint,
@@ -46,6 +61,7 @@ impl JupiterLimitOrderV2 {
             ori_taking_amount,
             making_amount,
             taking_amount,
+            expiry_ts,
         })
     }
 }
@@ -59,6 +75,7 @@ struct OrderInfo {
     ori_taking_amount: u64,
     making_amount: u64,
     taking_amount: u64,
+    expiry_ts: Option<NaiveDateTime>,
 }
 
 #[async_trait]
@@ -100,17 +117,20 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
             };
             let disc = &data[..DISC_LEN];
             let buf = &data[DISC_LEN..];
+
+            let owner_program = acct
+                .owner_program
+                .expect("failed to get owner program")
+                .to_string();
+
             if disc == ORDER_ACCOUNT_DISC {
                 let info = Self::get_order_information(buf)?;
                 let price = Decimal::from(info.taking_amount / info.making_amount);
                 let unfilled_qty = Decimal::from(info.ori_making_amount - info.ori_taking_amount);
                 let clob_user_dooot = ClobUserDooot {
                     time,
-                    program: acct
-                        .owner_program
-                        .expect("failed to get owner program")
-                        .to_string(),
-                    market: "".to_string(), //todo
+                    program: owner_program.clone(),
+                    market: owner_program,
                     account: acct.pubkey.to_string(),
                     owner: info.maker,
                     order_id: info.unique_id,
@@ -119,6 +139,7 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                     unfilled_qty,
                     base_mint: info.input_mint,
                     quote_mint: info.output_mint,
+                    expiry_ts: info.expiry_ts,
                 };
                 dooot.push(Dooot::ClobUser(clob_user_dooot));
             }
@@ -158,6 +179,7 @@ impl StateSource for JupiterLimitOrderV2 {
                     unfilled_qty,
                     base_mint: info.input_mint,
                     quote_mint: info.output_mint,
+                    expiry_ts: info.expiry_ts,
                 };
                 tx.send(Dooot::ClobUser(clob_user_dooot))?;
             }
@@ -190,7 +212,6 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
         assert_eq!(dooot.len(), 1);
     }
 }
