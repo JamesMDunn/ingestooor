@@ -19,8 +19,8 @@ use ts_rs::TS;
 )]
 #[dooot(name = "YieldBearingGlobal")]
 #[clickhouse(
-    table = "incoming_yield_bearing_info_dooot",
-    queue = "yield_bearing_info_dooot",
+    table = "incoming_yield_bearing_global_dooot",
+    queue = "yield_bearing_global_dooot",
     flush_ms = 5000
 )]
 pub struct YieldBearingGlobalDooot {
@@ -31,10 +31,5 @@ pub struct YieldBearingGlobalDooot {
     pub time: NaiveDateTime,
     pub yield_bearing_mint: String,
     pub program_pubkey: String,
-    // #[ts(type = "number")]
-    // #[serde(
-    //     serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-    //     deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    // )]
     pub apr: f64,
 }
