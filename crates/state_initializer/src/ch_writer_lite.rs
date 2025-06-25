@@ -2,8 +2,8 @@ use anyhow::{Context, Result};
 use clickhouse::{inserter::Inserter, Client, Row};
 use serde::{de::DeserializeOwned, Serialize};
 use std::time::Duration;
-use step_ingestooor_sdk::dooot::*;
 use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
+use step_ingestooor_sdk::dooot::*;
 
 const FLUSH_MS: u64 = 5000;
 const MAX_ROWS: u64 = 5000;
