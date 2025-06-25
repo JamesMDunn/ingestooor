@@ -58,10 +58,4 @@ pub struct ClobUserDooot {
     pub base_mint: String,
     #[topic]
     pub quote_mint: String,
-    //todooptional expiration date naivedatetime // also add nullable datetime64-regula to the clickhouse, 
-    #[serde(
-        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
-        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
-    )]
-    pub expiry_time: NaiveDateTime,
 }
