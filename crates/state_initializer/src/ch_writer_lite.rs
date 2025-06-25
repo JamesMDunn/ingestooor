@@ -98,7 +98,9 @@ define_ch_writer_lite! {
     (ClaimableBalanceUser, ClaimableBalanceUserDooot, i_claimable_balance_user),
     (TokenPriceGlobal, TokenPriceGlobalDooot, i_token_price_global),
     (RewardOptionUser, RewardOptionUserDooot, i_reward_option_user),
-    (VaultInfo, VaultInfoDooot, i_vault_info)
+    (VaultInfo, VaultInfoDooot, i_vault_info),
+    (SubscriptionUser, SubscriptionUserDooot, i_subscription_purchase_user),
+    (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event)
 }
 
 pub struct CHWriterLite {

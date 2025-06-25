@@ -59,6 +59,7 @@ pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::solayer_avs::SolayerAvs;
 pub use staking::solayer::solayer_restake::SolayerRestake;
 pub use staking::xstep::XStepStaking;
+pub use step::subscriptions::StepSubscriptions;
 pub use system::native_staking::NativeStaking;
 pub use system::sol_transfer::SolTransfer;
 pub use vaults::carrot::parser::CarrotVault;
@@ -146,6 +147,7 @@ pub enum TransactionParser {
     FragmetricRestake,
     CarrotVault,
     KaminoFarms,
+    StepSubscriptions,
 }
 
 impl Clone for TransactionParser {
@@ -226,6 +228,9 @@ impl Clone for TransactionParser {
             }
             TransactionParser::CarrotVault(_) => TransactionParser::CarrotVault(CarrotVault {}),
             TransactionParser::KaminoFarms(_) => TransactionParser::KaminoFarms(KaminoFarms {}),
+            TransactionParser::StepSubscriptions(_) => {
+                TransactionParser::StepSubscriptions(StepSubscriptions {})
+            }
         }
     }
 }
@@ -279,5 +284,8 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
+        TransactionParser::from(StepSubscriptions),
     ]
 }
+
+mod test {}
