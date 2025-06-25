@@ -27,6 +27,7 @@ pub mod token_missing_owner;
 pub mod token_price;
 pub mod vaults;
 pub mod wallet_claimable_balance;
+mod yield_bearing;
 
 pub use account_info::*;
 #[doc(inline)]
