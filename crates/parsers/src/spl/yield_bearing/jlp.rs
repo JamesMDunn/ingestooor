@@ -36,10 +36,11 @@ impl TransactionParserTrait for JLP {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
-        let accounts = txn.iter_accounts_filtered(|a| a.pubkey == POOL_STATE_PK);
+        let accounts = txn
+            .iter_accounts_filtered(|a| a.pubkey == POOL_STATE_PK)
+            .filter(|a| a.datum_changed);
 
         for acct in accounts {
-            println!("acct {:#?}", acct);
             let data = match acct.unpack_post_datum()? {
                 Some(d) => d,
                 None => {
@@ -93,7 +94,6 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:?}", dooot);
-        assert_eq!(dooot.len(), 1);
+        assert_eq!(dooot.len(), 0);
     }
 }
