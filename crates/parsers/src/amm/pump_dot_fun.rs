@@ -264,11 +264,11 @@ impl TransactionParserTrait for PumpFunAMM {
                 }
                 (TransferDirection::Zero, dir_a, dir_b) => {
                     // No LP tokens moved, but underlying tokens did, this is a Swap, or a Fee Claim
-                    let in_mint = token_a_mint;
-                    let out_mint = token_b_mint;
+                    let mut in_mint = token_a_mint;
+                    let mut out_mint = token_b_mint;
 
-                    let in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
-                    let out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
+                    let mut in_amount = txfer_amounts.get_in_amount_i128(in_mint, user);
+                    let mut out_amount = txfer_amounts.get_out_amount_i128(out_mint, user);
 
                     if dir_a == dir_b {
                         // Fee Claim, emit liq change for both mints
@@ -294,6 +294,14 @@ impl TransactionParserTrait for PumpFunAMM {
                     } else {
                         if in_amount == 0 || out_amount == 0 {
                             continue;
+                        }
+
+                        if in_amount < 0 && out_amount < 0 {
+                            // Just switch n flip signs
+                            std::mem::swap(&mut in_mint, &mut out_mint);
+                            std::mem::swap(&mut in_amount, &mut out_amount);
+                            in_amount = -in_amount;
+                            out_amount = -out_amount;
                         }
 
                         if in_amount < 0 || out_amount < 0 {
@@ -474,7 +482,5 @@ mod tests {
             .invoke(&txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
-
-        println!("{:?}", dooots);
     }
 }

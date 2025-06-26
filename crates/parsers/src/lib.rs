@@ -39,6 +39,7 @@ pub use amm::clmm::orca::OrcaWhirlies;
 pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::dlmm::meteora::MeteoraDLMM;
 pub use amm::meteora_amm::MeteoraAMM;
+pub use amm::pump_dot_fun::PumpFunAMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use amm::raydium_v5::RaydiumV5;
 pub use amm::raydium_v6::RaydiumV6;
@@ -144,6 +145,7 @@ pub enum TransactionParser {
     FragmetricRestake,
     CarrotVault,
     KaminoFarms,
+    PumpFunAMM,
 }
 
 impl Clone for TransactionParser {
@@ -221,6 +223,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::CarrotVault(_) => TransactionParser::CarrotVault(CarrotVault {}),
             TransactionParser::KaminoFarms(_) => TransactionParser::KaminoFarms(KaminoFarms {}),
+            TransactionParser::PumpFunAMM(_) => TransactionParser::PumpFunAMM(PumpFunAMM {}),
         }
     }
 }
@@ -273,5 +276,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
+        TransactionParser::from(PumpFunAMM),
     ]
 }
