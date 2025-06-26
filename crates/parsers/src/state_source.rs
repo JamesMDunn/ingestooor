@@ -11,6 +11,7 @@ use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::pump_dot_fun::PumpFunAMM;
 use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
@@ -71,6 +72,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(PumpFunAMM),
         ]
     }
 
@@ -125,6 +127,7 @@ pub enum StateSourcingParser {
     FlashTrade,
     FragmetricRestake,
     KaminoFarms,
+    PumpFunAMM,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
