@@ -292,7 +292,6 @@ mod tests {
     use super::*;
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
-    use step_ingestooor_sdk::dooot::Dooot::MintUnderlyingsGlobal;
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
     use TransactionParserTrait;
 

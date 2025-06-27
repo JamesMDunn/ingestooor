@@ -2,7 +2,6 @@ use anyhow::{Context, Result};
 use clickhouse::{inserter::Inserter, Client, Row};
 use serde::{de::DeserializeOwned, Serialize};
 use std::time::Duration;
-use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 use step_ingestooor_sdk::dooot::*;
 
 const FLUSH_MS: u64 = 5000;
@@ -99,8 +98,7 @@ define_ch_writer_lite! {
     (ClaimableBalanceUser, ClaimableBalanceUserDooot, i_claimable_balance_user),
     (TokenPriceGlobal, TokenPriceGlobalDooot, i_token_price_global),
     (RewardOptionUser, RewardOptionUserDooot, i_reward_option_user),
-    (VaultInfo, VaultInfoDooot, i_vault_info),
-    (YieldBearingGlobal, YieldBearingGlobalDooot, i_yield_bearing_global)
+    (VaultInfo, VaultInfoDooot, i_vault_info)
 }
 
 pub struct CHWriterLite {
