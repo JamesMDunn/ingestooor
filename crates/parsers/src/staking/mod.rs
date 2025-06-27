@@ -1,5 +1,6 @@
 pub mod flash;
 pub mod fragmetric_restake;
+pub mod jupiter;
 pub mod marinade;
 pub mod raydium;
 pub mod solayer;

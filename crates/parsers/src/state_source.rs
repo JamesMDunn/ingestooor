@@ -11,6 +11,7 @@ use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::pump_dot_fun::PumpFunAMM;
 use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
@@ -73,6 +74,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
             StateSourcingParser::from(JLP),
+            StateSourcingParser::from(PumpFunAMM),
         ]
     }
 
@@ -90,7 +92,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
@@ -127,6 +129,7 @@ pub enum StateSourcingParser {
     FlashTrade,
     FragmetricRestake,
     KaminoFarms,
+    PumpFunAMM,
     JLP,
 }
 pub struct AccountProviderAccount {

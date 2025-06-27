@@ -72,7 +72,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Using a tx wide cache to store specific accounts so we don't process more than once
@@ -164,7 +164,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 InstructionUnion::CloseOpenOrdersAccount(_) => {
                     let oo_account = &part_dec.accounts[2];
                     let key = self.get_cache_key(oo_account);
-                    self.delete_from_cache(ts_cache, &key).await?;
+                    self.delete_from_cache(ch_cache, &key).await?;
                     continue;
                 }
                 InstructionUnion::CreateOpenOrdersIndexer(_) => continue,
@@ -255,14 +255,14 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
             let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
             let now_ts = decoded_transaction.get_block_time().and_utc().timestamp() as u64;
-            // setting these keys in ts_cache early so we are certain they exist later
-            // only setting post as pre accounts should already be in ts_cache
+            // setting these keys in ch_cache early so we are certain they exist later
+            // only setting post as pre accounts should already be in ch_cache
             for oo in post_user_accounts.iter() {
                 let key = self.get_cache_key(oo.0);
                 let owner = oo.1.owner.to_string();
-                // setting into ts_cache. Could exist already. Is just only writing better than checking
+                // setting into ch_cache. Could exist already. Is just only writing better than checking
                 // existance and writing?
-                ts_cache.basic_set(key, &owner, time).await?;
+                ch_cache.basic_set(key, &owner, time).await?;
                 let base_amount: Decimal = oo.1.position.base_free_native.into();
                 let wc_base = ClaimableBalanceUserDooot {
                     time: decoded_transaction.get_block_time(),
@@ -317,7 +317,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let mut order_side_two: Vec<OrderBookDoootEntry> = vec![];
 
             self.compare_order_books(
-                ts_cache,
+                ch_cache,
                 &mut processed_cache,
                 decoded_transaction,
                 dooot,
@@ -330,7 +330,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             )
             .await?;
             self.compare_order_books(
-                ts_cache,
+                ch_cache,
                 &mut processed_cache,
                 decoded_transaction,
                 dooot,
@@ -417,16 +417,16 @@ fn handle_data_parse(datum: &Option<String>) -> Result<Option<(Vec<u8>, Vec<u8>)
 
 impl OpenbookV2 {
     pub fn get_cache_key(&self, oo_acc: &String) -> String {
-        format!("ingestooor:openbook_v2:oo_owners:{}", oo_acc)
+        format!("ingestooor.openbook_v2.oo_owners.{}", oo_acc)
     }
 
     pub async fn read_from_cache(
         &self,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         oo_acc: &String,
     ) -> Result<String> {
         let key = self.get_cache_key(oo_acc);
-        let oo_acc: Option<String> = ts_cache.get(&key, None, None).await?;
+        let oo_acc: Option<String> = ch_cache.get(&key, None, None).await?;
         let Some(oo_acc) = oo_acc else {
             return Err(anyhow!(format!(
                 "Expected open order account to already be cached {}",
@@ -438,11 +438,11 @@ impl OpenbookV2 {
 
     pub async fn delete_from_cache(
         &self,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         oo_acc: &String,
     ) -> Result<()> {
         let key = self.get_cache_key(oo_acc);
-        ts_cache.del(key).await?;
+        ch_cache.del(key).await?;
         Ok(())
     }
 
@@ -450,7 +450,7 @@ impl OpenbookV2 {
     #[allow(clippy::too_many_arguments)]
     pub async fn compare_order_books<'a>(
         &self,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         processed_cached: &mut HashMap<String, bool>,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
@@ -489,9 +489,9 @@ impl OpenbookV2 {
                         continue;
                     } else {
                         // After order was modified.
-                        // read owner from ts_cache it should already exist
+                        // read owner from ch_cache it should already exist
                         let oo_acc = after_order.owner.to_string();
-                        let owner = self.read_from_cache(ts_cache, &oo_acc).await?;
+                        let owner = self.read_from_cache(ch_cache, &oo_acc).await?;
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
                         global_order.push(OrderBookDoootEntry { price, quantity });
@@ -514,9 +514,9 @@ impl OpenbookV2 {
                 }
                 // only existed in pre
                 (Some(before_order), None) => {
-                    // TODO maybe not delete this from ts_cache unless the account is closed
+                    // TODO maybe not delete this from ch_cache unless the account is closed
                     let oo_acc = before_order.owner.to_string();
-                    let owner = self.read_from_cache(ts_cache, &oo_acc).await?;
+                    let owner = self.read_from_cache(ch_cache, &oo_acc).await?;
                     let (price, _) = self.calculate_price_and_quantity(before_order, market)?;
                     let key = before_order.key;
                     let oo = ClobUserDooot {
@@ -539,7 +539,7 @@ impl OpenbookV2 {
                     let oo_acc = after_order.owner.to_string();
                     // its fine to read here. Should already be added from above
                     // may be a redudant read but its prob fine
-                    let owner = self.read_from_cache(ts_cache, &oo_acc).await?;
+                    let owner = self.read_from_cache(ch_cache, &oo_acc).await?;
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
                     global_order.push(OrderBookDoootEntry { price, quantity });
@@ -670,7 +670,7 @@ impl StateSource for OpenbookV2 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         info!("begin get state for Openbook v2");
 
@@ -847,7 +847,7 @@ impl StateSource for OpenbookV2 {
             let runtime = Runtime::new().expect("expected to create runtime");
             runtime.block_on(async {
                 for (key, owner) in oo_to_owner_cache.iter() {
-                    ts_cache
+                    ch_cache
                         .set(key, owner, time, None)
                         .await
                         .expect("expected to set oo to owner cache");
