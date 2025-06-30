@@ -5,78 +5,29 @@ use anyhow::Result;
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
 use deadpool_postgres::tokio_postgres::types::ToSql;
-use deadpool_postgres::tokio_postgres::NoTls;
-use deadpool_postgres::Runtime;
-use deadpool_postgres::{Config, GenericClient};
 use log::debug;
-use rust_decimal::prelude::ToPrimitive;
-use rust_decimal::Decimal;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use step_ingestooor_sdk::structs::ts_cache_error::TsCacheError;
+use step_ingestooor_sdk::structs::ch_cache_error::CHCacheError;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
-use tokio::time;
 
-use crate::ts_cache_sql::CacheSql;
-pub type CacheInstance = Arc<TsCacheManager>;
+use crate::ch_cache_sql::CacheSql;
+pub type CacheInstance = Arc<ChCacheManager>;
 
 const MAX_QUERY_SECONDS: Duration = Duration::from_secs(5);
 
-pub struct TsCacheManager {
-    pg: deadpool_postgres::Pool,
-}
-
-impl TsCacheManager {
-    // Helper function to execute queries with consistent error handling
-    async fn execute_query<T>(
-        &self,
-        query: &str,
-        params: &[&(dyn ToSql + Sync)],
-        key: &str,
-        row_handler: impl FnOnce(deadpool_postgres::tokio_postgres::Row) -> Result<T, TsCacheError>,
-    ) -> Result<T, TsCacheError> {
-        let connection = match self.pg.get().await {
-            Ok(connection) => connection,
-            Err(_) => return Err(TsCacheError::GetPgConnectionError),
-        };
-        let cancel_token = connection.cancel_token();
-        debug!("Executing query: {}", query);
-        let row = match time::timeout(MAX_QUERY_SECONDS, connection.query_opt(query, params)).await
-        {
-            Ok(query_result) => match query_result {
-                Ok(row) => row,
-                Err(e) => return Err(TsCacheError::QueryError(e.to_string())),
-            },
-            Err(_) => {
-                let params_str = format!("key: {:?}, params: {:?}", key, params);
-                // Make sure to cancel the query on DB side if we timeout
-                if let Err(e) = cancel_token.cancel_query(NoTls).await {
-                    return Err(TsCacheError::CancelQueryError(e.to_string()));
-                }
-                return Err(TsCacheError::QueryTimeout(query.to_string(), params_str));
-            }
-        };
-        let row = row.ok_or_else(|| {
-            let params_str = format!("key: {:?}, params: {:?}", key, params);
-            TsCacheError::NoValueFound(query.to_string(), params_str)
-        })?;
-        row_handler(row)
-    }
+pub struct ChCacheManager {
+    ch: clickhouse::Client,
 }
 
 #[async_trait]
-impl TimeSeriesCacheLike for TsCacheManager {
+impl TimeSeriesCacheLike for ChCacheManager {
     #[inline]
-    async fn new(config: Option<Config>) -> Self {
-        match config {
-            Some(config) => {
-                let pg = config
-                    .create_pool(Some(Runtime::Tokio1), NoTls)
-                    .expect("expected to create pg pool");
-                Self { pg }
-            }
-            None => panic!("No config provided to TsCacheManager"),
+    async fn new(ch: Option<clickhouse::Client>) -> Self {
+        match ch {
+            Some(ch) => Self { ch },
+            None => panic!("No config provided to ChCacheManager"),
         }
     }
 
@@ -94,7 +45,7 @@ impl TimeSeriesCacheLike for TsCacheManager {
         key: K,
         reference_time: Option<NaiveDateTime>,
         max_age_seconds: Option<u64>,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: serde::de::DeserializeOwned + Send,
         K: ToSql + Into<String> + Send + Sync,
@@ -107,23 +58,26 @@ impl TimeSeriesCacheLike for TsCacheManager {
 
         // Construct query based on the presence of `max_age_seconds` and `reference_time`
         let query = match (max_age_seconds, reference_time) {
-            (Some(max_age), Some(_)) => CacheSql::get_with_max_age_and_ref_time(max_age),
-            (None, Some(_)) => CacheSql::GET_WITH_REF_TIME.to_string(),
-            (None, None) => CacheSql::GET_LATEST.to_string(),
+            (Some(max_age), Some(ref_time)) => {
+                format!(
+                    "{} AND reference_time <= ? AND reference_time >= ?",
+                    CacheSql::get_with_max_age_and_ref_time(&key_str, ref_time, max_age),
+                )
+            }
+            (None, Some(ref_time)) => CacheSql::get_with_ref_time(&key_str, ref_time),
+            (None, None) => CacheSql::get_latest(&key_str),
             _ => unreachable!(),
         };
 
-        let params: Vec<&(dyn ToSql + Sync)> = match reference_time {
-            Some(ref ref_time) => vec![&key_str, ref_time],
-            None => vec![&key_str],
-        };
+        let query_builder = self.ch.query(&query);
 
-        self.execute_query(&query, &params, &key_str, |row| {
-            let value_str: String = row.get(0);
-            serde_json::from_str(&value_str)
-                .map_err(|e| TsCacheError::DeserializeError(key_str.clone(), e.to_string()))
-        })
-        .await
+        let result = query_builder
+            .fetch_one::<String>()
+            .await
+            .map_err(|e| CHCacheError::QueryError(e.to_string()))?;
+
+        serde_json::from_str(&result)
+            .map_err(|e| CHCacheError::DeserializeError(key_str.clone(), e.to_string()))
     }
 
     /// Set a value in the cache
@@ -134,19 +88,20 @@ impl TimeSeriesCacheLike for TsCacheManager {
         key: String,
         value: V,
         reference_time: NaiveDateTime,
-    ) -> Result<(), TsCacheError> {
+    ) -> Result<(), CHCacheError> {
         let value_str =
-            serde_json::to_string(&value).map_err(|_| TsCacheError::SerializeError(key.clone()))?;
+            serde_json::to_string(&value).map_err(|_| CHCacheError::SerializeError(key.clone()))?;
 
-        let connection = self
-            .pg
-            .get()
-            .await
-            .map_err(|_| TsCacheError::GetPgConnectionError)?;
+        let query = CacheSql::BASIC_SET;
 
-        match time::timeout(
+        match tokio::time::timeout(
             MAX_QUERY_SECONDS,
-            connection.execute(CacheSql::BASIC_SET, &[&key, &value_str, &reference_time]),
+            self.ch
+                .query(query)
+                .bind(&key)
+                .bind(&value_str)
+                .bind(reference_time)
+                .execute(),
         )
         .await
         {
@@ -155,9 +110,9 @@ impl TimeSeriesCacheLike for TsCacheManager {
                     debug!("Cache set for key: {}", key);
                     Ok(())
                 }
-                Err(e) => Err(TsCacheError::QueryError(e.to_string())),
+                Err(e) => Err(CHCacheError::QueryError(e.to_string())),
             },
-            Err(_) => Err(TsCacheError::QueryTimeout("basic_set".to_string(), key)),
+            Err(_) => Err(CHCacheError::QueryTimeout("basic_set".to_string(), key)),
         }
     }
 
@@ -170,19 +125,20 @@ impl TimeSeriesCacheLike for TsCacheManager {
         value: V,
         as_of: NaiveDateTime,
         _max_age: Option<u64>,
-    ) -> Result<(), TsCacheError> {
+    ) -> Result<(), CHCacheError> {
         let value_str = serde_json::to_string(&value)
-            .map_err(|_| TsCacheError::SerializeError(key.to_string()))?;
+            .map_err(|_| CHCacheError::SerializeError(key.to_string()))?;
 
-        let connection = self
-            .pg
-            .get()
-            .await
-            .map_err(|_| TsCacheError::GetPgConnectionError)?;
+        let query = CacheSql::SET_WITH_AS_OF;
 
-        match time::timeout(
+        match tokio::time::timeout(
             MAX_QUERY_SECONDS,
-            connection.execute(CacheSql::SET_WITH_AS_OF, &[&key, &value_str, &as_of]),
+            self.ch
+                .query(query)
+                .bind(key)
+                .bind(&value_str)
+                .bind(as_of)
+                .execute(),
         )
         .await
         {
@@ -191,9 +147,9 @@ impl TimeSeriesCacheLike for TsCacheManager {
                     debug!("Cache set for key: {} at time: {}", key, as_of);
                     Ok(())
                 }
-                Err(e) => Err(TsCacheError::QueryError(e.to_string())),
+                Err(e) => Err(CHCacheError::QueryError(e.to_string())),
             },
-            Err(_) => Err(TsCacheError::QueryTimeout(
+            Err(_) => Err(CHCacheError::QueryTimeout(
                 "set".to_string(),
                 key.to_string(),
             )),
@@ -209,7 +165,7 @@ impl TimeSeriesCacheLike for TsCacheManager {
         reference_time: NaiveDateTime,
         max_age_seconds: Option<u64>,
         get_value_callback: F,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
@@ -232,7 +188,7 @@ impl TimeSeriesCacheLike for TsCacheManager {
                 );
                 let value = get_value_callback()
                     .await
-                    .map_err(|_| TsCacheError::GetValueCallBackError)?;
+                    .map_err(|_| CHCacheError::GetValueCallBackError)?;
                 // Store the value with the timestamp
                 self.set(key, &value, reference_time, None).await?;
                 debug!(
@@ -250,7 +206,7 @@ impl TimeSeriesCacheLike for TsCacheManager {
         key: &str,
         reference_time: NaiveDateTime,
         get_value_callback: F,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
@@ -267,7 +223,7 @@ impl TimeSeriesCacheLike for TsCacheManager {
                 debug!("Cache miss for key: {}, fetching value", key);
                 let value = get_value_callback()
                     .await
-                    .map_err(|_| TsCacheError::GetValueCallBackError)?;
+                    .map_err(|_| CHCacheError::GetValueCallBackError)?;
                 // Store the value in cache as a permanent mapping
                 self.basic_set(key.to_string(), &value, reference_time)
                     .await?;
@@ -278,37 +234,44 @@ impl TimeSeriesCacheLike for TsCacheManager {
     }
 
     #[inline]
-    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), TsCacheError> {
+    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), CHCacheError> {
         let key_str = key.into();
         debug!("Deleting cache entry for key: {}", key_str);
-        let connection = self
-            .pg
-            .get()
-            .await
-            .map_err(|_| TsCacheError::GetPgConnectionError)?;
+
         let query = CacheSql::DEL;
 
-        match time::timeout(MAX_QUERY_SECONDS, connection.execute(query, &[&key_str])).await {
+        match tokio::time::timeout(
+            MAX_QUERY_SECONDS,
+            self.ch.query(query).bind(&key_str).execute(),
+        )
+        .await
+        {
             Ok(query_result) => match query_result {
                 Ok(_) => Ok(()),
-                Err(e) => Err(TsCacheError::QueryError(e.to_string())),
+                Err(e) => Err(CHCacheError::QueryError(e.to_string())),
             },
-            Err(_) => Err(TsCacheError::QueryTimeout("del".to_string(), key_str)),
+            Err(_) => Err(CHCacheError::QueryTimeout("del".to_string(), key_str)),
         }
     }
 
     #[inline]
-    async fn get_mint_decimals(&self, mint: &str) -> Result<u64, TsCacheError> {
-        self.execute_query(CacheSql::GET_MINT_DECIMALS, &[&mint], mint, |row| {
-            let decimals: Option<i16> = row.get(0);
-            let decimals =
-                decimals.ok_or_else(|| TsCacheError::NoDecimalsFound(mint.to_string()))?;
-            if decimals < 0 {
-                return Err(TsCacheError::NegativeDecimals(decimals));
-            }
-            Ok(decimals as u64)
-        })
-        .await
+    async fn get_mint_decimals(&self, mint: &str) -> Result<u64, CHCacheError> {
+        let query = CacheSql::get_mint_decimals(mint);
+
+        let decimals: Option<i16> = self
+            .ch
+            .query(&query)
+            .fetch_optional()
+            .await
+            .map_err(|e| CHCacheError::QueryError(e.to_string()))?;
+
+        let decimals = decimals.ok_or_else(|| CHCacheError::NoDecimalsFound(mint.to_string()))?;
+
+        if decimals < 0 {
+            return Err(CHCacheError::NegativeDecimals(decimals));
+        }
+
+        Ok(decimals as u64)
     }
 
     #[inline]
@@ -316,22 +279,16 @@ impl TimeSeriesCacheLike for TsCacheManager {
         &self,
         mint: &str,
         reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>, TsCacheError> {
-        self.execute_query(
-            CacheSql::GET_SUPPLY,
-            &[&mint.to_string(), &reference_time],
-            mint,
-            |row| {
-                let supply: Decimal = row.get(0);
-                supply
-                    .to_u64()
-                    .ok_or_else(|| {
-                        TsCacheError::ValueExceedsU64Max("supply".to_string(), mint.to_string())
-                    })
-                    .map(Some)
-            },
-        )
-        .await
+    ) -> Result<Option<u64>, CHCacheError> {
+        let query = CacheSql::get_supply(mint, reference_time);
+        let supply: Option<u64> = self
+            .ch
+            .query(&query)
+            .fetch_optional()
+            .await
+            .map_err(|e| CHCacheError::QueryError(e.to_string()))?;
+
+        Ok(supply)
     }
 
     #[inline]
@@ -339,30 +296,22 @@ impl TimeSeriesCacheLike for TsCacheManager {
         &self,
         token_account: &str,
         reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>, TsCacheError> {
+    ) -> Result<Option<u64>, CHCacheError> {
         debug!(
             "Looking up balance for account: {} at time: {}",
             token_account, reference_time
         );
 
-        self.execute_query(
-            CacheSql::GET_TOKEN_ACCOUNT_BALANCE,
-            &[&token_account.to_string(), &reference_time],
-            token_account,
-            |row| {
-                let balance: Decimal = row.get(0);
-                balance
-                    .to_u64()
-                    .ok_or_else(|| {
-                        TsCacheError::ValueExceedsU64Max(
-                            "balance".to_string(),
-                            token_account.to_string(),
-                        )
-                    })
-                    .map(Some)
-            },
-        )
-        .await
+        let query = CacheSql::get_token_account_balance(token_account, reference_time);
+
+        let balance: Option<u64> = self
+            .ch
+            .query(&query)
+            .fetch_optional()
+            .await
+            .map_err(|e| CHCacheError::QueryError(e.to_string()))?;
+
+        Ok(balance)
     }
 
     /// Get supply of LP mint, but it might not be in this txn. If not, grab from cache.
@@ -371,7 +320,7 @@ impl TimeSeriesCacheLike for TsCacheManager {
         &self,
         decoded_transaction: &impl TransactionLike,
         mint: &str,
-    ) -> Result<Option<u64>, TsCacheError> {
+    ) -> Result<Option<u64>, CHCacheError> {
         // First try to get supply from transaction accounts
         let supply_from_accts = decoded_transaction
             .get_account_data_after(mint)
@@ -400,7 +349,10 @@ impl TimeSeriesCacheLike for TsCacheManager {
                 match self.get_supply(mint, reference_time).await {
                     Ok(supply) => Ok(supply),
                     // throw the error. We don't want to silently skip this
-                    Err(e) => Err(e),
+                    Err(e) => {
+                        println!("Failed to get supply from cache/TSDB: {:#?}", mint);
+                        Err(e)
+                    }
                 }
             }
         }
