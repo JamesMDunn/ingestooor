@@ -172,6 +172,7 @@ impl TransactionParserTrait for JLP {
             if ix.get_ix_program_id(txn) != PERPETUALS_PROGRAM_ID {
                 continue;
             }
+
             let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
                 continue;
             };
@@ -179,10 +180,16 @@ impl TransactionParserTrait for JLP {
                 continue;
             };
             if part_dec.accounts.contains(&POOL_STATE_PK.to_string()) {
-                let data = txn
+                let pre_data = txn
+                    .get_account_data_before(POOL_STATE_PK)?
+                    .ok_or_else(|| anyhow!("missing pool state"))?;
+                let post_data = txn
                     .get_account_data_after(POOL_STATE_PK)?
                     .ok_or_else(|| anyhow!("missing pool state"))?;
-                let pool_acc = Pool::deserialize(&mut &data[8..])?;
+                if post_data == pre_data {
+                    continue;
+                }
+                let pool_acc = Pool::deserialize(&mut &post_data[8..])?;
                 let apr_u64 = pool_acc.pool_apr.fee_apr_bps;
                 let apr_dec = Decimal::from(apr_u64)
                     .checked_div(Decimal::new(100, 0))
