@@ -4,6 +4,7 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Ok};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use num_traits::ToPrimitive;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::{program_pack::Pack, pubkey::Pubkey};
@@ -13,7 +14,8 @@ use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::string::ToString;
 use std::sync::mpsc::SyncSender;
-use step_ingestooor_idl_gens::jupiter_perp_gen::jup_perps::accounts::Custody;
+use step_ingestooor_idl_gens::jupiter_perp_gen::jup_perps::accounts::{Custody, Pool};
+use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot};
 use step_ingestooor_sdk::utils::util_fns::{
     convert_blocktime_to_micros, get_partially_decoded_variant,
@@ -26,6 +28,7 @@ use step_ingestooor_sdk::{
 pub struct JLP;
 const JLP_MINT: &str = "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4";
 const PERPETUALS_PROGRAM_ID: &str = "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu";
+const POOL_STATE_PK: &str = "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq";
 
 #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq)]
 enum Token {
@@ -175,6 +178,24 @@ impl TransactionParserTrait for JLP {
             if !Self::all_custodies_present(part_dec) {
                 continue;
             };
+            if part_dec.accounts.contains(&POOL_STATE_PK.to_string()) {
+                let data = txn
+                    .get_account_data_after(POOL_STATE_PK)?
+                    .ok_or_else(|| anyhow!("missing pool state"))?;
+                let pool_acc = Pool::deserialize(&mut &data[8..])?;
+                let apr_u64 = pool_acc.pool_apr.fee_apr_bps;
+                let apr_dec = Decimal::from(apr_u64)
+                    .checked_div(Decimal::new(100, 0))
+                    .expect("failed to divide");
+                let apr_f64 = apr_dec.to_f64().expect("failed to convert apr_dec"); //weekly apr
+                let apr_dooot = YieldBearingGlobalDooot {
+                    time: txn.get_block_time(),
+                    yield_bearing_mint: JLP_MINT.to_string(),
+                    program_pubkey: PERPETUALS_PROGRAM_ID.to_string(),
+                    apr: apr_f64,
+                };
+                dooot.push(Dooot::YieldBearingGlobal(apr_dooot));
+            }
 
             let (per_parent, totals) = Self::get_mint_underlyings_global(part_dec, txn)?;
 
@@ -310,7 +331,7 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 0);
+        assert_eq!(dooot.len(), 0); // if pool acc didnt change or the 5 custody acc doesnt exist, that means we'll getting 0 dooot.
     }
     #[tokio::test]
     async fn add_liq() {
@@ -327,7 +348,7 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 1);
+        assert_eq!(dooot.len(), 2);
     }
 
     #[tokio::test]
@@ -346,6 +367,6 @@ mod tests {
             .await
             .unwrap();
         println!("{:#?}", dooot);
-        assert_eq!(dooot.len(), 1);
+        assert_eq!(dooot.len(), 2);
     }
 }
