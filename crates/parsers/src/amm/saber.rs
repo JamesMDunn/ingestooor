@@ -49,7 +49,7 @@ impl TransactionParserTrait for SaberPools {
     ) -> Result<()> {
         let accts: Vec<_> = txn
             .iter_accounts()
-            .filter(|a| a.owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
+            .filter(|a| a.post_owner_program.is_some_and(|p| p == SABER_PROGRAM_ID))
             .collect();
 
         let time = txn.get_block_time();

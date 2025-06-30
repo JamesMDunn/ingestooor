@@ -49,7 +49,7 @@ impl TransactionParserTrait for Marginfi {
         let time = txn.get_block_time();
         let accts_iter = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(MARGINFI_PROGRAM));
+            .filter(|a| a.post_owner_program == Some(MARGINFI_PROGRAM));
 
         // K = pubkey, V = (BankAccount, changed?)
         let mut banks = HashMap::new();

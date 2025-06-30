@@ -41,10 +41,12 @@ pub struct AccountDatumIterItem<'a> {
     /// geyser config.
     /// This scenario would be `true`
     pub datum_changed: bool,
-    pub owner_program: Option<&'a str>,
+    pub pre_owner_program: Option<&'a str>,
+    pub post_owner_program: Option<&'a str>,
     pub pre_datum: Option<&'a str>,
     pub post_datum: Option<&'a str>,
     pub was_created: bool,
+    pub was_closed: bool,
 }
 
 impl AccountDatumIterItem<'_> {
@@ -236,6 +238,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
+    fn get_pre_owners(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
 
     // Util fns
@@ -607,7 +610,8 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
         let keys = self.get_account_keys();
         let pre_dat = self.get_pre_datums().as_ref();
         let post_dat = self.get_post_datums().as_ref();
-        let owners = self.get_post_owners().as_ref();
+        let pre_owners = self.get_pre_owners().as_ref();
+        let post_owners = self.get_post_owners().as_ref();
 
         // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
         // Enumerate that and use `get`
@@ -619,17 +623,23 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 let pubkey = &acc.pubkey;
                 let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-                let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+                let pre_owner_program = pre_owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+                let post_owner_program = post_owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let was_created = (pre_datum.is_none()
                     || pre_datum.as_ref().is_some_and(|d| d.is_empty()))
                     && post_datum.as_ref().is_some_and(|d| !d.is_empty());
+                let was_closed = (post_datum.is_none()
+                    || post_datum.is_some_and(|d| d.is_empty()))
+                    && pre_datum.is_some_and(|d| !d.is_empty());
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
                     post_datum,
-                    owner_program: owner,
+                    pre_owner_program,
+                    post_owner_program,
                     datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
                     was_created,
+                    was_closed,
                 }
             });
 
@@ -673,6 +683,23 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
 
     #[inline]
     #[allow(clippy::type_complexity)]
+    fn get_accounts_typed_borsh_2<'a, T1, T2>(
+        &'a self,
+    ) -> Result<(
+        Vec<AccountTypedPrePost<'a, AsBorsh<T1>>>,
+        Vec<AccountTypedPrePost<'a, AsBorsh<T2>>>,
+    )>
+    where
+        T1: Discriminatable + 'a,
+        T1: BorshDeserialize,
+        T2: Discriminatable + 'a,
+        T2: BorshDeserialize,
+    {
+        self.get_accounts_typed_2::<AsBorsh<T1>, AsBorsh<T2>>()
+    }
+
+    #[inline]
+    #[allow(clippy::type_complexity)]
     fn get_accounts_typed_3<'a, T1, T2, T3>(
         &'a self,
     ) -> Result<(
@@ -693,19 +720,22 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
 
     #[inline]
     #[allow(clippy::type_complexity)]
-    fn get_accounts_typed_borsh_2<'a, T1, T2>(
+    fn get_accounts_typed_borsh_3<'a, T1, T2, T3>(
         &'a self,
     ) -> Result<(
         Vec<AccountTypedPrePost<'a, AsBorsh<T1>>>,
         Vec<AccountTypedPrePost<'a, AsBorsh<T2>>>,
+        Vec<AccountTypedPrePost<'a, AsBorsh<T3>>>,
     )>
     where
         T1: Discriminatable + 'a,
         T1: BorshDeserialize,
         T2: Discriminatable + 'a,
         T2: BorshDeserialize,
+        T3: Discriminatable + 'a,
+        T3: BorshDeserialize,
     {
-        self.get_accounts_typed_2::<AsBorsh<T1>, AsBorsh<T2>>()
+        self.get_accounts_typed_3::<AsBorsh<T1>, AsBorsh<T2>, AsBorsh<T3>>()
     }
 
     fn get_program_events_from_logs(&self, program_id: &str) -> Vec<Vec<u8>> {
@@ -982,6 +1012,8 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
             .and_then(|idx| owners.get(idx))
             .and_then(|opt| opt.as_ref())
     }
+
+    
 }
 
 impl FlattenedIxWithIndex<'_> {

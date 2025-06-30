@@ -113,7 +113,7 @@ impl TransactionParserTrait for RaydiumV5 {
         let time = txn.get_block_time();
         let accounts: Vec<_> = txn
             .iter_accounts()
-            .filter(|a| a.owner_program.is_some_and(|p| p == RAYDIUM_V5))
+            .filter(|a| a.post_owner_program.is_some_and(|p| p == RAYDIUM_V5))
             .collect();
 
         for acct in accounts {

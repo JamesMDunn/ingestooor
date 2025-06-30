@@ -59,6 +59,22 @@ impl Discriminatable for JupiterDcaAccount {
     }
 }
 
+#[derive(BorshDeserialize, Debug)]
+pub struct JupSelfApiLogForEndAndClose {
+    pub user_key: Pubkey,
+    pub dca_key: Pubkey,
+    pub in_deposited: u64,
+    pub input_mint: Pubkey,
+    pub output_mint: Pubkey,
+    pub cycle_frequency: i64,
+    pub in_amount_per_cycle: u64,
+    pub created_at: i64,
+    pub total_in_withdrawn: u64,
+    pub total_out_withdrawn: u64,
+    pub unfilled_amount: u64,
+    pub user_closed: bool,
+}
+
 #[async_trait]
 impl crate::TransactionParserTrait for JupiterDCA {
     fn get_name(&self) -> &'static str {
@@ -89,30 +105,32 @@ impl crate::TransactionParserTrait for JupiterDCA {
                         .get_post()?
                         .ok_or(anyhow!("Failed to get post data"))?;
                     let dooot = create_repeating_order_dooot(
-                        &dca.0,
+                        &dca,
                         account.pubkey.to_string(),
                         txn.get_block_time(),
+                        false,
                         false,
                     )?;
                     Some(Dooot::RepeatingOrderUser(dooot))
                 }
                 (true, false) => {
                     //closed
-                    //TODO: this doesn't work unless we have pre_owners in the tx message
-                    // let dca = account
-                    //     .get_pre()?
-                    //     .ok_or(anyhow!("Failed to get pre data"))?;
-                    // let dooot = create_repeating_order_dooot(
-                    //     &dca.0,
-                    //     account.pubkey.to_string(),
-                    //     txn.get_block_time(),
-                    //     true,
-                    // )?;
-                    // Some(Dooot::RepeatingOrderUser(dooot))
-                    None
+                    let dca = account
+                        .get_pre()?
+                        .ok_or(anyhow!("Failed to get pre data"))?;
+                    
+                    let dooot = create_repeating_order_dooot(
+                        &dca,
+                        account.pubkey.to_string(),
+                        txn.get_block_time(),
+                        true,
+                        false,
+                    )?;
+                    Some(Dooot::RepeatingOrderUser(dooot))
                 }
                 (false, false) => {
                     //doesnt exist at all?!
+                    //this cant happen
                     None
                 }
             };
@@ -122,41 +140,59 @@ impl crate::TransactionParserTrait for JupiterDCA {
         }
 
         //because we can't capture the closed account above (for now), we need to pick out the ix
-        let tree = txn.get_ix_tree()?;
-        let ixs = tree
-            .root()
-            .context("No root node found in ix tree")?
-            .traverse_level_order()
-            .skip(1);
-        for ix in ixs {
-            if let UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(parsed)) =
-                ix.data().context("No ix found in node")?
-            {
-                if parsed.program_id != JUPITER_DCA_PROGRAM {
-                    continue;
-                }
-                if parsed.data != "4ghUJ6hQoVk" && parsed.data != "Exy129dPfhn" {
-                    continue;
-                }
-                //this is a close account ix, so we know the 2nd acct is the dca acct
-                let acct = &parsed.accounts[1];
-                let dca: JupiterDcaAccount = txn.get_account_data_parsed_borsh(
-                    acct,
-                    "dca account",
-                    "close",
-                    TxAccountInfoStage::Pre,
-                    None,
-                )?;
-                let dooot = create_repeating_order_dooot(
-                    &dca,
-                    acct.clone(),
-                    txn.get_block_time(),
-                    true,
-                    parsed.data == "Exy129dPfhn", //an endAndClose tx does a final swap, then closes the dca
-                )?;
-                dooots.push(Dooot::RepeatingOrderUser(dooot));
-            }
-        }
+        // let tree = txn.get_ix_tree()?;
+        // let ixs = tree
+        //     .root()
+        //     .context("No root node found in ix tree")?
+        //     .traverse_level_order()
+        //     .skip(1);
+        // for ix in ixs {
+        //     if let UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(parsed)) =
+        //         ix.data().context("No ix found in node")?
+        //     {
+        //         if parsed.program_id != JUPITER_DCA_PROGRAM {
+        //             continue;
+        //         }
+        //         if parsed.data == "4ghUJ6hQoVk" {
+        //             //this is a close account ix, so we know the 2nd acct is the dca acct
+        //             let acct = &parsed.accounts[1];
+        //             let dca: JupiterDcaAccount = txn.get_account_data_parsed_borsh(
+        //                 acct,
+        //                 "dca account",
+        //                 "close",
+        //                 TxAccountInfoStage::Pre,
+        //                 None,
+        //             )?;
+        //             let dooot = create_repeating_order_dooot(
+        //                 &dca,
+        //                 acct.clone(),
+        //                 txn.get_block_time(),
+        //                 true,
+        //                 false, 
+        //             )?;
+        //             dooots.push(Dooot::RepeatingOrderUser(dooot));
+        //         } else if parsed.data == "Exy129dPfhn" {
+        //             //this is an endAndClose ix, we dont have post account data!
+        //             //so we have to pick it out of a cpi log
+        //             let Some(cpi_ix) = ix.last_child() else {
+        //                 return Err(anyhow!("No cpi log ix found"));
+        //             };
+        //             let UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(cpi_ix)) = cpi_ix.data().context("No cpi log ix found")? else {
+        //                 return Err(anyhow!("No cpi log PartiallyDecoded ix found"));
+        //             };
+        //             if cpi_ix.program_id != JUPITER_DCA_PROGRAM {
+        //                 return Err(anyhow!("No cpi log JUPITER_DCA_PROGRAM ix found"));
+        //             }
+        //             let Some(account) = cpi_ix.accounts.first() else {
+        //                 return Err(anyhow!("No cpi log ix found (no accts in cpi)"));
+        //             };
+        //             if account.owner != "Cspp27eGUDMXxPEdhmEXFVRn6Lt1L7xJyALF3nmnWoBj".to_string() {
+        //                 return Err(anyhow!("No cpi log ix found (wrong owner)"));
+        //             }
+        //             //todo
+        //         }
+        //     }
+        // }
 
         Ok(())
     }

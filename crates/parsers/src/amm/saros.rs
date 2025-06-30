@@ -88,7 +88,7 @@ impl TransactionParserTrait for Saros {
         let accts: Vec<_> = decoded_transaction
             .iter_accounts()
             .filter(|a| {
-                a.owner_program
+                a.post_owner_program
                     .is_some_and(|program| program == SAROS_SWAP_PROGRAM)
             })
             .collect();

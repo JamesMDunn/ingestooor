@@ -133,7 +133,7 @@ impl TransactionParserTrait for FragmetricRestake {
     ) -> Result<()> {
         let accounts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(FRAGMETRIC_PROGRAM_ID) && a.datum_changed);
+            .filter(|a| a.post_owner_program == Some(FRAGMETRIC_PROGRAM_ID) && a.datum_changed);
 
         for acct in accounts {
             let data = match acct.unpack_post_datum()? {

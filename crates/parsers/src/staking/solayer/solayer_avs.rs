@@ -37,7 +37,7 @@ impl TransactionParserTrait for SolayerAvs {
     ) -> anyhow::Result<()> {
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(SOLAYER_AVS_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(SOLAYER_AVS_PROGRAM_ID));
 
         let mut avs_accounts = HashMap::new();
 

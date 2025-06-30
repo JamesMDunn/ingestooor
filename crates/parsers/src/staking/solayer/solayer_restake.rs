@@ -50,7 +50,7 @@ impl TransactionParserTrait for SolayerRestake {
     ) -> anyhow::Result<()> {
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(SOLAYER_RESTAKE_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(SOLAYER_RESTAKE_PROGRAM_ID));
 
         let mut restaking_pools = HashMap::new();
 
