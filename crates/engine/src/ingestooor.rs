@@ -46,6 +46,7 @@ use step_ingestooor_parsers::TransactionParserTrait;
 use crate::ch_cache_manager::CacheInstance;
 use crate::data_access::{CHDataWriter, PGDataWriter};
 use crate::rabbit_factory::UserRabbitQueueInfo;
+use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 
 const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 
@@ -578,6 +579,7 @@ impl Ingestooor {
             ch_data_writer.make_inserter_task::<RewardOptionUserDooot>()?;
         let vault_info_task = ch_data_writer.make_inserter_task::<VaultInfoDooot>()?;
         let clmm_tick_task = ch_data_writer.make_inserter_task::<ClmmTickGlobalDooot>()?;
+        let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -678,6 +680,9 @@ impl Ingestooor {
             }
             _ = clmm_tick_task => {
                 log::info!("Clmm tick task finished");
+            }
+            _ = yield_brearing_task => {
+                log::info!("Yield bearing task finished");
             }
         };
 
