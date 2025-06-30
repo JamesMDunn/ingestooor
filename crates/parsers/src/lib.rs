@@ -18,6 +18,7 @@ pub mod vaults;
 pub use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
+pub use dex::jupiter::JupiterLimitOrderV2;
 pub use dex::manifest::Manifest;
 pub use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
@@ -150,6 +151,7 @@ pub enum TransactionParser {
     KaminoFarms,
     JLP,
     PumpFunAMM,
+    JupiterLimitOrderV2,
 }
 
 impl Clone for TransactionParser {
@@ -232,6 +234,9 @@ impl Clone for TransactionParser {
             TransactionParser::KaminoFarms(_) => TransactionParser::KaminoFarms(KaminoFarms {}),
             TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
             TransactionParser::PumpFunAMM(_) => TransactionParser::PumpFunAMM(PumpFunAMM {}),
+            TransactionParser::JupiterLimitOrderV2(_) => {
+                TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
+            }
         }
     }
 }
@@ -287,5 +292,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(KaminoFarms),
         TransactionParser::from(JLP),
         // TransactionParser::from(PumpFunAMM),
+        TransactionParser::from(JupiterLimitOrderV2),
     ]
 }

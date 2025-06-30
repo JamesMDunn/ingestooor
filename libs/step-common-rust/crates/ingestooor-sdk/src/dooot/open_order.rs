@@ -58,4 +58,10 @@ pub struct ClobUserDooot {
     pub base_mint: String,
     #[topic]
     pub quote_mint: String,
+    #[ts(optional)]
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time_opt",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time_opt"
+    )]
+    pub expiry_ts: Option<NaiveDateTime>,
 }

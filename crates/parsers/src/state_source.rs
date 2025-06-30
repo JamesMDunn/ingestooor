@@ -18,6 +18,7 @@ use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
+use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
@@ -75,6 +76,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(KaminoFarms),
             StateSourcingParser::from(JLP),
             StateSourcingParser::from(PumpFunAMM),
+            StateSourcingParser::from(JupiterLimitOrderV2),
         ]
     }
 
@@ -131,6 +133,7 @@ pub enum StateSourcingParser {
     KaminoFarms,
     PumpFunAMM,
     JLP,
+    JupiterLimitOrderV2,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
