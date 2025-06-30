@@ -75,6 +75,10 @@ impl JupiterLimitOrderV2 {
         let base_dec = txn.get_token_decimals(&info.input_mint)? as u32;
         let quote_dec = txn.get_token_decimals(&info.output_mint)? as u32;
 
+        if taking.is_zero() {
+            return Ok(Decimal::zero());
+        }
+
         let exp = quote_dec as i64 - base_dec as i64;
         let scale = if exp >= 0 {
             Decimal::from_i128(10i128.pow(exp as u32)).expect("Decimal overflow")
@@ -178,6 +182,9 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 None => (Decimal::zero(), Decimal::zero()),
                 Some(_) => {
                     let price = Self::compute_price(&info, txn)?;
+                    if price.is_zero() {
+                        continue; // means taking is zero
+                    }
                     let rem = if is_buy {
                         info.making_amount
                     } else {
