@@ -88,8 +88,9 @@ impl DynamicTickArray {
         let whirlpool = *reader.read_next_pubkey()?;
         let mut ticks = array::from_fn(|_| DynamicTick::default());
 
-        for i in 0..88 {
+        for tick in &mut ticks {
             let Some(tag_byte) = reader.read_next_single_byte().ok() else {
+                // We went out of bounds. The rest of the account is uninitialized.
                 break;
             };
 
@@ -106,7 +107,7 @@ impl DynamicTickArray {
                         reader.read_next_le_u128()?,
                     ];
 
-                    ticks[i] = DynamicTick::Initialized(DynamicTickData {
+                    *tick = DynamicTick::Initialized(DynamicTickData {
                         liquidity_net,
                         liquidity_gross,
                         fee_growth_outside_a,
