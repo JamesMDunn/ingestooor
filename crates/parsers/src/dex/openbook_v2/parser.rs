@@ -508,6 +508,7 @@ impl OpenbookV2 {
                             unfilled_qty: quantity,
                             base_mint: market.base_mint.to_string(),
                             quote_mint: market.quote_mint.to_string(),
+                            expiry_ts: None,
                         };
                         self.submit_user_order(dooot, oo, processed_cached)?;
                     }
@@ -531,6 +532,7 @@ impl OpenbookV2 {
                         unfilled_qty: Decimal::from(0),
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
+                        expiry_ts: None,
                     };
                     self.submit_user_order(dooot, oo, processed_cached)?;
                 }
@@ -556,6 +558,7 @@ impl OpenbookV2 {
                         unfilled_qty: quantity,
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
+                        expiry_ts: None,
                     };
                     self.submit_user_order(dooot, oo, processed_cached)?;
                 }
@@ -794,6 +797,7 @@ impl StateSource for OpenbookV2 {
                             account: open_order_key.to_string(),
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
+                            expiry_ts: None,
                         };
                         tx.send(Dooot::ClobUser(oo))?;
                     }
@@ -821,6 +825,7 @@ impl StateSource for OpenbookV2 {
                             account: open_order_key.to_string(),
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
+                            expiry_ts: None,
                         };
                         tx.send(Dooot::ClobUser(oo))?;
                     }

@@ -18,6 +18,7 @@ pub mod vaults;
 pub use amm::saber::SaberPools;
 use anyhow::Result;
 use async_trait::async_trait;
+pub use dex::jupiter::JupiterLimitOrderV2;
 pub use dex::manifest::Manifest;
 pub use dex::openbook_v2::parser::OpenbookV2;
 use enum_dispatch::enum_dispatch;
@@ -39,6 +40,7 @@ pub use amm::clmm::orca::OrcaWhirlies;
 pub use amm::clmm::raydium::RaydiumCLMM;
 pub use amm::dlmm::meteora::MeteoraDLMM;
 pub use amm::meteora_amm::MeteoraAMM;
+pub use amm::pump_dot_fun::PumpFunAMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use amm::raydium_v5::RaydiumV5;
 pub use amm::raydium_v6::RaydiumV6;
@@ -148,6 +150,8 @@ pub enum TransactionParser {
     CarrotVault,
     KaminoFarms,
     StepSubscriptions,
+    PumpFunAMM,
+    JupiterLimitOrderV2,
 }
 
 impl Clone for TransactionParser {
@@ -231,6 +235,10 @@ impl Clone for TransactionParser {
             TransactionParser::StepSubscriptions(_) => {
                 TransactionParser::StepSubscriptions(StepSubscriptions {})
             }
+            TransactionParser::PumpFunAMM(_) => TransactionParser::PumpFunAMM(PumpFunAMM {}),
+            TransactionParser::JupiterLimitOrderV2(_) => {
+                TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
+            }
         }
     }
 }
@@ -285,6 +293,8 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
         TransactionParser::from(StepSubscriptions),
+        // TransactionParser::from(PumpFunAMM),
+        TransactionParser::from(JupiterLimitOrderV2),
     ]
 }
 

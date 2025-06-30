@@ -11,12 +11,14 @@ use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::pump_dot_fun::PumpFunAMM;
 use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
+use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
@@ -73,6 +75,8 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
             StateSourcingParser::from(StepSubscriptions),
+            StateSourcingParser::from(PumpFunAMM),
+            StateSourcingParser::from(JupiterLimitOrderV2),
         ]
     }
 
@@ -128,6 +132,8 @@ pub enum StateSourcingParser {
     FragmetricRestake,
     KaminoFarms,
     StepSubscriptions,
+    PumpFunAMM,
+    JupiterLimitOrderV2,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
