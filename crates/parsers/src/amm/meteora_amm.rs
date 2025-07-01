@@ -635,7 +635,7 @@ mod tests {
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction,
         dooot::{Dooot, LiquidityChangeEventDooot},
-        trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+        trait_defs::transaction::TransactionLike,
         utils::test_utils::init_test_extras_bare,
     };
 

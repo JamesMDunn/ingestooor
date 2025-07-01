@@ -39,7 +39,7 @@ impl crate::TransactionParserTrait for JupiterStaking {
     ) -> Result<()> {
         let accounts = decoded_transaction
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(JUPITER_STAKING_PROGRAM_ID))
+            .filter(|a| a.post_owner_program == Some(JUPITER_STAKING_PROGRAM_ID))
             .collect::<Vec<_>>();
         let time = decoded_transaction.get_block_time();
         for acct in accounts {
