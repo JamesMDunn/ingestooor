@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(dooot.len(), 1);
 
         if let Dooot::ClobUser(clob) = &dooot[0] {
-            assert_eq!(clob.is_buy, true);
+            assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
             assert_eq!(
                 clob.price,
@@ -335,7 +335,7 @@ mod tests {
 
         assert_eq!(dooot.len(), 1);
         if let Dooot::ClobUser(clob) = &dooot[0] {
-            assert_eq!(clob.is_buy, false);
+            assert!(!clob.is_buy);
             assert_eq!(clob.order_id, "17145284959675887166");
             assert_eq!(
                 clob.price,
@@ -373,7 +373,7 @@ mod tests {
         assert_eq!(dooot.len(), 1);
 
         if let Dooot::ClobUser(clob) = &dooot[0] {
-            assert_eq!(clob.is_buy, true);
+            assert!(clob.is_buy);
             assert_eq!(clob.order_id, "16616626560520775950");
             assert_eq!(clob.price, Decimal::from_str("0").unwrap());
             assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
