@@ -1,6 +1,6 @@
-use crate::state_source::{AccountProvider, AccountProviderAccount, StateSource};
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Ok, Result};
+use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDateTime};
 use num_traits::{FromPrimitive, Zero};
@@ -8,6 +8,7 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use std::collections::HashMap;
+use std::result::Result::Ok;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
@@ -27,6 +28,10 @@ const JUPITER_LO_V2: &str = "j1o2qRpjcyUwEvwtcfhEQefh773ZgjxcVRry7LDqg5X";
 const SELLING_SIGNER: &str = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
 const ORDER_ACCOUNT_DISC: &[u8] = &[0x86, 0xad, 0xdf, 0xb9, 0x4d, 0x56, 0x1c, 0x33];
 const DISC_LEN: usize = 8;
+pub struct DecimalsAndOrders {
+    mint_decimals: HashMap<Pubkey, u8>,
+    orders: HashMap<Pubkey, (Vec<u8>, Pubkey)>,
+}
 
 impl JupiterLimitOrderV2 {
     fn get_order_information(account: &[u8]) -> Result<OrderInfo> {
@@ -72,8 +77,13 @@ impl JupiterLimitOrderV2 {
             .ok_or_else(|| anyhow!("making_amount too big"))?;
         let taking = Decimal::from_u64(info.taking_amount)
             .ok_or_else(|| anyhow!("taking_amount too big"))?;
+
         let base_dec = txn.get_token_decimals(&info.input_mint)? as u32;
         let quote_dec = txn.get_token_decimals(&info.output_mint)? as u32;
+
+        if taking.is_zero() {
+            return Ok(Decimal::zero());
+        }
 
         let exp = quote_dec as i64 - base_dec as i64;
         let scale = if exp >= 0 {
@@ -84,34 +94,58 @@ impl JupiterLimitOrderV2 {
 
         //left it like this rather than converting cuz the base mint and the quote mint's place is
         // not changing even tho the txn changes to sell/buy
-        let price = (making / taking) * scale;
+        let price = making
+            .checked_div(taking)
+            .and_then(|v| v.checked_mul(scale))
+            .unwrap_or(Decimal::zero());
         Ok(price)
     }
-    fn collect_mints_and_orders<A: AccountProvider>(
-        acct_provider: A,
-    ) -> Result<(
-        HashMap<Pubkey, u8>,                     // mints
-        HashMap<Pubkey, AccountProviderAccount>, // orders
-    )> {
+
+    fn collect_mints_and_orders<A: AccountProvider>(acct_provider: A) -> Result<DecimalsAndOrders> {
+        let order_disc = ORDER_ACCOUNT_DISC;
         let token_pid = Pubkey::from_str(TOKEN_PROGRAM_ID)?;
         let token22_pid = Pubkey::from_str(TOKEN_2022_PROGRAM_ID)?;
-        let order_disc = ORDER_ACCOUNT_DISC;
 
-        let mut mint_map = HashMap::new();
         let mut order_map = HashMap::new();
+        let mut mints_set = std::collections::HashSet::new();
 
-        for acc in acct_provider.all_accounts() {
-            let owner = acc.account.owner();
-            let data = acc.account.data();
+        for prog in &[JUPITER_LO, JUPITER_LO_V2] {
+            let pid = Pubkey::from_str(prog)?;
+            for acct in acct_provider.program_accounts(pid, Some(order_disc)) {
+                let data = acct.account.data();
+                if data.len() != 372 {
+                    continue;
+                }
 
-            if *owner == token_pid || *owner == token22_pid {
-                mint_map.insert(acc.pubkey, data[44]);
-            } else if acc.account.data().starts_with(order_disc) {
-                order_map.insert(acc.pubkey, acc);
+                order_map.insert(acct.pubkey, (data.to_vec(), *acct.account.owner()));
+
+                if let Ok(info) = Self::get_order_information(&data[DISC_LEN..]) {
+                    if let Ok(pk) = Pubkey::from_str(&info.input_mint) {
+                        mints_set.insert(pk);
+                    }
+                    if let Ok(pk) = Pubkey::from_str(&info.output_mint) {
+                        mints_set.insert(pk);
+                    }
+                }
             }
         }
 
-        Ok((mint_map, order_map))
+        let mut mint_map = HashMap::new();
+        for pid in &[token_pid, token22_pid] {
+            for acct in acct_provider.program_accounts(*pid, None) {
+                if mints_set.contains(&acct.pubkey) {
+                    let data = acct.account.data();
+                    if data.len() >= 45 {
+                        let decimals = data[44];
+                        mint_map.insert(acct.pubkey, decimals);
+                    }
+                }
+            }
+        }
+        Ok(DecimalsAndOrders {
+            mint_decimals: mint_map,
+            orders: order_map,
+        })
     }
 }
 #[derive(Debug)]
@@ -178,6 +212,9 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 None => (Decimal::zero(), Decimal::zero()),
                 Some(_) => {
                     let price = Self::compute_price(&info, txn)?;
+                    if price.is_zero() {
+                        continue; // means taking is zero
+                    }
                     let rem = if is_buy {
                         info.making_amount
                     } else {
@@ -216,18 +253,16 @@ impl StateSource for JupiterLimitOrderV2 {
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-
-        let (mint_map, order_map) =
+        let dos =
             Self::collect_mints_and_orders(acct_provider).expect("collect_mints_and_orders failed");
-
-        for acct in order_map {
-            let data = acct.1.account.data();
-            if &data[..DISC_LEN] != ORDER_ACCOUNT_DISC {
+        let mint_map = dos.mint_decimals;
+        let order_map = dos.orders;
+        for (order_pubkey, (data_vec, owner)) in order_map {
+            if &data_vec[..DISC_LEN] != ORDER_ACCOUNT_DISC {
                 continue;
             }
-            let info = Self::get_order_information(&data[DISC_LEN..])?;
-
-            let prog = acct.1.account.owner().to_string();
+            let info = Self::get_order_information(&data_vec[DISC_LEN..])?;
+            let str_prog = owner.to_string();
 
             let in_decimals = *mint_map
                 .get(&Pubkey::from_str(&info.input_mint)?)
@@ -236,10 +271,19 @@ impl StateSource for JupiterLimitOrderV2 {
                 .get(&Pubkey::from_str(&info.output_mint)?)
                 .expect("failed to get decimals");
 
-            let making = Decimal::from_u64(info.making_amount)
-                .ok_or_else(|| anyhow!("making_amount too big"))?;
-            let taking = Decimal::from_u64(info.taking_amount)
-                .ok_or_else(|| anyhow!("taking_amount too big"))?;
+            if info.taking_amount == 0 {
+                // no filled quantity, skip this order
+                continue;
+            }
+
+            let making = match Decimal::from_u64(info.making_amount) {
+                Some(d) => d,
+                None => continue, // too big, skip
+            };
+            let taking = match Decimal::from_u64(info.taking_amount) {
+                Some(d) => d,
+                None => continue,
+            };
 
             let exp = out_decimals as i64 - in_decimals as i64;
             let scale = if exp >= 0 {
@@ -248,14 +292,18 @@ impl StateSource for JupiterLimitOrderV2 {
                 Decimal::new(1, (-exp) as u32)
             };
 
-            let price = (making / taking) * scale;
+            let price = making
+                .checked_div(taking)
+                .and_then(|v| v.checked_mul(scale))
+                .unwrap_or(Decimal::zero());
+
             let unfilled_qty = Decimal::from(info.making_amount as i128);
 
             let clob_user_dooot = Dooot::ClobUser(ClobUserDooot {
                 time,
-                program: prog.clone(),
-                market: prog,
-                account: acct.0.to_string(),
+                program: str_prog.clone(),
+                market: str_prog,
+                account: order_pubkey.to_string(),
                 owner: info.maker,
                 order_id: info.unique_id,
                 is_buy: true,
