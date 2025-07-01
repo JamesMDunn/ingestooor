@@ -293,7 +293,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
         // TransactionParser::from(StepSubscriptions),
-        // TransactionParser::from(PumpFunAMM),
+        TransactionParser::from(PumpFunAMM),
         // TransactionParser::from(JupiterLimitOrderV2),
     ]
 }
