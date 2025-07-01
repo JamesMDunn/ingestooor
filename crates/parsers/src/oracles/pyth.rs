@@ -37,7 +37,7 @@ impl TransactionParserTrait for PythReader {
         let time = txn.get_block_time();
         let acct_iter = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(PYTH_READER_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(PYTH_READER_PROGRAM_ID));
         for acct in acct_iter {
             let Some(post) = acct.unpack_post_datum()? else {
                 continue;

@@ -66,7 +66,7 @@ impl TransactionParserTrait for PumpFunAMM {
         let time = txn.get_block_time();
         let acct_iter = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(PUMP_FUN_AMM_PROGRAM));
+            .filter(|a| a.post_owner_program == Some(PUMP_FUN_AMM_PROGRAM));
 
         let mut pools = HashMap::new();
 
@@ -84,18 +84,6 @@ impl TransactionParserTrait for PumpFunAMM {
 
                     let base_ata = &pool_info.base_mint_ata;
                     let quote_ata = &pool_info.quote_mint_ata;
-
-                    let Ok((pre_base, post_base)) = txn.get_pre_and_post_token_balance(base_ata)
-                    else {
-                        continue;
-                    };
-                    let Ok((pre_quote, post_quote)) = txn.get_pre_and_post_token_balance(quote_ata)
-                    else {
-                        continue;
-                    };
-
-                    let base_changed = post_base.is_some() && pre_base != post_base;
-                    let quote_changed = post_quote.is_some() && pre_quote != post_quote;
 
                     if acct.was_created {
                         let lp_info_dooot = Dooot::LPInfo(LPInfoDooot {
@@ -118,6 +106,18 @@ impl TransactionParserTrait for PumpFunAMM {
 
                         dooot.push(lp_info_dooot);
                     }
+
+                    let Ok((pre_base, post_base)) = txn.get_pre_and_post_token_balance(base_ata)
+                    else {
+                        continue;
+                    };
+                    let Ok((pre_quote, post_quote)) = txn.get_pre_and_post_token_balance(quote_ata)
+                    else {
+                        continue;
+                    };
+
+                    let base_changed = post_base.is_some() && pre_base != post_base;
+                    let quote_changed = post_quote.is_some() && pre_quote != post_quote;
 
                     if !base_changed && !quote_changed && !acct.datum_changed {
                         continue;
