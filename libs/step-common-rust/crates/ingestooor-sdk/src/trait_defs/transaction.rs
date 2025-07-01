@@ -982,6 +982,22 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
             .and_then(|idx| owners.get(idx))
             .and_then(|opt| opt.as_ref())
     }
+    fn get_position_nft_owner(&self, position_mint: &str) -> Option<&String> {
+        if let OptionSerializer::Some(post_balances) = self.get_post_token_balances() {
+            if let Some(balance) = post_balances
+                .iter()
+                .find(|balance| balance.mint == position_mint)
+            {
+                if balance.ui_token_amount.amount == "0" {
+                    return None;
+                }
+                if let OptionSerializer::Some(owner) = &balance.owner {
+                    return Some(owner);
+                }
+            }
+        }
+        None
+    }
 }
 
 impl FlattenedIxWithIndex<'_> {
