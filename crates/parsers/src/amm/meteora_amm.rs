@@ -67,7 +67,7 @@ impl TransactionParserTrait for MeteoraAMM {
         let time = txn.get_block_time();
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(METEORA_AMM_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(METEORA_AMM_PROGRAM_ID));
 
         let mut pools = HashMap::new();
         let mut vault_ata_infos = HashMap::new();

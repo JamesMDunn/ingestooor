@@ -228,7 +228,7 @@ impl TransactionParserTrait for RaydiumCLMM {
 
         for acct in txn
             .iter_accounts()
-            .filter(|a| a.datum_changed && a.owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
+            .filter(|a| a.datum_changed && a.post_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
         {
             let data = match acct.unpack_post_datum()? {
                 Some(d) => d,
