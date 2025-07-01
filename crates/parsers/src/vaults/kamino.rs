@@ -54,7 +54,7 @@ impl TransactionParserTrait for KaminoVaults {
         let time = txn.get_block_time();
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.datum_changed && a.owner_program == Some(KAMINO_VAULTS_PROGRAM_ID));
+            .filter(|a| a.datum_changed && a.post_owner_program == Some(KAMINO_VAULTS_PROGRAM_ID));
         for acct in accts {
             let Some(data) = acct.unpack_post_datum()? else {
                 log::warn!("KAMINO VAULTS: Missing post datum (could be closed)");

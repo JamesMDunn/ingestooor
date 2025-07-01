@@ -51,7 +51,7 @@ impl TransactionParserTrait for KaminoFarms {
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
         let accts_iter = decoded_transaction.iter_accounts().filter(|a| {
-            a.owner_program
+            a.post_owner_program
                 .is_some_and(|pk| pk == KAMINO_FARMS_PROGRAM_ID)
         });
 
