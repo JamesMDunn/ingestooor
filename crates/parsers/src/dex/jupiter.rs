@@ -1,4 +1,4 @@
-use crate::state_source::{AccountProvider, AccountProviderAccount, StateSource};
+use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -28,6 +28,10 @@ const JUPITER_LO_V2: &str = "j1o2qRpjcyUwEvwtcfhEQefh773ZgjxcVRry7LDqg5X";
 const SELLING_SIGNER: &str = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
 const ORDER_ACCOUNT_DISC: &[u8] = &[0x86, 0xad, 0xdf, 0xb9, 0x4d, 0x56, 0x1c, 0x33];
 const DISC_LEN: usize = 8;
+pub struct DecimalsAndOrders {
+    mint_decimals: HashMap<Pubkey, u8>,
+    orders: HashMap<Pubkey, (Vec<u8>, Pubkey)>,
+}
 
 impl JupiterLimitOrderV2 {
     fn get_order_information(account: &[u8]) -> Result<OrderInfo> {
@@ -92,32 +96,29 @@ impl JupiterLimitOrderV2 {
         // not changing even tho the txn changes to sell/buy
         let price = making
             .checked_div(taking)
-            .expect("failed divison")
-            .checked_mul(scale)
-            .expect("failed mul scale");
+            .and_then(|v| v.checked_mul(scale))
+            .unwrap_or(Decimal::zero());
         Ok(price)
     }
-    fn collect_mints_and_orders<A: AccountProvider>(
-        acct_provider: A,
-    ) -> Result<(
-        HashMap<Pubkey, u8>,                // only the two mints per order
-        HashMap<Pubkey, (Vec<u8>, Pubkey)>, // all orders
-    )> {
+
+    fn collect_mints_and_orders<A: AccountProvider>(acct_provider: A) -> Result<DecimalsAndOrders> {
+        let order_disc = ORDER_ACCOUNT_DISC;
         let token_pid = Pubkey::from_str(TOKEN_PROGRAM_ID)?;
         let token22_pid = Pubkey::from_str(TOKEN_2022_PROGRAM_ID)?;
-        let order_disc = ORDER_ACCOUNT_DISC;
 
         let mut order_map = HashMap::new();
         let mut mints_set = std::collections::HashSet::new();
 
-        // find all orders, parse their input/output mints
-        for acc in acct_provider.all_accounts() {
-            let data = acc.account.data();
-            if &data[..DISC_LEN] == order_disc {
-                order_map.insert(
-                    acc.pubkey,
-                    (acc.account.data().to_vec(), *acc.account.owner()),
-                );
+        for prog in &[JUPITER_LO, JUPITER_LO_V2] {
+            let pid = Pubkey::from_str(prog)?;
+            for acct in acct_provider.program_accounts(pid, Some(order_disc)) {
+                let data = acct.account.data();
+                if data.len() != 372 {
+                    continue;
+                }
+
+                order_map.insert(acct.pubkey, (data.to_vec(), *acct.account.owner()));
+
                 if let Ok(info) = Self::get_order_information(&data[DISC_LEN..]) {
                     if let Ok(pk) = Pubkey::from_str(&info.input_mint) {
                         mints_set.insert(pk);
@@ -129,22 +130,22 @@ impl JupiterLimitOrderV2 {
             }
         }
 
-        // only grab decimals for the mints
         let mut mint_map = HashMap::new();
-        for acc in acct_provider.all_accounts() {
-            if (acc.account.owner() == &token_pid || acc.account.owner() == &token22_pid)
-                && mints_set.contains(&acc.pubkey)
-            {
-                if acc.account.data().len() < 44 {
-                    continue;
+        for pid in &[token_pid, token22_pid] {
+            for acct in acct_provider.program_accounts(*pid, None) {
+                if mints_set.contains(&acct.pubkey) {
+                    let data = acct.account.data();
+                    if data.len() >= 45 {
+                        let decimals = data[44];
+                        mint_map.insert(acct.pubkey, decimals);
+                    }
                 }
-                // decimals are at byte-offset 44 in a token account
-                let decimals = acc.account.data()[44];
-                mint_map.insert(acc.pubkey, decimals);
             }
         }
-
-        Ok((mint_map, order_map))
+        Ok(DecimalsAndOrders {
+            mint_decimals: mint_map,
+            orders: order_map,
+        })
     }
 }
 #[derive(Debug)]
@@ -252,10 +253,10 @@ impl StateSource for JupiterLimitOrderV2 {
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-
-        let (mint_map, order_map) =
+        let dos =
             Self::collect_mints_and_orders(acct_provider).expect("collect_mints_and_orders failed");
-
+        let mint_map = dos.mint_decimals;
+        let order_map = dos.orders;
         for (order_pubkey, (data_vec, owner)) in order_map {
             if &data_vec[..DISC_LEN] != ORDER_ACCOUNT_DISC {
                 continue;
@@ -270,10 +271,19 @@ impl StateSource for JupiterLimitOrderV2 {
                 .get(&Pubkey::from_str(&info.output_mint)?)
                 .expect("failed to get decimals");
 
-            let making = Decimal::from_u64(info.making_amount)
-                .ok_or_else(|| anyhow!("making_amount too big"))?;
-            let taking = Decimal::from_u64(info.taking_amount)
-                .ok_or_else(|| anyhow!("taking_amount too big"))?;
+            if info.taking_amount == 0 {
+                // no filled quantity, skip this order
+                continue;
+            }
+
+            let making = match Decimal::from_u64(info.making_amount) {
+                Some(d) => d,
+                None => continue, // too big, skip
+            };
+            let taking = match Decimal::from_u64(info.taking_amount) {
+                Some(d) => d,
+                None => continue,
+            };
 
             let exp = out_decimals as i64 - in_decimals as i64;
             let scale = if exp >= 0 {
@@ -282,7 +292,11 @@ impl StateSource for JupiterLimitOrderV2 {
                 Decimal::new(1, (-exp) as u32)
             };
 
-            let price = (making / taking) * scale;
+            let price = making
+                .checked_div(taking)
+                .and_then(|v| v.checked_mul(scale))
+                .unwrap_or(Decimal::zero());
+
             let unfilled_qty = Decimal::from(info.making_amount as i128);
 
             let clob_user_dooot = Dooot::ClobUser(ClobUserDooot {
