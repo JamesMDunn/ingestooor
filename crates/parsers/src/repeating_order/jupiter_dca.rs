@@ -1,17 +1,15 @@
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use chrono::{DateTime, NaiveDateTime};
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey;
 use solana_sdk::pubkey::Pubkey;
-use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use step_ingestooor_idl_gens::jup_dca_gen::jup_dca::{self, accounts::Dca};
 use step_ingestooor_sdk::{
     dooot::{Dooot, RepeatingOrderUserDooot},
     trait_defs::{
-        cache::TimeSeriesCacheLike,
-        discriminatable::Discriminatable,
-        transaction::{TransactionLike, TxAccountInfoStage},
+        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
     },
     utils::step_utils::StepUtils,
 };
@@ -25,55 +23,6 @@ pub struct JupiterDCA;
 // Jupiter DCA program ID
 const JUPITER_DCA_PROGRAM: &str = "DCA265Vj8a9CEuX1eb1LWRnDT7uK6q1xMipnNyatn23M";
 const JUPITER_DCA_PROGRAM_PUBKEY: Pubkey = pubkey!("DCA265Vj8a9CEuX1eb1LWRnDT7uK6q1xMipnNyatn23M");
-
-#[derive(BorshDeserialize, Debug)]
-pub struct JupiterDcaAccount {
-    pub user: Pubkey,
-    pub input_mint: Pubkey,
-    pub output_mint: Pubkey,
-    pub idx: u64,
-    pub next_cycle_at: i64,
-    pub in_deposited: u64,
-    pub in_withdrawn: u64,
-    pub out_withdrawn: u64,
-    pub in_used: u64,
-    pub out_received: u64,
-    pub in_amount_per_cycle: u64,
-    pub cycle_frequency: i64,
-    pub next_cycle_amount_left: u64,
-    pub in_account: Pubkey,
-    pub out_account: Pubkey,
-    pub min_out_amount: u64,
-    pub max_out_amount: u64,
-    pub keeper_in_balance_before_borrow: u64,
-    pub dca_out_balance_before_swap: u64,
-    pub created_at: i64,
-    pub bump: u8,
-}
-impl Discriminatable for JupiterDcaAccount {
-    fn discriminator() -> (Pubkey, &'static [u8]) {
-        (
-            JUPITER_DCA_PROGRAM_PUBKEY,
-            &[0x52, 0x5d, 0x5a, 0x7f, 0x28, 0x65, 0x91, 0x9a],
-        )
-    }
-}
-
-#[derive(BorshDeserialize, Debug)]
-pub struct JupSelfApiLogForEndAndClose {
-    pub user_key: Pubkey,
-    pub dca_key: Pubkey,
-    pub in_deposited: u64,
-    pub input_mint: Pubkey,
-    pub output_mint: Pubkey,
-    pub cycle_frequency: i64,
-    pub in_amount_per_cycle: u64,
-    pub created_at: i64,
-    pub total_in_withdrawn: u64,
-    pub total_out_withdrawn: u64,
-    pub unfilled_amount: u64,
-    pub user_closed: bool,
-}
 
 #[async_trait]
 impl crate::TransactionParserTrait for JupiterDCA {
@@ -95,7 +44,8 @@ impl crate::TransactionParserTrait for JupiterDCA {
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Find accounts created or modified by this transaction
-        let dca_accounts = txn.get_accounts_typed_borsh::<JupiterDcaAccount>()?;
+        let dca_accounts = txn.get_accounts_typed_borsh::<Dca>()?;
+        let events = txn.get_anchor_log_cpi_events_typed(JUPITER_DCA_PROGRAM)?;
 
         for account in dca_accounts.iter() {
             let dooot = match (account.pre_bytes_exist(), account.post_bytes_exist()) {
@@ -109,7 +59,7 @@ impl crate::TransactionParserTrait for JupiterDCA {
                         account.pubkey.to_string(),
                         txn.get_block_time(),
                         false,
-                        false,
+                        &events,
                     )?;
                     Some(Dooot::RepeatingOrderUser(dooot))
                 }
@@ -118,13 +68,13 @@ impl crate::TransactionParserTrait for JupiterDCA {
                     let dca = account
                         .get_pre()?
                         .ok_or(anyhow!("Failed to get pre data"))?;
-                    
+
                     let dooot = create_repeating_order_dooot(
                         &dca,
                         account.pubkey.to_string(),
                         txn.get_block_time(),
                         true,
-                        false,
+                        &events,
                     )?;
                     Some(Dooot::RepeatingOrderUser(dooot))
                 }
@@ -139,71 +89,16 @@ impl crate::TransactionParserTrait for JupiterDCA {
             }
         }
 
-        //because we can't capture the closed account above (for now), we need to pick out the ix
-        // let tree = txn.get_ix_tree()?;
-        // let ixs = tree
-        //     .root()
-        //     .context("No root node found in ix tree")?
-        //     .traverse_level_order()
-        //     .skip(1);
-        // for ix in ixs {
-        //     if let UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(parsed)) =
-        //         ix.data().context("No ix found in node")?
-        //     {
-        //         if parsed.program_id != JUPITER_DCA_PROGRAM {
-        //             continue;
-        //         }
-        //         if parsed.data == "4ghUJ6hQoVk" {
-        //             //this is a close account ix, so we know the 2nd acct is the dca acct
-        //             let acct = &parsed.accounts[1];
-        //             let dca: JupiterDcaAccount = txn.get_account_data_parsed_borsh(
-        //                 acct,
-        //                 "dca account",
-        //                 "close",
-        //                 TxAccountInfoStage::Pre,
-        //                 None,
-        //             )?;
-        //             let dooot = create_repeating_order_dooot(
-        //                 &dca,
-        //                 acct.clone(),
-        //                 txn.get_block_time(),
-        //                 true,
-        //                 false, 
-        //             )?;
-        //             dooots.push(Dooot::RepeatingOrderUser(dooot));
-        //         } else if parsed.data == "Exy129dPfhn" {
-        //             //this is an endAndClose ix, we dont have post account data!
-        //             //so we have to pick it out of a cpi log
-        //             let Some(cpi_ix) = ix.last_child() else {
-        //                 return Err(anyhow!("No cpi log ix found"));
-        //             };
-        //             let UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(cpi_ix)) = cpi_ix.data().context("No cpi log ix found")? else {
-        //                 return Err(anyhow!("No cpi log PartiallyDecoded ix found"));
-        //             };
-        //             if cpi_ix.program_id != JUPITER_DCA_PROGRAM {
-        //                 return Err(anyhow!("No cpi log JUPITER_DCA_PROGRAM ix found"));
-        //             }
-        //             let Some(account) = cpi_ix.accounts.first() else {
-        //                 return Err(anyhow!("No cpi log ix found (no accts in cpi)"));
-        //             };
-        //             if account.owner != "Cspp27eGUDMXxPEdhmEXFVRn6Lt1L7xJyALF3nmnWoBj".to_string() {
-        //                 return Err(anyhow!("No cpi log ix found (wrong owner)"));
-        //             }
-        //             //todo
-        //         }
-        //     }
-        // }
-
         Ok(())
     }
 }
 
 fn create_repeating_order_dooot(
-    dca: &JupiterDcaAccount,
+    dca: &Dca,
     position_pubkey: String,
     block_time: NaiveDateTime,
     is_closed: bool,
-    is_end_and_close: bool, //an endAndClose tx does a final swap, then closes the dca
+    events: &[jup_dca::utils::Event],
 ) -> Result<RepeatingOrderUserDooot> {
     // Convert Unix timestamps to NaiveDateTime using the new method
     let created_at_dt = DateTime::from_timestamp(dca.created_at, 0)
@@ -225,7 +120,7 @@ fn create_repeating_order_dooot(
         program_pubkey: JUPITER_DCA_PROGRAM.to_string(),
         strategy_type: "dca".to_string(),
         user_pubkey: dca.user.to_string(),
-        position_pubkey,
+        position_pubkey: position_pubkey.clone(),
         input_mint_pubkey: dca.input_mint.to_string(),
         input_account_pubkey: dca.in_account.to_string(),
         output_mint_pubkey: dca.output_mint.to_string(),
@@ -243,15 +138,25 @@ fn create_repeating_order_dooot(
         closed: is_closed,
     };
 
-    if is_end_and_close {
-        //in this case, a final swap was done before closing, and that intermediate state was completely lost.
-        //so we have to pick it out of a cpi log
-        
-    } else if is_closed {
+    if is_closed {
         //in the case of an early close, we can't capture the update to the withdrawn fields
-        //so we have to calculate them from the deposited values since all must be withdrawn
-        dooot.in_withdrawn = dca.in_deposited - dca.in_used;
-        dooot.out_withdrawn = dca.out_received;
+        //so we have to find the event related to the close and use the values from there
+        let Some(event) = events
+            .iter()
+            .filter_map(|event| match event {
+                jup_dca::utils::Event::Closed(event) => Some(event),
+                _ => None,
+            })
+            .find(|event| event.dca_key.to_string() == position_pubkey)
+        else {
+            return Err(anyhow!("No event found for position pubkey"));
+        };
+        dooot.in_withdrawn = event.total_in_withdrawn;
+        dooot.in_deposited = event.in_deposited;
+        dooot.in_used = dooot.in_deposited - dooot.in_withdrawn;
+
+        dooot.out_withdrawn = event.total_out_withdrawn;
+        dooot.out_received = dooot.out_withdrawn;
     }
 
     Ok(dooot)
@@ -269,14 +174,12 @@ impl StateSource for JupiterDCA {
         tx: SyncSender<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
-        // Get all JupiterDcaAccounts using their discriminator
-        let accts = acct_provider.program_accounts(
-            JUPITER_DCA_PROGRAM_PUBKEY,
-            Some(JupiterDcaAccount::discriminator().1),
-        );
+        // Get all Dcas using their discriminator
+        let accts = acct_provider
+            .program_accounts(JUPITER_DCA_PROGRAM_PUBKEY, Some(Dca::discriminator().1));
 
         for acct in accts {
-            let data = &acct.account.data()[JupiterDcaAccount::discriminator().1.len()..];
+            let data = &acct.account.data()[Dca::discriminator().1.len()..];
 
             // Skip if not enough data
             if data.len() < 200 {
@@ -284,7 +187,7 @@ impl StateSource for JupiterDCA {
             }
 
             // Deserialize the DCA account
-            match JupiterDcaAccount::try_from_slice(data) {
+            match Dca::try_from_slice(data) {
                 Ok(dca) => {
                     // Create a dooot for each DCA account
                     let dooot = create_repeating_order_dooot(
@@ -294,13 +197,13 @@ impl StateSource for JupiterDCA {
                             .unwrap_or_default()
                             .naive_utc(),
                         false, // Not closed during state init
-                        false, // Not endAndClose during state init
+                        &Vec::new(),
                     )?;
 
                     tx.send(Dooot::RepeatingOrderUser(dooot))?;
                 }
                 Err(err) => {
-                    log::warn!("Error deserializing JupiterDcaAccount: {:?}", err);
+                    log::warn!("Error deserializing Dca: {:?}", err);
                     continue;
                 }
             }
@@ -617,7 +520,7 @@ mod tests {
             assert_eq!(ro.in_used, 1287203790594);
             assert_eq!(ro.out_received, 808311905);
             assert_eq!(ro.out_withdrawn, 808311905);
-            assert_eq!(ro.created_at.to_string(), "2025-04-04 04:35:23");
+            assert_eq!(ro.created_at.to_string(), "2025-06-18 18:10:04");
             assert_eq!(ro.next_order_at, None);
             assert_eq!(ro.order_interval, 3600);
             assert!(ro.closed);

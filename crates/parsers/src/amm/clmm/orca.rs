@@ -883,9 +883,9 @@ impl TransactionParserTrait for OrcaWhirlies {
             };
         }
 
-        let acct_iter = decoded_transaction
-            .iter_accounts()
-            .filter(|acc| acc.post_owner_program == Some(ORCA_WHIRLPOOL_PROGRAM) && acc.datum_changed);
+        let acct_iter = decoded_transaction.iter_accounts().filter(|acc| {
+            acc.post_owner_program == Some(ORCA_WHIRLPOOL_PROGRAM) && acc.datum_changed
+        });
         for acc in acct_iter {
             let Some(data) = acc.unpack_post_datum()? else {
                 continue;

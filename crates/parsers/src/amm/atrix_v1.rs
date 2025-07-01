@@ -47,7 +47,10 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
         let time = decoded_transaction.get_block_time();
         let accts: Vec<_> = decoded_transaction
             .iter_accounts()
-            .filter(|a| a.post_owner_program.is_some_and(|p| p == ATRIX_AMM_V1_PROGRAM))
+            .filter(|a| {
+                a.post_owner_program
+                    .is_some_and(|p| p == ATRIX_AMM_V1_PROGRAM)
+            })
             .collect();
 
         for acct in accts {
