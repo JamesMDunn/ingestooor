@@ -79,7 +79,7 @@ impl crate::TransactionParserTrait for JupiterValueAverage {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Find accounts created or modified by this transaction
@@ -229,7 +229,7 @@ impl StateSource for JupiterValueAverage {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let accounts = acct_provider.program_accounts(
             JUPITER_VALUE_AVERAGE_PROGRAM_PUBKEY,

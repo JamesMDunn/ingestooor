@@ -13,16 +13,15 @@ use async_trait::async_trait;
 use ch_writer_lite::CHWriterLite;
 use chrono::NaiveDateTime;
 use clap::{Parser, Subcommand};
-use deadpool_postgres::Config;
 use itertools::Itertools;
 use regex::Regex;
 use serde::{de::DeserializeOwned, Serialize};
 use solana_client::rpc_config::RpcBlockConfig;
 use std::sync::mpsc;
-use step_ingestooor_engine::ts_cache_manager::TsCacheManager;
+use step_ingestooor_engine::ch_cache_manager::ChCacheManager;
 use step_ingestooor_parsers::state_source::{StateSource, StateSourceParserManager};
 use step_ingestooor_sdk::{
-    structs::{simple_mem_cache::SimpleMemCache, ts_cache_error::TsCacheError},
+    structs::{ch_cache_error::CHCacheError, simple_mem_cache::SimpleMemCache},
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
 };
 use tokio_postgres::types::ToSql;
@@ -35,19 +34,19 @@ pub(crate) const ACCT_READ_BUFFER_SIZE: usize = 25_000;
 pub(crate) const DATA_WRITE_CHUNK_SIZE: usize = 1_000;
 
 // Enum wrapper for the two implementations of TimeSeriesCacheLike
-enum TSCache {
-    Manager(TsCacheManager),
+enum CHCache {
+    Manager(ChCacheManager),
     MemCache(SimpleMemCache),
 }
 
 // Implement TimeSeriesCacheLike for our wrapper enum
 #[async_trait]
-impl TimeSeriesCacheLike for TSCache {
-    async fn new(db_config: Option<Config>) -> Self {
-        if let Some(config) = db_config {
-            TSCache::Manager(TsCacheManager::new(Some(config)).await)
+impl TimeSeriesCacheLike for CHCache {
+    async fn new(ch: Option<clickhouse::Client>) -> Self {
+        if let Some(ch) = ch {
+            CHCache::Manager(ChCacheManager::new(Some(ch)).await)
         } else {
-            TSCache::MemCache(SimpleMemCache::new(None).await)
+            CHCache::MemCache(SimpleMemCache::new(None).await)
         }
     }
 
@@ -56,14 +55,14 @@ impl TimeSeriesCacheLike for TSCache {
         key: K,
         reference_time: Option<NaiveDateTime>,
         max_age_seconds: Option<u64>,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: DeserializeOwned + Send,
         K: ToSql + Into<String> + Send + Sync,
     {
         match self {
-            TSCache::Manager(cache) => cache.get(key, reference_time, max_age_seconds).await,
-            TSCache::MemCache(cache) => cache.get(key, reference_time, max_age_seconds).await,
+            CHCache::Manager(cache) => cache.get(key, reference_time, max_age_seconds).await,
+            CHCache::MemCache(cache) => cache.get(key, reference_time, max_age_seconds).await,
         }
     }
 
@@ -72,10 +71,10 @@ impl TimeSeriesCacheLike for TSCache {
         key: String,
         value: V,
         reference_time: NaiveDateTime,
-    ) -> Result<(), TsCacheError> {
+    ) -> Result<(), CHCacheError> {
         match self {
-            TSCache::Manager(cache) => cache.basic_set(key, value, reference_time).await,
-            TSCache::MemCache(cache) => cache.basic_set(key, value, reference_time).await,
+            CHCache::Manager(cache) => cache.basic_set(key, value, reference_time).await,
+            CHCache::MemCache(cache) => cache.basic_set(key, value, reference_time).await,
         }
     }
 
@@ -85,10 +84,10 @@ impl TimeSeriesCacheLike for TSCache {
         value: V,
         as_of: NaiveDateTime,
         max_age: Option<u64>,
-    ) -> Result<(), TsCacheError> {
+    ) -> Result<(), CHCacheError> {
         match self {
-            TSCache::Manager(cache) => cache.set(key, value, as_of, max_age).await,
-            TSCache::MemCache(cache) => cache.set(key, value, as_of, max_age).await,
+            CHCache::Manager(cache) => cache.set(key, value, as_of, max_age).await,
+            CHCache::MemCache(cache) => cache.set(key, value, as_of, max_age).await,
         }
     }
 
@@ -98,19 +97,19 @@ impl TimeSeriesCacheLike for TSCache {
         reference_time: NaiveDateTime,
         ttl: Option<u64>,
         get_value_callback: F,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
         Fut: Future<Output = Result<V, anyhow::Error>> + Send,
     {
         match self {
-            TSCache::Manager(cache) => {
+            CHCache::Manager(cache) => {
                 cache
                     .get_or_set(key, reference_time, ttl, get_value_callback)
                     .await
             }
-            TSCache::MemCache(cache) => {
+            CHCache::MemCache(cache) => {
                 cache
                     .get_or_set(key, reference_time, ttl, get_value_callback)
                     .await
@@ -123,19 +122,19 @@ impl TimeSeriesCacheLike for TSCache {
         key: &str,
         reference_time: NaiveDateTime,
         get_value_callback: F,
-    ) -> Result<V, TsCacheError>
+    ) -> Result<V, CHCacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
         Fut: Future<Output = Result<V, anyhow::Error>> + Send,
     {
         match self {
-            TSCache::Manager(cache) => {
+            CHCache::Manager(cache) => {
                 cache
                     .get_or_set_basic(key, reference_time, get_value_callback)
                     .await
             }
-            TSCache::MemCache(cache) => {
+            CHCache::MemCache(cache) => {
                 cache
                     .get_or_set_basic(key, reference_time, get_value_callback)
                     .await
@@ -143,17 +142,17 @@ impl TimeSeriesCacheLike for TSCache {
         }
     }
 
-    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), TsCacheError> {
+    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), CHCacheError> {
         match self {
-            TSCache::Manager(cache) => cache.del(key).await,
-            TSCache::MemCache(cache) => cache.del(key).await,
+            CHCache::Manager(cache) => cache.del(key).await,
+            CHCache::MemCache(cache) => cache.del(key).await,
         }
     }
 
-    async fn get_mint_decimals(&self, mint: &str) -> Result<u64, TsCacheError> {
+    async fn get_mint_decimals(&self, mint: &str) -> Result<u64, CHCacheError> {
         match self {
-            TSCache::Manager(cache) => cache.get_mint_decimals(mint).await,
-            TSCache::MemCache(cache) => cache.get_mint_decimals(mint).await,
+            CHCache::Manager(cache) => cache.get_mint_decimals(mint).await,
+            CHCache::MemCache(cache) => cache.get_mint_decimals(mint).await,
         }
     }
 
@@ -161,10 +160,10 @@ impl TimeSeriesCacheLike for TSCache {
         &self,
         mint: &str,
         reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>, TsCacheError> {
+    ) -> Result<Option<u64>, CHCacheError> {
         match self {
-            TSCache::Manager(cache) => cache.get_supply(mint, reference_time).await,
-            TSCache::MemCache(cache) => cache.get_supply(mint, reference_time).await,
+            CHCache::Manager(cache) => cache.get_supply(mint, reference_time).await,
+            CHCache::MemCache(cache) => cache.get_supply(mint, reference_time).await,
         }
     }
 
@@ -172,14 +171,14 @@ impl TimeSeriesCacheLike for TSCache {
         &self,
         token_account: &str,
         reference_time: NaiveDateTime,
-    ) -> Result<Option<u64>, TsCacheError> {
+    ) -> Result<Option<u64>, CHCacheError> {
         match self {
-            TSCache::Manager(cache) => {
+            CHCache::Manager(cache) => {
                 cache
                     .get_token_account_balance(token_account, reference_time)
                     .await
             }
-            TSCache::MemCache(cache) => {
+            CHCache::MemCache(cache) => {
                 cache
                     .get_token_account_balance(token_account, reference_time)
                     .await
@@ -191,14 +190,14 @@ impl TimeSeriesCacheLike for TSCache {
         &self,
         decoded_transaction: &impl TransactionLike,
         mint: &str,
-    ) -> Result<Option<u64>, TsCacheError> {
+    ) -> Result<Option<u64>, CHCacheError> {
         match self {
-            TSCache::Manager(cache) => {
+            CHCache::Manager(cache) => {
                 cache
                     .get_post_lp_mint_supply_with_cache(decoded_transaction, mint)
                     .await
             }
-            TSCache::MemCache(cache) => {
+            CHCache::MemCache(cache) => {
                 cache
                     .get_post_lp_mint_supply_with_cache(decoded_transaction, mint)
                     .await
@@ -294,30 +293,11 @@ async fn main() -> anyhow::Result<()> {
         .with_user(args.clickhouse_user)
         .with_password(args.clickhouse_password);
 
-    // setup postgres for caching
-    let ts_cache = if args.pg_host.is_some() {
-        let mut config = deadpool_postgres::Config::new();
-        config.host.clone_from(&args.pg_host);
-        config.port = args.pg_port;
-        config.user.clone_from(&args.pg_user);
-        config.password.clone_from(&args.pg_password);
-        config.dbname.clone_from(&args.pg_database);
-        config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: 1,
-            ..Default::default()
-        });
-        Some(config)
-    } else {
-        None
-    };
-
     let parser_name = args.parser;
     let precursor_data = args.data;
 
     match args.target {
-        StateTarget::DB(db) => {
-            init_database(ch_client, db, parser_name, precursor_data, ts_cache).await
-        }
+        StateTarget::DB(db) => init_database(ch_client, db, parser_name, precursor_data).await,
     }
 }
 
@@ -326,10 +306,9 @@ async fn init_database(
     db: DBTarget,
     parser_name: String,
     precursor_data: Option<String>,
-    pg_config: Option<deadpool_postgres::Config>,
 ) -> anyhow::Result<()> {
     log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
-    let ts_cache = TSCache::new(pg_config).await;
+    let ch_cache = CHCache::new(Some(ch_client.clone())).await;
 
     // Find the parser matching this name
     log::info!("setting up parser");
@@ -374,7 +353,7 @@ async fn init_database(
 
         log::info!("getting state data stream from parser");
         parser
-            .get_state(precursor_data, acct_provider, tx, &ts_cache)
+            .get_state(precursor_data, acct_provider, tx, &ch_cache)
             .expect("Failed to get state data stream");
     });
 
