@@ -276,6 +276,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
-        // TransactionParser::from(PumpFunAMM),
+        TransactionParser::from(PumpFunAMM),
     ]
 }
