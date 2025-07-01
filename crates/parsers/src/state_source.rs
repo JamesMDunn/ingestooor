@@ -18,6 +18,7 @@ use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
+use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
@@ -31,6 +32,7 @@ use crate::staking::flash::FlashTrade;
 use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
+use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
 use crate::{
     AtrixAmmV1, Drift, JupiterValueAverage, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults,
@@ -72,7 +74,9 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(StepSubscriptions),
             StateSourcingParser::from(PumpFunAMM),
+            StateSourcingParser::from(JupiterLimitOrderV2),
         ]
     }
 
@@ -90,7 +94,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
@@ -127,7 +131,9 @@ pub enum StateSourcingParser {
     FlashTrade,
     FragmetricRestake,
     KaminoFarms,
+    StepSubscriptions,
     PumpFunAMM,
+    JupiterLimitOrderV2,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
