@@ -421,10 +421,7 @@ mod tests {
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
-            assert_eq!(
-                clob.price,
-                Decimal::from_str("1.091704").unwrap()
-            );
+            assert_eq!(clob.price, Decimal::from_str("1.091704").unwrap());
             assert_eq!(clob.unfilled_qty, Decimal::from_str("45883320").unwrap());
             assert_eq!(
                 clob.base_mint,
@@ -457,10 +454,7 @@ mod tests {
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(!clob.is_buy);
             assert_eq!(clob.order_id, "17145284959675887166");
-            assert_eq!(
-                clob.price,
-                Decimal::from_str("146.509818").unwrap()
-            );
+            assert_eq!(clob.price, Decimal::from_str("146.509818").unwrap());
             assert_eq!(
                 clob.unfilled_qty,
                 Decimal::from_str("107490169425").unwrap()
