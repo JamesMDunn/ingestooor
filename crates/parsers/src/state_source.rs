@@ -31,9 +31,7 @@ use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::system::sol_balance::SolBalance;
-use crate::{
-    AtrixAmmV1, Drift, JupiterValueAverage, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults,
-};
+use crate::{AtrixAmmV1, Drift, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -67,7 +65,6 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumStaking),
             StateSourcingParser::from(Drift),
             StateSourcingParser::from(JupiterDCA),
-            StateSourcingParser::from(JupiterValueAverage),
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
@@ -121,7 +118,6 @@ pub enum StateSourcingParser {
     RaydiumStaking,
     Drift,
     JupiterDCA,
-    JupiterValueAverage,
     FlashTrade,
     FragmetricRestake,
     KaminoFarms,
