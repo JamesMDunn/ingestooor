@@ -95,8 +95,8 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             .iter_accounts()
             .filter(|a| {
                 a.datum_changed
-                    && (a.owner_program == Some(MPL_TOKEN_METADATA_PROGRAM)
-                        || a.owner_program == Some(TOKEN_2022_METADATA_PROGRAM))
+                    && (a.post_owner_program == Some(MPL_TOKEN_METADATA_PROGRAM)
+                        || a.post_owner_program == Some(TOKEN_2022_METADATA_PROGRAM))
             })
             .collect_vec();
 

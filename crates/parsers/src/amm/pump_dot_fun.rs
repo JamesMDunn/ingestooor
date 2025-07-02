@@ -66,7 +66,7 @@ impl TransactionParserTrait for PumpFunAMM {
         let time = txn.get_block_time();
         let acct_iter = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(PUMP_FUN_AMM_PROGRAM));
+            .filter(|a| a.post_owner_program == Some(PUMP_FUN_AMM_PROGRAM));
 
         let mut pools = HashMap::new();
 

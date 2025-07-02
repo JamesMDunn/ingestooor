@@ -14,77 +14,66 @@ pub mod jup_v6_gen {
     declare_program!(jup_v6);
 }
 
+pub mod jup_dca_gen {
+    anchor_lang::declare_program!(jup_dca);
+}
+
 pub mod step_staking_gen {
-    use anchor_lang::declare_program;
-    declare_program!(step_staking);
+    anchor_lang::declare_program!(step_staking);
 }
 
 pub mod solayer_avs_gen {
-    use anchor_lang::declare_program;
-    declare_program!(solayer_avs);
+    anchor_lang::declare_program!(solayer_avs);
 }
 
 pub mod solayer_restake_gen {
-    use anchor_lang::declare_program;
-    declare_program!(solayer_restake);
+    anchor_lang::declare_program!(solayer_restake);
 }
 
 pub mod tr_referrals_gen {
-    use anchor_lang::declare_program;
-    declare_program!(tr_referrals);
+    anchor_lang::declare_program!(tr_referrals);
 }
 
 pub mod kamino_vaults_gen {
-    use anchor_lang::declare_program;
-    declare_program!(kamino_vaults);
+    anchor_lang::declare_program!(kamino_vaults);
 }
 
 pub mod atrix_v1_gen {
-    use anchor_lang::declare_program;
-    declare_program!(atrix_v1);
+    anchor_lang::declare_program!(atrix_v1);
 }
 
 pub mod openbook_v2_gen {
-    use anchor_lang::declare_program;
-    declare_program!(openbook_v2);
+    anchor_lang::declare_program!(openbook_v2);
 }
 
 pub mod meteora_vaults_gen {
-    use anchor_lang::declare_program;
-    declare_program!(meteora_vaults);
+    anchor_lang::declare_program!(meteora_vaults);
 }
 
 pub mod raydium_v6_gen {
-    use anchor_lang::declare_program;
-    declare_program!(raydium_v6);
+    anchor_lang::declare_program!(raydium_v6);
 }
 
 pub mod marinade_finance_gen {
-    use anchor_lang::declare_program;
-    declare_program!(marinade_finance);
+    anchor_lang::declare_program!(marinade_finance);
 }
 
 pub mod drift_gen {
-    use anchor_lang::declare_program;
-    declare_program!(drift);
+    anchor_lang::declare_program!(drift);
 }
 
 pub mod reward_options {
-    use anchor_lang::declare_program;
-    declare_program!(reward_options);
+    anchor_lang::declare_program!(reward_options);
 }
 
 pub mod flash_trade_gen {
-    use anchor_lang::declare_program;
-    declare_program!(flash_trade);
+    anchor_lang::declare_program!(flash_trade);
 }
 
 pub mod hubble_lending_gen {
-    use anchor_lang::declare_program;
-    declare_program!(hubble_lending);
+    anchor_lang::declare_program!(hubble_lending);
 }
 
 pub mod kamino_farms_gen {
-    use anchor_lang::declare_program;
-    declare_program!(kamino_farms);
+    anchor_lang::declare_program!(kamino_farms);
 }

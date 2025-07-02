@@ -43,7 +43,7 @@ impl TransactionParserTrait for MeteoraFarms {
     ) -> Result<()> {
         let time = txn.get_block_time();
         let accts_iter = txn.iter_accounts().filter(|a| {
-            a.owner_program
+            a.post_owner_program
                 .is_some_and(|pk| pk == METEORA_FARMS_PROGRAM_ID)
                 && a.datum_changed
         });

@@ -2,7 +2,7 @@ use super::utils::mul_rsh;
 
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use log::error;
@@ -12,6 +12,7 @@ use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
+use std::array;
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
@@ -21,7 +22,7 @@ use step_ingestooor_idl_gens::orca_whirlies_gen::orca_whirlies::{
     utils::InstructionUnion,
 };
 use step_ingestooor_sdk::dooot::{
-    ClmmGlobalDooot, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
+    ClmmGlobalDooot, ClmmTick, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
     LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, SwapEventDooot,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
@@ -29,10 +30,104 @@ use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
 };
+use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{
     convert_blocktime_to_micros, get_parsed_variant, get_partially_decoded_variant,
 };
+
+pub struct DynamicTickData {
+    pub liquidity_net: i128,   // 16
+    pub liquidity_gross: u128, // 16
+
+    // Q64.64
+    pub fee_growth_outside_a: u128, // 16
+    // Q64.64
+    pub fee_growth_outside_b: u128, // 16
+
+    // Array of Q64.64
+    pub reward_growths_outside: [u128; 3], // 48 = 16 * 3
+}
+
+#[derive(Default)]
+pub enum DynamicTick {
+    #[default]
+    Uninitialized,
+    Initialized(DynamicTickData),
+}
+
+impl From<DynamicTick> for ClmmTick {
+    fn from(value: DynamicTick) -> Self {
+        match value {
+            DynamicTick::Uninitialized => ClmmTick {
+                fee_growth_outside_a: 0.to_string(),
+                fee_growth_outside_b: 0.to_string(),
+                liquidity_net: 0.to_string(),
+                liquidity_gross: 0.to_string(),
+            },
+            DynamicTick::Initialized(data) => ClmmTick {
+                fee_growth_outside_a: data.fee_growth_outside_a.to_string(),
+                fee_growth_outside_b: data.fee_growth_outside_b.to_string(),
+                liquidity_net: data.liquidity_net.to_string(),
+                liquidity_gross: data.liquidity_gross.to_string(),
+            },
+        }
+    }
+}
+
+pub struct DynamicTickArray {
+    pub start_index: i32,
+    pub whirlpool: Pubkey,
+    pub ticks: [DynamicTick; 88],
+}
+
+impl DynamicTickArray {
+    pub fn deserialize(data: &[u8]) -> Result<Self> {
+        let mut reader = StepAccountReader::new(data);
+        let start_index = reader.read_next_le_i32()?;
+        let whirlpool = *reader.read_next_pubkey()?;
+        let mut ticks = array::from_fn(|_| DynamicTick::default());
+
+        for tick in &mut ticks {
+            let Some(tag_byte) = reader.read_next_single_byte().ok() else {
+                // We went out of bounds. The rest of the account is uninitialized.
+                break;
+            };
+
+            match tag_byte {
+                0 => {}
+                1 => {
+                    let liquidity_net = reader.read_next_le_i128()?;
+                    let liquidity_gross = reader.read_next_le_u128()?;
+                    let fee_growth_outside_a = reader.read_next_le_u128()?;
+                    let fee_growth_outside_b = reader.read_next_le_u128()?;
+                    let reward_growths_outside = [
+                        reader.read_next_le_u128()?,
+                        reader.read_next_le_u128()?,
+                        reader.read_next_le_u128()?,
+                    ];
+
+                    *tick = DynamicTick::Initialized(DynamicTickData {
+                        liquidity_net,
+                        liquidity_gross,
+                        fee_growth_outside_a,
+                        fee_growth_outside_b,
+                        reward_growths_outside,
+                    });
+                }
+                _ => {
+                    bail!("Invalid tick enum byte read from tick account");
+                }
+            }
+        }
+
+        Ok(DynamicTickArray {
+            start_index,
+            whirlpool,
+            ticks,
+        })
+    }
+}
 
 pub struct OrcaWhirlies;
 
@@ -40,6 +135,7 @@ pub const ORCA_WHIRLPOOL_PROGRAM: &str = "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3u
 pub const POSITION_DISC: &[u8] = &[170, 188, 143, 228, 122, 64, 247, 208];
 pub const WHIRLPOOL_DISC: &[u8] = &[63, 149, 209, 12, 225, 128, 99, 9];
 pub const TICK_ARRAY_DISC: &[u8] = &[0x45, 0x61, 0xbd, 0xbe, 0x6e, 0x07, 0x42, 0xbb];
+pub const DYNAMIC_TICK_ARRAY_DISC: &[u8] = &[17, 216, 246, 142, 225, 199, 218, 56];
 
 impl OrcaWhirlies {
     #[inline]
@@ -897,9 +993,9 @@ impl TransactionParserTrait for OrcaWhirlies {
             };
         }
 
-        let acct_iter = decoded_transaction
-            .iter_accounts()
-            .filter(|acc| acc.owner_program == Some(ORCA_WHIRLPOOL_PROGRAM) && acc.datum_changed);
+        let acct_iter = decoded_transaction.iter_accounts().filter(|acc| {
+            acc.post_owner_program == Some(ORCA_WHIRLPOOL_PROGRAM) && acc.datum_changed
+        });
         for acc in acct_iter {
             let Some(data) = acc.unpack_post_datum()? else {
                 continue;
@@ -984,6 +1080,22 @@ impl TransactionParserTrait for OrcaWhirlies {
                         tick_account_pubkey: acc.pubkey.to_string(),
                         tick_index: tick_array.start_tick_index,
                         ticks: tick_array
+                            .ticks
+                            .into_iter()
+                            .map(|tick| tick.into())
+                            .collect(),
+                    });
+
+                    dooot.push(tick_dooot);
+                }
+                DYNAMIC_TICK_ARRAY_DISC => {
+                    let dyn_tick_array = DynamicTickArray::deserialize(&data[8..])?;
+                    let tick_dooot = Dooot::ClmmTickGlobal(ClmmTickGlobalDooot {
+                        time: decoded_transaction.get_block_time(),
+                        pool_pubkey: dyn_tick_array.whirlpool.to_string(),
+                        tick_account_pubkey: acc.pubkey.to_string(),
+                        tick_index: dyn_tick_array.start_index,
+                        ticks: dyn_tick_array
                             .ticks
                             .into_iter()
                             .map(|tick| tick.into())
