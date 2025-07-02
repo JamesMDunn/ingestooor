@@ -70,6 +70,7 @@ pub use vaults::meteora_vaults::MeteoraVaults;
 
 pub use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use spl::tokens::TokenTransfer;
+pub use spl::yield_bearing::jlp::JLP;
 pub use step::reward_options::RewardOptions;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 pub use swaps::jupiter::*;
@@ -149,6 +150,7 @@ pub enum TransactionParser {
     FragmetricRestake,
     CarrotVault,
     KaminoFarms,
+    JLP,
     StepSubscriptions,
     PumpFunAMM,
     JupiterLimitOrderV2,
@@ -232,6 +234,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::CarrotVault(_) => TransactionParser::CarrotVault(CarrotVault {}),
             TransactionParser::KaminoFarms(_) => TransactionParser::KaminoFarms(KaminoFarms {}),
+            TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
             TransactionParser::StepSubscriptions(_) => {
                 TransactionParser::StepSubscriptions(StepSubscriptions {})
             }
@@ -292,6 +295,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
+        TransactionParser::from(JLP),
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),

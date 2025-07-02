@@ -28,6 +28,7 @@ use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadat
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::repeating_order::JupiterDCA;
 use crate::spl::tokens::TokenTransfer;
+use crate::spl::yield_bearing::jlp::JLP;
 use crate::staking::flash::FlashTrade;
 use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::raydium::RaydiumStaking;
@@ -74,6 +75,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(JLP),
             StateSourcingParser::from(StepSubscriptions),
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
@@ -133,6 +135,7 @@ pub enum StateSourcingParser {
     KaminoFarms,
     StepSubscriptions,
     PumpFunAMM,
+    JLP,
     JupiterLimitOrderV2,
 }
 pub struct AccountProviderAccount {
