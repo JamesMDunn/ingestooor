@@ -42,7 +42,7 @@ impl TransactionParserTrait for CarrotVault {
         let time = txn.get_block_time();
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(CARROT_VAULT_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(CARROT_VAULT_PROGRAM_ID));
 
         for acct in accts {
             let Some(post_data) = acct.unpack_post_datum()? else {

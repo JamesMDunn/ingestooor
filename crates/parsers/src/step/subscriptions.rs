@@ -106,6 +106,7 @@ impl TransactionParserTrait for StepSubscriptions {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let tx_id = txn.get_signature();
         let time = txn.get_block_time();
         let (purchase_iter, product_iter) =
             txn.get_accounts_typed_borsh_2::<Purchase, Product>()?;
@@ -165,6 +166,7 @@ impl TransactionParserTrait for StepSubscriptions {
             });
             let purchase_dooot = Dooot::SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot {
                 time,
+                tx_id: tx_id.to_string(),
                 regarding_pubkey: regarding.to_string(),
                 user_pubkey: owner.to_string(),
                 payment_mint: payment_mint.to_string(),
@@ -217,7 +219,6 @@ impl StateSource for StepSubscriptions {
             let regarding = &purchase.regarding;
             let owner = &purchase.owner;
             let expires_ts = purchase.expires_ts;
-            let amount_paid = product.cost;
 
             let total_paid = purchase
                 .history_10
@@ -239,22 +240,7 @@ impl StateSource for StepSubscriptions {
                 quantity_purchased,
                 expires_ts,
             });
-            let purchase_dooot = Dooot::SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot {
-                time,
-                regarding_pubkey: regarding.to_string(),
-                user_pubkey: owner.to_string(),
-                payment_mint: payment_mint.to_string(),
-                amount_paid,
-                name: product_name.to_string(),
-                code: product_code.to_string(),
-                description: description.to_string(),
-                category: product_family.to_string(),
-                quantity: quantity_purchased,
-                expires_ts,
-            });
-
             tx.send(sub_purchase_dooot)?;
-            tx.send(purchase_dooot)?;
         }
 
         Ok(())

@@ -9,6 +9,7 @@ use chrono::NaiveDateTime;
 use regex::Regex;
 use serde::Serialize;
 use slab_tree::{NodeMut, Tree, TreeBuilder};
+use solana_sdk::bs58;
 use solana_transaction_status::{
     option_serializer::OptionSerializer, parse_accounts::ParsedAccount, UiInnerInstructions,
     UiInstruction, UiParsedInstruction, UiPartiallyDecodedInstruction, UiTransactionTokenBalance,
@@ -41,10 +42,12 @@ pub struct AccountDatumIterItem<'a> {
     /// geyser config.
     /// This scenario would be `true`
     pub datum_changed: bool,
-    pub owner_program: Option<&'a str>,
+    pub pre_owner_program: Option<&'a str>,
+    pub post_owner_program: Option<&'a str>,
     pub pre_datum: Option<&'a str>,
     pub post_datum: Option<&'a str>,
     pub was_created: bool,
+    pub was_closed: bool,
 }
 
 impl AccountDatumIterItem<'_> {
@@ -236,6 +239,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
     fn get_pre_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_datums(&self) -> &Option<Vec<Option<String>>>;
     fn get_logs(&self) -> &OptionSerializer<Vec<String>>;
+    fn get_pre_owners(&self) -> &Option<Vec<Option<String>>>;
     fn get_post_owners(&self) -> &Option<Vec<Option<String>>>;
 
     // Util fns
@@ -335,7 +339,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 let curr_ix_inner = curr_ix.context("UNREACHABLE - curr_ix should exist")?;
                 let curr_ix_stack_depth =
                     *get_stack_height_of_ix(curr_ix_inner).ok_or_else(|| {
-                        anyhow!("Raydium process_inner - No stack height present on inner ix?")
+                        anyhow!("get_ix_tree process_inner - No stack height present on inner ix?")
                     })?;
                 match curr_ix_stack_depth.cmp(&stack_depth_to_process) {
                     //this is a child, so we append it
@@ -379,6 +383,50 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
             }
         }
         Ok(tree)
+    }
+
+    fn get_anchor_log_cpi_events(&self, program_id: &str) -> Result<Vec<Vec<u8>>> {
+        let tree = self.get_ix_tree()?;
+        let ixs = tree
+            .root()
+            .context("No root node found in ix tree")?
+            .traverse_level_order()
+            .skip(1);
+        let mut events = Vec::new();
+        for ix in ixs {
+            if let UiInstruction::Parsed(UiParsedInstruction::PartiallyDecoded(parsed)) =
+                ix.data().context("No ix found in node")?
+            {
+                if parsed.program_id != program_id {
+                    continue;
+                }
+                let data = bs58::decode(parsed.data.clone()).into_vec()?;
+                if data.len() < 8 {
+                    continue;
+                }
+                let disc = &data[0..8];
+                //e445a52e51cb9a1d
+                if disc != [0xe4, 0x45, 0xa5, 0x2e, 0x51, 0xcb, 0x9a, 0x1d] {
+                    continue;
+                }
+                events.push(data[8..].to_vec());
+            }
+        }
+        Ok(events)
+    }
+
+    fn get_anchor_log_cpi_events_typed<T: for<'a> TryFrom<&'a [u8]>>(
+        &self,
+        program_id: &str,
+    ) -> Result<Vec<T>> {
+        let events = self.get_anchor_log_cpi_events(program_id)?;
+        let mut deserialized_events = Vec::new();
+        for event in events.into_iter() {
+            let deserialized_event =
+                T::try_from(&event).map_err(|_| anyhow!("Failed to deserialize event"))?;
+            deserialized_events.push(deserialized_event);
+        }
+        Ok(deserialized_events)
     }
 
     /// Use get_account_data_after or get_account_data_before
@@ -624,7 +672,8 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
         let keys = self.get_account_keys();
         let pre_dat = self.get_pre_datums().as_ref();
         let post_dat = self.get_post_datums().as_ref();
-        let owners = self.get_post_owners().as_ref();
+        let pre_owners = self.get_pre_owners().as_ref();
+        let post_owners = self.get_post_owners().as_ref();
 
         // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
         // Enumerate that and use `get`
@@ -636,17 +685,26 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 let pubkey = &acc.pubkey;
                 let pre_datum = pre_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
                 let post_datum = post_dat.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
-                let owner = owners.and_then(|v| v.get(idx)).and_then(|o| o.as_deref());
+                let pre_owner_program = pre_owners
+                    .and_then(|v| v.get(idx))
+                    .and_then(|o| o.as_deref());
+                let post_owner_program = post_owners
+                    .and_then(|v| v.get(idx))
+                    .and_then(|o| o.as_deref());
                 let was_created = (pre_datum.is_none()
                     || pre_datum.as_ref().is_some_and(|d| d.is_empty()))
                     && post_datum.as_ref().is_some_and(|d| !d.is_empty());
+                let was_closed = (post_datum.is_none() || post_datum.is_some_and(|d| d.is_empty()))
+                    && pre_datum.is_some_and(|d| !d.is_empty());
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
                     post_datum,
-                    owner_program: owner,
+                    pre_owner_program,
+                    post_owner_program,
                     datum_changed: pre_datum != post_datum, // Eq on `Option` does, in fact, check Eq on inner values!
                     was_created,
+                    was_closed,
                 }
             });
 
@@ -690,6 +748,23 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
 
     #[inline]
     #[allow(clippy::type_complexity)]
+    fn get_accounts_typed_borsh_2<'a, T1, T2>(
+        &'a self,
+    ) -> Result<(
+        Vec<AccountTypedPrePost<'a, AsBorsh<T1>>>,
+        Vec<AccountTypedPrePost<'a, AsBorsh<T2>>>,
+    )>
+    where
+        T1: Discriminatable + 'a,
+        T1: BorshDeserialize,
+        T2: Discriminatable + 'a,
+        T2: BorshDeserialize,
+    {
+        self.get_accounts_typed_2::<AsBorsh<T1>, AsBorsh<T2>>()
+    }
+
+    #[inline]
+    #[allow(clippy::type_complexity)]
     fn get_accounts_typed_3<'a, T1, T2, T3>(
         &'a self,
     ) -> Result<(
@@ -710,19 +785,22 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
 
     #[inline]
     #[allow(clippy::type_complexity)]
-    fn get_accounts_typed_borsh_2<'a, T1, T2>(
+    fn get_accounts_typed_borsh_3<'a, T1, T2, T3>(
         &'a self,
     ) -> Result<(
         Vec<AccountTypedPrePost<'a, AsBorsh<T1>>>,
         Vec<AccountTypedPrePost<'a, AsBorsh<T2>>>,
+        Vec<AccountTypedPrePost<'a, AsBorsh<T3>>>,
     )>
     where
         T1: Discriminatable + 'a,
         T1: BorshDeserialize,
         T2: Discriminatable + 'a,
         T2: BorshDeserialize,
+        T3: Discriminatable + 'a,
+        T3: BorshDeserialize,
     {
-        self.get_accounts_typed_2::<AsBorsh<T1>, AsBorsh<T2>>()
+        self.get_accounts_typed_3::<AsBorsh<T1>, AsBorsh<T2>, AsBorsh<T3>>()
     }
 
     fn get_program_events_from_logs(&self, program_id: &str) -> Vec<Vec<u8>> {

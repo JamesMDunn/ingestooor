@@ -349,11 +349,15 @@ impl TransactionLike for UtilFuncsTestTransaction {
         unimplemented!()
     }
 
-    fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
+    fn get_pre_owners(&self) -> &Option<Vec<Option<String>>> {
         unimplemented!()
     }
 
     fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
+        unimplemented!()
+    }
+
+    fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
         unimplemented!()
     }
 }
@@ -556,11 +560,15 @@ fn check_program_event_parsing() -> anyhow::Result<()> {
             todo!()
         }
 
-        fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
-            &self.logs
+        fn get_pre_owners(&self) -> &Option<Vec<Option<String>>> {
+            todo!()
         }
 
         fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
+            todo!()
+        }
+
+        fn get_pre_balances(&self) -> &Vec<u64> {
             todo!()
         }
 
@@ -568,8 +576,8 @@ fn check_program_event_parsing() -> anyhow::Result<()> {
             todo!()
         }
 
-        fn get_pre_balances(&self) -> &Vec<u64> {
-            todo!()
+        fn get_logs(&self) -> &OptionSerializer<Vec<String>> {
+            &self.logs
         }
     }
 
