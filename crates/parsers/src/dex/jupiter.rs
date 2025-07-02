@@ -8,10 +8,9 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use std::cmp::min;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::result::Result::Ok;
 use std::str::FromStr;
-use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
 use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -29,6 +28,11 @@ const JUPITER_LO_V2: &str = "j1o2qRpjcyUwEvwtcfhEQefh773ZgjxcVRry7LDqg5X";
 const SELLING_SIGNER: &str = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
 const ORDER_ACCOUNT_DISC: &[u8] = &[0x86, 0xad, 0xdf, 0xb9, 0x4d, 0x56, 0x1c, 0x33];
 const DISC_LEN: usize = 8;
+
+const CLICKHOUSE_PRECISION: u32 = 18;
+const CLICKHOUSE_SCALE: u32 = 6;
+const MAX_INTEGER_DIGITS: usize = (CLICKHOUSE_PRECISION - CLICKHOUSE_SCALE) as usize;
+
 pub struct DecimalsAndOrders {
     mint_decimals: HashMap<Pubkey, u8>,
     orders: HashMap<Pubkey, (Vec<u8>, Pubkey)>,
@@ -100,20 +104,20 @@ impl JupiterLimitOrderV2 {
 
         //left it like this rather than converting cuz the base mint and the quote mint's place is
         // not changing even tho the txn changes to sell/buy
-        let price = making
+        let mut price = making
             .checked_div(taking)
             .and_then(|v| v.checked_mul(scale))
             .unwrap_or(Decimal::zero());
+        price = price.round_dp(CLICKHOUSE_SCALE);
         Ok(price)
     }
-
     fn collect_mints_and_orders<A: AccountProvider>(acct_provider: A) -> Result<DecimalsAndOrders> {
         let order_disc = ORDER_ACCOUNT_DISC;
         let token_pid = Pubkey::from_str(TOKEN_PROGRAM_ID)?;
         let token22_pid = Pubkey::from_str(TOKEN_2022_PROGRAM_ID)?;
 
         let mut order_map = HashMap::new();
-        let mut mints_set = std::collections::HashSet::new();
+        let mut mints_set = HashSet::new();
 
         for prog in &[JUPITER_LO, JUPITER_LO_V2] {
             let pid = Pubkey::from_str(prog)?;
@@ -132,6 +136,8 @@ impl JupiterLimitOrderV2 {
                     if let Ok(pk) = Pubkey::from_str(&info.output_mint) {
                         mints_set.insert(pk);
                     }
+                } else {
+                    log::warn!("Skipping order with invalid data: {}", acct.pubkey);
                 }
             }
         }
@@ -154,6 +160,7 @@ impl JupiterLimitOrderV2 {
         })
     }
 }
+
 #[derive(Debug)]
 struct OrderInfo {
     maker: String,
@@ -255,41 +262,87 @@ impl StateSource for JupiterLimitOrderV2 {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Dooot>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-        let dos =
-            Self::collect_mints_and_orders(acct_provider).expect("collect_mints_and_orders failed");
+
+        let dos = match Self::collect_mints_and_orders(acct_provider) {
+            Ok(d) => d,
+            Err(e) => {
+                log::error!("Failed to collect mints and orders: {:?}", e);
+                return Ok(());
+            }
+        };
         let mint_map = dos.mint_decimals;
         let order_map = dos.orders;
+
         for (order_pubkey, (data_vec, owner)) in order_map {
             if &data_vec[..DISC_LEN] != ORDER_ACCOUNT_DISC {
                 continue;
             }
-            let info = Self::get_order_information(&data_vec[DISC_LEN..])?;
-            let str_prog = owner.to_string();
 
-            let in_decimals = *mint_map
-                .get(&Pubkey::from_str(&info.input_mint)?)
-                .expect("failed to get decimals");
-            let out_decimals = *mint_map
-                .get(&Pubkey::from_str(&info.output_mint)?)
-                .expect("failed to get decimals");
+            let str_prog = owner.to_string();
+            let info = match Self::get_order_information(&data_vec[DISC_LEN..]) {
+                Ok(i) => i,
+                Err(e) => {
+                    log::warn!("Failed to parse order info for {}: {:?}", order_pubkey, e);
+                    continue;
+                }
+            };
+
+            // input mint validation
+            let input_pk = match Pubkey::from_str(&info.input_mint) {
+                Ok(pk) => pk,
+                Err(e) => {
+                    log::warn!("Invalid input_mint {}: {:?}", info.input_mint, e);
+                    continue;
+                }
+            };
+            let in_decimals = match mint_map.get(&input_pk) {
+                Some(&d) => d,
+                None => {
+                    log::warn!(
+                        "Missing decimals for input_mint {}: skipping order {}",
+                        info.input_mint,
+                        order_pubkey
+                    );
+                    continue;
+                }
+            };
+
+            // output mint validation
+            let output_pk = match Pubkey::from_str(&info.output_mint) {
+                Ok(pk) => pk,
+                Err(e) => {
+                    log::warn!("Invalid output_mint {}: {:?}", info.output_mint, e);
+                    continue;
+                }
+            };
+            let out_decimals = match mint_map.get(&output_pk) {
+                Some(&d) => d,
+                None => {
+                    log::warn!(
+                        "Missing decimals for output_mint {}: skipping order {}",
+                        info.output_mint,
+                        order_pubkey
+                    );
+                    continue;
+                }
+            };
 
             if info.taking_amount == 0 {
-                // no filled quantity, skip this order
                 continue;
             }
 
             let making = Self::safe_decimal_from_u128(info.making_amount as u128);
             let taking = Self::safe_decimal_from_u128(info.taking_amount as u128);
-            if taking == Decimal::zero() {
+            if taking.is_zero() {
                 continue;
             }
 
             let exp = out_decimals as i64 - in_decimals as i64;
-            let scale = if exp >= 0 {
+            let scale_factor = if exp >= 0 {
                 Decimal::from_i128(10i128.pow(exp as u32)).expect("scale overflow")
             } else {
                 Decimal::new(1, (-exp) as u32)
@@ -297,8 +350,20 @@ impl StateSource for JupiterLimitOrderV2 {
 
             let price = making
                 .checked_div(taking)
-                .and_then(|v| v.checked_mul(scale))
-                .unwrap_or(Decimal::zero());
+                .and_then(|v| v.checked_mul(scale_factor))
+                .unwrap_or(Decimal::zero())
+                .round_dp(CLICKHOUSE_SCALE);
+
+            // Skip if price integer part exceeds ClickHouse Decimal(18,6) limits
+            let int_part_str = price.trunc().abs().to_string();
+            if int_part_str.len() > MAX_INTEGER_DIGITS {
+                log::warn!(
+                    "Price {} too large for Decimal(18,6), skipping order {}",
+                    price,
+                    order_pubkey
+                );
+                continue;
+            }
 
             let unfilled_qty = Decimal::from(info.making_amount as i128);
 
@@ -316,14 +381,18 @@ impl StateSource for JupiterLimitOrderV2 {
                 quote_mint: info.output_mint,
                 expiry_ts: info.expiry_ts,
             });
-            tx.send(clob_user_dooot)?;
+            if let Err(e) = tx.send(clob_user_dooot) {
+                log::warn!("Failed to send dooot for {}: {:?}", order_pubkey, e);
+            }
         }
         Ok(())
     }
+
     fn get_name(&self) -> &'static str {
         "Jupiter Limit Order V2"
     }
 }
+
 #[cfg(test)]
 mod tests {
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
