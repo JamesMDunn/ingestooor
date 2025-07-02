@@ -7,7 +7,7 @@ use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::dooot::{
     LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingsGlobalDooot,
-    SwapEventDooot,
+    SwapEventDooot, SwapFees,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
@@ -34,6 +34,8 @@ pub struct SarosPoolInfo {
     pub pool_mint: String,
     pub token_a_mint: String,
     pub token_b_mint: String,
+    pub trade_fee_numerator: u64,
+    pub trade_fee_denominator: u64,
 }
 impl Saros {
     fn get_info_from_acct_data(data: &[u8]) -> Result<SarosPoolInfo> {
@@ -53,6 +55,8 @@ impl Saros {
         let token_b_mint = Pubkey::from_bytes(&info_slice[128..160])
             .map(|pk| pk.to_string())
             .map_err(|e| anyhow!(e))?;
+        let trade_fee_numerator = u64::from_le_bytes(info_slice[192..200].try_into()?);
+        let trade_fee_denominator = u64::from_le_bytes(info_slice[200..208].try_into()?);
 
         Ok(SarosPoolInfo {
             token_a,
@@ -60,6 +64,8 @@ impl Saros {
             pool_mint,
             token_a_mint,
             token_b_mint,
+            trade_fee_numerator,
+            trade_fee_denominator,
         })
     }
 }
@@ -80,7 +86,7 @@ impl TransactionParserTrait for Saros {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -112,6 +118,8 @@ impl TransactionParserTrait for Saros {
                 pool_mint,
                 token_a_mint,
                 token_b_mint,
+                trade_fee_numerator,
+                trade_fee_denominator,
             } = Saros::get_info_from_acct_data(&post)?;
 
             let was_created = acct.was_created;
@@ -136,7 +144,7 @@ impl TransactionParserTrait for Saros {
                 });
                 dooot.push(lp_info);
             }
-            let supply_after = ts_cache
+            let supply_after = ch_cache
                 .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
                 .await?;
 
@@ -255,6 +263,13 @@ impl TransactionParserTrait for Saros {
                                 parent_amm_program_pubkey: parent_id,
                                 referring_platform_account_pubkey: None,
                                 platform_referral_fee: None,
+                                fees: vec![SwapFees {
+                                    mint: mint_in.to_string(),
+                                    amount: Decimal::from(
+                                        amount_in * trade_fee_numerator / trade_fee_denominator,
+                                    ),
+                                }],
+                                tx_sig: decoded_transaction.get_signature().to_string(),
                             });
                             dooot.push(swap_row);
                         }
@@ -348,7 +363,7 @@ impl StateSource for Saros {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 

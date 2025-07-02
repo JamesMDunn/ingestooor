@@ -1,17 +1,18 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
 
+use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::raydium_v6_gen::raydium_v6::{
-    accounts::PoolState, utils::InstructionUnion,
+    accounts::PoolState, events::SwapEvent, utils::InstructionUnion,
 };
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingsGlobalDooot, SwapEventDooot,
+        MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
     trait_defs::{
         cache::TimeSeriesCacheLike,
@@ -50,13 +51,19 @@ impl TransactionParserTrait for RaydiumV6 {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
         let accounts: Vec<_> = txn
             .iter_accounts()
             .filter(|a| a.post_owner_program.is_some_and(|p| p == RAYDIUM_V6))
+            .collect();
+
+        let mut swap_events: VecDeque<_> = txn
+            .get_program_events_from_logs(RAYDIUM_V6)
+            .iter()
+            .filter_map(|e| SwapEvent::try_from_slice(e).ok())
             .collect();
 
         for acct in accounts {
@@ -220,6 +227,15 @@ impl TransactionParserTrait for RaydiumV6 {
                         parent_amm_program_pubkey: parent_id,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
+                        fees: if let Some(swap_e) = swap_events.pop_front() {
+                            vec![SwapFees {
+                                amount: Decimal::from(swap_e.input_amount),
+                                mint: mint_in.to_string(),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooot.push(swap_row);
@@ -260,6 +276,15 @@ impl TransactionParserTrait for RaydiumV6 {
                         parent_amm_program_pubkey: parent_id,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
+                        fees: if let Some(swap_e) = swap_events.pop_front() {
+                            vec![SwapFees {
+                                amount: Decimal::from(swap_e.output_amount),
+                                mint: mint_out.to_string(),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooot.push(swap_row);
@@ -283,7 +308,7 @@ impl StateSource for RaydiumV6 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_V6.parse::<Pubkey>()?;

@@ -38,7 +38,7 @@ impl TransactionParserTrait for JupV6 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
@@ -303,6 +303,8 @@ impl TransactionParserTrait for JupV6 {
                 swap_auth_pubkey: swapper,
                 time: decoded_transaction.get_block_time(),
                 market_pubkey: None,
+                fees: vec![],
+                tx_sig: decoded_transaction.get_signature().to_string(),
             });
 
             dooot.push(swap_dooot);

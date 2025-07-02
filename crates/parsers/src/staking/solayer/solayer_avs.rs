@@ -32,7 +32,7 @@ impl TransactionParserTrait for SolayerAvs {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let accts = txn
@@ -190,6 +190,8 @@ impl TransactionParserTrait for SolayerAvs {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(avs_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);
@@ -213,6 +215,8 @@ impl TransactionParserTrait for SolayerAvs {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(avs_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);

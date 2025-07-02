@@ -221,7 +221,7 @@ impl TransactionParserTrait for RaydiumCLMM {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = txn.get_block_time();
@@ -419,6 +419,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                         platform_referral_fee: None,
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);
                 }
@@ -460,6 +462,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                         platform_referral_fee: None,
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);
                 }
@@ -477,7 +481,7 @@ impl StateSource for RaydiumCLMM {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let mut pools: HashMap<String, PoolState> = HashMap::new();
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;

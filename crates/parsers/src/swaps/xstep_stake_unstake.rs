@@ -31,7 +31,7 @@ impl TransactionParserTrait for StepStakingSwap {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
@@ -124,6 +124,8 @@ impl TransactionParserTrait for StepStakingSwap {
                 referring_platform_account_pubkey: None,
                 parent_amm_program_pubkey: parent_program,
                 market_pubkey: Some(XSTEP_PROGRAM_ID.to_string()),
+                fees: vec![],
+                tx_sig: decoded_transaction.get_signature().to_string(),
             }));
         }
         Ok(())

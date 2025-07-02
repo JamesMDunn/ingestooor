@@ -30,7 +30,7 @@ impl TransactionParserTrait for OkxSwap {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
@@ -102,6 +102,8 @@ impl TransactionParserTrait for OkxSwap {
                 platform_referral_fee: None,
                 parent_amm_program_pubkey: None,
                 market_pubkey: None,
+                fees: vec![],
+                tx_sig: decoded_transaction.get_signature().to_string(),
             };
 
             dooot.push(Dooot::SwapEvent(swap_dooot));

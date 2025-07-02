@@ -8,10 +8,12 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintUnderlyingsGlobalDooot, SwapEventDooot,
+        MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
+    trait_defs::{
+        cache::TimeSeriesCacheLike,
+        transaction::{TransactionLike, TxAccountInfoStage},
+    },
     utils::{
         step_utils::StepUtils,
         util_fns::{
@@ -107,7 +109,7 @@ impl TransactionParserTrait for RaydiumV5 {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -115,6 +117,8 @@ impl TransactionParserTrait for RaydiumV5 {
             .iter_accounts()
             .filter(|a| a.post_owner_program.is_some_and(|p| p == RAYDIUM_V5))
             .collect();
+
+        let mut pool_map: HashMap<String, (u64, u64)> = HashMap::new();
 
         for acct in accounts {
             let Some(post) = acct.unpack_post_datum()? else {
@@ -127,6 +131,13 @@ impl TransactionParserTrait for RaydiumV5 {
             }
 
             let pool_state = RaydiumInfoV5::try_from_slice(&post)?;
+            pool_map.insert(
+                acct.pubkey.to_string(),
+                (
+                    pool_state.swap_fee_numerator,
+                    pool_state.swap_fee_denominator,
+                ),
+            );
             let token_0 = pool_state.coin_mint_address.to_string();
             let token_1 = pool_state.pc_mint_address.to_string();
             let token_0_vault = pool_state.pool_coin_token_account.to_string();
@@ -257,8 +268,8 @@ impl TransactionParserTrait for RaydiumV5 {
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_total_in_amount_i128(&mint_in);
-                    let amount_out = txfer_amounts.get_total_out_amount_i128(&mint_out);
+                    let amount_in = txfer_amounts.get_total_in_amount_u64(&mint_in);
+                    let amount_out = txfer_amounts.get_total_out_amount_u64(&mint_out);
 
                     let swap_row = Dooot::SwapEvent(SwapEventDooot {
                         time,
@@ -272,6 +283,15 @@ impl TransactionParserTrait for RaydiumV5 {
                         parent_amm_program_pubkey: parent_id,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
+                        fees: if let Some((num, denom)) = pool_map.get(pool) {
+                            vec![SwapFees {
+                                mint: mint_in.to_string(),
+                                amount: Decimal::from(amount_in * num / denom),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooot.push(swap_row);
@@ -297,8 +317,8 @@ impl TransactionParserTrait for RaydiumV5 {
                         &[&mint_out],
                     )?;
 
-                    let amount_in = txfer_amounts.get_total_in_amount_i128(&mint_in);
-                    let amount_out = txfer_amounts.get_total_out_amount_i128(&mint_out);
+                    let amount_in = txfer_amounts.get_total_in_amount_u64(&mint_in);
+                    let amount_out = txfer_amounts.get_total_out_amount_u64(&mint_out);
 
                     let swap_row = Dooot::SwapEvent(SwapEventDooot {
                         time,
@@ -312,6 +332,15 @@ impl TransactionParserTrait for RaydiumV5 {
                         parent_amm_program_pubkey: parent_id,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
+                        fees: if let Some((num, denom)) = pool_map.get(pool) {
+                            vec![SwapFees {
+                                mint: mint_out.to_string(),
+                                amount: Decimal::from(amount_out * num / denom),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooot.push(swap_row);
@@ -335,7 +364,7 @@ impl StateSource for RaydiumV5 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_V5.parse::<Pubkey>()?;
