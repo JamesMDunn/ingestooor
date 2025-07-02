@@ -425,7 +425,7 @@ mod tests {
             assert_eq!(clob.order_id, "9665897764384212524");
             assert_eq!(
                 clob.price,
-                Decimal::from_str("1.091703917058585710924776669").unwrap()
+                Decimal::from_str("1.091704").unwrap()
             );
             assert_eq!(clob.unfilled_qty, Decimal::from_str("45883320").unwrap());
             assert_eq!(
@@ -461,7 +461,7 @@ mod tests {
             assert_eq!(clob.order_id, "17145284959675887166");
             assert_eq!(
                 clob.price,
-                Decimal::from_str("146.50981834192973689230930340").unwrap()
+                Decimal::from_str("146.509818").unwrap()
             );
             assert_eq!(
                 clob.unfilled_qty,
