@@ -383,7 +383,7 @@ impl TransactionParserTrait for OrcaWhirlies {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -1118,7 +1118,7 @@ impl StateSource for OrcaWhirlies {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
             .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;
