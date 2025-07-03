@@ -69,16 +69,13 @@ impl TimeSeriesCacheLike for TsCacheManager {
     #[inline]
     async fn new(config: Option<CacheClientTypes>) -> Self {
         match config {
-            Some(config) => match config {
-                CacheClientTypes::TSDB(config) => {
-                    let pg = config
-                        .create_pool(Some(Runtime::Tokio1), NoTls)
-                        .expect("expected to create pg pool");
-                    Self { pg }
-                }
-                _ => panic!("No config provided to TsCacheManager"),
-            },
-            None => panic!("No config provided to TsCacheManager"),
+            Some(CacheClientTypes::TSDB(config)) => {
+                let pg = config
+                    .create_pool(Some(Runtime::Tokio1), NoTls)
+                    .expect("expected to create pg pool");
+                Self { pg }
+            }
+            _ => panic!("No config provided to TsCacheManager"),
         }
     }
 
