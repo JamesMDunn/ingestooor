@@ -25,11 +25,8 @@ impl TimeSeriesCacheLike for ChCacheManager {
     #[inline]
     async fn new(ch: Option<CacheClientTypes>) -> Self {
         match ch {
-            Some(ch) => match ch {
-                CacheClientTypes::CH(ch) => Self { ch },
-                _ => panic!("No config provided to ChCacheManager"),
-            },
-            None => panic!("No config provided to ChCacheManager"),
+            Some(CacheClientTypes::CH(ch)) => Self { ch },
+            _ => panic!("No config provided to ChCacheManager"),
         }
     }
 
