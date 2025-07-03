@@ -128,6 +128,11 @@ impl TransactionLike for DecodedTransaction {
     }
 
     #[inline]
+    fn get_pre_owners(&self) -> &Option<Vec<Option<String>>> {
+        &self.meta.pre_owners
+    }
+
+    #[inline]
     fn get_post_owners(&self) -> &Option<Vec<Option<String>>> {
         &self.meta.post_owners
     }

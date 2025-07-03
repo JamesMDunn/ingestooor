@@ -27,8 +27,9 @@ use step_ingestooor_sdk::dooot::{
     LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
     MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
     OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot,
-    SolBalanceUserDooot, SolTransferEventDooot, SwapEventDooot, TokenBalanceUserDooot,
-    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    SolBalanceUserDooot, SolTransferEventDooot, SubscriptionPurchaseEventDooot,
+    SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
+    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -578,6 +579,9 @@ impl Ingestooor {
             ch_data_writer.make_inserter_task::<RewardOptionUserDooot>()?;
         let vault_info_task = ch_data_writer.make_inserter_task::<VaultInfoDooot>()?;
         let clmm_tick_task = ch_data_writer.make_inserter_task::<ClmmTickGlobalDooot>()?;
+        let subs_user_task = ch_data_writer.make_inserter_task::<SubscriptionUserDooot>()?;
+        let subs_purchase_task =
+            ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
 
         tokio::select! {
@@ -679,6 +683,12 @@ impl Ingestooor {
             }
             _ = clmm_tick_task => {
                 log::info!("Clmm tick task finished");
+            }
+             _ = subs_user_task => {
+                log::info!("Subscription user task finished");
+            }
+            _ = subs_purchase_task => {
+                log::info!("Subscription purchase task finished");
             }
             _ = yield_brearing_task => {
                 log::info!("Yield bearing task finished");

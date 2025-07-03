@@ -102,6 +102,8 @@ impl TransactionParserTrait for OkxSwap {
                 platform_referral_fee: None,
                 parent_amm_program_pubkey: None,
                 market_pubkey: None,
+                fees: vec![],
+                tx_sig: decoded_transaction.get_signature().to_string(),
             };
 
             dooot.push(Dooot::SwapEvent(swap_dooot));

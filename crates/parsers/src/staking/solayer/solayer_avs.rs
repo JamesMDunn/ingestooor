@@ -37,7 +37,7 @@ impl TransactionParserTrait for SolayerAvs {
     ) -> anyhow::Result<()> {
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(SOLAYER_AVS_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(SOLAYER_AVS_PROGRAM_ID));
 
         let mut avs_accounts = HashMap::new();
 
@@ -190,6 +190,8 @@ impl TransactionParserTrait for SolayerAvs {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(avs_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);
@@ -213,6 +215,8 @@ impl TransactionParserTrait for SolayerAvs {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(avs_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);

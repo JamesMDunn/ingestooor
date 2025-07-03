@@ -47,7 +47,7 @@ impl TransactionParserTrait for RaydiumStaking {
 
         let accts = txn
             .iter_accounts()
-            .filter(|p| p.owner_program == Some(RAYDIUM_STAKING_PROGRAM_ID));
+            .filter(|p| p.post_owner_program == Some(RAYDIUM_STAKING_PROGRAM_ID));
 
         for acct in accts {
             let was_created = acct.pre_datum.is_none();

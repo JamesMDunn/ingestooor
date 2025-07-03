@@ -90,9 +90,12 @@ where
         }
 
         //see if accounts are of interest
-        if Some(owner_program.as_str()) != a.owner_program {
+        if Some(owner_program.as_str()) != a.pre_owner_program
+            && Some(owner_program.as_str()) != a.post_owner_program
+        {
             continue;
         }
+
         //get bytes
         let pre_bytes = a.unpack_pre_datum()?;
         let post_bytes = a.unpack_post_datum()?;
@@ -100,7 +103,6 @@ where
         if pre_bytes.is_none() && post_bytes.is_none() {
             continue;
         }
-
         let has_pre = pre_bytes
             .as_ref()
             .map(|b| b.starts_with(discriminator))
@@ -156,8 +158,10 @@ where
             continue;
         }
         //see if accounts are of interest
-        if Some(owner_program1.as_str()) != a.owner_program
-            && Some(owner_program2.as_str()) != a.owner_program
+        if Some(owner_program1.as_str()) != a.pre_owner_program
+            && Some(owner_program2.as_str()) != a.pre_owner_program
+            && Some(owner_program1.as_str()) != a.post_owner_program
+            && Some(owner_program2.as_str()) != a.post_owner_program
         {
             continue;
         }
@@ -255,9 +259,12 @@ where
             continue;
         }
         //see if accounts are of interest
-        if Some(owner_program1.as_str()) != a.owner_program
-            && Some(owner_program2.as_str()) != a.owner_program
-            && Some(owner_program3.as_str()) != a.owner_program
+        if Some(owner_program1.as_str()) != a.pre_owner_program
+            && Some(owner_program2.as_str()) != a.pre_owner_program
+            && Some(owner_program3.as_str()) != a.pre_owner_program
+            && Some(owner_program1.as_str()) != a.post_owner_program
+            && Some(owner_program2.as_str()) != a.post_owner_program
+            && Some(owner_program3.as_str()) != a.post_owner_program
         {
             continue;
         }

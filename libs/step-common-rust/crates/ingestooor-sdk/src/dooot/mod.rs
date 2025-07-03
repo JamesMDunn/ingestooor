@@ -22,6 +22,7 @@ pub mod reward_options;
 pub mod slot_stats;
 pub mod sol_balance;
 pub mod spl;
+pub mod subscriptions;
 pub mod swap;
 pub mod token_missing_owner;
 pub mod token_price;
@@ -29,6 +30,7 @@ pub mod vaults;
 pub mod wallet_claimable_balance;
 pub mod yield_bearing;
 
+#[doc(inline)]
 pub use account_info::*;
 #[doc(inline)]
 pub use clmm::*;
@@ -66,6 +68,8 @@ pub use slot_stats::*;
 pub use sol_balance::*;
 #[doc(inline)]
 pub use spl::*;
+#[doc(inline)]
+pub use subscriptions::*;
 #[doc(inline)]
 pub use swap::*;
 #[doc(inline)]
@@ -139,6 +143,8 @@ pub enum Dooot {
     TokenPriceGlobal(TokenPriceGlobalDooot),
     RewardOptionUser(RewardOptionUserDooot),
     VaultInfo(VaultInfoDooot),
+    SubscriptionUser(SubscriptionUserDooot),
+    SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot),
     YieldBearingGlobal(YieldBearingGlobalDooot),
 }
 
@@ -200,6 +206,12 @@ impl ToSql for Dooot {
                 Err("RewardOptionUserDooot cannot write to the database".into())
             }
             Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
+            Dooot::SubscriptionUser(_s) => {
+                Err("SubscriptionUserDooot cannot write to postgres".into())
+            }
+            Dooot::SubscriptionPurchaseEvent(_s) => {
+                Err("SubscriptionPurchaseEventDooot cannot write to postgres".into())
+            }
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
@@ -264,6 +276,12 @@ impl ToSql for Dooot {
                 Err("RewardOptionUserDooot cannot write to the database".into())
             }
             Dooot::VaultInfo(_s) => Err("VaultInfoDooot cannot write to postgres".into()),
+            Dooot::SubscriptionUser(_s) => {
+                Err("SubscriptionUserDooot cannot write to postgres".into())
+            }
+            Dooot::SubscriptionPurchaseEvent(_s) => {
+                Err("SubscriptionPurchaseEventDooot cannot write to postgres".into())
+            }
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
