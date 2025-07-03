@@ -425,7 +425,7 @@ impl StateSource for MetaplexTokenMetadata {
             } else if owner == MPL_TOKEN_METADATA_PROGRAM || owner == TOKEN_2022_METADATA_PROGRAM {
                 let mut data = acc.account.data();
                 //04 is MetadataV1
-                if data[0] == Key::MetadataV1 as u8 {
+                if data.first().cloned() == Some(Key::MetadataV1 as u8) {
                     let mint = Pubkey::new_from_array(data[33..65].try_into()?).to_string();
                     let Ok(data) = MetaplexTokenMetadata::meta_deser_unchecked(&mut data) else {
                         // Corrupted metadata. Even fails meta_deser_unchecked. so skipping this
