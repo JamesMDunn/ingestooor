@@ -71,16 +71,20 @@ pub struct FarmGlobalDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
-    /// u64
-    #[ts(type = "number", optional)]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
-    )]
-    pub last_updated_slot: Option<Decimal>,
+    // TODO: CHECK THIS
+    #[ts(type = "number")]
+    // 0: per slot, 1: per second
+    pub per_unit_type: u32,
+    // DECIMAL??
+    #[ts(type = "number")]
+    pub last_updated: Option<Decimal>,
+    #[ts(type = "number[]")]
+    // VEC DECIMAL??
+    pub reward_end: Option<Vec<Decimal>>,
     #[topic]
     pub farm_pubkey: String,
     /// u64s
+    /// // SHOULD BE STRING FOR TS HERE?...
     #[ts(type = "number[]")]
     #[serde(
         serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
@@ -117,13 +121,6 @@ pub struct FarmUserDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
-    /// u64
-    #[ts(type = "number", optional)]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64_opt",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64_opt"
-    )]
-    pub last_updated_slot: Option<Decimal>,
     #[topic]
     pub farm_pubkey: String,
     #[topic]

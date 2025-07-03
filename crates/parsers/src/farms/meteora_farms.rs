@@ -1,8 +1,9 @@
 use std::str::FromStr;
 
-use anyhow::Result;
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_farms_gen;
 use step_ingestooor_sdk::{
@@ -93,10 +94,20 @@ impl TransactionParserTrait for MeteoraFarms {
                     let reward_a_rate = farm.reward_a_rate;
                     let reward_b_rate = farm.reward_b_rate;
 
+                    let last_updated_time = chrono::DateTime::from_timestamp(farm.last_update_time as i64, 0)
+                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
+                    .naive_utc();
+
+                    let reward_end_time = chrono::DateTime::from_timestamp(farm.reward_duration_end as i64, 0)
+                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
+                    .naive_utc();
+
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        last_updated_slot: None,
+                        per_unit_type: 1,
+                        last_updated: Some(Decimal::from(farm.last_update_time)),
+                        reward_end: Some(vec![Decimal::from(farm.reward_duration_end)]),
                         reward_rates: vec![reward_a_rate.into(), reward_b_rate.into()],
                         reward_tokens_per_token_stored: vec![
                             reward_a_per_token_stored.to_string(),
@@ -113,7 +124,6 @@ impl TransactionParserTrait for MeteoraFarms {
 
                     let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,
-                        last_updated_slot: None,
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
                         reward_tokens_pending: vec![
@@ -194,10 +204,20 @@ impl StateSource for MeteoraFarms {
 
                     tx.send(farm_info)?;
 
+                    let last_updated_time = chrono::DateTime::from_timestamp(farm.last_update_time as i64, 0)
+                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
+                    .naive_utc();
+
+                    let reward_end_time = chrono::DateTime::from_timestamp(farm.reward_duration_end as i64, 0)
+                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
+                    .naive_utc();
+
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
-                        farm_pubkey: pk.to_string(),
-                        last_updated_slot: None,
+                        farm_pubkey: acct.pubkey.to_string(),
+                        per_unit_type: 1,
+                        last_updated: Some(Decimal::from(farm.last_update_time)),
+                        reward_end: Some(vec![Decimal::from(farm.reward_duration_end)]),
                         reward_rates: vec![farm.reward_a_rate.into(), farm.reward_b_rate.into()],
                         reward_tokens_per_token_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
@@ -215,7 +235,6 @@ impl StateSource for MeteoraFarms {
 
                     let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,
-                        last_updated_slot: None,
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
                         reward_tokens_pending: vec![

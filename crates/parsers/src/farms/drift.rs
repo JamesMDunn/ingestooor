@@ -128,7 +128,10 @@ impl TransactionParserTrait for Drift {
                     let farm_gstate_doot = FarmGlobalDooot {
                         time,
                         farm_pubkey: post_spot_market.pubkey.to_string(),
-                        last_updated_slot: None,
+                        // DOUBLE CHECK
+                        per_unit_type: 1,
+                        last_updated: None,
+                        reward_end: None,
                         reward_rates: vec![reward_rate],
                         reward_tokens_per_token_stored: vec![],
                     };
@@ -146,7 +149,6 @@ impl TransactionParserTrait for Drift {
                     time,
                     user_pubkey: insurance_fund_stake_datum.pubkey.to_string(),
                     farm_pubkey: post_spot_market.pubkey.to_string(),
-                    last_updated_slot: None,
                     token_deposits: vec![Decimal::from(insurance_fund_stake.if_shares)],
                     reward_tokens_pending: vec![],
                     reward_tokens_complete: vec![],
@@ -236,7 +238,10 @@ impl StateSource for Drift {
             let farm_gstate_doot = FarmGlobalDooot {
                 time,
                 farm_pubkey: spot_market_key.to_string(),
-                last_updated_slot: None,
+                // DOUBLE CHECK
+                per_unit_type: 1,
+                last_updated: None,
+                reward_end: None,
                 reward_rates: vec![reward_rate],
                 reward_tokens_per_token_stored: vec![],
             };
@@ -250,7 +255,6 @@ impl StateSource for Drift {
                         time,
                         user_pubkey: insurance_fund_stake.authority.to_string(),
                         farm_pubkey: spot_market_key.to_string(),
-                        last_updated_slot: None,
                         token_deposits: vec![Decimal::from(insurance_fund_stake.if_shares)],
                         reward_tokens_pending: vec![],
                         reward_tokens_complete: vec![],

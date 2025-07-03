@@ -133,7 +133,9 @@ impl TransactionParserTrait for KaminoFarms {
                     let farm_gstate_doot = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        last_updated_slot: None,
+                        per_unit_type: 1,
+                        last_updated: None,
+                        reward_end: None,
                         reward_rates,
                         reward_tokens_per_token_stored,
                     });
@@ -157,7 +159,6 @@ impl TransactionParserTrait for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
-                        last_updated_slot: None,
                         token_deposits: vec![Self::safe_decimal_from_u128(
                             kamino_user_state.active_stake_scaled,
                         )],
@@ -256,7 +257,9 @@ impl StateSource for KaminoFarms {
                     let farm_gstate_doot = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        last_updated_slot: None,
+                        per_unit_type: 1,
+                        last_updated: None,
+                        reward_end: None,
                         reward_rates,
                         reward_tokens_per_token_stored,
                     });
@@ -280,7 +283,6 @@ impl StateSource for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
-                        last_updated_slot: None,
                         token_deposits: vec![Self::safe_decimal_from_u128(
                             kamino_user_state.active_stake_scaled,
                         )],
