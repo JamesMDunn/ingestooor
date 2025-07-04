@@ -29,8 +29,7 @@ use step_ingestooor_sdk::dooot::{
     OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot,
     SolBalanceUserDooot, SolTransferEventDooot, SubscriptionPurchaseEventDooot,
     SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
-    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
-    YieldBearingGlobalDooot,
+    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
