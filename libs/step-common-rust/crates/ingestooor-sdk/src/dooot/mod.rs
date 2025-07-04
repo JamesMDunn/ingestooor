@@ -68,6 +68,7 @@ pub use slot_stats::*;
 pub use sol_balance::*;
 #[doc(inline)]
 pub use spl::*;
+use strum_macros::EnumIter;
 #[doc(inline)]
 pub use subscriptions::*;
 #[doc(inline)]
@@ -76,14 +77,13 @@ pub use swap::*;
 pub use token_missing_owner::*;
 #[doc(inline)]
 pub use token_price::*;
+use ts_rs::TS;
 #[doc(inline)]
 pub use vaults::*;
 #[doc(inline)]
 pub use wallet_claimable_balance::*;
-
-use crate::dooot::yield_bearing::YieldBearingGlobalDooot;
-use strum_macros::EnumIter;
-use ts_rs::TS;
+#[doc(inline)]
+pub use yield_bearing::*;
 
 #[enum_dispatch]
 pub trait ClickhouseDoootTrait: DoootTrait + Default {

@@ -19,8 +19,8 @@ use ts_rs::TS;
 )]
 #[dooot(name = "YieldBearingGlobal")]
 #[clickhouse(
-    table = "incoming_yield_bearing_info_dooot",
-    queue = "yield_bearing_info_dooot",
+    table = "incoming_yield_bearing_global_dooot",
+    queue = "yield_bearing_global_dooot",
     flush_ms = 5000
 )]
 pub struct YieldBearingGlobalDooot {

@@ -30,6 +30,7 @@ use step_ingestooor_sdk::dooot::{
     SolBalanceUserDooot, SolTransferEventDooot, SubscriptionPurchaseEventDooot,
     SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
     TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -46,7 +47,6 @@ use crate::rabbit_factory::UserRabbitQueueInfo;
 use crate::ts_cache_manager::CacheInstance;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
-use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 
 const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 

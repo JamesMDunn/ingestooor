@@ -1,6 +1,7 @@
 use crate::staking::marinade::SOL_MINT;
 use crate::state_source::{AccountProvider, AccountProviderAccount, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::Context;
 use anyhow::{anyhow, Ok};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
@@ -8,7 +9,6 @@ use num_traits::ToPrimitive;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::{program_pack::Pack, pubkey::Pubkey};
-use solana_transaction_status::UiPartiallyDecodedInstruction;
 use spl_token::state::Mint;
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
@@ -17,9 +17,7 @@ use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::jupiter_perp_gen::jup_perps::accounts::{Custody, Pool};
 use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot};
-use step_ingestooor_sdk::utils::util_fns::{
-    convert_blocktime_to_micros, get_partially_decoded_variant,
-};
+use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     trait_defs::cache::TimeSeriesCacheLike, trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
@@ -44,16 +42,6 @@ impl Token {
         use Token::*;
         static ALL: [Token; 5] = [Usdc, Sol, Usdt, Wbtc, Weth];
         &ALL
-    }
-    // the index into your `part_dec.accounts[...]`
-    fn acct_idx(&self) -> usize {
-        match self {
-            Token::Usdc => 17,
-            Token::Sol => 14,
-            Token::Usdt => 18,
-            Token::Wbtc => 16,
-            Token::Weth => 15,
-        }
     }
     fn decimals(&self) -> u8 {
         match self {
@@ -93,22 +81,11 @@ impl Token {
 }
 
 impl JLP {
-    fn all_custodies_present(part_dec: &UiPartiallyDecodedInstruction) -> bool {
-        let acct_strs: Vec<String> = part_dec.accounts.iter().map(|pk| pk.to_string()).collect();
-
-        Token::custodies()
-            .iter()
-            .all(|want: &String| acct_strs.contains(want))
-    }
-    fn fetch_custody_assets(
-        idx: usize,
-        part_dec: &UiPartiallyDecodedInstruction,
-        txn: &impl TransactionLike,
-    ) -> anyhow::Result<(u64, u64)> {
-        let acc = &part_dec.accounts[idx];
+    fn fetch_custody_assets(tok: &Token, txn: &impl TransactionLike) -> anyhow::Result<(u64, u64)> {
+        let acc = tok.custody_address();
         let data = txn
-            .get_account_data_after(&acc.to_string())?
-            .ok_or_else(|| anyhow!("missing custody account {}", idx))?;
+            .get_account_data_after(acc)?
+            .ok_or_else(|| anyhow!("missing custody account {}", acc))?;
         let c: Custody = Custody::deserialize(&mut &data[8..])
             .map_err(|e| anyhow!("custody deserialize failed: {}", e))?;
         Ok((c.assets.owned, c.assets.locked))
@@ -123,7 +100,6 @@ impl JLP {
     }
 
     fn get_mint_underlyings_global(
-        part_dec: &UiPartiallyDecodedInstruction,
         txn: &impl TransactionLike,
     ) -> anyhow::Result<(HashMap<String, f64>, HashMap<String, Decimal>)> {
         let (supply_raw, supply_dec) = Self::fetch_jlp_mint_info(txn)?;
@@ -136,11 +112,10 @@ impl JLP {
         let mut totals = HashMap::new();
 
         for &tok in Token::all() {
-            let idx = tok.acct_idx();
             let dec = tok.decimals();
             let mint = tok.mint_address().to_string();
 
-            let (owned, _) = Self::fetch_custody_assets(idx, part_dec, txn)?;
+            let (owned, _) = Self::fetch_custody_assets(&tok, txn)?;
             totals.insert(mint.clone(), Decimal::from(owned));
             let hr_amount = owned as f64 / 10f64.powi(dec as i32);
             per_parent.insert(mint.clone(), hr_amount / jlp_supply);
@@ -168,43 +143,39 @@ impl TransactionParserTrait for JLP {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
-        for ix in txn.get_flattened_ixs() {
-            if ix.get_ix_program_id(txn) != PERPETUALS_PROGRAM_ID {
-                continue;
-            }
+        let account_keys = txn.get_account_keys();
+        let has_all_custodies = Token::custodies()
+            .iter()
+            .all(|custody| account_keys.iter().any(|acc| acc.pubkey == *custody));
+        let has_pool_state = account_keys.iter().any(|acc| acc.pubkey == POOL_STATE_PK);
 
-            let Some(part_dec) = get_partially_decoded_variant(ix.instruction) else {
-                continue;
-            };
-            if !Self::all_custodies_present(part_dec) {
-                continue;
-            };
-            if part_dec.accounts.contains(&POOL_STATE_PK.to_string()) {
-                let pre_data = txn
-                    .get_account_data_before(POOL_STATE_PK)?
-                    .ok_or_else(|| anyhow!("missing pool state"))?;
-                let post_data = txn
-                    .get_account_data_after(POOL_STATE_PK)?
-                    .ok_or_else(|| anyhow!("missing pool state"))?;
-                if post_data == pre_data {
-                    continue;
-                }
-                let pool_acc = Pool::deserialize(&mut &post_data[8..])?;
-                let apr_u64 = pool_acc.pool_apr.fee_apr_bps;
-                let apr_dec = Decimal::from(apr_u64)
-                    .checked_div(Decimal::new(100, 0))
-                    .expect("failed to divide");
-                let apr_f64 = apr_dec.to_f64().expect("failed to convert apr_dec"); //weekly apr
-                let apr_dooot = YieldBearingGlobalDooot {
-                    time: txn.get_block_time(),
-                    yield_bearing_mint: JLP_MINT.to_string(),
-                    program_pubkey: PERPETUALS_PROGRAM_ID.to_string(),
-                    apr: apr_f64,
-                };
-                dooot.push(Dooot::YieldBearingGlobal(apr_dooot));
-            }
+        if !(has_all_custodies && has_pool_state) {
+            return Ok(());
+        }
+        let pre_data = txn
+            .get_account_data_before(POOL_STATE_PK)?
+            .ok_or_else(|| anyhow!("missing pool state"))?;
+        let post_data = txn
+            .get_account_data_after(POOL_STATE_PK)?
+            .ok_or_else(|| anyhow!("missing pool state"))?;
 
-            let (per_parent, totals) = Self::get_mint_underlyings_global(part_dec, txn)?;
+        if post_data != pre_data {
+            let pool_acc = Pool::deserialize(&mut &post_data[8..])?;
+            let apr_u64 = pool_acc.pool_apr.fee_apr_bps;
+            let apr_dec = Decimal::from(apr_u64)
+                .checked_div(Decimal::new(100, 0))
+                .context("Division by zero when calculating APR")?;
+            let apr_f64 = apr_dec
+                .to_f64()
+                .context("Failed to convert APR Decimal to f64")?; //weekly apr
+            let apr_dooot = YieldBearingGlobalDooot {
+                time: txn.get_block_time(),
+                yield_bearing_mint: JLP_MINT.to_string(),
+                program_pubkey: PERPETUALS_PROGRAM_ID.to_string(),
+                apr: apr_f64,
+            };
+            dooot.push(Dooot::YieldBearingGlobal(apr_dooot));
+            let (per_parent, totals) = Self::get_mint_underlyings_global(txn)?;
 
             let mints: Vec<String> = Token::all()
                 .iter()
@@ -217,9 +188,9 @@ impl TransactionParserTrait for JLP {
                     per_parent
                         .get(mint)
                         .copied()
-                        .expect("ratio exists for all tokens")
+                        .context(format!("Missing ratio for token {}", mint))
                 })
-                .collect();
+                .collect::<anyhow::Result<Vec<_>>>()?;
 
             let total_underlying_amounts: Vec<Decimal> = mints
                 .iter()
@@ -227,9 +198,9 @@ impl TransactionParserTrait for JLP {
                     totals
                         .get(mint)
                         .cloned()
-                        .expect("total exists for all tokens")
+                        .context(format!("Missing total for token {}", mint))
                 })
-                .collect();
+                .collect::<anyhow::Result<Vec<_>>>()?;
 
             let jlp_dooot = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                 time: txn.get_block_time(),
@@ -258,8 +229,8 @@ impl StateSource for JLP {
         let timestamp = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let mut wanted: HashSet<Pubkey> = Token::custodies()
             .into_iter()
-            .map(|s| Pubkey::from_str(&s).expect("failed to parse pubkey"))
-            .collect();
+            .map(|s| Pubkey::from_str(&s).with_context(|| format!("Failed to parse pubkey {}", s)))
+            .collect::<anyhow::Result<HashSet<_>>>()?;
 
         wanted.insert(Pubkey::from_str(JLP_MINT)?);
         let all_accs: Vec<AccountProviderAccount> = acct_provider
