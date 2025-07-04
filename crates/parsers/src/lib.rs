@@ -55,7 +55,6 @@ pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
 pub use repeating_order::JupiterDCA;
-pub use repeating_order::JupiterValueAverage;
 pub use staking::jupiter::JupiterStaking;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::solayer_avs::SolayerAvs;
@@ -144,7 +143,6 @@ pub enum TransactionParser {
     OkxSwap,
     RewardOptions,
     JupiterDCA,
-    JupiterValueAverage,
     JupiterStaking,
     FlashTrade,
     FragmetricRestake,
@@ -222,9 +220,6 @@ impl Clone for TransactionParser {
                 TransactionParser::RewardOptions(RewardOptions {})
             }
             TransactionParser::JupiterDCA(_) => TransactionParser::JupiterDCA(JupiterDCA {}),
-            TransactionParser::JupiterValueAverage(_) => {
-                TransactionParser::JupiterValueAverage(JupiterValueAverage {})
-            }
             TransactionParser::JupiterStaking(_) => {
                 TransactionParser::JupiterStaking(JupiterStaking {})
             }
@@ -234,11 +229,11 @@ impl Clone for TransactionParser {
             }
             TransactionParser::CarrotVault(_) => TransactionParser::CarrotVault(CarrotVault {}),
             TransactionParser::KaminoFarms(_) => TransactionParser::KaminoFarms(KaminoFarms {}),
-            TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
             TransactionParser::StepSubscriptions(_) => {
                 TransactionParser::StepSubscriptions(StepSubscriptions {})
             }
             TransactionParser::PumpFunAMM(_) => TransactionParser::PumpFunAMM(PumpFunAMM {}),
+            TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
             TransactionParser::JupiterLimitOrderV2(_) => {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
@@ -289,15 +284,16 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OkxSwap),
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
-        TransactionParser::from(JupiterValueAverage),
-        TransactionParser::from(JupiterStaking),
         TransactionParser::from(FlashTrade),
+        TransactionParser::from(JupiterStaking),
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
-        TransactionParser::from(JLP),
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
+        TransactionParser::from(JLP),
         TransactionParser::from(JupiterLimitOrderV2),
     ]
 }
+
+mod test {}
