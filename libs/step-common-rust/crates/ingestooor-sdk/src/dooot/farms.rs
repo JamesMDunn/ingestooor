@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
@@ -8,7 +7,7 @@ use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 /// Same as LP one, but may diverge in future
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
 pub struct FarmInfoUnderlyingMintVault {
     pub mint: String,
     pub vault: String,
@@ -26,7 +25,6 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
@@ -51,15 +49,13 @@ pub struct FarmInfoDooot {
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_global_farm_state")]
-#[dooot(name = "FarmGlobal", proc = "indexer.fn_insert_time_global_farm_state")]
+#[dooot(name = "FarmGlobal")]
 #[clickhouse(
     table = "incoming_farm_global_dooot",
     queue = "farm_global_dooot",
@@ -71,45 +67,39 @@ pub struct FarmGlobalDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
-    // TODO: CHECK THIS
     #[ts(type = "number")]
     // 0: per slot, 1: per second
-    pub per_unit_type: u32,
-    // DECIMAL??
+    pub per_unit_type: u8,
+    // slot, time, etc. defined in per_unit_type
     #[ts(type = "number")]
-    pub last_updated: Option<Decimal>,
+    pub last_updated: u64,
+    // slot, time, etc. defined in per_unit_type
     #[ts(type = "number[]")]
-    // VEC DECIMAL??
-    pub reward_end: Option<Vec<Decimal>>,
+    pub reward_end: Option<Vec<u64>>,
     #[topic]
     pub farm_pubkey: String,
-    /// u64s
-    /// // SHOULD BE STRING FOR TS HERE?...
+    /// u64s.
     #[ts(type = "number[]")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
-    )]
-    pub reward_rates: Vec<Decimal>,
+    pub reward_atoms_per_atom_elapsed: Vec<u64>,
     /// u128s
     #[ts(type = "number[]")]
-    pub reward_tokens_per_token_stored: Vec<String>,
+    pub reward_atoms_per_atom_stored: Vec<String>,
 }
+
+// total_reward_atoms_per_atom = reward_atoms_per_atom_stored + ((min(now, reward_end) - last_updated) * reward_atoms_per_atom_elapsed)
 
 #[derive(
     Serialize,
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
     ClickhouseDooot,
     clickhouse::Row,
 )]
-#[postgres(name = "type_user_farm_state")]
-#[dooot(name = "FarmUser", proc = "indexer.fn_insert_time_user_farm_state")]
+#[dooot(name = "FarmUser")]
 #[clickhouse(
     table = "incoming_farm_user_dooot",
     queue = "farm_user_dooot",
@@ -127,23 +117,13 @@ pub struct FarmUserDooot {
     pub user_pubkey: String,
     /// u64s
     #[ts(type = "number[]")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
-    )]
-    pub token_deposits: Vec<Decimal>,
+    pub token_deposits: Vec<u64>, 
     /// u64s
     #[ts(type = "number[]")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
-    )]
-    pub reward_tokens_pending: Vec<Decimal>,
-    /// u64s
+    pub reward_atoms_pending: Vec<u64>,
+    /// u128s
     #[ts(type = "number[]")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_vec_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_vec_u64"
-    )]
-    pub reward_tokens_complete: Vec<Decimal>,
+    pub reward_atoms_per_atom_complete: Vec<String>,
 }
+
+// total_user_rewards = ((total_reward_atoms_per_atom - reward_atoms_per_atom_complete) * token_deposits) + reward_atoms_pending

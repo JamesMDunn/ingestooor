@@ -120,20 +120,20 @@ impl TransactionParserTrait for Drift {
 
                 if should_emit {
                     let reward_rate = if post_spot_market.insurance_fund.total_shares > 0 {
-                        Decimal::from(vault_balance)
-                            / Decimal::from(post_spot_market.insurance_fund.total_shares)
+                        vault_balance
+                            / post_spot_market.insurance_fund.total_shares
                     } else {
-                        Decimal::from(0)
+                        0
                     };
                     let farm_gstate_doot = FarmGlobalDooot {
                         time,
                         farm_pubkey: post_spot_market.pubkey.to_string(),
                         // DOUBLE CHECK
                         per_unit_type: 1,
-                        last_updated: None,
+                        last_updated: 0,
                         reward_end: None,
-                        reward_rates: vec![reward_rate],
-                        reward_tokens_per_token_stored: vec![],
+                        reward_atoms_per_atom_elapsed: vec![reward_rate as u64], // CHECK u128 CONVERSION
+                        reward_atoms_per_atom_stored: vec![],
                     };
                     dooot.push(Dooot::FarmGlobal(farm_gstate_doot));
                 }
@@ -149,9 +149,9 @@ impl TransactionParserTrait for Drift {
                     time,
                     user_pubkey: insurance_fund_stake_datum.pubkey.to_string(),
                     farm_pubkey: post_spot_market.pubkey.to_string(),
-                    token_deposits: vec![Decimal::from(insurance_fund_stake.if_shares)],
-                    reward_tokens_pending: vec![],
-                    reward_tokens_complete: vec![],
+                    token_deposits: vec![insurance_fund_stake.if_shares as u64], // CHECK u128 CONVERSION
+                    reward_atoms_pending: vec![],
+                    reward_atoms_per_atom_complete: vec![],
                 };
                 dooot.push(Dooot::FarmUser(user_doot));
             }
@@ -229,10 +229,10 @@ impl StateSource for Drift {
                 .expect("vault balance not found");
 
             let reward_rate = if spot_market.insurance_fund.total_shares > 0 {
-                Decimal::from(vault_balance)
-                    / Decimal::from(spot_market.insurance_fund.total_shares)
+                vault_balance
+                    / spot_market.insurance_fund.total_shares
             } else {
-                Decimal::from(0)
+                0
             };
 
             let farm_gstate_doot = FarmGlobalDooot {
@@ -240,10 +240,10 @@ impl StateSource for Drift {
                 farm_pubkey: spot_market_key.to_string(),
                 // DOUBLE CHECK
                 per_unit_type: 1,
-                last_updated: None,
+                last_updated: 0, // NEED TO FIND THIS OR MAKE IT ON OPTION
                 reward_end: None,
-                reward_rates: vec![reward_rate],
-                reward_tokens_per_token_stored: vec![],
+                reward_atoms_per_atom_elapsed: vec![reward_rate as u64],
+                reward_atoms_per_atom_stored: vec![],
             };
             gstate_dooots.push(Dooot::FarmGlobal(farm_gstate_doot));
 
@@ -255,9 +255,9 @@ impl StateSource for Drift {
                         time,
                         user_pubkey: insurance_fund_stake.authority.to_string(),
                         farm_pubkey: spot_market_key.to_string(),
-                        token_deposits: vec![Decimal::from(insurance_fund_stake.if_shares)],
-                        reward_tokens_pending: vec![],
-                        reward_tokens_complete: vec![],
+                        token_deposits: vec![insurance_fund_stake.if_shares as u64], // CHECK u128 CONVERSION
+                        reward_atoms_pending: vec![],
+                        reward_atoms_per_atom_complete: vec![],
                     };
                     user_dooots.push(Dooot::FarmUser(user_doot));
                 }

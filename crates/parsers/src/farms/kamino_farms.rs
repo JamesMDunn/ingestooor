@@ -14,15 +14,6 @@ use step_ingestooor_sdk::{
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 
-impl KaminoFarms {
-    fn safe_decimal_from_u128(value: u128) -> Decimal {
-        const MAX_SAFE_U128: u128 = 1_000_000_000_000_000;
-
-        let safe_value = min(value, MAX_SAFE_U128);
-        let safe_u64 = safe_value as u64;
-        Decimal::from(safe_u64)
-    }
-}
 pub struct KaminoFarms;
 
 const KAMINO_FARMS_PROGRAM_ID: &str = "FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr";
@@ -104,7 +95,7 @@ impl TransactionParserTrait for KaminoFarms {
                         })
                         .collect();
 
-                    let reward_rates: Vec<Decimal> = reward_infos
+                    let reward_atoms_per_atom_elapsed: Vec<u64> = reward_infos
                         .iter()
                         .map(|reward_info| {
                             reward_info
@@ -112,19 +103,19 @@ impl TransactionParserTrait for KaminoFarms {
                                 .points
                                 .iter()
                                 .rfind(|point| point.reward_per_time_unit > 0)
-                                .map(|point| Decimal::from(point.reward_per_time_unit))
-                                .unwrap_or_else(|| Decimal::ZERO)
+                                .map(|point| point.reward_per_time_unit)
+                                .unwrap_or_else(|| 0)
                         })
                         .collect();
 
-                    let reward_tokens_per_token_stored: Vec<String> = reward_infos
+                    let reward_atoms_per_atom_stored: Vec<String> = reward_infos
                         .iter()
                         .enumerate()
                         .filter_map(|(index, reward_info)| {
-                            reward_rates
+                            reward_atoms_per_atom_elapsed
                                 .get(index)
                                 .and_then(|rr| {
-                                    rr.checked_div(Decimal::from(reward_info.rewards_available))
+                                    rr.checked_div(reward_info.rewards_available)
                                 })
                                 .map(|dec| dec.to_string())
                         })
@@ -134,10 +125,10 @@ impl TransactionParserTrait for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         per_unit_type: 1,
-                        last_updated: None,
+                        last_updated: 0, // USE reward_infos.last_issuance[0] since it is the same for all active reward infos *assumption*
                         reward_end: None,
-                        reward_rates,
-                        reward_tokens_per_token_stored,
+                        reward_atoms_per_atom_elapsed,
+                        reward_atoms_per_atom_stored,
                     });
                     dooots.push(farm_gstate_doot);
                 }
@@ -148,22 +139,20 @@ impl TransactionParserTrait for KaminoFarms {
                             anyhow::anyhow!("Failed to deserialize Kamino userState: {}", e)
                         })?;
 
-                    let reward_tokens_pending: Vec<Decimal> = kamino_user_state
+                    let reward_atoms_pending: Vec<u64> = kamino_user_state
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| Decimal::from(x))
+                        .map(|&x| x)
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
-                        token_deposits: vec![Self::safe_decimal_from_u128(
-                            kamino_user_state.active_stake_scaled,
-                        )],
-                        reward_tokens_complete: vec![], // Not provided for the user
-                        reward_tokens_pending,
+                        token_deposits: vec![kamino_user_state.active_stake_scaled as u64],
+                        reward_atoms_per_atom_complete: vec![], // Not provided for the user
+                        reward_atoms_pending,
                     });
                     dooots.push(farm_ustate_dooot);
                 }
@@ -228,7 +217,7 @@ impl StateSource for KaminoFarms {
                         })
                         .collect();
 
-                    let reward_rates: Vec<Decimal> = reward_infos
+                    let reward_atoms_per_atom_elapsed: Vec<u64> = reward_infos
                         .iter()
                         .map(|reward_info| {
                             reward_info
@@ -236,19 +225,19 @@ impl StateSource for KaminoFarms {
                                 .points
                                 .iter()
                                 .rfind(|point| point.reward_per_time_unit > 0)
-                                .map(|point| Decimal::from(point.reward_per_time_unit))
-                                .unwrap_or_else(|| Decimal::ZERO)
+                                .map(|point| point.reward_per_time_unit)
+                                .unwrap_or_else(|| 0)
                         })
                         .collect();
 
-                    let reward_tokens_per_token_stored: Vec<String> = reward_infos
+                    let reward_atoms_per_atom_stored: Vec<String> = reward_infos
                         .iter()
                         .enumerate()
                         .filter_map(|(index, reward_info)| {
-                            reward_rates
+                            reward_atoms_per_atom_elapsed
                                 .get(index)
                                 .and_then(|rr| {
-                                    rr.checked_div(Decimal::from(reward_info.rewards_available))
+                                    rr.checked_div(reward_info.rewards_available)
                                 })
                                 .map(|dec| dec.to_string())
                         })
@@ -258,10 +247,10 @@ impl StateSource for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         per_unit_type: 1,
-                        last_updated: None,
+                        last_updated: 0,
                         reward_end: None,
-                        reward_rates,
-                        reward_tokens_per_token_stored,
+                        reward_atoms_per_atom_elapsed,
+                        reward_atoms_per_atom_stored,
                     });
                     tx.send(farm_gstate_doot)?;
                 }
@@ -272,22 +261,20 @@ impl StateSource for KaminoFarms {
                             anyhow::anyhow!("Failed to deserialize Kamino userState: {}", e)
                         })?;
 
-                    let reward_tokens_pending: Vec<Decimal> = kamino_user_state
+                    let reward_atoms_pending: Vec<u64> = kamino_user_state
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| Decimal::from(x))
+                        .map(|&x| x)
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
-                        token_deposits: vec![Self::safe_decimal_from_u128(
-                            kamino_user_state.active_stake_scaled,
-                        )],
-                        reward_tokens_complete: vec![],
-                        reward_tokens_pending,
+                        token_deposits: vec![kamino_user_state.active_stake_scaled as u64], // SEEMS TO BE A u128 SO CHECK THIS CONVERSION
+                        reward_atoms_per_atom_complete: vec![],
+                        reward_atoms_pending,
                     });
                     tx.send(farm_ustate_dooot)?;
                 }
