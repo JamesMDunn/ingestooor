@@ -59,7 +59,7 @@ impl JupiterLimitOrderV2 {
         let taking_amount = reader.read_next_le_u64()?;
 
         reader.move_index_to(240);
-        let expired_tag = reader.read_next_le_u8()?;
+        let expired_tag = reader.read_next_single_byte()?;
         let expiry_ts = if expired_tag == 0 {
             None
         } else {
@@ -92,7 +92,7 @@ impl JupiterLimitOrderV2 {
         let taking_amount = reader.read_next_le_u64()?;
 
         reader.move_index_to(232);
-        let expired_tag = reader.read_next_le_u8()?;
+        let expired_tag = reader.read_next_single_byte()?;
         let expiry_ts = if expired_tag == 0 {
             None
         } else {
