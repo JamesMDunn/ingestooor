@@ -225,9 +225,9 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
     ) -> Result<()> {
         let time = txn.get_block_time();
         let accounts = txn.iter_accounts().filter(|a| {
-            (a.owner_program == Some(JUPITER_LO)
-                || a.owner_program == Some(JUPITER_LO_V2)
-                || a.owner_program.is_none())
+            (a.post_owner_program == Some(JUPITER_LO)
+                || a.post_owner_program == Some(JUPITER_LO_V2)
+                || a.post_owner_program.is_none())
                 && a.datum_changed
         });
 
@@ -235,7 +235,7 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
         let is_buy = signer != SELLING_SIGNER;
 
         for acct in accounts {
-            let buf = if acct.owner_program.is_some() {
+            let buf = if acct.post_owner_program.is_some() {
                 acct.unpack_post_datum()?
                     .ok_or_else(|| anyhow!("missing post datum {}", acct.pubkey))?
             } else {
@@ -253,8 +253,8 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 Self::get_order_information_v1(&buf[DISC_LEN..], acct.pubkey.to_string())?
                 //they dont have specific order id in V1 and the only txn they have cancelOrder, so that im passing acct pk as unique_id
             };
-            let prog = acct.owner_program.unwrap_or(JUPITER_LO_V2).to_string();
-            let (price, unfilled_qty) = match acct.owner_program {
+            let prog = acct.post_owner_program.unwrap_or(JUPITER_LO_V2).to_string();
+            let (price, unfilled_qty) = match acct.post_owner_program {
                 None => (Decimal::zero(), Decimal::zero()),
                 Some(_) => {
                     let price = Self::compute_price(&info, txn)?;
