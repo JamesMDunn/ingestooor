@@ -46,7 +46,7 @@ impl JupiterLimitOrderV2 {
         let safe_u64 = safe_value as u64;
         Decimal::from(safe_u64)
     }
-    fn get_order_information(account: &[u8]) -> Result<OrderInfo> {
+    fn get_order_information_v2(account: &[u8]) -> Result<OrderInfo> {
         let mut reader = StepAccountReader::new(account);
         let maker = reader.read_next_pubkey()?.to_string();
         let input_mint = reader.read_next_pubkey()?.to_string();
@@ -77,18 +77,47 @@ impl JupiterLimitOrderV2 {
             input_mint,
             output_mint,
             unique_id,
-            _ori_making_amount,
-            _ori_taking_amount,
+            making_amount,
+            taking_amount,
+            expiry_ts,
+        })
+    }
+    fn get_order_information_v1(account: &[u8], order_account_pk: String) -> Result<OrderInfo> {
+        let mut reader = StepAccountReader::new(account);
+        let maker = reader.read_next_pubkey()?.to_string();
+        let input_mint = reader.read_next_pubkey()?.to_string();
+        let output_mint = reader.read_next_pubkey()?.to_string();
+        reader.move_index_to(112);
+        let making_amount = reader.read_next_le_u64()?;
+        let taking_amount = reader.read_next_le_u64()?;
+
+        reader.move_index_to(232);
+        let expired_tag = reader.read_next_le_u8()?;
+        let expiry_ts = if expired_tag == 0 {
+            None
+        } else {
+            let raw = reader.read_next_le_i64()?;
+            Some(
+                DateTime::from_timestamp(raw, 0)
+                    .ok_or(anyhow!(
+                        "Failed to convert expiry to datetime in JupiterLimitOrderV1"
+                    ))?
+                    .naive_utc(),
+            )
+        };
+        Ok(OrderInfo {
+            maker,
+            input_mint,
+            output_mint,
+            unique_id: order_account_pk,
             making_amount,
             taking_amount,
             expiry_ts,
         })
     }
     fn compute_price(info: &OrderInfo, txn: &impl TransactionLike) -> Result<Decimal> {
-        let making = Decimal::from_u64(info.making_amount)
-            .ok_or_else(|| anyhow!("making_amount too big"))?;
-        let taking = Decimal::from_u64(info.taking_amount)
-            .ok_or_else(|| anyhow!("taking_amount too big"))?;
+        let making = Self::safe_decimal_from_u128(info.making_amount as u128);
+        let taking = Self::safe_decimal_from_u128(info.taking_amount as u128);
 
         let base_dec = txn.get_token_decimals(&info.input_mint)? as u32;
         let quote_dec = txn.get_token_decimals(&info.output_mint)? as u32;
@@ -131,7 +160,7 @@ impl JupiterLimitOrderV2 {
 
                 order_map.insert(acct.pubkey, (data.to_vec(), *acct.account.owner()));
 
-                if let Ok(info) = Self::get_order_information(&data[DISC_LEN..]) {
+                if let Ok(info) = Self::get_order_information_v2(&data[DISC_LEN..]) {
                     if let Ok(pk) = Pubkey::from_str(&info.input_mint) {
                         mints_set.insert(pk);
                     }
@@ -169,8 +198,6 @@ struct OrderInfo {
     input_mint: String,
     output_mint: String,
     unique_id: String,
-    _ori_making_amount: u64,
-    _ori_taking_amount: u64,
     making_amount: u64,
     taking_amount: u64,
     expiry_ts: Option<NaiveDateTime>,
@@ -219,10 +246,14 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
             if &buf[..DISC_LEN] != ORDER_ACCOUNT_DISC {
                 continue;
             }
-            let info = Self::get_order_information(&buf[DISC_LEN..])?;
 
+            let info = if buf.len() == 372 {
+                Self::get_order_information_v2(&buf[DISC_LEN..])?
+            } else {
+                Self::get_order_information_v1(&buf[DISC_LEN..], acct.pubkey.to_string())?
+                //they dont have specific order id in V1 and the only txn they have cancelOrder, so that im passing acct pk as unique_id
+            };
             let prog = acct.owner_program.unwrap_or(JUPITER_LO_V2).to_string();
-
             let (price, unfilled_qty) = match acct.owner_program {
                 None => (Decimal::zero(), Decimal::zero()),
                 Some(_) => {
@@ -285,7 +316,7 @@ impl StateSource for JupiterLimitOrderV2 {
             }
 
             let str_prog = owner.to_string();
-            let info = match Self::get_order_information(&data_vec[DISC_LEN..]) {
+            let info = match Self::get_order_information_v2(&data_vec[DISC_LEN..]) {
                 Ok(i) => i,
                 Err(e) => {
                     log::warn!("Failed to parse order info for {}: {:?}", order_pubkey, e);
@@ -403,7 +434,41 @@ mod tests {
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use TransactionParserTrait;
+    #[tokio::test]
+    async fn failing() {
+        let f_str = fs::read_to_string("./tests/jupiter/failing.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
 
+        if let Dooot::ClobUser(clob) = &dooot[0] {
+            assert!(clob.is_buy);
+            assert_eq!(
+                clob.order_id,
+                "HtNEe9CzqmJqQPS1FksRkLuPiYzBUhRVfR66dznNeysN"
+            );
+            assert_eq!(clob.price, Decimal::from_str("0").unwrap());
+            assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
+            assert_eq!(
+                clob.base_mint,
+                "DNvXa6zFwwuKaqrpxFxtLB5cXmWNT88bH752JdDtFBEV"
+            );
+            assert_eq!(
+                clob.quote_mint,
+                "So11111111111111111111111111111111111111112"
+            );
+        } else {
+            panic!("Expected a ClobUser variant in initialize_order");
+        }
+    }
     #[tokio::test]
     async fn initialize_order() {
         let f_str = fs::read_to_string("./tests/jupiter/jup-lo-real.json").unwrap();
@@ -417,11 +482,10 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
         assert_eq!(dooot.len(), 1);
 
         if let Dooot::ClobUser(clob) = &dooot[0] {
-            assert_eq!(clob.is_buy, true);
+            assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
             assert_eq!(clob.price, Decimal::from_str("1.091704").unwrap());
             assert_eq!(clob.unfilled_qty, Decimal::from_str("45883320").unwrap());
@@ -450,11 +514,10 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("word {:#?}", dooot);
 
         assert_eq!(dooot.len(), 1);
         if let Dooot::ClobUser(clob) = &dooot[0] {
-            assert_eq!(clob.is_buy, false);
+            assert!(!clob.is_buy);
             assert_eq!(clob.order_id, "17145284959675887166");
             assert_eq!(clob.price, Decimal::from_str("146.509818").unwrap());
             assert_eq!(
@@ -489,7 +552,7 @@ mod tests {
         assert_eq!(dooot.len(), 1);
 
         if let Dooot::ClobUser(clob) = &dooot[0] {
-            assert_eq!(clob.is_buy, true);
+            assert!(clob.is_buy);
             assert_eq!(clob.order_id, "16616626560520775950");
             assert_eq!(clob.price, Decimal::from_str("0").unwrap());
             assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
