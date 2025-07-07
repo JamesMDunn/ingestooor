@@ -30,7 +30,7 @@ const ORDER_ACCOUNT_DISC: &[u8] = &[0x86, 0xad, 0xdf, 0xb9, 0x4d, 0x56, 0x1c, 0x
 const DISC_LEN: usize = 8;
 
 const CLICKHOUSE_PRECISION: u32 = 18;
-const CLICKHOUSE_SCALE: u32 = 6;
+const CLICKHOUSE_SCALE: u32 = 9;
 const MAX_INTEGER_DIGITS: usize = (CLICKHOUSE_PRECISION - CLICKHOUSE_SCALE) as usize;
 
 pub struct DecimalsAndOrders {
@@ -316,10 +316,17 @@ impl StateSource for JupiterLimitOrderV2 {
             }
 
             let str_prog = owner.to_string();
-            let info = match Self::get_order_information_v2(&data_vec[DISC_LEN..]) {
-                Ok(i) => i,
-                Err(e) => {
-                    log::warn!("Failed to parse order info for {}: {:?}", order_pubkey, e);
+
+            let info = if data_vec.len() == 372 {
+                Self::get_order_information_v2(&data_vec[DISC_LEN..]).ok()
+            } else {
+                Self::get_order_information_v1(&data_vec[DISC_LEN..], order_pubkey.to_string()).ok()
+            };
+
+            let info = match info {
+                Some(info) => info,
+                None => {
+                    log::warn!("Failed to parse order info for {}", order_pubkey);
                     continue;
                 }
             };
@@ -391,7 +398,7 @@ impl StateSource for JupiterLimitOrderV2 {
             let int_part_str = price.trunc().abs().to_string();
             if int_part_str.len() > MAX_INTEGER_DIGITS {
                 log::warn!(
-                    "Price {} too large for Decimal(18,6), skipping order {}",
+                    "Price {} too large for Decimal(18,9), skipping order {}",
                     price,
                     order_pubkey
                 );
@@ -487,7 +494,7 @@ mod tests {
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
-            assert_eq!(clob.price, Decimal::from_str("1.091704").unwrap());
+            assert_eq!(clob.price, Decimal::from_str("1.091703917").unwrap());
             assert_eq!(clob.unfilled_qty, Decimal::from_str("45883320").unwrap());
             assert_eq!(
                 clob.base_mint,
@@ -519,7 +526,7 @@ mod tests {
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(!clob.is_buy);
             assert_eq!(clob.order_id, "17145284959675887166");
-            assert_eq!(clob.price, Decimal::from_str("146.509818").unwrap());
+            assert_eq!(clob.price, Decimal::from_str("146.509818342").unwrap());
             assert_eq!(
                 clob.unfilled_qty,
                 Decimal::from_str("107490169425").unwrap()
