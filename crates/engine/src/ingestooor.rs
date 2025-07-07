@@ -29,7 +29,7 @@ use step_ingestooor_sdk::dooot::{
     OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot,
     SolBalanceUserDooot, SolTransferEventDooot, SubscriptionPurchaseEventDooot,
     SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
-    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -41,13 +41,11 @@ use step_ingestooor_sdk::{
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc::Receiver;
 
-use indexer_rabbitmq::geyser::{Message, TransactionNotify};
-use step_ingestooor_parsers::TransactionParserTrait;
-
 use crate::data_access::{CHDataWriter, PGDataWriter};
 use crate::hybrid_cache_manager::CacheInstance;
 use crate::rabbit_factory::UserRabbitQueueInfo;
-use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
+use indexer_rabbitmq::geyser::{Message, TransactionNotify};
+use step_ingestooor_parsers::TransactionParserTrait;
 
 const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 

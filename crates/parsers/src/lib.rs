@@ -148,9 +148,9 @@ pub enum TransactionParser {
     FragmetricRestake,
     CarrotVault,
     KaminoFarms,
+    JLP,
     StepSubscriptions,
     PumpFunAMM,
-    JLP,
     JupiterLimitOrderV2,
 }
 
@@ -286,6 +286,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupiterDCA),
         TransactionParser::from(JupiterStaking),
         TransactionParser::from(FlashTrade),
+        TransactionParser::from(JupiterStaking),
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
