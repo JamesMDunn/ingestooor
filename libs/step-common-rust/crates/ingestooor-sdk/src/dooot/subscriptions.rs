@@ -50,6 +50,8 @@ pub struct SubscriptionPurchaseEventDooot {
     )]
     pub time: NaiveDateTime,
     #[topic]
+    pub tx_id: String,
+    #[topic]
     pub regarding_pubkey: String,
     #[topic]
     pub user_pubkey: String,

@@ -28,15 +28,14 @@ use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadat
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::repeating_order::JupiterDCA;
 use crate::spl::tokens::TokenTransfer;
+use crate::spl::yield_bearing::jlp::JLP;
 use crate::staking::flash::FlashTrade;
 use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
-use crate::{
-    AtrixAmmV1, Drift, JupiterValueAverage, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults,
-};
+use crate::{AtrixAmmV1, Drift, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -70,10 +69,10 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumStaking),
             StateSourcingParser::from(Drift),
             StateSourcingParser::from(JupiterDCA),
-            StateSourcingParser::from(JupiterValueAverage),
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(JLP),
             StateSourcingParser::from(StepSubscriptions),
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
@@ -127,12 +126,12 @@ pub enum StateSourcingParser {
     RaydiumStaking,
     Drift,
     JupiterDCA,
-    JupiterValueAverage,
     FlashTrade,
     FragmetricRestake,
     KaminoFarms,
     StepSubscriptions,
     PumpFunAMM,
+    JLP,
     JupiterLimitOrderV2,
 }
 pub struct AccountProviderAccount {
