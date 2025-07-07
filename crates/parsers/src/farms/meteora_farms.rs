@@ -73,11 +73,11 @@ impl TransactionParserTrait for MeteoraFarms {
                             }],
                             reward_token_vaults: vec![
                                 FarmInfoUnderlyingMintVault {
-                                    mint: farm.reward_a_vault.to_string(), // WTF SHOULDNT WE BE PUTTIING THE MINT HERE???
+                                    mint: farm.reward_a_mint.to_string(),
                                     vault: farm.reward_a_vault.to_string(),
                                 },
                                 FarmInfoUnderlyingMintVault {
-                                    mint: farm.reward_b_vault.to_string(),
+                                    mint: farm.reward_b_mint.to_string(),
                                     vault: farm.reward_b_vault.to_string(),
                                 },
                             ],
@@ -88,31 +88,18 @@ impl TransactionParserTrait for MeteoraFarms {
                         dooots.push(farm_info);
                     }
 
-                    let reward_a_per_token_stored = farm.reward_a_per_token_stored;
-                    let reward_b_per_token_stored = farm.reward_b_per_token_stored;
-
-                    let reward_a_rate = farm.reward_a_rate;
-                    let reward_b_rate = farm.reward_b_rate;
-
-                    let last_updated_time = chrono::DateTime::from_timestamp(farm.last_update_time as i64, 0)
-                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
-                    .naive_utc();
-
-                    let reward_end_time = chrono::DateTime::from_timestamp(farm.reward_duration_end as i64, 0)
-                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
-                    .naive_utc();
-
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         per_unit_type: 1,
                         last_updated: farm.last_update_time,
                         reward_end: Some(vec![farm.reward_duration_end]),
-                        reward_atoms_per_atom_elapsed: vec![reward_a_rate.into(), reward_b_rate.into()],
+                        reward_rates: vec![farm.reward_a_rate.into(), farm.reward_b_rate.into()],
                         reward_atoms_per_atom_stored: vec![
-                            reward_a_per_token_stored.to_string(),
-                            reward_b_per_token_stored.to_string(),
+                            farm.reward_a_per_token_stored.to_string(),
+                            farm.reward_b_per_token_stored.to_string(),
                         ],
+                        total_qty_staked: farm.total_staked,
                     });
 
                     dooots.push(global_state);
@@ -134,7 +121,8 @@ impl TransactionParserTrait for MeteoraFarms {
                             user.reward_a_per_token_complete.to_string(),
                             user.reward_b_per_token_complete.to_string(),
                         ],
-                        token_deposits: vec![user.balance_staked.into()],
+                        qty_staked: user.balance_staked.into(),
+                        closed: false,
                     });
 
                     dooots.push(user_state);
@@ -190,11 +178,11 @@ impl StateSource for MeteoraFarms {
                         }],
                         reward_token_vaults: vec![
                             FarmInfoUnderlyingMintVault {
-                                mint: farm.reward_a_vault.to_string(),
+                                mint: farm.reward_a_mint.to_string(),
                                 vault: farm.reward_a_vault.to_string(),
                             },
                             FarmInfoUnderlyingMintVault {
-                                mint: farm.reward_b_vault.to_string(),
+                                mint: farm.reward_b_mint.to_string(),
                                 vault: farm.reward_b_vault.to_string(),
                             },
                         ],
@@ -204,25 +192,18 @@ impl StateSource for MeteoraFarms {
 
                     tx.send(farm_info)?;
 
-                    let last_updated_time = chrono::DateTime::from_timestamp(farm.last_update_time as i64, 0)
-                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
-                    .naive_utc();
-
-                    let reward_end_time = chrono::DateTime::from_timestamp(farm.reward_duration_end as i64, 0)
-                    .ok_or(anyhow!("Failed to convert expiry to datetime in Exercise"))?
-                    .naive_utc();
-
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         per_unit_type: 1,
                         last_updated: farm.last_update_time,
                         reward_end: Some(vec![farm.reward_duration_end]),
-                        reward_atoms_per_atom_elapsed: vec![farm.reward_a_rate.into(), farm.reward_b_rate.into()],
+                        reward_rates: vec![farm.reward_a_rate.into(), farm.reward_b_rate.into()],
                         reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
                             farm.reward_b_per_token_stored.to_string(),
                         ],
+                        total_qty_staked: farm.total_staked,
                     });
 
                     gstate_dooots.push(global_state);
@@ -245,7 +226,8 @@ impl StateSource for MeteoraFarms {
                             user.reward_a_per_token_complete.to_string(),
                             user.reward_b_per_token_complete.to_string(),
                         ],
-                        token_deposits: vec![user.balance_staked.into()],
+                        qty_staked: user.balance_staked.into(),
+                        closed: false,
                     });
 
                     user_dooots.push(user_state);

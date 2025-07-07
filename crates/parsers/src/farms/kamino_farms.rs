@@ -95,7 +95,7 @@ impl TransactionParserTrait for KaminoFarms {
                         })
                         .collect();
 
-                    let reward_atoms_per_atom_elapsed: Vec<u64> = reward_infos
+                    let reward_rates: Vec<u64> = reward_infos
                         .iter()
                         .map(|reward_info| {
                             reward_info
@@ -112,7 +112,7 @@ impl TransactionParserTrait for KaminoFarms {
                         .iter()
                         .enumerate()
                         .filter_map(|(index, reward_info)| {
-                            reward_atoms_per_atom_elapsed
+                            reward_rates
                                 .get(index)
                                 .and_then(|rr| {
                                     rr.checked_div(reward_info.rewards_available)
@@ -127,8 +127,9 @@ impl TransactionParserTrait for KaminoFarms {
                         per_unit_type: 1,
                         last_updated: 0, // USE reward_infos.last_issuance[0] since it is the same for all active reward infos *assumption*
                         reward_end: None,
-                        reward_atoms_per_atom_elapsed,
+                        reward_rates,
                         reward_atoms_per_atom_stored,
+                        total_qty_staked: 0, // COME BACK AND FIX
                     });
                     dooots.push(farm_gstate_doot);
                 }
@@ -150,9 +151,10 @@ impl TransactionParserTrait for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
-                        token_deposits: vec![kamino_user_state.active_stake_scaled as u64],
+                        qty_staked: kamino_user_state.active_stake_scaled as u64,
                         reward_atoms_per_atom_complete: vec![], // Not provided for the user
                         reward_atoms_pending,
+                        closed: false,
                     });
                     dooots.push(farm_ustate_dooot);
                 }
@@ -217,7 +219,7 @@ impl StateSource for KaminoFarms {
                         })
                         .collect();
 
-                    let reward_atoms_per_atom_elapsed: Vec<u64> = reward_infos
+                    let reward_rates: Vec<u64> = reward_infos
                         .iter()
                         .map(|reward_info| {
                             reward_info
@@ -234,7 +236,7 @@ impl StateSource for KaminoFarms {
                         .iter()
                         .enumerate()
                         .filter_map(|(index, reward_info)| {
-                            reward_atoms_per_atom_elapsed
+                            reward_rates
                                 .get(index)
                                 .and_then(|rr| {
                                     rr.checked_div(reward_info.rewards_available)
@@ -249,8 +251,9 @@ impl StateSource for KaminoFarms {
                         per_unit_type: 1,
                         last_updated: 0,
                         reward_end: None,
-                        reward_atoms_per_atom_elapsed,
+                        reward_rates,
                         reward_atoms_per_atom_stored,
+                        total_qty_staked: 0, // COME BACK AND FIX
                     });
                     tx.send(farm_gstate_doot)?;
                 }
@@ -272,9 +275,10 @@ impl StateSource for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
-                        token_deposits: vec![kamino_user_state.active_stake_scaled as u64], // SEEMS TO BE A u128 SO CHECK THIS CONVERSION
+                        qty_staked: kamino_user_state.active_stake_scaled as u64,
                         reward_atoms_per_atom_complete: vec![],
                         reward_atoms_pending,
+                        closed: false,
                     });
                     tx.send(farm_ustate_dooot)?;
                 }

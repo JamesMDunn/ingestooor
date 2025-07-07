@@ -80,10 +80,12 @@ pub struct FarmGlobalDooot {
     pub farm_pubkey: String,
     /// u64s.
     #[ts(type = "number[]")]
-    pub reward_atoms_per_atom_elapsed: Vec<u64>,
+    pub reward_rates: Vec<u64>,
     /// u128s
     #[ts(type = "number[]")]
     pub reward_atoms_per_atom_stored: Vec<String>,
+    #[ts(type = "number")]
+    pub total_qty_staked: u64,
 }
 
 // total_reward_atoms_per_atom = reward_atoms_per_atom_stored + ((min(now, reward_end) - last_updated) * reward_atoms_per_atom_elapsed)
@@ -116,14 +118,15 @@ pub struct FarmUserDooot {
     #[topic]
     pub user_pubkey: String,
     /// u64s
-    #[ts(type = "number[]")]
-    pub token_deposits: Vec<u64>, 
+    #[ts(type = "number")]
+    pub qty_staked: u64, 
     /// u64s
     #[ts(type = "number[]")]
     pub reward_atoms_pending: Vec<u64>,
     /// u128s
     #[ts(type = "number[]")]
     pub reward_atoms_per_atom_complete: Vec<String>,
+    pub closed: bool,
 }
 
 // total_user_rewards = ((total_reward_atoms_per_atom - reward_atoms_per_atom_complete) * token_deposits) + reward_atoms_pending

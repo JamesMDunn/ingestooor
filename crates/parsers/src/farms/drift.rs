@@ -132,8 +132,9 @@ impl TransactionParserTrait for Drift {
                         per_unit_type: 1,
                         last_updated: 0,
                         reward_end: None,
-                        reward_atoms_per_atom_elapsed: vec![reward_rate as u64], // CHECK u128 CONVERSION
+                        reward_rates: vec![reward_rate as u64], // CHECK u128 CONVERSION
                         reward_atoms_per_atom_stored: vec![],
+                        total_qty_staked: 0, // COME BACK AND FIX
                     };
                     dooot.push(Dooot::FarmGlobal(farm_gstate_doot));
                 }
@@ -149,9 +150,10 @@ impl TransactionParserTrait for Drift {
                     time,
                     user_pubkey: insurance_fund_stake_datum.pubkey.to_string(),
                     farm_pubkey: post_spot_market.pubkey.to_string(),
-                    token_deposits: vec![insurance_fund_stake.if_shares as u64], // CHECK u128 CONVERSION
+                    qty_staked: insurance_fund_stake.if_shares as u64, // CHECK u128 CONVERSION
                     reward_atoms_pending: vec![],
                     reward_atoms_per_atom_complete: vec![],
+                    closed: false,
                 };
                 dooot.push(Dooot::FarmUser(user_doot));
             }
@@ -242,8 +244,9 @@ impl StateSource for Drift {
                 per_unit_type: 1,
                 last_updated: 0, // NEED TO FIND THIS OR MAKE IT ON OPTION
                 reward_end: None,
-                reward_atoms_per_atom_elapsed: vec![reward_rate as u64],
+                reward_rates: vec![reward_rate as u64],
                 reward_atoms_per_atom_stored: vec![],
+                total_qty_staked: 0, // COME BACK AND FIX
             };
             gstate_dooots.push(Dooot::FarmGlobal(farm_gstate_doot));
 
@@ -255,9 +258,10 @@ impl StateSource for Drift {
                         time,
                         user_pubkey: insurance_fund_stake.authority.to_string(),
                         farm_pubkey: spot_market_key.to_string(),
-                        token_deposits: vec![insurance_fund_stake.if_shares as u64], // CHECK u128 CONVERSION
+                        qty_staked: insurance_fund_stake.if_shares as u64, // CHECK u128 CONVERSION
                         reward_atoms_pending: vec![],
                         reward_atoms_per_atom_complete: vec![],
+                        closed: false,
                     };
                     user_dooots.push(Dooot::FarmUser(user_doot));
                 }
