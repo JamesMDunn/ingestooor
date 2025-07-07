@@ -148,9 +148,9 @@ pub enum TransactionParser {
     FragmetricRestake,
     CarrotVault,
     KaminoFarms,
-    JLP,
     StepSubscriptions,
     PumpFunAMM,
+    JLP,
     JupiterLimitOrderV2,
 }
 
@@ -295,3 +295,5 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupiterLimitOrderV2),
     ]
 }
+
+mod test {}
