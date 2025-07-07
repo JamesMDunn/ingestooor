@@ -50,7 +50,7 @@ impl TransactionParserTrait for SolayerRestake {
     ) -> anyhow::Result<()> {
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(SOLAYER_RESTAKE_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(SOLAYER_RESTAKE_PROGRAM_ID));
 
         let mut restaking_pools = HashMap::new();
 
@@ -206,6 +206,8 @@ impl TransactionParserTrait for SolayerRestake {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(pool_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);
@@ -226,6 +228,8 @@ impl TransactionParserTrait for SolayerRestake {
                         swap_auth_pubkey: user.to_string(),
                         time: txn.get_block_time(),
                         market_pubkey: Some(pool_pubkey.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
 
                     dooots.push(swap_doot);

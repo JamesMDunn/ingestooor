@@ -56,6 +56,15 @@ where
 // Wrapper type for Borsh deserialization
 pub struct AsBorsh<T>(pub T);
 
+impl<T> Deref for AsBorsh<T> {
+    type Target = T;
+
+    #[allow(clippy::unwrap_used)]
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl<T> Discriminatable for AsBorsh<T>
 where
     T: Discriminatable,

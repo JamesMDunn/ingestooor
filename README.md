@@ -40,6 +40,45 @@ All state emitted is assumed to be the state at the END of the transaction.  No 
 
 As the title suggests, these are events - not state.  Token Transfer, Clob Fill, etc.  They would most often be used by analytics to get volume or top trades or whale watching. They may or may not be user specific.
 
+### Creating a New Dooot
+
+When you create a new dooot, you need to integrate it into the ingestion pipeline. This requires two steps:
+
+1. **Add a task for the new dooot type** in `crates/engine/src/ingestooor.rs` around line 538-550:
+   ```rust
+   let your_new_dooot_task = ch_data_writer.make_inserter_task::<YourNewDoootType>()?;
+   ```
+
+2. **Add a variant in the select statement** in the same file around line 580-680:
+   ```rust
+   tokio::select! {
+       // ... existing variants ...
+       _ = your_new_dooot_task => {
+           log::info!("Your new dooot task finished");
+       }
+   }
+   ```
+
+This ensures that your new dooot type is properly handled by the data writer and integrated into the async task management system. Without these additions, your dooot won't be processed by the ingestion pipeline.
+
+### Adding Dooots to the ClickHouse Writer
+
+New dooots must also be registered in the ClickHouse writer macro in `crates/state_initializer/src/ch_writer_lite.rs` around line 66:
+
+```rust
+define_ch_writer_lite! {
+    // ... existing dooots ...
+    (YourDoootName, YourDoootType, i_your_dooot_name),
+}
+```
+
+The macro takes three parameters:
+- `YourDoootName`: A descriptive name for the dooot
+- `YourDoootType`: The actual Rust type of your dooot
+- `i_your_dooot_name`: The ClickHouse table identifier (lowercase with underscores)
+
+This registration is required for the state initializer to properly write your dooot data to ClickHouse during backfilling operations.
+
 # Status and Progress
 
 There is a Google sheet kept for tracking parsers and dooots of different types.

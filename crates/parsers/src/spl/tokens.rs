@@ -163,14 +163,14 @@ impl TransactionParserTrait for TokenTransfer {
 
         // Then, get all mints with changed supplies
         let acct_iter = txn.iter_accounts().filter(|a| {
-            let Some(owner) = a.owner_program else {
+            let Some(owner) = a.post_owner_program else {
                 return false;
             };
 
             owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID
         });
         for acct in acct_iter {
-            let Some(owner_program) = acct.owner_program else {
+            let Some(owner_program) = acct.post_owner_program else {
                 // Already guaranteed to be Some above
                 continue;
             };

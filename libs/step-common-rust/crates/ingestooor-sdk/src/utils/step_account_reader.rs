@@ -27,8 +27,15 @@ impl<'a> StepAccountReader<'a> {
     /// Advance the current index by `by` bytes.
     ///
     /// The new index is clamped to the length of the data.
-    pub fn advance(&mut self, by: usize) {
+    pub fn advance_clamped(&mut self, by: usize) {
         self.current_index = self.current_index.saturating_add(by).min(self.data.len());
+    }
+
+    /// Advance the current index by `by` bytes.
+    ///
+    /// The new index is **not** clamped to the length of the data, and can go out of bounds.
+    pub fn advance_unclamped(&mut self, by: usize) {
+        self.current_index = self.current_index.saturating_add(by);
     }
 
     /// Rewind the current index by `by` bytes.
@@ -45,7 +52,8 @@ impl<'a> StepAccountReader<'a> {
         let start = &self.current_index;
         let end = start + count;
         self.data.get(*start..end).context(format!(
-            "Cannot read bytes from [{start}..{end}]. Went out of bounds"
+            "Cannot read bytes from [{start}..{end}]. Went out of bounds (length: {})",
+            self.data.len()
         ))
     }
 
@@ -54,7 +62,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_bytes(&mut self, count: usize) -> Result<&'a [u8]> {
         let bytes = self.read_bytes(count)?;
-        self.advance(count);
+        self.advance_unclamped(count);
         Ok(bytes)
     }
 
@@ -68,24 +76,41 @@ impl<'a> StepAccountReader<'a> {
     /// Reads all bytes from the current index to the end of the data and advances the index.
     pub fn read_bytes_to_end(&mut self) -> &'a [u8] {
         let bytes = self.read_bytes_to_end_no_advance();
-        self.advance(bytes.len());
+        self.advance_unclamped(bytes.len());
         bytes
     }
 
-    /// Reads a little-endian u8 from the data.
+    /// Reads a little-endian u128 from the data.
     ///
     /// Returns an error if the read would go out of bounds.
-    pub fn read_le_u8(&self) -> Result<u8> {
-        let bytes = self.read_bytes(1)?;
-        Ok(u8::from_le_bytes(bytes.try_into()?))
+    pub fn read_le_u128(&self) -> Result<u128> {
+        let bytes = self.read_bytes(16)?;
+        Ok(u128::from_le_bytes(bytes.try_into()?))
     }
 
-    /// Reads a little-endian u8 from the data and advances the index.
+    /// Reads a little-endian u128 from the data and advances the index.
     ///
     /// Returns an error if the read would go out of bounds.
-    pub fn read_next_le_u8(&mut self) -> Result<u8> {
-        let value = self.read_le_u8()?;
-        self.advance(1);
+    pub fn read_next_le_u128(&mut self) -> Result<u128> {
+        let value = self.read_le_u128()?;
+        self.advance_unclamped(16);
+        Ok(value)
+    }
+
+    /// Reads a little-endian i128 from the data.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_le_i128(&self) -> Result<i128> {
+        let bytes = self.read_bytes(16)?;
+        Ok(i128::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian i128 from the data and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_i128(&mut self) -> Result<i128> {
+        let value = self.read_le_i128()?;
+        self.advance_unclamped(16);
         Ok(value)
     }
 
@@ -102,7 +127,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_u64(&mut self) -> Result<u64> {
         let value = self.read_le_u64()?;
-        self.advance(8);
+        self.advance_unclamped(8);
         Ok(value)
     }
 
@@ -119,7 +144,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_i64(&mut self) -> Result<i64> {
         let value = self.read_le_i64()?;
-        self.advance(8);
+        self.advance_unclamped(8);
         Ok(value)
     }
 
@@ -136,7 +161,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_i32(&mut self) -> Result<i32> {
         let value = self.read_le_i32()?;
-        self.advance(4);
+        self.advance_unclamped(4);
         Ok(value)
     }
 
@@ -153,7 +178,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_single_byte(&mut self) -> Result<u8> {
         let byte = self.read_single_byte()?;
-        self.advance(1);
+        self.advance_unclamped(1);
         Ok(byte)
     }
 
@@ -169,7 +194,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_pubkey(&mut self) -> Result<&'a Pubkey> {
         let pubkey = self.read_pubkey()?;
-        self.advance(32);
+        self.advance_unclamped(32);
         Ok(pubkey)
     }
 
@@ -186,7 +211,7 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds, or if `bytemuck::try_from_bytes` fails.
     pub fn read_next_pod_type<T: Pod>(&mut self) -> Result<&'a T> {
         let pod = self.read_pod_type::<T>()?;
-        self.advance(std::mem::size_of::<T>());
+        self.advance_unclamped(std::mem::size_of::<T>());
         Ok(pod)
     }
 
@@ -208,7 +233,7 @@ impl<'a> StepAccountReader<'a> {
         let value = T::deserialize(&mut bytes)?;
         let len_after = bytes.len();
 
-        self.advance(len_before - len_after);
+        self.advance_unclamped(len_before - len_after);
         Ok(value)
     }
 }

@@ -179,6 +179,22 @@
             1015971792739,
             934087680
         ],
+        "preOwners": [
+            "11111111111111111111111111111111",
+            null,
+            "DCA265Vj8a9CEuX1eb1LWRnDT7uK6q1xMipnNyatn23M",
+            null,
+            null,
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "NativeLoader1111111111111111111111111111111",
+            "BPFLoader2111111111111111111111111111111111",
+            "NativeLoader1111111111111111111111111111111",
+            null,
+            "BPFLoaderUpgradeab1e11111111111111111111111",
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "BPFLoader2111111111111111111111111111111111"
+        ],
         "postOwners": [
             "11111111111111111111111111111111",
             null,
