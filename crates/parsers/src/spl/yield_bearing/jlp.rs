@@ -296,6 +296,24 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_test() {
+        let path = "./tests/jlp/failing.json";
+        let message_json = fs::read_to_string(path).unwrap();
+        let f_json: DecodedTransaction = DecodedTransaction::from_rabbit_message_json(
+            serde_json::from_str(&message_json).unwrap(),
+        )
+        .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: JLP = JLP;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn failing_test() {
         let path = "./tests/jlp/jlp.json";
         let message_json = fs::read_to_string(path).unwrap();
         let f_json: DecodedTransaction = DecodedTransaction::from_rabbit_message_json(
