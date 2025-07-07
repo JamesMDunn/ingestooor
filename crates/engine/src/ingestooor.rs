@@ -5,7 +5,6 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use super::parser_manager::ParserManager;
-use crate::ch_cache_manager::CacheInstance;
 use anyhow::{Context, Result};
 use futures_util::{Future, FutureExt, StreamExt};
 use itertools::Itertools;
@@ -43,6 +42,7 @@ use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc::Receiver;
 
 use crate::data_access::{CHDataWriter, PGDataWriter};
+use crate::hybrid_cache_manager::CacheInstance;
 use crate::rabbit_factory::UserRabbitQueueInfo;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;

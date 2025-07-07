@@ -1,8 +1,8 @@
 use chrono::NaiveDateTime;
 
-pub struct CacheSql;
+pub struct ChCacheSql;
 
-impl CacheSql {
+impl ChCacheSql {
     pub fn get_with_max_age_and_ref_time(
         cache_key: &str,
         reference_time: NaiveDateTime,

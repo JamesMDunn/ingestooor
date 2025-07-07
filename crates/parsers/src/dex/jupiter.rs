@@ -7,10 +7,10 @@ use num_traits::{FromPrimitive, Zero};
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
-use std::collections::HashMap;
+use std::cmp::min;
+use std::collections::{HashMap, HashSet};
 use std::result::Result::Ok;
 use std::str::FromStr;
-use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
 use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -28,13 +28,25 @@ const JUPITER_LO_V2: &str = "j1o2qRpjcyUwEvwtcfhEQefh773ZgjxcVRry7LDqg5X";
 const SELLING_SIGNER: &str = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
 const ORDER_ACCOUNT_DISC: &[u8] = &[0x86, 0xad, 0xdf, 0xb9, 0x4d, 0x56, 0x1c, 0x33];
 const DISC_LEN: usize = 8;
+
+const CLICKHOUSE_PRECISION: u32 = 18;
+const CLICKHOUSE_SCALE: u32 = 9;
+const MAX_INTEGER_DIGITS: usize = (CLICKHOUSE_PRECISION - CLICKHOUSE_SCALE) as usize;
+
 pub struct DecimalsAndOrders {
     mint_decimals: HashMap<Pubkey, u8>,
     orders: HashMap<Pubkey, (Vec<u8>, Pubkey)>,
 }
 
 impl JupiterLimitOrderV2 {
-    fn get_order_information(account: &[u8]) -> Result<OrderInfo> {
+    fn safe_decimal_from_u128(value: u128) -> Decimal {
+        const MAX_SAFE_U128: u128 = 1_000_000_000_000_000;
+
+        let safe_value = min(value, MAX_SAFE_U128);
+        let safe_u64 = safe_value as u64;
+        Decimal::from(safe_u64)
+    }
+    fn get_order_information_v2(account: &[u8]) -> Result<OrderInfo> {
         let mut reader = StepAccountReader::new(account);
         let maker = reader.read_next_pubkey()?.to_string();
         let input_mint = reader.read_next_pubkey()?.to_string();
@@ -47,7 +59,7 @@ impl JupiterLimitOrderV2 {
         let taking_amount = reader.read_next_le_u64()?;
 
         reader.move_index_to(240);
-        let expired_tag = reader.read_next_le_u8()?;
+        let expired_tag = reader.read_next_single_byte()?;
         let expiry_ts = if expired_tag == 0 {
             None
         } else {
@@ -65,18 +77,47 @@ impl JupiterLimitOrderV2 {
             input_mint,
             output_mint,
             unique_id,
-            _ori_making_amount,
-            _ori_taking_amount,
+            making_amount,
+            taking_amount,
+            expiry_ts,
+        })
+    }
+    fn get_order_information_v1(account: &[u8], order_account_pk: String) -> Result<OrderInfo> {
+        let mut reader = StepAccountReader::new(account);
+        let maker = reader.read_next_pubkey()?.to_string();
+        let input_mint = reader.read_next_pubkey()?.to_string();
+        let output_mint = reader.read_next_pubkey()?.to_string();
+        reader.move_index_to(112);
+        let making_amount = reader.read_next_le_u64()?;
+        let taking_amount = reader.read_next_le_u64()?;
+
+        reader.move_index_to(232);
+        let expired_tag = reader.read_next_single_byte()?;
+        let expiry_ts = if expired_tag == 0 {
+            None
+        } else {
+            let raw = reader.read_next_le_i64()?;
+            Some(
+                DateTime::from_timestamp(raw, 0)
+                    .ok_or(anyhow!(
+                        "Failed to convert expiry to datetime in JupiterLimitOrderV1"
+                    ))?
+                    .naive_utc(),
+            )
+        };
+        Ok(OrderInfo {
+            maker,
+            input_mint,
+            output_mint,
+            unique_id: order_account_pk,
             making_amount,
             taking_amount,
             expiry_ts,
         })
     }
     fn compute_price(info: &OrderInfo, txn: &impl TransactionLike) -> Result<Decimal> {
-        let making = Decimal::from_u64(info.making_amount)
-            .ok_or_else(|| anyhow!("making_amount too big"))?;
-        let taking = Decimal::from_u64(info.taking_amount)
-            .ok_or_else(|| anyhow!("taking_amount too big"))?;
+        let making = Self::safe_decimal_from_u128(info.making_amount as u128);
+        let taking = Self::safe_decimal_from_u128(info.taking_amount as u128);
 
         let base_dec = txn.get_token_decimals(&info.input_mint)? as u32;
         let quote_dec = txn.get_token_decimals(&info.output_mint)? as u32;
@@ -94,20 +135,20 @@ impl JupiterLimitOrderV2 {
 
         //left it like this rather than converting cuz the base mint and the quote mint's place is
         // not changing even tho the txn changes to sell/buy
-        let price = making
+        let mut price = making
             .checked_div(taking)
             .and_then(|v| v.checked_mul(scale))
             .unwrap_or(Decimal::zero());
+        price = price.round_dp(CLICKHOUSE_SCALE);
         Ok(price)
     }
-
     fn collect_mints_and_orders<A: AccountProvider>(acct_provider: A) -> Result<DecimalsAndOrders> {
         let order_disc = ORDER_ACCOUNT_DISC;
         let token_pid = Pubkey::from_str(TOKEN_PROGRAM_ID)?;
         let token22_pid = Pubkey::from_str(TOKEN_2022_PROGRAM_ID)?;
 
         let mut order_map = HashMap::new();
-        let mut mints_set = std::collections::HashSet::new();
+        let mut mints_set = HashSet::new();
 
         for prog in &[JUPITER_LO, JUPITER_LO_V2] {
             let pid = Pubkey::from_str(prog)?;
@@ -119,13 +160,15 @@ impl JupiterLimitOrderV2 {
 
                 order_map.insert(acct.pubkey, (data.to_vec(), *acct.account.owner()));
 
-                if let Ok(info) = Self::get_order_information(&data[DISC_LEN..]) {
+                if let Ok(info) = Self::get_order_information_v2(&data[DISC_LEN..]) {
                     if let Ok(pk) = Pubkey::from_str(&info.input_mint) {
                         mints_set.insert(pk);
                     }
                     if let Ok(pk) = Pubkey::from_str(&info.output_mint) {
                         mints_set.insert(pk);
                     }
+                } else {
+                    log::warn!("Skipping order with invalid data: {}", acct.pubkey);
                 }
             }
         }
@@ -148,14 +191,13 @@ impl JupiterLimitOrderV2 {
         })
     }
 }
+
 #[derive(Debug)]
 struct OrderInfo {
     maker: String,
     input_mint: String,
     output_mint: String,
     unique_id: String,
-    _ori_making_amount: u64,
-    _ori_taking_amount: u64,
     making_amount: u64,
     taking_amount: u64,
     expiry_ts: Option<NaiveDateTime>,
@@ -204,10 +246,14 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
             if &buf[..DISC_LEN] != ORDER_ACCOUNT_DISC {
                 continue;
             }
-            let info = Self::get_order_information(&buf[DISC_LEN..])?;
 
+            let info = if buf.len() == 372 {
+                Self::get_order_information_v2(&buf[DISC_LEN..])?
+            } else {
+                Self::get_order_information_v1(&buf[DISC_LEN..], acct.pubkey.to_string())?
+                //they dont have specific order id in V1 and the only txn they have cancelOrder, so that im passing acct pk as unique_id
+            };
             let prog = acct.post_owner_program.unwrap_or(JUPITER_LO_V2).to_string();
-
             let (price, unfilled_qty) = match acct.post_owner_program {
                 None => (Decimal::zero(), Decimal::zero()),
                 Some(_) => {
@@ -249,44 +295,94 @@ impl StateSource for JupiterLimitOrderV2 {
         &self,
         _config: Option<String>,
         acct_provider: impl AccountProvider,
-        tx: SyncSender<Dooot>,
+        tx: std::sync::mpsc::SyncSender<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-        let dos =
-            Self::collect_mints_and_orders(acct_provider).expect("collect_mints_and_orders failed");
+
+        let dos = match Self::collect_mints_and_orders(acct_provider) {
+            Ok(d) => d,
+            Err(e) => {
+                log::error!("Failed to collect mints and orders: {:?}", e);
+                return Ok(());
+            }
+        };
         let mint_map = dos.mint_decimals;
         let order_map = dos.orders;
+
         for (order_pubkey, (data_vec, owner)) in order_map {
             if &data_vec[..DISC_LEN] != ORDER_ACCOUNT_DISC {
                 continue;
             }
-            let info = Self::get_order_information(&data_vec[DISC_LEN..])?;
+
             let str_prog = owner.to_string();
 
-            let in_decimals = *mint_map
-                .get(&Pubkey::from_str(&info.input_mint)?)
-                .expect("failed to get decimals");
-            let out_decimals = *mint_map
-                .get(&Pubkey::from_str(&info.output_mint)?)
-                .expect("failed to get decimals");
+            let info = if data_vec.len() == 372 {
+                Self::get_order_information_v2(&data_vec[DISC_LEN..]).ok()
+            } else {
+                Self::get_order_information_v1(&data_vec[DISC_LEN..], order_pubkey.to_string()).ok()
+            };
+
+            let info = match info {
+                Some(info) => info,
+                None => {
+                    log::warn!("Failed to parse order info for {}", order_pubkey);
+                    continue;
+                }
+            };
+
+            // input mint validation
+            let input_pk = match Pubkey::from_str(&info.input_mint) {
+                Ok(pk) => pk,
+                Err(e) => {
+                    log::warn!("Invalid input_mint {}: {:?}", info.input_mint, e);
+                    continue;
+                }
+            };
+            let in_decimals = match mint_map.get(&input_pk) {
+                Some(&d) => d,
+                None => {
+                    log::warn!(
+                        "Missing decimals for input_mint {}: skipping order {}",
+                        info.input_mint,
+                        order_pubkey
+                    );
+                    continue;
+                }
+            };
+
+            // output mint validation
+            let output_pk = match Pubkey::from_str(&info.output_mint) {
+                Ok(pk) => pk,
+                Err(e) => {
+                    log::warn!("Invalid output_mint {}: {:?}", info.output_mint, e);
+                    continue;
+                }
+            };
+            let out_decimals = match mint_map.get(&output_pk) {
+                Some(&d) => d,
+                None => {
+                    log::warn!(
+                        "Missing decimals for output_mint {}: skipping order {}",
+                        info.output_mint,
+                        order_pubkey
+                    );
+                    continue;
+                }
+            };
 
             if info.taking_amount == 0 {
-                // no filled quantity, skip this order
                 continue;
             }
 
-            let making = match Decimal::from_u64(info.making_amount) {
-                Some(d) => d,
-                None => continue, // too big, skip
-            };
-            let taking = match Decimal::from_u64(info.taking_amount) {
-                Some(d) => d,
-                None => continue,
-            };
+            let making = Self::safe_decimal_from_u128(info.making_amount as u128);
+            let taking = Self::safe_decimal_from_u128(info.taking_amount as u128);
+            if taking.is_zero() {
+                continue;
+            }
 
             let exp = out_decimals as i64 - in_decimals as i64;
-            let scale = if exp >= 0 {
+            let scale_factor = if exp >= 0 {
                 Decimal::from_i128(10i128.pow(exp as u32)).expect("scale overflow")
             } else {
                 Decimal::new(1, (-exp) as u32)
@@ -294,8 +390,20 @@ impl StateSource for JupiterLimitOrderV2 {
 
             let price = making
                 .checked_div(taking)
-                .and_then(|v| v.checked_mul(scale))
-                .unwrap_or(Decimal::zero());
+                .and_then(|v| v.checked_mul(scale_factor))
+                .unwrap_or(Decimal::zero())
+                .round_dp(CLICKHOUSE_SCALE);
+
+            // Skip if price integer part exceeds ClickHouse Decimal(18,6) limits
+            let int_part_str = price.trunc().abs().to_string();
+            if int_part_str.len() > MAX_INTEGER_DIGITS {
+                log::warn!(
+                    "Price {} too large for Decimal(18,9), skipping order {}",
+                    price,
+                    order_pubkey
+                );
+                continue;
+            }
 
             let unfilled_qty = Decimal::from(info.making_amount as i128);
 
@@ -313,14 +421,18 @@ impl StateSource for JupiterLimitOrderV2 {
                 quote_mint: info.output_mint,
                 expiry_ts: info.expiry_ts,
             });
-            tx.send(clob_user_dooot)?;
+            if let Err(e) = tx.send(clob_user_dooot) {
+                log::warn!("Failed to send dooot for {}: {:?}", order_pubkey, e);
+            }
         }
         Ok(())
     }
+
     fn get_name(&self) -> &'static str {
         "Jupiter Limit Order V2"
     }
 }
+
 #[cfg(test)]
 mod tests {
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
@@ -329,7 +441,41 @@ mod tests {
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use TransactionParserTrait;
+    #[tokio::test]
+    async fn failing() {
+        let f_str = fs::read_to_string("./tests/jupiter/failing.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 1);
 
+        if let Dooot::ClobUser(clob) = &dooot[0] {
+            assert!(clob.is_buy);
+            assert_eq!(
+                clob.order_id,
+                "HtNEe9CzqmJqQPS1FksRkLuPiYzBUhRVfR66dznNeysN"
+            );
+            assert_eq!(clob.price, Decimal::from_str("0").unwrap());
+            assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
+            assert_eq!(
+                clob.base_mint,
+                "DNvXa6zFwwuKaqrpxFxtLB5cXmWNT88bH752JdDtFBEV"
+            );
+            assert_eq!(
+                clob.quote_mint,
+                "So11111111111111111111111111111111111111112"
+            );
+        } else {
+            panic!("Expected a ClobUser variant in initialize_order");
+        }
+    }
     #[tokio::test]
     async fn initialize_order() {
         let f_str = fs::read_to_string("./tests/jupiter/jup-lo-real.json").unwrap();
@@ -343,16 +489,12 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
         assert_eq!(dooot.len(), 1);
 
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
-            assert_eq!(
-                clob.price,
-                Decimal::from_str("1.091703917058585710924776669").unwrap()
-            );
+            assert_eq!(clob.price, Decimal::from_str("1.091703917").unwrap());
             assert_eq!(clob.unfilled_qty, Decimal::from_str("45883320").unwrap());
             assert_eq!(
                 clob.base_mint,
@@ -379,16 +521,12 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("word {:#?}", dooot);
 
         assert_eq!(dooot.len(), 1);
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(!clob.is_buy);
             assert_eq!(clob.order_id, "17145284959675887166");
-            assert_eq!(
-                clob.price,
-                Decimal::from_str("146.50981834192973689230930340").unwrap()
-            );
+            assert_eq!(clob.price, Decimal::from_str("146.509818342").unwrap());
             assert_eq!(
                 clob.unfilled_qty,
                 Decimal::from_str("107490169425").unwrap()

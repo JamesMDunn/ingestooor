@@ -1,4 +1,7 @@
-use crate::trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike};
+use crate::trait_defs::{
+    cache::{CacheClientTypes, TimeSeriesCacheLike},
+    transaction::TransactionLike,
+};
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
@@ -9,7 +12,7 @@ use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
 use std::{any::type_name, collections::HashMap};
 
-use super::ch_cache_error::CHCacheError;
+use super::cache_error::CacheError;
 
 /// Simple in-memory cache for testing
 ///
@@ -21,7 +24,7 @@ pub struct SimpleMemCache {
 // A representative implementation of the TimeSeriesCacheLike trait
 #[async_trait]
 impl TimeSeriesCacheLike for SimpleMemCache {
-    async fn new(_: Option<clickhouse::Client>) -> Self {
+    async fn new(_: Option<CacheClientTypes>) -> Self {
         Self {
             cache: RwLock::new(HashMap::new()),
         }
@@ -32,7 +35,7 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         key: K,
         _: Option<NaiveDateTime>,
         _: Option<u64>,
-    ) -> Result<V, CHCacheError>
+    ) -> Result<V, CacheError>
     where
         V: DeserializeOwned + Send,
         K: ToSql + Into<String> + Send + Sync,
@@ -41,16 +44,16 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         let cache = self.cache.read();
         match cache.get(&key) {
             Some(value) => serde_json::from_str(value)
-                .map_err(|e| CHCacheError::DeserializeError(key, e.to_string())),
+                .map_err(|e| CacheError::DeserializeError(key, e.to_string())),
             None => {
                 // Check if V is an Option type
                 if type_name::<V>().starts_with("core::option::Option") {
                     // For Option types, deserialize null to None from V
                     Ok(V::deserialize(Value::Null)
-                        .map_err(|e| CHCacheError::DeserializeError(key, e.to_string()))?)
+                        .map_err(|e| CacheError::DeserializeError(key, e.to_string()))?)
                 } else {
                     // For non-Option types, return an error
-                    Err(CHCacheError::NoValueFound(key.to_string(), key.to_string()))
+                    Err(CacheError::NoValueFound(key.to_string(), key.to_string()))
                 }
             }
         }
@@ -61,9 +64,9 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         key: String,
         value: V,
         _: NaiveDateTime,
-    ) -> Result<(), CHCacheError> {
+    ) -> Result<(), CacheError> {
         let value = serde_json::to_string(&value)
-            .map_err(|_| CHCacheError::SerializeError(key.to_string()))?;
+            .map_err(|_| CacheError::SerializeError(key.to_string()))?;
         self.cache.write().insert(key, value);
         Ok(())
     }
@@ -74,9 +77,9 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         value: V,
         _as_of: NaiveDateTime,
         _max_age: Option<u64>,
-    ) -> Result<(), CHCacheError> {
+    ) -> Result<(), CacheError> {
         let value = serde_json::to_string(&value)
-            .map_err(|_| CHCacheError::SerializeError(key.to_string()))?;
+            .map_err(|_| CacheError::SerializeError(key.to_string()))?;
         self.cache.write().insert(key.to_string(), value);
         Ok(())
     }
@@ -87,7 +90,7 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         reference_time: NaiveDateTime,
         max_age_seconds: Option<u64>,
         get_value_callback: F,
-    ) -> Result<V, CHCacheError>
+    ) -> Result<V, CacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
@@ -108,7 +111,7 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         // If not found, get new value
         let value = get_value_callback()
             .await
-            .map_err(|_| CHCacheError::GetValueCallBackError)?;
+            .map_err(|_| CacheError::GetValueCallBackError)?;
         self.set(key, &value, reference_time, max_age_seconds)
             .await?;
         Ok(value)
@@ -119,7 +122,7 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         key: &str,
         reference_time: NaiveDateTime,
         get_value_callback: F,
-    ) -> Result<V, CHCacheError>
+    ) -> Result<V, CacheError>
     where
         V: Serialize + DeserializeOwned + Send + Sync,
         F: FnOnce() -> Fut + Send,
@@ -140,23 +143,23 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         // If not found, get new value
         let value = get_value_callback()
             .await
-            .map_err(|_| CHCacheError::GetValueCallBackError)?;
+            .map_err(|_| CacheError::GetValueCallBackError)?;
         self.basic_set(key.to_string(), &value, reference_time)
             .await?;
         Ok(value)
     }
 
-    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), CHCacheError> {
+    async fn del<K: Into<String> + Send + Sync>(&self, key: K) -> Result<(), CacheError> {
         self.cache.write().remove(&key.into());
         Ok(())
     }
 
-    async fn get_mint_decimals(&self, _mint: &str) -> Result<u64, CHCacheError> {
+    async fn get_mint_decimals(&self, _mint: &str) -> Result<u64, CacheError> {
         // For testing, return a default value
         Ok(9)
     }
 
-    async fn get_supply(&self, _mint: &str, _: NaiveDateTime) -> Result<Option<u64>, CHCacheError> {
+    async fn get_supply(&self, _mint: &str, _: NaiveDateTime) -> Result<Option<u64>, CacheError> {
         Ok(Some(100_000))
     }
 
@@ -164,7 +167,7 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         &self,
         _mint: &str,
         _as_of: NaiveDateTime,
-    ) -> Result<Option<u64>, CHCacheError> {
+    ) -> Result<Option<u64>, CacheError> {
         Ok(Some(100_000))
     }
 
@@ -172,7 +175,7 @@ impl TimeSeriesCacheLike for SimpleMemCache {
         &self,
         decoded_transaction: &impl TransactionLike,
         mint: &str,
-    ) -> Result<Option<u64>, CHCacheError> {
+    ) -> Result<Option<u64>, CacheError> {
         // First try to get supply from transaction accounts
         let supply_from_accts = decoded_transaction
             .get_account_data_after(mint)
@@ -260,7 +263,7 @@ mod tests {
 
         // Test deletion
         cache.del("test_key").await.unwrap();
-        let result: Result<String, CHCacheError> = cache.get("test_key", None, None).await;
+        let result: Result<String, CacheError> = cache.get("test_key", None, None).await;
         assert!(result.is_err());
     }
 }

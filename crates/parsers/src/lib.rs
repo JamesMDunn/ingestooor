@@ -229,11 +229,11 @@ impl Clone for TransactionParser {
             }
             TransactionParser::CarrotVault(_) => TransactionParser::CarrotVault(CarrotVault {}),
             TransactionParser::KaminoFarms(_) => TransactionParser::KaminoFarms(KaminoFarms {}),
+            TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
             TransactionParser::StepSubscriptions(_) => {
                 TransactionParser::StepSubscriptions(StepSubscriptions {})
             }
             TransactionParser::PumpFunAMM(_) => TransactionParser::PumpFunAMM(PumpFunAMM {}),
-            TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
             TransactionParser::JupiterLimitOrderV2(_) => {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
@@ -284,14 +284,15 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OkxSwap),
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
+        TransactionParser::from(JupiterStaking),
         TransactionParser::from(FlashTrade),
         TransactionParser::from(JupiterStaking),
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
         TransactionParser::from(KaminoFarms),
+        TransactionParser::from(JLP),
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
-        TransactionParser::from(JLP),
         TransactionParser::from(JupiterLimitOrderV2),
     ]
 }
