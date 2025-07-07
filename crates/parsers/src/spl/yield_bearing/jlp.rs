@@ -91,18 +91,18 @@ impl JLP {
         Ok((c.assets.owned, c.assets.locked))
     }
 
-    fn fetch_jlp_mint_info(txn: &impl TransactionLike) -> anyhow::Result<(u64, u8)> {
-        let data = txn
-            .get_account_data_after(JLP_MINT)?
-            .ok_or_else(|| anyhow!("missing mint account {}", JLP_MINT))?;
-        let m = Mint::unpack(&data).map_err(|e| anyhow!("mint unpack failed: {}", e))?;
-        Ok((m.supply, m.decimals))
+    fn fetch_jlp_mint_info(txn: &impl TransactionLike) -> Option<(u64, u8)> {
+        let data = txn.get_account_data_after(JLP_MINT).ok()??;
+        let m = Mint::unpack(&data).ok()?;
+        Some((m.supply, m.decimals))
     }
 
     fn get_mint_underlyings_global(
         txn: &impl TransactionLike,
     ) -> anyhow::Result<(HashMap<String, f64>, HashMap<String, Decimal>)> {
-        let (supply_raw, supply_dec) = Self::fetch_jlp_mint_info(txn)?;
+        let Some((supply_raw, supply_dec)) = Self::fetch_jlp_mint_info(txn) else {
+            return Ok((HashMap::new(), HashMap::new()));
+        };
         let jlp_supply = supply_raw as f64 / 10f64.powi(supply_dec as i32);
         if jlp_supply == 0.0 {
             return Err(anyhow!("JLP supply is zero"));
@@ -177,6 +177,10 @@ impl TransactionParserTrait for JLP {
             dooot.push(Dooot::YieldBearingGlobal(apr_dooot));
             let (per_parent, totals) = Self::get_mint_underlyings_global(txn)?;
 
+            if per_parent.is_empty() || totals.is_empty() {
+                // in the price feed update txns, we dont get the jlp's supply via mint info in the txn, so it's not related, skipping sliently
+                return Ok(());
+            }
             let mints: Vec<String> = Token::all()
                 .iter()
                 .map(|tok| tok.mint_address().to_string())
@@ -295,7 +299,7 @@ mod tests {
     use TransactionParserTrait;
 
     #[tokio::test]
-    async fn invoke_test() {
+    async fn failing_test() {
         let path = "./tests/jlp/failing.json";
         let message_json = fs::read_to_string(path).unwrap();
         let f_json: DecodedTransaction = DecodedTransaction::from_rabbit_message_json(
@@ -309,11 +313,11 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 0);
+        assert_eq!(dooot.len(), 1);
     }
 
     #[tokio::test]
-    async fn failing_test() {
+    async fn invoke_test() {
         let path = "./tests/jlp/jlp.json";
         let message_json = fs::read_to_string(path).unwrap();
         let f_json: DecodedTransaction = DecodedTransaction::from_rabbit_message_json(
