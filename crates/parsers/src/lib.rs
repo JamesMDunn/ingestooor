@@ -296,5 +296,3 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupiterLimitOrderV2),
     ]
 }
-
-mod test {}
