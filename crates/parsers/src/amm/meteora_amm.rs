@@ -642,7 +642,10 @@ mod tests {
         let file = fs::read_to_string("./tests/meteora_amm/swap_over_stable.json").unwrap();
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
-        let data = txn.get_account_data_after("32D4zRxNc1EssbJieVHfPhZM3rH6CzfUPrWUuWxD9prG").unwrap().unwrap();
+        let data = txn
+            .get_account_data_after("32D4zRxNc1EssbJieVHfPhZM3rH6CzfUPrWUuWxD9prG")
+            .unwrap()
+            .unwrap();
         let curve_type = MeteoraAMM::get_pool_curve_type(&data).unwrap();
         assert_eq!(curve_type, CurveType::Stable);
     }
