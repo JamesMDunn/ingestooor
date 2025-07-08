@@ -1,3 +1,5 @@
+use std::fs;
+
 use anyhow::{anyhow, Result};
 
 use chrono::NaiveDateTime;
@@ -139,6 +141,12 @@ impl TransactionLike for DecodedTransaction {
 }
 
 impl DecodedTransaction {
+    pub fn load_rabbit_message_from_file(path: &str) -> Result<Self> {
+        let file_b = fs::read(path)?;
+        let json = serde_json::from_slice(&file_b)?;
+        Self::from_rabbit_message_json(json)
+    }
+
     pub fn from_rabbit_message_json(json: Value) -> Result<Self> {
         let Message::TransactionNotify(msg) = serde_json::from_value::<Message>(json.clone())?
         else {

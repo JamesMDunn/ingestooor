@@ -248,12 +248,15 @@ impl TransactionParserTrait for RaydiumCLMM {
                     Self::get_sqrt_price_x64_from_tick(personal_position_state.tick_upper_index);
                 let lower_price =
                     Self::get_sqrt_price_x64_from_tick(personal_position_state.tick_lower_index);
-                if let Some(nft_owner) = txn.get_first_signer() {
+
+                let position_mint = personal_position_state.nft_mint.to_string();
+
+                if let Some(nft_owner) = txn.get_position_nft_owner(&position_mint) {
                     let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                         time,
                         pool_pubkey: personal_position_state.pool_id.to_string(),
-                        user_pubkey: nft_owner,
-                        position_mint: Some(personal_position_state.nft_mint.to_string()),
+                        user_pubkey: nft_owner.clone(),
+                        position_mint: Some(position_mint),
                         upper_price: upper_price.to_string(),
                         lower_price: lower_price.to_string(),
                         liquidity_shares: personal_position_state.liquidity.to_string(),

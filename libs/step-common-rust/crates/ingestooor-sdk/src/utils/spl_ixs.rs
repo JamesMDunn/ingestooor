@@ -1378,14 +1378,18 @@ impl HasAuthority for TokenPauseIx {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenUpdateMultiplierIx {
-    pub authority: String,
     pub mint: String,
+    pub authority: Option<String>,
+    pub multisig_authority: Option<String>,
     pub new_multiplier: String,
     pub new_multiplier_timestamp: i64,
 }
 
 impl HasAuthority for TokenUpdateMultiplierIx {
     fn get_authority(&self) -> Result<&String> {
-        Ok(&self.authority)
+        self.authority
+            .as_ref()
+            .or(self.multisig_authority.as_ref())
+            .ok_or_else(|| anyhow!("Cannot find authority in TokenUpdateMultiplierIx instruction!"))
     }
 }
