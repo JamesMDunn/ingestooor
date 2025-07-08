@@ -88,7 +88,7 @@ impl From<LPInfoUnderlyingMintVault> for ValueWrapper {
     }
 }
 
-#[derive(serde_repr::Serialize_repr, serde_repr::Deserialize_repr, Debug, Clone, Default, TS)]
+#[derive(serde_repr::Serialize_repr, serde_repr::Deserialize_repr, Debug, Clone, Default, TS, PartialEq)]
 #[repr(u16)]
 pub enum CurveType {
     ConstantProduct,

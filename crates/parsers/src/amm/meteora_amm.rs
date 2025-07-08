@@ -414,7 +414,7 @@ impl TransactionParserTrait for MeteoraAMM {
 
 impl MeteoraAMM {
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
-        let curve_type_byte = &data[362];
+        let curve_type_byte = &data[874];
         let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
         Ok(curve_type.into())
     }
@@ -630,12 +630,22 @@ mod tests {
     use rust_decimal::Decimal;
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction,
-        dooot::{Dooot, LiquidityChangeEventDooot},
+        dooot::{CurveType, Dooot, LiquidityChangeEventDooot},
         trait_defs::transaction::TransactionLike,
         utils::test_utils::init_test_extras_bare,
     };
 
     use crate::{MeteoraAMM, TransactionParserTrait};
+
+    #[test]
+    fn stable_curve_type_found() {
+        let file = fs::read_to_string("./tests/meteora_amm/swap_over_stable.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let data = txn.get_account_data_after("32D4zRxNc1EssbJieVHfPhZM3rH6CzfUPrWUuWxD9prG").unwrap().unwrap();
+        let curve_type = MeteoraAMM::get_pool_curve_type(&data).unwrap();
+        assert_eq!(curve_type, CurveType::Stable);
+    }
 
     #[test]
     fn get_swap_amounts() {
