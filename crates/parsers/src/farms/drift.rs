@@ -135,6 +135,7 @@ impl TransactionParserTrait for Drift {
                         reward_rates: vec![reward_rate as u64], // CHECK u128 CONVERSION
                         reward_atoms_per_atom_stored: vec![],
                         total_qty_staked: 0, // COME BACK AND FIX
+                        closed: false,
                     };
                     dooot.push(Dooot::FarmGlobal(farm_gstate_doot));
                 }
@@ -247,6 +248,7 @@ impl StateSource for Drift {
                 reward_rates: vec![reward_rate as u64],
                 reward_atoms_per_atom_stored: vec![],
                 total_qty_staked: 0, // COME BACK AND FIX
+                closed: false,
             };
             gstate_dooots.push(Dooot::FarmGlobal(farm_gstate_doot));
 

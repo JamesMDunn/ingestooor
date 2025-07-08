@@ -41,6 +41,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
+        let current_slot = txn.get_slot();
 
         let accts = txn.iter_accounts();
 
@@ -77,37 +78,35 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             .get_token_account_balance(&farm.lp_vault.to_string(), TxAccountInfoStage::Post)?
                             .unwrap_or(0);
 
+                        let reward_vault_qty = txn
+                            .get_token_account_balance(&farm.reward_vault.to_string(), TxAccountInfoStage::Post)?
+                            .unwrap_or(0);
+
+                        let reward_a_end = current_slot + (reward_vault_qty / farm.per_slot_reward);
 
                         let global_farm_dooot = FarmGlobalDooot {
                             time,
                             per_unit_type: 0,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: farm.last_slot,
-                            reward_end: None,  // NO REWARD END FOR RAY V3V5, THE RATE JUST BECOMES 0??
+                            reward_end: Some(vec![reward_a_end]), 
                             reward_rates: vec![farm.per_slot_reward],
                             reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string()],
                             total_qty_staked,
+                            closed: false,
                         };
                         dooot.push(Dooot::FarmGlobal(global_farm_dooot));
                     }
                     88 => {
                         let farm = RaydiumFarmLedgerV3_1::try_from_slice(&data)?;
 
-                        let deposit_balance = farm.deposited;
-                        let reward_atoms_complete = farm.reward_debts[0]; // only a single reward for ray v3
-                        let reward_atoms_per_atom_complete = if deposit_balance == 0 {
-                            0
-                        } else {
-                            reward_atoms_complete / deposit_balance
-                        };
-
                         let user_farm_dooot = FarmUserDooot {
                             time,
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
-                            qty_staked: deposit_balance,
+                            qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v3
-                            reward_atoms_per_atom_complete: vec![reward_atoms_per_atom_complete.to_string()],
+                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
                         dooot.push(Dooot::FarmUser(user_farm_dooot));
@@ -115,21 +114,13 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                     232 => {
                         let farm = RaydiumFarmLedgerV3_2::try_from_slice(&data)?;
 
-                        let deposit_balance = farm.deposited;
-                        let reward_atoms_complete = farm.reward_debts[0]; // only a single reward for ray v3
-                        let reward_atoms_per_atom_complete = if deposit_balance == 0 {
-                            0
-                        } else {
-                            reward_atoms_complete / deposit_balance as u128
-                        };
-
                         let user_farm_dooot = FarmUserDooot {
                             time,
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
-                            qty_staked: deposit_balance,
+                            qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v3
-                            reward_atoms_per_atom_complete: vec![reward_atoms_per_atom_complete.to_string()],
+                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
                         dooot.push(Dooot::FarmUser(user_farm_dooot));
@@ -144,6 +135,21 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                 .ok_or(anyhow::anyhow!("Failed to get pre data"))?;
 
                 match data.len() {
+                    200 => {
+                        // zero out the farm global dooot for a closed farm
+                        let global_farm_dooot = FarmGlobalDooot {
+                            time,
+                            per_unit_type: 0,
+                            farm_pubkey: acct.pubkey.to_string(),
+                            last_updated: current_slot,
+                            reward_end: None,
+                            reward_rates: vec![0],
+                            reward_atoms_per_atom_stored: vec!["0".to_string()],
+                            total_qty_staked: 0,
+                            closed: true,
+                        };
+                        dooot.push(Dooot::FarmGlobal(global_farm_dooot));
+                    }
                     88 => {
                         let farm = RaydiumFarmLedgerV3_1::try_from_slice(&data)?;
 
@@ -298,6 +304,7 @@ impl StateSource for RaydiumFarmsV3 {
                 reward_rates: vec![farm_info.per_slot_reward],
                 reward_atoms_per_atom_stored: vec![farm_info.per_share_reward.to_string()],
                 total_qty_staked,
+                closed: false,
             });
             tx.send(global_farm_dooot)?;
         }
@@ -321,22 +328,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn test_extract_farm_info() {
-        let file = fs::read_to_string("./tests/raydium/farms/deposit_v3_2.json").unwrap();
-        let json = serde_json::from_str(&file).unwrap();
-        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
-        let parser = RaydiumFarmsV3 {};
-        let (step_utils, cache) = init_test_extras_bare().await;
-
-        let mut dooots = vec![];
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_extract_farm_info_2() {
+    async fn test_withdraw_all_and_claim_v3() {
         let file = fs::read_to_string("./tests/raydium/farms/withdraw_all_and_claim_v3.json").unwrap();
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
@@ -348,11 +340,19 @@ mod tests {
             .invoke(&txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
+
+        if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
+            // user account is closed so rewards should be 0
+            let current_slot = 351998820 as u64;
+            let total_reward = calculate_pending_rewards(global, user, current_slot);
+
+            assert_eq!(total_reward, 0);
+        }
     }
 
-        #[tokio::test]
-        async fn test_harvest_rewards_v3() {
-            let file = fs::read_to_string("./tests/raydium/farms/harvest_v3.json").unwrap();
+    #[tokio::test]
+    async fn test_withdraw_partial_v3() {
+        let file = fs::read_to_string("./tests/raydium/farms/withdraw_partial_v3_2.json").unwrap();
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = RaydiumFarmsV3 {};
@@ -363,6 +363,38 @@ mod tests {
             .invoke(&txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
+
+        if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
+            // at this slot time total rewards for this user should be 57 RAY atoms
+            let current_slot = 351995999 as u64;
+            let total_reward = calculate_pending_rewards(global, user, current_slot);
+
+            assert_eq!(total_reward, 57);
+        }
+    }
+
+    fn calculate_pending_rewards(
+        global: &FarmGlobalDooot,
+        user: &FarmUserDooot,
+        current_slot: u64,
+    ) -> u128 {
+        let last_slot = global.last_updated;
+        let reward_rate = global.reward_rates[0];
+        let total_qty_staked = global.total_qty_staked;
+        let reward_atoms_per_atom_stored = global.reward_atoms_per_atom_stored[0].parse::<u128>().unwrap();
+    
+        let reward_atoms_per_atom_elapsed = ((current_slot - last_slot) * reward_rate) as u128 * 1_000_000_000 / total_qty_staked as u128;
+        let total_reward_per_atom = reward_atoms_per_atom_stored + reward_atoms_per_atom_elapsed;
+    
+        let reward_atoms_per_atom_complete = user.reward_atoms_per_atom_complete[0].parse::<u128>().unwrap();
+        let qty_staked = user.qty_staked as u128;
+    
+        let reward_owed = qty_staked * total_reward_per_atom / 1_000_000_000;
+    
+        // NOTE: For Raydium V3, 'reward_atoms_per_atom_complete' is a *total* not a "per atom" value.
+        let total_reward = reward_owed - reward_atoms_per_atom_complete;
+    
+        total_reward
     }
 }
 

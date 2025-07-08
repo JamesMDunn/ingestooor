@@ -100,6 +100,7 @@ impl TransactionParserTrait for MeteoraFarms {
                             farm.reward_b_per_token_stored.to_string(),
                         ],
                         total_qty_staked: farm.total_staked,
+                        closed: false,
                     });
 
                     dooots.push(global_state);
@@ -204,6 +205,7 @@ impl StateSource for MeteoraFarms {
                             farm.reward_b_per_token_stored.to_string(),
                         ],
                         total_qty_staked: farm.total_staked,
+                        closed: false,
                     });
 
                     gstate_dooots.push(global_state);

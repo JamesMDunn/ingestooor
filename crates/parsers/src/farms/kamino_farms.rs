@@ -130,6 +130,7 @@ impl TransactionParserTrait for KaminoFarms {
                         reward_rates,
                         reward_atoms_per_atom_stored,
                         total_qty_staked: 0, // COME BACK AND FIX
+                        closed: false,
                     });
                     dooots.push(farm_gstate_doot);
                 }
@@ -254,6 +255,7 @@ impl StateSource for KaminoFarms {
                         reward_rates,
                         reward_atoms_per_atom_stored,
                         total_qty_staked: 0, // COME BACK AND FIX
+                        closed: false,
                     });
                     tx.send(farm_gstate_doot)?;
                 }

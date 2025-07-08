@@ -86,6 +86,7 @@ pub struct FarmGlobalDooot {
     pub reward_atoms_per_atom_stored: Vec<String>,
     #[ts(type = "number")]
     pub total_qty_staked: u64,
+    pub closed: bool,
 }
 
 // total_reward_atoms_per_atom = reward_atoms_per_atom_stored + ((min(now, reward_end) - last_updated) * reward_atoms_per_atom_elapsed)
