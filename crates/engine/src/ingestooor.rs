@@ -42,8 +42,8 @@ use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc::Receiver;
 
 use crate::data_access::{CHDataWriter, PGDataWriter};
+use crate::hybrid_cache_manager::CacheInstance;
 use crate::rabbit_factory::UserRabbitQueueInfo;
-use crate::ts_cache_manager::CacheInstance;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
 

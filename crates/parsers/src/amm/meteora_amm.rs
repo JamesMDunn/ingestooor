@@ -61,7 +61,7 @@ impl TransactionParserTrait for MeteoraAMM {
         &self,
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -194,12 +194,16 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
-            let Some(lp_supply) = ts_cache
+            let Some(lp_supply) = ch_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
                 .await
                 .ok()
                 .flatten()
             else {
+                log::warn!(
+                    "Meteora txn {} missing lp supply in cache",
+                    txn.get_signature()
+                );
                 // TODO: Figure out why there's a race condition with the dooot queue providing supplies,
                 // but then other parsers are not hitting it.
                 continue;
@@ -414,7 +418,12 @@ impl TransactionParserTrait for MeteoraAMM {
 
 impl MeteoraAMM {
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
-        let curve_type_byte = &data[data.len() - 1];
+        if data.len() < 875 {
+            return Err(anyhow::anyhow!(
+                "meteora amm curve_type reading: data is too short"
+            ));
+        }
+        let curve_type_byte = &data[874];
         let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
         Ok(curve_type.into())
     }
@@ -430,7 +439,7 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {
@@ -630,12 +639,25 @@ mod tests {
     use rust_decimal::Decimal;
     use step_ingestooor_sdk::{
         decoded_transaction::DecodedTransaction,
-        dooot::{Dooot, LiquidityChangeEventDooot},
+        dooot::{CurveType, Dooot, LiquidityChangeEventDooot},
         trait_defs::transaction::TransactionLike,
         utils::test_utils::init_test_extras_bare,
     };
 
     use crate::{MeteoraAMM, TransactionParserTrait};
+
+    #[test]
+    fn stable_curve_type_found() {
+        let file = fs::read_to_string("./tests/meteora_amm/swap_over_stable.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let data = txn
+            .get_account_data_after("32D4zRxNc1EssbJieVHfPhZM3rH6CzfUPrWUuWxD9prG")
+            .unwrap()
+            .unwrap();
+        let curve_type = MeteoraAMM::get_pool_curve_type(&data).unwrap();
+        assert_eq!(curve_type, CurveType::Stable);
+    }
 
     #[test]
     fn get_swap_amounts() {
@@ -710,5 +732,22 @@ mod tests {
         } else {
             panic!("dooot is not a LiquidityChangeEventDooot");
         }
+    }
+
+    #[tokio::test]
+    async fn swap_mint_underlyings() {
+        let file = fs::read_to_string("./tests/meteora_amm/swap_mu.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut d = vec![];
+
+        parser
+            .invoke(&txn, &mut d, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        assert!(!d.is_empty());
     }
 }

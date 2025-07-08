@@ -1,6 +1,6 @@
-pub struct CacheSql;
+pub struct TSCacheSql;
 
-impl CacheSql {
+impl TSCacheSql {
     pub fn get_with_max_age_and_ref_time(max_age: u64) -> String {
         format!(
             "SELECT cache_value FROM indexer.timeseries_cache

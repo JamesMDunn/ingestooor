@@ -1,7 +1,7 @@
 use thiserror::Error;
 
 #[derive(Error, Debug)]
-pub enum TsCacheError {
+pub enum CacheError {
     #[error("No value found for query: {0}, key: {1}")]
     NoValueFound(String, String),
     #[error("Failed to serialize value for key: {0}")]
