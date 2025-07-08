@@ -61,8 +61,8 @@ impl TimeSeriesCacheLike for ChCacheManager {
                 .ch
                 .query(ChCacheSql::GET_WITH_MAX_AGE_AND_REF_TIME)
                 .bind(&key_str)
-                .bind(&ref_time)
-                .bind(&max_age)
+                .bind(ref_time)
+                .bind(max_age)
                 .fetch_one::<String>()
                 .await
                 .map_err(|e| CacheError::QueryError(e.to_string()))?,
@@ -70,7 +70,7 @@ impl TimeSeriesCacheLike for ChCacheManager {
                 .ch
                 .query(ChCacheSql::GET_WITH_REF_TIME)
                 .bind(&key_str)
-                .bind(&ref_time)
+                .bind(ref_time)
                 .fetch_one::<String>()
                 .await
                 .map_err(|e| CacheError::QueryError(e.to_string()))?,
