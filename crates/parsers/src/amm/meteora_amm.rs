@@ -414,6 +414,11 @@ impl TransactionParserTrait for MeteoraAMM {
 
 impl MeteoraAMM {
     pub fn get_pool_curve_type(data: &[u8]) -> Result<dooot::CurveType> {
+        if data.len() < 875 {
+            return Err(anyhow::anyhow!(
+                "meteora amm curve_type reading: data is too short"
+            ));
+        }
         let curve_type_byte = &data[874];
         let curve_type = meteora_amm_gen::CurveType::try_from(*curve_type_byte)?;
         Ok(curve_type.into())
