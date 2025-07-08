@@ -71,12 +71,12 @@ impl crate::TransactionParserTrait for JupiterStaking {
                 let escrow = Escrow::deserialize(&mut &data[8..])?;
                 let farm_user = Dooot::FarmUser(FarmUserDooot {
                     time,
-                    last_updated_slot: None,
                     farm_pubkey: escrow.locker.to_string(),
                     user_pubkey: escrow.owner.to_string(),
-                    reward_tokens_pending: vec![],
-                    reward_tokens_complete: vec![],
-                    token_deposits: vec![escrow.amount.into()],
+                    qty_staked: escrow.amount,
+                    reward_atoms_pending: vec![],
+                    reward_atoms_per_atom_complete: vec![],
+                    closed: false,
                 });
                 dooot.push(farm_user);
             }
@@ -120,12 +120,12 @@ impl StateSource for JupiterStaking {
                 let escrow = Escrow::deserialize(&mut &data[8..])?;
                 let farm_user = Dooot::FarmUser(FarmUserDooot {
                     time,
-                    last_updated_slot: None,
                     farm_pubkey: escrow.locker.to_string(),
                     user_pubkey: escrow.owner.to_string(),
-                    reward_tokens_pending: vec![],
-                    reward_tokens_complete: vec![],
-                    token_deposits: vec![escrow.amount.into()],
+                    qty_staked: escrow.amount,
+                    reward_atoms_pending: vec![],
+                    reward_atoms_per_atom_complete: vec![],
+                    closed: false,
                 });
                 tx.send(farm_user)?;
             }
