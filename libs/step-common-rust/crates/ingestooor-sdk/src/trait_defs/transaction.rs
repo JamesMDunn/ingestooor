@@ -469,6 +469,23 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
         None
     }
 
+    fn get_token_decimals(&self, target_mint: &str) -> Result<u64> {
+        if let OptionSerializer::Some(post_balances) = self.get_post_token_balances() {
+            if let Some(bal) = post_balances.iter().find(|b| b.mint == target_mint) {
+                return Ok(bal.ui_token_amount.decimals as u64);
+            }
+        }
+        if let OptionSerializer::Some(pre_balances) = self.get_pre_token_balances() {
+            if let Some(bal) = pre_balances.iter().find(|b| b.mint == target_mint) {
+                return Ok(bal.ui_token_amount.decimals as u64);
+            }
+        }
+        Err(anyhow!(
+            "No token balance entry for mint `{}` found",
+            target_mint
+        ))
+    }
+
     fn get_token_account_data_by_key(&self, token_account: &str) -> Result<TokenAccountInfo> {
         let index = self
             .get_account_keys()
@@ -1059,6 +1076,22 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
             .position(|a| a.pubkey == account)
             .and_then(|idx| owners.get(idx))
             .and_then(|opt| opt.as_ref())
+    }
+    fn get_position_nft_owner(&self, position_mint: &str) -> Option<&String> {
+        if let OptionSerializer::Some(post_balances) = self.get_post_token_balances() {
+            if let Some(balance) = post_balances
+                .iter()
+                .find(|balance| balance.mint == position_mint)
+            {
+                if balance.ui_token_amount.amount == "0" {
+                    return None;
+                }
+                if let OptionSerializer::Some(owner) = &balance.owner {
+                    return Some(owner);
+                }
+            }
+        }
+        None
     }
 }
 

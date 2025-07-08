@@ -86,6 +86,7 @@ impl DynamicTickArray {
         let mut reader = StepAccountReader::new(data);
         let start_index = reader.read_next_le_i32()?;
         let whirlpool = *reader.read_next_pubkey()?;
+        reader.advance_unclamped(16); // skip tick_bitmap, a u128
         let mut ticks = array::from_fn(|_| DynamicTick::default());
 
         for tick in &mut ticks {
@@ -1232,6 +1233,21 @@ mod tests {
     use rust_decimal::Decimal;
     use serde_json::Value;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
+
+    #[tokio::test]
+    async fn new_tick_arrays() {
+        let (utils, cache) = init_test_extras_bare().await;
+        let txn =
+            DecodedTransaction::load_rabbit_message_from_file("./tests/orca/new_tick_arrays.json")
+                .unwrap();
+        let mut dooot = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&txn, &mut dooot, &cache, &utils)
+            .await
+            .unwrap();
+    }
 
     #[tokio::test]
     async fn one_standalone_swap_and_two_2_hop_swaps() {
