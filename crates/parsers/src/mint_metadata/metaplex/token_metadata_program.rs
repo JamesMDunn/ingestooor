@@ -50,12 +50,22 @@ pub struct MetaplexJSONMetadata {
 impl MetaplexJSONMetadata {
     pub fn as_trimmed(self) -> Self {
         MetaplexJSONMetadata {
-            name: self.name.map(MetaplexTokenMetadata::trim_padding_bytes),
-            symbol: self.symbol.map(MetaplexTokenMetadata::trim_padding_bytes),
+            name: self
+                .name
+                .as_ref()
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
+            symbol: self
+                .symbol
+                .as_ref()
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
             description: self
                 .description
-                .map(MetaplexTokenMetadata::trim_padding_bytes),
-            image: self.image.map(MetaplexTokenMetadata::trim_padding_bytes),
+                .as_ref()
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
+            image: self
+                .image
+                .as_ref()
+                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
         }
     }
 }
@@ -85,8 +95,8 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             .iter_accounts()
             .filter(|a| {
                 a.datum_changed
-                    && (a.owner_program == Some(MPL_TOKEN_METADATA_PROGRAM)
-                        || a.owner_program == Some(TOKEN_2022_METADATA_PROGRAM))
+                    && (a.post_owner_program == Some(MPL_TOKEN_METADATA_PROGRAM)
+                        || a.post_owner_program == Some(TOKEN_2022_METADATA_PROGRAM))
             })
             .collect_vec();
 
@@ -115,12 +125,12 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             };
 
             let mint = metadata_account.mint.to_string();
-            let on_chain_name_trimmed = Self::trim_padding_bytes(metadata_account.name);
+            let on_chain_name_trimmed = Self::trim_padding_bytes(&metadata_account.name);
             let on_chain_name = Self::none_if_empty(Some(on_chain_name_trimmed));
-            let on_chain_symbol_trimmed = Self::trim_padding_bytes(metadata_account.symbol);
+            let on_chain_symbol_trimmed = Self::trim_padding_bytes(&metadata_account.symbol);
             let on_chain_symbol = Self::none_if_empty(Some(on_chain_symbol_trimmed));
             let token_standard = metadata_account.token_standard.map(|s| s as i16);
-            let uri = Self::trim_padding_bytes(metadata_account.uri);
+            let uri = Self::trim_padding_bytes(&metadata_account.uri);
 
             let fetch_result = Self::fetch_json_metadata(&uri, http_client, step_utils).await;
             let fetch_success = fetch_result.is_some();
@@ -150,6 +160,8 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             // Don't set to `false`, indexer will do that after a few retries
             let metadata_fetch_success = if fetch_success { Some(time) } else { None };
 
+            let nft_collection_key = Self::extract_collection_key(&metadata_account);
+
             let metadata_dooot = Dooot::MintInfo(MintInfoDooot {
                 time,
                 mint,
@@ -163,6 +175,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 mint_authority,
                 metadata_uri: Some(uri),
                 metadata_fetch_success,
+                nft_collection_key,
             });
 
             dooot.push(metadata_dooot);
@@ -174,7 +187,18 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
 
 impl MetaplexTokenMetadata {
     #[inline]
-    pub fn trim_padding_bytes(string: String) -> String {
+    pub fn extract_collection_key(meta: &Metadata) -> Option<String> {
+        meta.collection.as_ref().and_then(|c| {
+            if c.verified {
+                Some(c.key.to_string())
+            } else {
+                None
+            }
+        })
+    }
+
+    #[inline]
+    pub fn trim_padding_bytes(string: &str) -> String {
         string.replace('\0', "")
     }
 
@@ -307,10 +331,7 @@ impl MetaplexTokenMetadata {
             };
 
         // V1.3
-        let collection_details = match collection_details_res {
-            Ok(details) => details,
-            Err(_) => None,
-        };
+        let collection_details = collection_details_res.unwrap_or_default();
 
         // Programmable Config
         let programmable_config = programmable_config_res.unwrap_or(None);
@@ -404,7 +425,7 @@ impl StateSource for MetaplexTokenMetadata {
             } else if owner == MPL_TOKEN_METADATA_PROGRAM || owner == TOKEN_2022_METADATA_PROGRAM {
                 let mut data = acc.account.data();
                 //04 is MetadataV1
-                if data[0] == Key::MetadataV1 as u8 {
+                if data.first().cloned() == Some(Key::MetadataV1 as u8) {
                     let mint = Pubkey::new_from_array(data[33..65].try_into()?).to_string();
                     let Ok(data) = MetaplexTokenMetadata::meta_deser_unchecked(&mut data) else {
                         // Corrupted metadata. Even fails meta_deser_unchecked. so skipping this
@@ -415,6 +436,7 @@ impl StateSource for MetaplexTokenMetadata {
                     let symbol = Some(data.symbol.replace('\0', ""));
                     let token_standard = data.token_standard.map(|s| s as i16);
                     let metadata_uri = data.uri.replace('\0', "");
+                    let nft_collection_key = MetaplexTokenMetadata::extract_collection_key(&data);
 
                     let metadata = MintInfoDooot {
                         time: converted_bt_time,
@@ -429,6 +451,7 @@ impl StateSource for MetaplexTokenMetadata {
                         spl_version: Some(get_spl_version_from_program_id(&owner)),
                         metadata_uri: Some(metadata_uri),
                         metadata_fetch_success: None,
+                        nft_collection_key,
                     };
 
                     tx.send(Dooot::MintInfo(metadata))?;

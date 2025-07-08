@@ -29,7 +29,7 @@ impl<'a, T> MaybeRef<'a, T> {
         }
     }
 }
-impl<'a, T> Deref for MaybeRef<'a, T> {
+impl<T> Deref for MaybeRef<'_, T> {
     type Target = T;
 
     #[allow(clippy::unwrap_used)]
@@ -43,7 +43,7 @@ impl<T> RefFromByteRef for T
 where
     T: bytemuck::Pod,
 {
-    fn from_bytes<'a>(bytes: &'a [u8]) -> Result<MaybeRef<T>>
+    fn from_bytes<'a>(bytes: &'a [u8]) -> Result<MaybeRef<'a, T>>
     where
         T: 'a,
     {
@@ -55,6 +55,15 @@ where
 
 // Wrapper type for Borsh deserialization
 pub struct AsBorsh<T>(pub T);
+
+impl<T> Deref for AsBorsh<T> {
+    type Target = T;
+
+    #[allow(clippy::unwrap_used)]
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 impl<T> Discriminatable for AsBorsh<T>
 where
@@ -69,7 +78,7 @@ impl<T> RefFromByteRef for AsBorsh<T>
 where
     T: borsh::BorshDeserialize,
 {
-    fn from_bytes<'a>(bytes: &'a [u8]) -> Result<MaybeRef<Self>>
+    fn from_bytes<'a>(bytes: &'a [u8]) -> Result<MaybeRef<'a, Self>>
     where
         T: 'a,
     {

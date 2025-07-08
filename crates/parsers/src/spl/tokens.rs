@@ -163,14 +163,14 @@ impl TransactionParserTrait for TokenTransfer {
 
         // Then, get all mints with changed supplies
         let acct_iter = txn.iter_accounts().filter(|a| {
-            let Some(owner) = a.owner_program else {
+            let Some(owner) = a.post_owner_program else {
                 return false;
             };
 
             owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID
         });
         for acct in acct_iter {
-            let Some(owner_program) = acct.owner_program else {
+            let Some(owner_program) = acct.post_owner_program else {
                 // Already guaranteed to be Some above
                 continue;
             };
@@ -298,6 +298,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority: Some(mint_authority),
                         metadata_uri: None,
                         metadata_fetch_success: None,
+                        nft_collection_key: None,
                     });
 
                     //push these to the real dooot vec so they are always first
@@ -323,6 +324,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority,
                         metadata_uri: Some(uri.replace('\0', "")),
                         metadata_fetch_success: None,
+                        nft_collection_key: None,
                     });
                     dooot.push(metadata_row);
                 }
@@ -364,6 +366,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority: None,
                         metadata_uri: uri,
                         metadata_fetch_success: None,
+                        nft_collection_key: None,
                     });
                     dooot.push(metadata_row);
                 }
@@ -618,5 +621,43 @@ mod tests {
         // 3 mint metadata rows, 1 initalize mint for dec, 1 for metadata, 1 for update description
         // 1 supply change for mint (init from None to Some(0))
         assert_eq!(dooot.len(), 4);
+    }
+
+    #[tokio::test]
+    async fn invoke_withdraw_confidential_transfer() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let message_json = fs::read_to_string("./tests/spl/withdraw-conf.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_confidential_transfer() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let message_json = fs::read_to_string("./tests/spl/confidentialTransfer.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
     }
 }

@@ -275,67 +275,6 @@ impl Nx {
             _last_update_time,
         })
     }
-    pub fn position_reader(data: &[u8]) -> Result<Position> {
-        let mut reader = StepAccountReader::new(data);
-
-        let nx_market = reader.read_next_pubkey()?.to_string();
-        let owner = reader.read_next_pubkey()?.to_string();
-
-        let positions_count = reader.read_next_le_u32()? as usize;
-        let mut positions = Vec::with_capacity(positions_count);
-
-        for _ in 0..positions_count {
-            let collateral_mint = reader.read_next_pubkey()?.to_string();
-            let borrow_mint = reader.read_next_pubkey()?.to_string();
-            let leverage_mint = reader.read_next_pubkey()?.to_string();
-
-            let collateral_note = Decimal::from(reader.read_next_le_u64()?);
-            let collateral_tokens = Decimal::from(reader.read_next_le_u64()?);
-            let borrow_note = Decimal::from(reader.read_next_le_u64()?);
-            let borrow_tokens = Decimal::from(reader.read_next_le_u64()?);
-            let leverage_note = Decimal::from(reader.read_next_le_u64()?);
-            let leverage_tokens = Decimal::from(reader.read_next_le_u64()?);
-            let liquidation_flag = Decimal::from(reader.read_next_le_u64()?);
-            let leverage_multiples = Decimal::from(reader.read_next_le_u64()?);
-
-            let variant_idx = reader.read_next_le_u8()?;
-            let position_type = PositionType::from_u8(variant_idx)?;
-
-            positions.push(PositionDetail {
-                collateral_mint,
-                borrow_mint,
-                leverage_mint,
-                collateral_note,
-                collateral_tokens,
-                borrow_note,
-                borrow_tokens,
-                leverage_note,
-                leverage_tokens,
-                liquidation_flag,
-                leverage_multiples,
-                position_type,
-            });
-        }
-
-        let mut swap_temp = Vec::new();
-        let bytes_read = reader.index();
-        if bytes_read > data.len() {
-            return Err(anyhow!(
-                "position_reader: somehow read {} bytes on a {}‐byte buffer",
-                bytes_read,
-                data.len()
-            ));
-        }
-        let remaining = &data[bytes_read..];
-        swap_temp.extend_from_slice(remaining);
-
-        Ok(Position {
-            nx_market,
-            owner,
-            positions,
-            swap_temp,
-        })
-    }
     fn solayer_user_account_reader(data: &[u8]) -> Result<SolayerUserAccount> {
         let mut reader = StepAccountReader::new(data);
 
@@ -596,7 +535,7 @@ impl TransactionParserTrait for Nx {
     ) -> Result<()> {
         println!("we got txn");
         let time = txn.get_block_time();
-        let accts_iter = txn.iter_accounts().filter(|a| matches!(a.owner_program, Some(p) if p == NX_LENDING_PROGRAM || p == NX_LEVERAGE_PROGRAM)
+        let accts_iter = txn.iter_accounts().filter(|a| matches!(a.post_owner_program, Some(p) if p == NX_LENDING_PROGRAM || p == NX_LEVERAGE_PROGRAM)
     );
 
         for acct in accts_iter {
@@ -624,9 +563,10 @@ impl TransactionParserTrait for Nx {
                     for deposit in deposits.iter() {
                         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
                             time,
+                            lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
                             mint: deposit.token_mint.clone(),
                             platform_program_pubkey: acct
-                                .owner_program
+                                .post_owner_program
                                 .expect("cannot parsed the owner pid")
                                 .to_string(),
                             user_pubkey: owner.clone(),
@@ -651,7 +591,7 @@ impl TransactionParserTrait for Nx {
                         mint: info.token_mint.to_string(),
                         pool_pubkey: acct.pubkey.to_string(),
                         platform_program_pubkey: acct
-                            .owner_program
+                            .post_owner_program
                             .expect("nx - cannot resolved the owner program")
                             .to_string(),
                         supply_apr,
@@ -672,7 +612,7 @@ impl TransactionParserTrait for Nx {
                         mint: info.lrt_mint.to_string(),
                         pool_pubkey: acct.pubkey.to_string(),
                         platform_program_pubkey: acct
-                            .owner_program
+                            .post_owner_program
                             .expect("nx - cannot resolved the owner program")
                             .to_string(),
                         supply_apr: 0.0,
@@ -694,9 +634,10 @@ impl TransactionParserTrait for Nx {
 
                     let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
                         time,
+                        lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
                         mint: info.lrt_mint.clone(),
                         platform_program_pubkey: acct
-                            .owner_program
+                            .post_owner_program
                             .expect("cannot parsed the owner pid")
                             .to_string(),
                         user_pubkey,
@@ -709,29 +650,30 @@ impl TransactionParserTrait for Nx {
                     println!("{:#?}", user_lending_dooot);
                     dooot.push(user_lending_dooot);
                 }
-                POSITION_ACC_DISC => {
-                    let info = Self::position_reader(data)?;
-                    let positions = info.positions;
-
-                    for pos in positions {
-                        let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
-                            time,
-                            mint: pos.collateral_mint,
-                            platform_program_pubkey: acct
-                                .owner_program
-                                .expect("cannot parsed the owner pid")
-                                .to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: pos.collateral_tokens,
-                            borrows: pos.borrow_tokens,
-                            deposit_shares: None,
-                            borrow_shares: None,
-                            pool_pubkey: acct.pubkey.to_string(),
-                        });
-                        println!("{:#?}", user_lending_dooot);
-                        dooot.push(user_lending_dooot);
-                    }
-                }
+                // POSITION_ACC_DISC => {
+                //     let info = (data)?;
+                //     let positions = info.positions;
+                //
+                //     for pos in positions {
+                //         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
+                //             time,
+                //             lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
+                //             mint: pos.collateral_mint,
+                //             platform_program_pubkey: acct
+                //                 .owner_program
+                //                 .expect("cannot parsed the owner pid")
+                //                 .to_string(),
+                //             user_pubkey: info.owner.to_string(),
+                //             deposits: pos.collateral_tokens,
+                //             borrows: pos.borrow_tokens,
+                //             deposit_shares: None,
+                //             borrow_shares: None,
+                //             pool_pubkey: acct.pubkey.to_string(),
+                //         });
+                //         println!("{:#?}", user_lending_dooot);
+                //         dooot.push(user_lending_dooot);
+                //     }
+                // }
                 LENDING_POOL_DISC => {
                     let info = Self::lending_pool_reader(data)?;
                     let formatted_lending_pool = Self::format_lending_pool(&info);
@@ -742,7 +684,7 @@ impl TransactionParserTrait for Nx {
                         mint: info.token_mint.to_string(),
                         pool_pubkey: acct.pubkey.to_string(),
                         platform_program_pubkey: acct
-                            .owner_program
+                            .post_owner_program
                             .expect("nx - cannot resolved the owner program")
                             .to_string(),
                         supply_apr: formatted_lending_pool.apr.to_f64().unwrap_or(0.0),
@@ -797,6 +739,7 @@ impl StateSource for Nx {
                     for deposit in deposits.iter() {
                         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
                             time,
+                            lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
                             mint: deposit.token_mint.clone(),
                             platform_program_pubkey: acct.account.owner().to_string(),
                             user_pubkey: owner.clone(),
@@ -875,26 +818,27 @@ impl StateSource for Nx {
                 //     println!("{:#?}", user_lending_dooot);
                 //     dooot.push(user_lending_dooot);
                 // }
-                POSITION_ACC_DISC => {
-                    let info = Self::position_reader(data)?;
-                    let positions = info.positions;
-
-                    for pos in positions {
-                        let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
-                            time,
-                            mint: pos.collateral_mint,
-                            platform_program_pubkey: acct.account.owner().to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: pos.collateral_tokens,
-                            borrows: pos.borrow_tokens,
-                            deposit_shares: None,
-                            borrow_shares: None,
-                            pool_pubkey: acct.pubkey.to_string(),
-                        });
-                        println!("{:#?}", user_lending_dooot);
-                        tx.send(user_lending_dooot)?;
-                    }
-                }
+                // POSITION_ACC_DISC => {
+                //     let info = Self::position_reader(data)?;
+                //     let positions = info.positions;
+                //
+                //     for pos in positions {
+                //         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
+                //             time,
+                //             lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
+                //             mint: pos.collateral_mint,
+                //             platform_program_pubkey: acct.account.owner().to_string(),
+                //             user_pubkey: info.owner.to_string(),
+                //             deposits: pos.collateral_tokens,
+                //             borrows: pos.borrow_tokens,
+                //             deposit_shares: None,
+                //             borrow_shares: None,
+                //             pool_pubkey: acct.pubkey.to_string(),
+                //         });
+                //         println!("{:#?}", user_lending_dooot);
+                //         tx.send(user_lending_dooot)?;
+                //     }
+                // }
                 LENDING_POOL_DISC => {
                     let info = Self::lending_pool_reader(data)?;
                     let formatted_lending_pool = Self::format_lending_pool(&info);

@@ -225,9 +225,10 @@ impl TransactionParserTrait for RaydiumCLMM {
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = txn.get_block_time();
+
         for acct in txn
             .iter_accounts()
-            .filter(|a| a.datum_changed && a.owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
+            .filter(|a| a.datum_changed && a.post_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
         {
             let data = match acct.unpack_post_datum()? {
                 Some(d) => d,
@@ -240,8 +241,6 @@ impl TransactionParserTrait for RaydiumCLMM {
                 }
             };
 
-            let time = txn.get_block_time();
-
             if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
                 let personal_position_state = PersonalPositionState::try_from_slice(&data[8..])
                     .context("Failed to parse personal position state")?;
@@ -249,12 +248,15 @@ impl TransactionParserTrait for RaydiumCLMM {
                     Self::get_sqrt_price_x64_from_tick(personal_position_state.tick_upper_index);
                 let lower_price =
                     Self::get_sqrt_price_x64_from_tick(personal_position_state.tick_lower_index);
-                if let Some(nft_owner) = txn.get_first_signer() {
+
+                let position_mint = personal_position_state.nft_mint.to_string();
+
+                if let Some(nft_owner) = txn.get_position_nft_owner(&position_mint) {
                     let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
                         time,
                         pool_pubkey: personal_position_state.pool_id.to_string(),
-                        user_pubkey: nft_owner,
-                        position_mint: Some(personal_position_state.nft_mint.to_string()),
+                        user_pubkey: nft_owner.clone(),
+                        position_mint: Some(position_mint),
                         upper_price: upper_price.to_string(),
                         lower_price: lower_price.to_string(),
                         liquidity_shares: personal_position_state.liquidity.to_string(),
@@ -267,11 +269,34 @@ impl TransactionParserTrait for RaydiumCLMM {
                 let pool_state =
                     PoolState::try_from_slice(&data[8..]).context("Failed to parse pool state")?;
 
+                if acct.was_created {
+                    let lp_info = Dooot::LPInfo(LPInfoDooot {
+                        time,
+                        pool: acct.pubkey.to_string(),
+                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
+                        lp_mint: None,
+                        underlyings: vec![
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_state.token_mint0.to_string(),
+                                vault: pool_state.token_vault0.to_string(),
+                            },
+                            LPInfoUnderlyingMintVault {
+                                mint: pool_state.token_mint1.to_string(),
+                                vault: pool_state.token_vault1.to_string(),
+                            },
+                        ],
+                        curve_type: CurveType::ConcentratedLiquidity,
+                    });
+                    dooot.push(lp_info);
+                }
+
                 let global_dooot = Dooot::ClmmGlobal(ClmmGlobalDooot {
                     time,
                     pool_pubkey: acct.pubkey.to_string(),
                     total_liquidity_shares: Some(pool_state.liquidity.to_string()),
                     current_price: pool_state.sqrt_price_x64.to_string(),
+                    current_tick_index: pool_state.tick_current,
+                    tick_spacing: pool_state.tick_spacing as u32,
                 });
 
                 dooot.push(global_dooot);
@@ -304,29 +329,6 @@ impl TransactionParserTrait for RaydiumCLMM {
 
                 // skip liquidity event if one vault increases and the other decreases (swap pattern)
                 if change_a * change_b < 0 {
-                    continue;
-                }
-
-                let was_created = acct.pre_datum.is_none();
-                if was_created {
-                    let lp_info = Dooot::LPInfo(LPInfoDooot {
-                        time,
-                        pool: acct.pubkey.to_string(),
-                        program: RAYDIUM_CLMM_PROGRAM_ID.to_string(),
-                        lp_mint: None,
-                        underlyings: vec![
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_state.token_mint0.to_string(),
-                                vault: pool_state.token_vault0.to_string(),
-                            },
-                            LPInfoUnderlyingMintVault {
-                                mint: pool_state.token_mint1.to_string(),
-                                vault: pool_state.token_vault1.to_string(),
-                            },
-                        ],
-                        curve_type: CurveType::ConcentratedLiquidity,
-                    });
-                    dooot.push(lp_info);
                     continue;
                 }
 
@@ -420,6 +422,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                         platform_referral_fee: None,
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);
                 }
@@ -461,6 +465,8 @@ impl TransactionParserTrait for RaydiumCLMM {
                         platform_referral_fee: None,
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
+                        fees: vec![],
+                        tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);
                 }
@@ -516,6 +522,8 @@ impl StateSource for RaydiumCLMM {
                     pool_pubkey: acct.pubkey.to_string(),
                     total_liquidity_shares: Some(pool.liquidity.to_string()),
                     current_price: pool.sqrt_price_x64.to_string(),
+                    current_tick_index: pool.tick_current,
+                    tick_spacing: pool.tick_spacing as u32,
                 });
                 tx.send(global_dooot)?;
                 pools.insert(acct.pubkey.to_string(), pool);

@@ -12,6 +12,7 @@ where
 {
     pub pubkey: &'a str,
     pub is_changed: bool,
+    pub was_created: bool,
     pre_bytes: Option<Vec<u8>>,
     post_bytes: Option<Vec<u8>>,
     _marker: std::marker::PhantomData<T>,
@@ -24,12 +25,14 @@ where
     pub fn new(
         pubkey: &'a str,
         is_changed: bool,
+        was_created: bool,
         pre_bytes: Option<Vec<u8>>,
         post_bytes: Option<Vec<u8>>,
     ) -> AccountTypedPrePost<'a, T> {
         Self {
             pubkey,
             is_changed,
+            was_created,
             pre_bytes,
             post_bytes,
             _marker: std::marker::PhantomData,
@@ -87,9 +90,12 @@ where
         }
 
         //see if accounts are of interest
-        if Some(owner_program.as_str()) != a.owner_program {
+        if Some(owner_program.as_str()) != a.pre_owner_program
+            && Some(owner_program.as_str()) != a.post_owner_program
+        {
             continue;
         }
+
         //get bytes
         let pre_bytes = a.unpack_pre_datum()?;
         let post_bytes = a.unpack_post_datum()?;
@@ -97,7 +103,6 @@ where
         if pre_bytes.is_none() && post_bytes.is_none() {
             continue;
         }
-
         let has_pre = pre_bytes
             .as_ref()
             .map(|b| b.starts_with(discriminator))
@@ -106,10 +111,13 @@ where
             .as_ref()
             .map(|b| b.starts_with(discriminator))
             .unwrap_or(false);
+        let was_created = (pre_bytes.is_none() || pre_bytes.as_ref().is_some_and(|b| b.is_empty()))
+            && post_bytes.as_ref().is_some_and(|b| !b.is_empty());
         if has_pre || has_post {
             acct_vec.push(new_func(
                 a.pubkey,
                 pre_bytes != post_bytes,
+                was_created,
                 pre_bytes.map(|b| (*b)[discriminator.len()..].to_vec()),
                 post_bytes.map(|b| (*b)[discriminator.len()..].to_vec()),
             ));
@@ -150,8 +158,10 @@ where
             continue;
         }
         //see if accounts are of interest
-        if Some(owner_program1.as_str()) != a.owner_program
-            && Some(owner_program2.as_str()) != a.owner_program
+        if Some(owner_program1.as_str()) != a.pre_owner_program
+            && Some(owner_program2.as_str()) != a.pre_owner_program
+            && Some(owner_program1.as_str()) != a.post_owner_program
+            && Some(owner_program2.as_str()) != a.post_owner_program
         {
             continue;
         }
@@ -171,10 +181,13 @@ where
             .as_ref()
             .map(|b| b.starts_with(discriminator1))
             .unwrap_or(false);
+        let was_created = (pre_bytes.is_none() || pre_bytes.as_ref().is_some_and(|b| b.is_empty()))
+            && post_bytes.as_ref().is_some_and(|b| !b.is_empty());
         if has_pre || has_post {
             acct_vec1.push(new_func1(
                 a.pubkey,
                 pre_bytes != post_bytes,
+                was_created,
                 pre_bytes.map(|b| (*b)[discriminator1.len()..].to_vec()),
                 post_bytes.map(|b| (*b)[discriminator1.len()..].to_vec()),
             ));
@@ -189,10 +202,13 @@ where
             .as_ref()
             .map(|b| b.starts_with(discriminator2))
             .unwrap_or(false);
+        let was_created = (pre_bytes.is_none() || pre_bytes.as_ref().is_some_and(|b| b.is_empty()))
+            && post_bytes.as_ref().is_some_and(|b| !b.is_empty());
         if has_pre || has_post {
             acct_vec2.push(new_func2(
                 a.pubkey,
                 pre_bytes != post_bytes,
+                was_created,
                 pre_bytes.map(|b| (*b)[discriminator2.len()..].to_vec()),
                 post_bytes.map(|b| (*b)[discriminator2.len()..].to_vec()),
             ));
@@ -243,9 +259,12 @@ where
             continue;
         }
         //see if accounts are of interest
-        if Some(owner_program1.as_str()) != a.owner_program
-            && Some(owner_program2.as_str()) != a.owner_program
-            && Some(owner_program3.as_str()) != a.owner_program
+        if Some(owner_program1.as_str()) != a.pre_owner_program
+            && Some(owner_program2.as_str()) != a.pre_owner_program
+            && Some(owner_program3.as_str()) != a.pre_owner_program
+            && Some(owner_program1.as_str()) != a.post_owner_program
+            && Some(owner_program2.as_str()) != a.post_owner_program
+            && Some(owner_program3.as_str()) != a.post_owner_program
         {
             continue;
         }
@@ -265,10 +284,13 @@ where
             .as_ref()
             .map(|b| b.starts_with(discriminator1))
             .unwrap_or(false);
+        let was_created = (pre_bytes.is_none() || pre_bytes.as_ref().is_some_and(|b| b.is_empty()))
+            && post_bytes.as_ref().is_some_and(|b| !b.is_empty());
         if has_pre || has_post {
             acct_vec1.push(new_func1(
                 a.pubkey,
                 pre_bytes != post_bytes,
+                was_created,
                 pre_bytes.map(|b| (*b)[discriminator1.len()..].to_vec()),
                 post_bytes.map(|b| (*b)[discriminator1.len()..].to_vec()),
             ));
@@ -283,10 +305,13 @@ where
             .as_ref()
             .map(|b| b.starts_with(discriminator2))
             .unwrap_or(false);
+        let was_created = (pre_bytes.is_none() || pre_bytes.as_ref().is_some_and(|b| b.is_empty()))
+            && post_bytes.as_ref().is_some_and(|b| !b.is_empty());
         if has_pre || has_post {
             acct_vec2.push(new_func2(
                 a.pubkey,
                 pre_bytes != post_bytes,
+                was_created,
                 pre_bytes.map(|b| (*b)[discriminator2.len()..].to_vec()),
                 post_bytes.map(|b| (*b)[discriminator2.len()..].to_vec()),
             ));
@@ -301,10 +326,13 @@ where
             .as_ref()
             .map(|b| b.starts_with(discriminator3))
             .unwrap_or(false);
+        let was_created = (pre_bytes.is_none() || pre_bytes.as_ref().is_some_and(|b| b.is_empty()))
+            && post_bytes.as_ref().is_some_and(|b| !b.is_empty());
         if has_pre || has_post {
             acct_vec3.push(new_func3(
                 a.pubkey,
                 pre_bytes != post_bytes,
+                was_created,
                 pre_bytes.map(|b| (*b)[discriminator3.len()..].to_vec()),
                 post_bytes.map(|b| (*b)[discriminator3.len()..].to_vec()),
             ));
@@ -319,7 +347,7 @@ where
 type TypedHelper<'a, T> = (
     String,
     &'a [u8],
-    fn(&'a str, bool, Option<Vec<u8>>, Option<Vec<u8>>) -> AccountTypedPrePost<'a, T>,
+    fn(&'a str, bool, bool, Option<Vec<u8>>, Option<Vec<u8>>) -> AccountTypedPrePost<'a, T>,
     Vec<AccountTypedPrePost<'a, T>>,
 );
 fn make_typed_helper<'a, T>() -> TypedHelper<'a, T>

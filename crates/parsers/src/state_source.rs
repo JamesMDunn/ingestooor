@@ -11,13 +11,16 @@ use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
+use crate::amm::pump_dot_fun::PumpFunAMM;
 use crate::amm::raydium_v4::RaydiumAmmV4;
 use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 
+use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
+use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
 use crate::lending::solend::parser::Solend;
@@ -25,12 +28,14 @@ use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadat
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
 use crate::repeating_order::JupiterDCA;
 use crate::spl::tokens::TokenTransfer;
+use crate::spl::yield_bearing::jlp::JLP;
 use crate::staking::flash::FlashTrade;
 use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
+use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, Drift, JupiterValueAverage, MeteoraAMM, MeteoraFarms, MeteoraVaults};
+use crate::{AtrixAmmV1, Drift, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults};
 
 pub struct StateSourceParserManager;
 
@@ -53,6 +58,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumCLMM),
             StateSourcingParser::from(MeteoraFarms),
             StateSourcingParser::from(KaminoLend),
+            StateSourcingParser::from(HubbleLend),
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
@@ -63,9 +69,13 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumStaking),
             StateSourcingParser::from(Drift),
             StateSourcingParser::from(JupiterDCA),
-            StateSourcingParser::from(JupiterValueAverage),
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
+            StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(StepSubscriptions),
+            StateSourcingParser::from(PumpFunAMM),
+            StateSourcingParser::from(JupiterLimitOrderV2),
+            StateSourcingParser::from(JLP),
         ]
     }
 
@@ -103,6 +113,7 @@ pub enum StateSourcingParser {
     OrcaWhirlies,
     MeteoraFarms,
     KaminoLend,
+    HubbleLend,
     TokenTransfer,
     OpenbookV2,
     RaydiumCLMM,
@@ -115,9 +126,13 @@ pub enum StateSourcingParser {
     RaydiumStaking,
     Drift,
     JupiterDCA,
-    JupiterValueAverage,
     FlashTrade,
     FragmetricRestake,
+    KaminoFarms,
+    StepSubscriptions,
+    PumpFunAMM,
+    JupiterLimitOrderV2,
+    JLP,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

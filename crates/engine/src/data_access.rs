@@ -131,7 +131,7 @@ impl PGDataWriter {
                     Err(e)
                         if remaining_retries > 0
                             && e.as_db_error()
-                                .map_or(false, |a| a.code().code() == DEADLOCK_ERR_CODE) =>
+                                .is_some_and(|a| a.code().code() == DEADLOCK_ERR_CODE) =>
                     {
                         log::warn!("deadlock detected, retrying {} times", remaining_retries);
                         //rollback the tx

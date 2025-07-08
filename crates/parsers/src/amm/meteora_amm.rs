@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     str::FromStr,
 };
 
@@ -7,17 +7,18 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 
+use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_idl_gens::{
-    meteora_amm_gen::{self},
+    meteora_amm_gen::{self, meteora_amm::events::Swap},
     meteora_vaults_gen::meteora_vaults::accounts::Vault,
 };
 use step_ingestooor_sdk::{
     dooot::{
         self, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
-        MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, SwapEventDooot,
+        MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
     trait_defs::{
         cache::TimeSeriesCacheLike,
@@ -66,10 +67,16 @@ impl TransactionParserTrait for MeteoraAMM {
         let time = txn.get_block_time();
         let accts = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(METEORA_AMM_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(METEORA_AMM_PROGRAM_ID));
 
         let mut pools = HashMap::new();
         let mut vault_ata_infos = HashMap::new();
+
+        let mut swap_events: VecDeque<_> = txn
+            .get_program_events_from_logs(METEORA_AMM_PROGRAM_ID)
+            .iter()
+            .filter_map(|e| Swap::try_from_slice(e).ok())
+            .collect();
 
         for acct in accts {
             let post_pool_data = acct
@@ -84,7 +91,7 @@ impl TransactionParserTrait for MeteoraAMM {
             }
 
             let mut acct_reader: StepAccountReader<'_> = StepAccountReader::new(&post_pool_data);
-            acct_reader.advance(8);
+            acct_reader.advance_unclamped(8);
             let lp_mint_pk = acct_reader.read_next_pubkey()?;
             let token_a_mint_pk = acct_reader.read_next_pubkey()?;
             let token_b_mint_pk = acct_reader.read_next_pubkey()?;
@@ -100,7 +107,7 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b = vault_b_pk.to_string();
             let vault_a_lp = vault_a_lp_pk.to_string();
             let vault_b_lp = vault_b_lp_pk.to_string();
-            let was_created = acct.pre_datum.is_none();
+            let was_created = acct.was_created;
 
             let curve_type = Self::get_pool_curve_type(&post_pool_data)?;
 
@@ -370,6 +377,15 @@ impl TransactionParserTrait for MeteoraAMM {
                             continue;
                         }
 
+                        let fees = if let Some(fee_data) = swap_events.pop_front() {
+                            vec![SwapFees {
+                                mint: in_mint.to_string(),
+                                amount: Decimal::from(fee_data.trade_fee),
+                            }]
+                        } else {
+                            vec![]
+                        };
+
                         let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                             time,
                             in_amount: in_amount.into(),
@@ -382,6 +398,8 @@ impl TransactionParserTrait for MeteoraAMM {
                             parent_amm_program_pubkey: parent_program_id,
                             referring_platform_account_pubkey: None,
                             platform_referral_fee: None,
+                            fees,
+                            tx_sig: txn.get_signature().to_string(),
                         });
 
                         doots.push(swap_dooot);
@@ -447,7 +465,7 @@ impl StateSource for MeteoraAMM {
                     continue;
                 }
                 let mut reader = StepAccountReader::new(data);
-                reader.advance(8);
+                reader.advance_unclamped(8);
                 let lp_mint_pk = reader.read_next_pubkey()?;
                 let token_a_mint_pk = reader.read_next_pubkey()?;
                 let token_b_mint_pk = reader.read_next_pubkey()?;

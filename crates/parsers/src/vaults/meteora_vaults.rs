@@ -48,7 +48,7 @@ impl TransactionParserTrait for MeteoraVaults {
         let blocktime = time.and_utc().timestamp() as u64;
         let changed_vaults = txn.iter_accounts().filter(|a| {
             a.datum_changed
-                && a.owner_program
+                && a.post_owner_program
                     .is_some_and(|p| p == METEORA_VAULTS_PROGRAM_ID)
         });
 

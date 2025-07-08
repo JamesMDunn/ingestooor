@@ -71,7 +71,7 @@ impl TransactionParserTrait for KaminoLend {
 
             match (data_pre, data_post) {
                 // we have both pre and post
-                (Some(data_pre), Some(data_post)) => {
+                (data_pre, Some(data_post)) => {
                     if disc == Reserve::discriminator().1 {
                         // Deser all Reserves since we may need them
                         let res: &Reserve = try_from_bytes(&data_post[8..])
@@ -87,25 +87,27 @@ impl TransactionParserTrait for KaminoLend {
                         // Only deser user accounts that changed.
                         let ob_post: &Obligation =
                             try_from_bytes(&data_post[8..]).map_err(|e| {
-                                anyhow!("Error deserializing KL Obligation account: {e}")
+                                anyhow!("Error deserializing post-bytes KL Obligation account (still exists): {e}")
                             })?;
 
-                        let ob_pre: &Obligation = try_from_bytes(&data_pre[8..]).map_err(|e| {
-                            anyhow!("Error deserializing KL Obligation account: {e}")
-                        })?;
+                        if let Some(data_pre) = data_pre {
+                            let ob_pre: &Obligation = try_from_bytes(&data_pre[8..]).map_err(|e| {
+                                anyhow!("Error deserializing pre-bytes KL Obligation account (still exists): {e}")
+                            })?;
+
+                            ob_pre.deposits.iter().for_each(|d| {
+                                pre_deposits.insert(d.deposit_reserve, (d, ob_pre));
+                            });
+
+                            ob_pre.borrows.iter().for_each(|b| {
+                                pre_borrows.insert(b.borrow_reserve, (b, ob_pre));
+                            });
+                        }
 
                         changed_user_accts.push(ob_post);
 
-                        ob_pre.deposits.iter().for_each(|d| {
-                            pre_deposits.insert(d.deposit_reserve, (d, ob_pre));
-                        });
-
                         ob_post.deposits.iter().for_each(|d| {
                             post_deposits.insert(d.deposit_reserve, (d, ob_post));
-                        });
-
-                        ob_pre.borrows.iter().for_each(|b| {
-                            pre_borrows.insert(b.borrow_reserve, (b, ob_pre));
                         });
 
                         ob_post.borrows.iter().for_each(|b| {
@@ -115,8 +117,10 @@ impl TransactionParserTrait for KaminoLend {
                 }
                 (Some(data_pre), None) => {
                     // account closed, meaning the entire position was withdrawn (last deposit in obligation)
-                    let obligation: &Obligation = try_from_bytes(&data_pre[8..])
-                        .map_err(|e| anyhow!("Error deserializing KL Obligation account: {e}"))?;
+                    let Ok(obligation) = try_from_bytes::<Obligation>(&data_pre[8..]) else {
+                        // Probably not an account owned by this program, since we don't have pre owners as of writing.
+                        continue;
+                    };
 
                     closed_obligations.push(obligation);
                 }
@@ -166,6 +170,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(deposit_dooot);
@@ -191,6 +196,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(borrow_dooot);
@@ -218,6 +224,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: reserve.lending_market.to_string(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(borrow_dooot);
@@ -245,6 +252,7 @@ impl TransactionParserTrait for KaminoLend {
                     pool_pubkey: reserve.lending_market.to_string(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 dooots.push(deposit_dooot);
@@ -269,6 +277,7 @@ impl TransactionParserTrait for KaminoLend {
                 pool_pubkey: reserve.lending_market.to_string(),
                 borrow_shares: None,
                 deposit_shares: None,
+                lending_address_pubkey: None,
             });
 
             dooots.push(deposit_dooot);
@@ -444,6 +453,7 @@ impl StateSource for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 tx.send(deposit_dooot)?;
@@ -470,6 +480,7 @@ impl StateSource for KaminoLend {
                     pool_pubkey: market.clone(),
                     borrow_shares: None,
                     deposit_shares: None,
+                    lending_address_pubkey: None,
                 });
 
                 tx.send(borrow_dooot)?;
@@ -484,10 +495,26 @@ impl StateSource for KaminoLend {
 mod tests {
     use crate::{KaminoLend, TransactionParserTrait};
     use rust_decimal::Decimal;
+    use serde_json::Value;
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use step_ingestooor_sdk::dooot::Dooot;
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
+
+    #[tokio::test]
+    async fn test_kamino_v2_deser_err() {
+        let file = fs::read_to_string("./tests/kamino/v2_deser_err.json").unwrap();
+        let json: Value = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
 
     /// Helper function to set up and run a Kamino test with a given JSON file
     /// Returns the dooots generated by the test
@@ -495,6 +522,27 @@ mod tests {
         let file_path = format!("./tests/kamino/{}", json_file_name);
         let file = fs::read_to_string(file_path).expect("Unable to read file");
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
+        let kamino = KaminoLend;
+        let mut dooots = vec![];
+        let (step_utils, cache) = init_test_extras_bare().await;
+
+        kamino
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        dooots
+    }
+
+    /// Helper function to set up and run a Kamino test with a given JSON file
+    /// Returns the dooots generated by the test
+    async fn setup_kamino_test_rabbit_txn(json_file_name: &str) -> Vec<Dooot> {
+        let file_path = format!("./tests/kamino/{}", json_file_name);
+        let file = fs::read_to_string(file_path).expect("Unable to read file");
+        let txn = serde_json::from_str(&file)
+            .ok()
+            .and_then(|txn| DecodedTransaction::from_rabbit_message_json(txn).ok())
+            .expect("Unable to parse json");
         let kamino = KaminoLend;
         let mut dooots = vec![];
         let (step_utils, cache) = init_test_extras_bare().await;
@@ -617,5 +665,12 @@ mod tests {
         if let Some(Dooot::LendingUser(du)) = dooot {
             assert_eq!(du.deposits, Decimal::ZERO);
         }
+    }
+
+    #[tokio::test]
+    async fn creation_missing() {
+        let dooots = setup_kamino_test_rabbit_txn("account_creation.json").await;
+
+        assert_eq!(dooots.len(), 2);
     }
 }
