@@ -114,9 +114,7 @@ impl TransactionParserTrait for KaminoFarms {
                         .filter_map(|(index, reward_info)| {
                             reward_rates
                                 .get(index)
-                                .and_then(|rr| {
-                                    rr.checked_div(reward_info.rewards_available)
-                                })
+                                .and_then(|rr| rr.checked_div(reward_info.rewards_available))
                                 .map(|dec| dec.to_string())
                         })
                         .collect();
@@ -239,9 +237,7 @@ impl StateSource for KaminoFarms {
                         .filter_map(|(index, reward_info)| {
                             reward_rates
                                 .get(index)
-                                .and_then(|rr| {
-                                    rr.checked_div(reward_info.rewards_available)
-                                })
+                                .and_then(|rr| rr.checked_div(reward_info.rewards_available))
                                 .map(|dec| dec.to_string())
                         })
                         .collect();

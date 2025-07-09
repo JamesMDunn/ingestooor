@@ -34,7 +34,10 @@ use crate::staking::fragmetric_restake::FragmetricRestake;
 use crate::staking::stake_pool::StakePool;
 use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, DriftFarms, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults, RaydiumFarmsV3, RaydiumFarmsV5};
+use crate::{
+    AtrixAmmV1, DriftFarms, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults, RaydiumFarmsV3,
+    RaydiumFarmsV5,
+};
 
 pub struct StateSourceParserManager;
 

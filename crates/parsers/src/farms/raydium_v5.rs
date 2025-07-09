@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::trait_defs::transaction::{TxAccountInfoStage};
+use step_ingestooor_sdk::trait_defs::transaction::TxAccountInfoStage;
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
@@ -61,9 +61,12 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                         let reward_vault_pk_b = farm.pool_reward_token_account_b;
 
                         if acct.was_created {
-                            let lp_vault_info = txn.get_token_account_data_by_key(&lp_vault_pk.to_string())?;
-                            let reward_vault_info = txn.get_token_account_data_by_key(&reward_vault_pk.to_string())?;
-                            let reward_vault_info_b = txn.get_token_account_data_by_key(&reward_vault_pk_b.to_string())?;
+                            let lp_vault_info =
+                                txn.get_token_account_data_by_key(&lp_vault_pk.to_string())?;
+                            let reward_vault_info =
+                                txn.get_token_account_data_by_key(&reward_vault_pk.to_string())?;
+                            let reward_vault_info_b =
+                                txn.get_token_account_data_by_key(&reward_vault_pk_b.to_string())?;
 
                             let farm_info = FarmInfoDooot {
                                 farm_pubkey: acct.pubkey.to_string(),
@@ -72,19 +75,25 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                                     mint: lp_vault_info.mint,
                                     vault: lp_vault_pk.to_string(),
                                 }],
-                                reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                    mint: reward_vault_info.mint,
-                                    vault: reward_vault_pk.to_string(),
-                                }, FarmInfoUnderlyingMintVault {
-                                    mint: reward_vault_info_b.mint,
-                                    vault: reward_vault_pk_b.to_string(),
-                                }],
+                                reward_token_vaults: vec![
+                                    FarmInfoUnderlyingMintVault {
+                                        mint: reward_vault_info.mint,
+                                        vault: reward_vault_pk.to_string(),
+                                    },
+                                    FarmInfoUnderlyingMintVault {
+                                        mint: reward_vault_info_b.mint,
+                                        vault: reward_vault_pk_b.to_string(),
+                                    },
+                                ],
                             };
                             dooots.push(Dooot::FarmInfo(farm_info));
                         }
 
                         let total_qty_staked = txn
-                            .get_token_account_balance(&lp_vault_pk.to_string(), TxAccountInfoStage::Post)?
+                            .get_token_account_balance(
+                                &lp_vault_pk.to_string(),
+                                TxAccountInfoStage::Post,
+                            )?
                             .unwrap_or(0);
 
                         let global_farm_dooot = FarmGlobalDooot {
@@ -92,9 +101,12 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             per_unit_type: 0,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: farm.last_slot,
-                            reward_end: None, 
+                            reward_end: None,
                             reward_rates: vec![farm.per_slot_reward, farm.per_slot_reward_b],
-                            reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string(), farm.per_share_reward_b.to_string()],
+                            reward_atoms_per_atom_stored: vec![
+                                farm.per_share_reward.to_string(),
+                                farm.per_share_reward_b.to_string(),
+                            ],
                             total_qty_staked,
                             closed: false,
                         };
@@ -109,7 +121,10 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v5
-                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
+                            reward_atoms_per_atom_complete: vec![
+                                farm.reward_debts[0].to_string(),
+                                farm.reward_debts[1].to_string(),
+                            ],
                             closed: false,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -123,7 +138,10 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v5
-                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
+                            reward_atoms_per_atom_complete: vec![
+                                farm.reward_debts[0].to_string(),
+                                farm.reward_debts[1].to_string(),
+                            ],
                             closed: false,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -134,8 +152,8 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                 }
             } else if acct.was_closed {
                 let data = acct
-                .unpack_pre_datum()?
-                .ok_or(anyhow::anyhow!("Failed to get pre data"))?;
+                    .unpack_pre_datum()?
+                    .ok_or(anyhow::anyhow!("Failed to get pre data"))?;
 
                 match data.len() {
                     224 => {
@@ -162,7 +180,7 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: 0,
                             reward_atoms_pending: vec![],
-                            reward_atoms_per_atom_complete: vec!["0".to_string(), "0".to_string()],  
+                            reward_atoms_per_atom_complete: vec!["0".to_string(), "0".to_string()],
                             closed: true,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -175,7 +193,7 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: 0,
-                            reward_atoms_pending: vec![], 
+                            reward_atoms_pending: vec![],
                             reward_atoms_per_atom_complete: vec!["0".to_string(), "0".to_string()],
                             closed: true,
                         };
@@ -207,7 +225,6 @@ impl StateSource for RaydiumFarmsV5 {
         let mut vault_info_lookup: HashMap<Pubkey, (String, u64)> = HashMap::new();
         let mut vault_accounts = HashSet::new();
 
-
         for acct in raydium_accts_iter {
             let pk = acct.pubkey;
             let data = acct.account.data();
@@ -228,7 +245,10 @@ impl StateSource for RaydiumFarmsV5 {
                         user_pubkey: farm.owner.to_string(),
                         qty_staked: farm.deposited,
                         reward_atoms_pending: vec![], // no reward atoms pending for ray v5
-                        reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
+                        reward_atoms_per_atom_complete: vec![
+                            farm.reward_debts[0].to_string(),
+                            farm.reward_debts[1].to_string(),
+                        ],
                         closed: false,
                     });
                     tx.send(user_info_dooot)?;
@@ -242,7 +262,10 @@ impl StateSource for RaydiumFarmsV5 {
                         user_pubkey: farm.owner.to_string(),
                         qty_staked: farm.deposited,
                         reward_atoms_pending: vec![], // no reward atoms pending for ray v5
-                        reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
+                        reward_atoms_per_atom_complete: vec![
+                            farm.reward_debts[0].to_string(),
+                            farm.reward_debts[1].to_string(),
+                        ],
                         closed: false,
                     });
                     tx.send(user_info_dooot)?;
@@ -250,8 +273,7 @@ impl StateSource for RaydiumFarmsV5 {
                 _ => {
                     continue;
                 }
-            }   
-          
+            }
         }
 
         let all_accounts_iter = acct_provider.all_accounts();
@@ -270,19 +292,34 @@ impl StateSource for RaydiumFarmsV5 {
                 farm_pubkey: farm_pk.to_string(),
                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V5.to_string(),
                 deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm.pool_lp_token_account).unwrap().0.clone(),
+                    mint: vault_info_lookup
+                        .get(&farm.pool_lp_token_account)
+                        .unwrap()
+                        .0
+                        .clone(),
                     vault: farm.pool_lp_token_account.to_string(),
                 }],
-                reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm.pool_reward_token_account).unwrap().0.clone(),
-                    vault: farm.pool_reward_token_account.to_string(),
-                }, FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm.pool_reward_token_account_b).unwrap().0.clone(),
-                    vault: farm.pool_reward_token_account_b.to_string(),
-                }],
+                reward_token_vaults: vec![
+                    FarmInfoUnderlyingMintVault {
+                        mint: vault_info_lookup
+                            .get(&farm.pool_reward_token_account)
+                            .unwrap()
+                            .0
+                            .clone(),
+                        vault: farm.pool_reward_token_account.to_string(),
+                    },
+                    FarmInfoUnderlyingMintVault {
+                        mint: vault_info_lookup
+                            .get(&farm.pool_reward_token_account_b)
+                            .unwrap()
+                            .0
+                            .clone(),
+                        vault: farm.pool_reward_token_account_b.to_string(),
+                    },
+                ],
             });
             tx.send(farm_info_dooot)?;
-            
+
             let global_farm_dooot = Dooot::FarmGlobal(FarmGlobalDooot {
                 time,
                 per_unit_type: 0, // per slot
@@ -290,13 +327,19 @@ impl StateSource for RaydiumFarmsV5 {
                 last_updated: farm.last_slot,
                 reward_end: None,
                 reward_rates: vec![farm.per_slot_reward, farm.per_slot_reward_b],
-                reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string(), farm.per_share_reward_b.to_string()],
-                total_qty_staked: vault_info_lookup.get(&farm.pool_lp_token_account).unwrap().1,
+                reward_atoms_per_atom_stored: vec![
+                    farm.per_share_reward.to_string(),
+                    farm.per_share_reward_b.to_string(),
+                ],
+                total_qty_staked: vault_info_lookup
+                    .get(&farm.pool_lp_token_account)
+                    .unwrap()
+                    .1,
                 closed: false,
             });
             tx.send(global_farm_dooot)?;
         }
-        
+
         Ok(())
     }
 
@@ -304,7 +347,6 @@ impl StateSource for RaydiumFarmsV5 {
         "RaydiumFarmsV5"
     }
 }
-
 
 /// -> https://github.com/step-finance/step-common/blob/master/packages/farms/src/lib/info/raydium/layout.ts
 #[derive(Debug, BorshDeserialize, BorshSerialize, Clone)]
