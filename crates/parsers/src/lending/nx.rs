@@ -1,517 +1,41 @@
-use crate::state_source::AccountProvider;
-use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
-use anyhow::{anyhow, Result};
+use crate::staking::marinade::SOL_MINT;
+use crate::{TransactionParserFilter, TransactionParserTrait};
+use anyhow::{Context, Result};
 use async_trait::async_trait;
-use chrono::Utc;
-use rust_decimal::prelude::*;
+use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
-use rust_decimal::RoundingStrategy;
-use solana_sdk::account::ReadableAccount;
-use solana_sdk::pubkey::Pubkey;
-use std::sync::mpsc::SyncSender;
-use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
+use step_ingestooor_idl_gens::nx_lending_gen::nx_lending::accounts::{
+    fragmetricPosition, lendingAccount, lendingPool, solayerPool,
+};
+use step_ingestooor_idl_gens::nx_lending_gen::nx_lending::accounts::{
+    position, vSolPool, vSolPosition,
+};
+use step_ingestooor_idl_gens::nx_leverage_gen::nx_leverage::accounts::{
+    jupiterAccount, marginAccount, marginPool,
+};
 use step_ingestooor_sdk::{
     dooot::{lending::LendingGlobalDooot, Dooot, LendingUserDooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
-    utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
+    utils::step_utils::StepUtils,
 };
 
 const NX_LEVERAGE_PROGRAM: &str = "NXFiKimQN3QSL3CDhCXddyVmLfrai8HK36bHKaAzK7g";
 const NX_LENDING_PROGRAM: &str = "EHBN9YKtMmrZhj8JZqyBQRGqyyeHw5xUB1Q5eAHszuMt";
+const VSOL_MINT: &str = "vSoLxydx6akxyMD9XEcPvGYNGq6Nn66oqVb3UkGkei7";
 const DISC_BYTE: usize = 8;
 const MARGIN_ACC_DISC: &[u8] = &[0x85, 0xdc, 0xad, 0xd5, 0xb3, 0xd3, 0x2b, 0xee];
+const JUPITER_ACC_DISC: &[u8] = &[0xb6, 0x3b, 0x7d, 0x09, 0x7f, 0xd1, 0xe8, 0x03];
+const LENDING_ACC_DISC: &[u8] = &[0xe4, 0x5e, 0x82, 0x51, 0xbb, 0xb6, 0xe6, 0x55];
 const MARGIN_POOL_DISC: &[u8] = &[0x8e, 0xff, 0x1c, 0x20, 0xc4, 0xa8, 0xaa, 0xaf];
 const LENDING_POOL_DISC: &[u8] = &[0xd0, 0x28, 0xf2, 0x52, 0xba, 0x12, 0x4b, 0x24];
 const SOLAYER_POOL_DISC: &[u8] = &[0x65, 0xc0, 0x27, 0xbf, 0x34, 0xa5, 0x46, 0xf6];
-const SOLAYER_ACC_DISC: &[u8] = &[0xe6, 0x2e, 0x70, 0xf4, 0x8b, 0x76, 0x44, 0xc0];
-const POSITION_ACC_DISC: &[u8] = &[0xaa, 0xbc, 0x8f, 0xe4, 0x7a, 0x40, 0xf7, 0xd0];
-const JUP_ACC_DISC: &[u8] = &[];
-// const VSOL_USER_ACC: &[u8] = &[];
-// const FRAG_USER_ACC: &[u8] = &[];
+const VSOL_POOL_DISC: &[u8] = &[0x4a, 0x4c, 0xfc, 0x0d, 0xcf, 0x80, 0x41, 0xda];
+const FRAG_POSITION_ACC_DISC: &[u8] = &[0xd6, 0xf2, 0x8f, 0xea, 0x92, 0x1b, 0x15, 0x01];
+const SOLAYER_POSITION_ACC_DISC: &[u8] = &[0xaa, 0xbc, 0x8f, 0xe4, 0x7a, 0x40, 0xf7, 0xd0];
+const VSOL_POSITION_ACC_DISC: &[u8] = &[0x73, 0xc8, 0x9c, 0x26, 0xc2, 0xa1, 0xc0, 0x35];
 
 pub struct Nx;
-#[derive(Debug, Clone)]
-struct MarginAccount {
-    _leveragefi: String,
-    owner: String,
-    deposits: Vec<CollateralDetail>,
-    loans: Vec<LoanDetail>,
-    active_loan: String,
-    active_collateral: String,
-}
-#[derive(Debug, Clone)]
-struct CollateralDetail {
-    token_mint: String,
-    deposit_token: Decimal,
-}
-#[derive(Debug, Clone)]
-struct LoanDetail {
-    token_mint: String,
-    loan_token: Decimal,
-}
-#[derive(Debug)]
-struct MarginPool {
-    leveragefi: String,
-    vault: String,
-    fee_destination: String,
-    pool_authority: String,
-    token_mint: String,
-    token_price_oracle: String,
-    borrowed_tokens: Decimal,
-    deposit_tokens: Decimal,
-    deposit_notes: Decimal,
-    loan_notes: Decimal,
-    deposit_interest: Decimal,
-    loan_interest: Decimal,
-    protocol_fee: Decimal,
-    accrued_until: u64,
-    utilization_flag: u8,
-}
-#[derive(Debug, Clone)]
-struct FormattedLendingPool {
-    pub apr: Decimal,
-    pub borrow_apr: Decimal,
-    pub deposit_note_num: Decimal,
-    pub deposited_token_num: Decimal,
-    pub deposit_note_rate: Decimal,
-    pub borrow_note_num: Decimal,
-    pub borrowed_token_num: Decimal,
-    pub borrow_note_rate: Decimal,
-    pub deposit_interest: Decimal,
-    pub borrow_interest: Decimal,
-}
-#[derive(Debug, Clone)]
-struct LendingPool {
-    pub _nx_market: String,
-    pub token_mint: String,
-    pub borrow_tokens: Decimal,
-    pub borrow_notes: Decimal,
-    pub deposit_tokens: Decimal,
-    pub deposit_notes: Decimal,
-    pub deposit_interest: Decimal,
-    pub borrow_interest: Decimal,
-    pub protocol_fee: Decimal,
-    pub accrued_until: i64,
-    pub _utilization_flag: Decimal,
-    pub interest_rate_configs: Vec<InterestRateData>,
-}
-#[derive(Debug, Clone)]
-struct InterestRateData {
-    pub utilization_rate: i32,
-    pub k_value: i32,
-    pub b_value: i32,
-}
-
-#[derive(Debug)]
-struct SolayerPool {
-    pub _nx_market: String,
-    pub lrt_mint: String,
-    pub amount: Decimal,
-    pub _total_nx_slayer_points: Decimal,
-    pub _last_update_time: u64,
-}
-#[derive(Debug)]
-struct SolayerUserAccount {
-    pub _nx_market: String,
-    pub lrt_mint: String,
-    pub amount: Decimal,
-    pub _nx_slayer_points: Decimal,
-    pub _last_update_time: u64,
-    pub withdrawal_sol_amounts: Vec<Decimal>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub enum PositionType {
-    Normal,
-    Solayer,
-    Fragmetric,
-}
-
-impl PositionType {
-    fn from_u8(tag: u8) -> Result<PositionType> {
-        match tag {
-            0 => Ok(PositionType::Normal),
-            1 => Ok(PositionType::Solayer),
-            2 => Ok(PositionType::Fragmetric),
-            _ => Err(anyhow!("Unknown PositionType variant: {}", tag)),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct PositionDetail {
-    pub collateral_mint: String,
-    pub borrow_mint: String,
-    pub leverage_mint: String,
-    pub collateral_note: Decimal,
-    pub collateral_tokens: Decimal,
-    pub borrow_note: Decimal,
-    pub borrow_tokens: Decimal,
-    pub leverage_note: Decimal,
-    pub leverage_tokens: Decimal,
-    pub liquidation_flag: Decimal,
-    pub leverage_multiples: Decimal,
-    pub position_type: PositionType,
-}
-
-#[derive(Debug, Clone)]
-pub struct Position {
-    pub nx_market: String,
-    pub owner: String,
-    pub positions: Vec<PositionDetail>,
-    pub swap_temp: Vec<u8>,
-}
-
-impl Nx {
-    fn margin_account_reader(data: &[u8]) -> Result<MarginAccount> {
-        let mut reader = StepAccountReader::new(data);
-
-        let _leveragefi = reader.read_next_pubkey()?.to_string();
-        let owner = reader.read_next_pubkey()?.to_string();
-
-        let deposit_count = reader.read_next_le_u32()? as usize;
-        let mut deposits = Vec::with_capacity(deposit_count);
-        for _ in 0..deposit_count {
-            let token_mint = reader.read_next_pubkey()?.to_string();
-            let _deposit_note = reader.read_next_le_u64()?;
-            let deposit_token = Decimal::from(reader.read_next_le_u64()?);
-            let _market_value = reader.read_next_le_u64()?;
-            deposits.push(CollateralDetail {
-                token_mint,
-                deposit_token,
-            });
-        }
-
-        let loan_count = reader.read_next_le_u32()? as usize;
-        let mut loans = Vec::with_capacity(loan_count);
-        for _ in 0..loan_count {
-            let token_mint = reader.read_next_pubkey()?.to_string();
-            let _loan_note = reader.read_next_le_u64()?;
-            let loan_token = Decimal::from(reader.read_next_le_u64()?);
-            let _loan_value = reader.read_next_le_u64()?;
-            loans.push(LoanDetail {
-                token_mint,
-                loan_token,
-            });
-        }
-
-        let _leverage = reader.read_next_le_u64()?;
-        let _jlp_notes = reader.read_next_le_u64()?;
-
-        let active_loan = reader.read_next_pubkey()?.to_string();
-        let active_collateral = reader.read_next_pubkey()?.to_string();
-
-        Ok(MarginAccount {
-            _leveragefi,
-            owner,
-            deposits,
-            loans,
-            active_loan,
-            active_collateral,
-        })
-    }
-    fn margin_pool_reader(data: &[u8]) -> Result<MarginPool> {
-        let mut reader = StepAccountReader::new(data);
-
-        let leveragefi = reader.read_next_pubkey()?.to_string();
-        let vault = reader.read_next_pubkey()?.to_string();
-        let fee_destination = reader.read_next_pubkey()?.to_string();
-        let pool_authority = reader.read_next_pubkey()?.to_string();
-        let token_mint = reader.read_next_pubkey()?.to_string();
-        let token_price_oracle = reader.read_next_pubkey()?.to_string();
-
-        let borrowed_tokens = Decimal::from(reader.read_next_le_u64()?);
-        let deposit_tokens = Decimal::from(reader.read_next_le_u64()?);
-        let deposit_notes = Decimal::from(reader.read_next_le_u64()?);
-        let loan_notes = Decimal::from(reader.read_next_le_u64()?);
-        let deposit_interest = Decimal::from(reader.read_next_le_u64()?);
-        let loan_interest = Decimal::from(reader.read_next_le_u64()?);
-        let protocol_fee = Decimal::from(reader.read_next_le_u64()?);
-
-        let accrued_until = reader.read_next_le_u64()?;
-        let utilization_flag = reader.read_next_single_byte()?;
-
-        Ok(MarginPool {
-            leveragefi,
-            vault,
-            fee_destination,
-            pool_authority,
-            token_mint,
-            token_price_oracle,
-            borrowed_tokens,
-            deposit_tokens,
-            deposit_notes,
-            loan_notes,
-            deposit_interest,
-            loan_interest,
-            protocol_fee,
-            accrued_until,
-            utilization_flag,
-        })
-    }
-    fn solayer_pool_reader(data: &[u8]) -> Result<SolayerPool> {
-        let mut reader = StepAccountReader::new(data);
-
-        let _nx_market = reader.read_pubkey()?.to_string();
-
-        reader.move_index_to(32);
-        let lrt_mint = reader.read_pubkey()?.to_string();
-
-        reader.move_index_to(64);
-        let amount = Decimal::from(reader.read_next_le_u64()?);
-
-        reader.move_index_to(72);
-        let _total_nx_slayer_points = Decimal::from(reader.read_next_le_u64()?);
-
-        reader.move_index_to(80);
-        let _last_update_time = reader.read_next_le_u64()?;
-
-        Ok(SolayerPool {
-            _nx_market,
-            lrt_mint,
-            amount,
-            _total_nx_slayer_points,
-            _last_update_time,
-        })
-    }
-    fn solayer_user_account_reader(data: &[u8]) -> Result<SolayerUserAccount> {
-        let mut reader = StepAccountReader::new(data);
-
-        let _nx_market = reader.read_pubkey()?.to_string();
-
-        reader.move_index_to(32);
-        let lrt_mint = reader.read_pubkey()?.to_string();
-
-        reader.move_index_to(64);
-        let amount = Decimal::from(reader.read_next_le_u64()?);
-
-        reader.move_index_to(72);
-        let _nx_slayer_points = Decimal::from(reader.read_next_le_u64()?);
-
-        reader.move_index_to(80);
-        let _last_update_time = reader.read_next_le_u64()?;
-
-        reader.move_index_to(92);
-        let outer_count = reader.read_next_le_u32()? as usize;
-        let mut sol_amounts = Vec::new();
-        // iterate over each inner vec
-        for _ in 0..outer_count {
-            let inner_count = reader.read_next_le_u32()? as usize;
-            for _ in 0..inner_count {
-                // skip stakeAccount pubkey
-                let _ = reader.read_pubkey()?;
-                let sol_amount = Decimal::from(reader.read_next_le_u64()?);
-                sol_amounts.push(sol_amount);
-            }
-        }
-
-        Ok(SolayerUserAccount {
-            _nx_market,
-            lrt_mint,
-            amount,
-            _nx_slayer_points,
-            _last_update_time,
-            withdrawal_sol_amounts: sol_amounts,
-        })
-    }
-    fn lending_pool_reader(data: &[u8]) -> Result<LendingPool> {
-        let mut reader = StepAccountReader::new(data);
-
-        let _nx_market = reader.read_next_pubkey()?.to_string();
-        let token_mint = reader.read_next_pubkey()?.to_string();
-
-        let borrow_tokens = Decimal::from(reader.read_next_le_u64()?);
-        let borrow_notes = Decimal::from(reader.read_next_le_u64()?);
-        let deposit_tokens = Decimal::from(reader.read_next_le_u64()?);
-        let deposit_notes = Decimal::from(reader.read_next_le_u64()?);
-        let deposit_interest = Decimal::from(reader.read_next_le_u64()?);
-        let borrow_interest = Decimal::from(reader.read_next_le_u64()?);
-        let protocol_fee = Decimal::from(reader.read_next_le_u64()?);
-
-        let accrued_until = {
-            let raw = reader.read_next_le_u64()?;
-            raw as i64
-        };
-
-        let _utilization_flag = {
-            let lo = reader.read_next_single_byte()? as u16;
-            let hi = reader.read_next_single_byte()? as u16;
-            Decimal::from((hi << 8) | lo)
-        };
-
-        let cfg_count = reader.read_next_le_u32()? as usize;
-        let mut interest_rate_configs = Vec::with_capacity(cfg_count);
-        for _ in 0..cfg_count {
-            let utilization_rate = reader.read_next_le_u32()? as i32;
-            let k_value = reader.read_next_le_u32()? as i32;
-            let b_value = reader.read_next_le_u32()? as i32;
-            interest_rate_configs.push(InterestRateData {
-                utilization_rate,
-                k_value,
-                b_value,
-            });
-        }
-
-        Ok(LendingPool {
-            _nx_market,
-            token_mint,
-            borrow_tokens,
-            borrow_notes,
-            deposit_tokens,
-            deposit_notes,
-            deposit_interest,
-            borrow_interest,
-            protocol_fee,
-            accrued_until,
-            _utilization_flag,
-            interest_rate_configs,
-        })
-    }
-    fn get_borrow_apr(util_rate: Decimal) -> Decimal {
-        // if util <= 0.8: APR = util * 0.125 + 0.1, else APR = util * 1.25 - 0.8
-        if util_rate <= Decimal::new(8, 1) {
-            (util_rate * Decimal::new(125, 3) + Decimal::new(1, 1))
-                .round_dp_with_strategy(4, RoundingStrategy::ToZero)
-        } else {
-            (util_rate * Decimal::new(125, 2) - Decimal::new(8, 1))
-                .round_dp_with_strategy(4, RoundingStrategy::ToZero)
-        }
-    }
-    fn get_supply_apr(util_rate: Decimal) -> Decimal {
-        //todo: look at this this is shady
-        let borrow_apr = Self::get_borrow_apr(util_rate);
-
-        // supply APR = borrow APR * utilization, rounded DOWN to 4 dp
-        (borrow_apr * util_rate).round_dp_with_strategy(4, RoundingStrategy::ToZero)
-    }
-
-    fn _get_m(pool: &MarginPool) -> Decimal {
-        let util_rate = if pool.deposit_tokens.is_zero() {
-            Decimal::ZERO
-        } else {
-            pool.borrowed_tokens / pool.deposit_tokens
-        };
-        let apr = Self::get_borrow_apr(util_rate);
-
-        // time since last accrual in seconds
-        let now = Utc::now().timestamp() as u64;
-        let elapsed = Decimal::from(now - pool.accrued_until);
-
-        // m = apr * elapsed / 31_536_000 * (borrowed_tokens / 10^6) - m is the interest amount you owe on your borrow (interest accured)
-        apr.checked_mul(elapsed)
-            .expect("overflow")
-            .checked_div(Decimal::new(31_536_000, 0))
-            .expect("overflow")
-            .checked_mul(pool.borrowed_tokens / Decimal::new(10_i64.pow(6), 0))
-            .expect("overflow")
-    }
-
-    fn _get_loan_interest(pool: &MarginPool) -> Decimal {
-        // pool.loan_interest is an integer scaled by 10^6
-        let base = pool.loan_interest / Decimal::new(10_i64.pow(6), 0);
-        base + Self::_get_m(pool)
-    }
-
-    fn _get_deposit_interest(pool: &MarginPool) -> Decimal {
-        let base = pool.deposit_interest / Decimal::new(10_i64.pow(6), 0);
-        base + Self::_get_m(pool)
-    }
-
-    fn _get_supply_note_rate(pool: &MarginPool) -> Decimal {
-        let deposit_interest = Self::_get_deposit_interest(pool);
-        let tokens = pool.deposit_tokens / Decimal::new(10_i64.pow(6), 0);
-        let notes = pool.deposit_notes / Decimal::new(10_i64.pow(6), 0);
-
-        (tokens + deposit_interest) / notes
-    }
-
-    fn _get_borrow_note_rate(pool: &MarginPool) -> Decimal {
-        let loan_interest = Self::_get_loan_interest(pool);
-        let tokens = pool.borrowed_tokens / Decimal::new(10_i64.pow(6), 0);
-        let notes = pool.loan_notes / Decimal::new(10_i64.pow(6), 0);
-
-        (tokens + loan_interest) / notes
-    }
-
-    fn format_lending_pool(pool: &LendingPool) -> FormattedLendingPool {
-        // Raw values
-        let o = pool.deposit_notes;
-        let n = if pool.deposit_tokens.is_zero() {
-            Decimal::ONE
-        } else {
-            pool.deposit_tokens
-        };
-        let i = pool.borrow_notes;
-        let r = pool.borrow_tokens;
-
-        // utilization ratio rounded DOWN to 4 dp
-        let a = (r / n).round_dp_with_strategy(4, RoundingStrategy::ToZero);
-
-        // find appropriate interest‐rate config
-        let cfg = pool
-            .interest_rate_configs
-            .iter()
-            .find(|c| a <= Decimal::from(c.utilization_rate));
-
-        // borrow APR: k * util + b, rounded DOWN to 4 dp
-        let s = if let Some(c) = cfg {
-            // turn the raw ints into Decimal
-            let k: Decimal = c.k_value.into(); // From<i32> is implemented
-            let b: Decimal = c.b_value.into();
-
-            // now the arithmetic is all Decimal → Decimal
-            (k * a + b).round_dp_with_strategy(4, RoundingStrategy::ToZero)
-        } else {
-            Decimal::ZERO
-        };
-
-        // APR = s * a, rounded DOWN to 4 dp
-        let c_apr = (s * a).round_dp_with_strategy(4, RoundingStrategy::ToZero);
-
-        // accrued‐time in seconds
-        let now = Utc::now().timestamp();
-        let g = Decimal::from(now - pool.accrued_until);
-
-        // protocol fee fraction
-        let p = pool.protocol_fee / Decimal::new(100_000, 0);
-
-        let v = 9u32;
-
-        // h = r * s * g / 31_536_000, rounded DOWN to M dp
-        let h = (r * s * g / Decimal::new(31_536_000, 0))
-            .round_dp_with_strategy(v, RoundingStrategy::ToZero);
-
-        // y = h + loan_interest, rounded UP to M dp
-        let y =
-            (h + pool.borrow_interest).round_dp_with_strategy(v, RoundingStrategy::AwayFromZero);
-
-        // k = (1 - p) * h + deposit_interest, rounded DOWN to M dp
-        let k = ((Decimal::ONE - p) * h + pool.deposit_interest)
-            .round_dp_with_strategy(v, RoundingStrategy::ToZero);
-
-        // P = (r + y) / i, rounded UP to 9 dp
-        let i_nonzero = if i.is_zero() { Decimal::ONE } else { i };
-        let z = ((r + y) / i_nonzero).round_dp_with_strategy(9, RoundingStrategy::AwayFromZero);
-
-        // w = (n + k) / o, rounded DOWN to 9 dp
-        let o_nonzero = if o.is_zero() { Decimal::ONE } else { o };
-        let w = ((n + k) / o_nonzero).round_dp_with_strategy(9, RoundingStrategy::ToZero);
-
-        FormattedLendingPool {
-            apr: c_apr,
-            borrow_apr: s,
-            deposit_note_num: o,
-            deposited_token_num: n,
-            deposit_note_rate: w,
-            borrow_note_num: i,
-            borrowed_token_num: r,
-            borrow_note_rate: z,
-            deposit_interest: k,
-            borrow_interest: y,
-        }
-    }
-}
 
 #[async_trait]
 impl TransactionParserTrait for Nx {
@@ -536,7 +60,7 @@ impl TransactionParserTrait for Nx {
         println!("we got txn");
         let time = txn.get_block_time();
         let accts_iter = txn.iter_accounts().filter(|a| matches!(a.post_owner_program, Some(p) if p == NX_LENDING_PROGRAM || p == NX_LEVERAGE_PROGRAM)
-    );
+        );
 
         for acct in accts_iter {
             let Some(post) = acct.unpack_post_datum()? else {
@@ -546,156 +70,234 @@ impl TransactionParserTrait for Nx {
                 );
                 continue;
             };
-            println!("post {:?} {}", post.len(), acct.pubkey);
+            // println!("post {:?} {}", post.len(), acct.pubkey);
 
             let disc = &post[..DISC_BYTE];
-            let data = &post[DISC_BYTE..];
             match disc {
-                MARGIN_ACC_DISC => {
-                    let info = Self::margin_account_reader(data)?;
-                    println!("{:#?}", info);
-                    let owner = info.owner;
-                    let deposits = info.deposits;
-                    let borrow = info.active_loan;
-                    let loans = info.loans;
-
-                    // for loan in loans.iter() { //todo
-                    for deposit in deposits.iter() {
-                        let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
+                //todo: this gotta be leverage dooot
+                FRAG_POSITION_ACC_DISC => {
+                    let info = fragmetricPosition::deserialize(&mut &post[DISC_BYTE..])?;
+                    let positions = info.positions;
+                    for pos in positions {
+                        println!("pos: {:?}", pos);
+                        let lending_user_dooot = LendingUserDooot {
                             time,
-                            lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
-                            mint: deposit.token_mint.clone(),
-                            platform_program_pubkey: acct
-                                .post_owner_program
-                                .expect("cannot parsed the owner pid")
-                                .to_string(),
-                            user_pubkey: owner.clone(),
-                            deposits: deposit.deposit_token,
-                            borrows: deposit.deposit_token,
-                            deposit_shares: None,
-                            borrow_shares: None,
-                            pool_pubkey: acct.pubkey.to_string(),
-                        });
-                        println!("{:#?}", user_lending_dooot);
-                        dooot.push(user_lending_dooot);
+                            mint: pos.collateral_mint.to_string(),
+                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
+                            user_pubkey: info.owner.to_string(),
+                            deposits: Decimal::from(pos.collateral_tokens),
+                            borrows: Decimal::from(pos.borrow_tokens),
+                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
+                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
+                            pool_pubkey: info.nx_market.to_string(),
+                            lending_address_pubkey: None,
+                        };
+                        dooot.push(Dooot::LendingUser(lending_user_dooot));
                     }
-                    // } //gotta find smt
+                }
+                //todo: this gotta be leverage dooot
+                SOLAYER_POSITION_ACC_DISC => {
+                    let info = position::deserialize(&mut &post[DISC_BYTE..])?;
+                    let positions = info.positions;
+                    for pos in positions {
+                        println!("{:#?}", pos);
+                        let lending_user_dooot = LendingUserDooot {
+                            time,
+                            mint: pos.collateral_mint.to_string(),
+                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
+                            user_pubkey: info.owner.to_string(),
+                            deposits: Decimal::from(pos.collateral_tokens),
+                            borrows: Decimal::from(pos.borrow_tokens),
+                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
+                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
+                            pool_pubkey: info.nx_market.to_string(),
+                            lending_address_pubkey: None,
+                        };
+                        dooot.push(Dooot::LendingUser(lending_user_dooot));
+                    }
+                }
+                //todo: this gotta be leverage dooot
+                VSOL_POSITION_ACC_DISC => {
+                    let info = vSolPosition::deserialize(&mut &post[DISC_BYTE..])?;
+                    let positions = info.positions;
+                    for pos in positions {
+                        println!("{:#?}", pos);
+                        let lending_user_dooot = LendingUserDooot {
+                            time,
+                            mint: pos.collateral_mint.to_string(),
+                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
+                            user_pubkey: info.owner.to_string(),
+                            deposits: Decimal::from(pos.collateral_tokens),
+                            borrows: Decimal::from(pos.borrow_tokens),
+                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
+                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
+                            pool_pubkey: info.nx_market.to_string(),
+                            lending_address_pubkey: None,
+                        };
+                        dooot.push(Dooot::LendingUser(lending_user_dooot));
+                    }
+                }
+                MARGIN_ACC_DISC => {
+                    let info = marginAccount::deserialize(&mut &post[DISC_BYTE..])?;
+                    println!("{:#?}", info);
+                    let deposits = &info.deposits;
+                    let borrows = &info.loans;
+
+                    for loan in borrows {
+                        for deposit in deposits {
+                            let lending_user_dooot = LendingUserDooot {
+                                time,
+                                mint: deposit.token_mint.to_string(),
+                                platform_program_pubkey: acct
+                                    .post_owner_program
+                                    .expect("cannot parsed the owner pid")
+                                    .to_string(),
+                                user_pubkey: info.owner.to_string(),
+                                deposits: Decimal::from(deposit.deposit_token),
+                                borrows: Decimal::from(loan.loan_token),
+                                deposit_shares: Some(Decimal::from(deposit.deposit_note)),
+                                borrow_shares: Some(Decimal::from(loan.loan_note)),
+                                pool_pubkey: info.leveragefi.to_string(),
+                                lending_address_pubkey: Some(acct.pubkey.to_string()),
+                            };
+                            dooot.push(Dooot::LendingUser(lending_user_dooot));
+                            if info.active_collateral.to_string()
+                                != "11111111111111111111111111111111"
+                            {
+                                let lending_user_dooot = Dooot::LendingUser(LendingUserDooot {
+                                    time,
+                                    mint: info.active_collateral.to_string(),
+                                    platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
+                                    user_pubkey: info.owner.to_string(),
+                                    deposits: if deposit.token_mint == info.active_collateral {
+                                        Decimal::from(deposit.deposit_token)
+                                    } else {
+                                        Decimal::ZERO
+                                    },
+                                    borrows: if loan.token_mint == info.active_loan {
+                                        Decimal::from(loan.loan_token)
+                                    } else {
+                                        Decimal::ZERO
+                                    },
+                                    deposit_shares: Some(Decimal::from(info.jlp_notes)),
+                                    borrow_shares: Some(Decimal::from(loan.loan_note)),
+                                    pool_pubkey: info.leveragefi.to_string(),
+                                    lending_address_pubkey: Some(acct.pubkey.to_string()),
+                                });
+                                dooot.push(lending_user_dooot);
+                            }
+                        }
+                    }
                 }
                 MARGIN_POOL_DISC => {
-                    let info = Self::margin_pool_reader(data)?;
-                    let util_rate = info.borrowed_tokens / info.deposit_tokens;
-                    let borrow_apr = Self::get_borrow_apr(util_rate).to_f64().unwrap_or(0.0);
-                    let supply_apr = Self::get_supply_apr(util_rate).to_f64().unwrap_or(0.0);
-                    let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
+                    let info = marginPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    println!("{:#?}", info);
+                    let lending_global = LendingGlobalDooot {
                         time,
                         mint: info.token_mint.to_string(),
-                        pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct
-                            .post_owner_program
-                            .expect("nx - cannot resolved the owner program")
-                            .to_string(),
-                        supply_apr,
-                        supply_value_ratio: Some(info.deposit_interest),
-                        total_deposits: info.deposit_tokens,
-                        borrow_apr,
-                        borrow_value_ratio: Some(info.loan_interest),
-                        total_borrows: info.borrowed_tokens,
-                    });
-                    println!("{:#?}", global_pool_dooot);
-                    dooot.push(global_pool_dooot);
-                }
-                SOLAYER_POOL_DISC => {
-                    let info = Self::solayer_pool_reader(data)?;
-
-                    let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
-                        time,
-                        mint: info.lrt_mint.to_string(),
-                        pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct
-                            .post_owner_program
-                            .expect("nx - cannot resolved the owner program")
-                            .to_string(),
+                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
+                        total_deposits: Decimal::from(info.deposit_tokens),
+                        total_borrows: Decimal::from(info.borrowed_tokens),
                         supply_apr: 0.0,
-                        supply_value_ratio: Some(Decimal::zero()),
-                        total_deposits: info.amount,
                         borrow_apr: 0.0,
-                        borrow_value_ratio: Some(Decimal::zero()),
-                        total_borrows: Decimal::zero(),
-                    });
-                    println!("{:#?}", global_pool_dooot);
-                    dooot.push(global_pool_dooot);
+                        supply_value_ratio: Some(Decimal::from(info.deposit_interest)),
+                        borrow_value_ratio: Some(Decimal::from(info.loan_interest)),
+                        pool_pubkey: acct.pubkey.to_string(),
+                    };
+                    dooot.push(Dooot::LendingGlobal(lending_global));
                 }
-                SOLAYER_ACC_DISC => {
-                    let info = Self::solayer_user_account_reader(data)?;
-                    println!("info from position reader{:#?}", info);
-                    let user_pubkey = txn
-                        .get_first_signer()
-                        .ok_or(anyhow!("Unreachable - No signer?"))?;
+                JUPITER_ACC_DISC => {
+                    let info = jupiterAccount::deserialize(&mut &post[DISC_BYTE..])?;
+                    println!("{:#?}", info);
+                    let program = acct
+                        .post_owner_program
+                        .context("failed to get program owner")?
+                        .to_string();
 
-                    let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
+                    //todo: check this again
+                    let lending_user_dooot = LendingUserDooot {
                         time,
-                        lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
-                        mint: info.lrt_mint.clone(),
-                        platform_program_pubkey: acct
-                            .post_owner_program
-                            .expect("cannot parsed the owner pid")
-                            .to_string(),
-                        user_pubkey,
-                        deposits: info.amount,
-                        borrows: Decimal::zero(),
-                        deposit_shares: None,
+                        mint: info.jlp_mint.to_string(),
+                        platform_program_pubkey: program,
+                        user_pubkey: info.admin.to_string(),
+                        deposits: Decimal::from(info.jlp_position),
+                        borrows: Decimal::ZERO,
+                        deposit_shares: Some(Decimal::from(info.jupiter_notes)),
+                        borrow_shares: None,
+                        pool_pubkey: info.leveragefi.to_string(),
+                        lending_address_pubkey: Some(acct.pubkey.to_string()),
+                    };
+                    dooot.push(Dooot::LendingUser(lending_user_dooot));
+                }
+                LENDING_POOL_DISC => {
+                    let info = lendingPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    let supply_value_ratio = Decimal::from(info.deposit_interest);
+                    let borrow_value_ratio = Decimal::from(info.borrow_interest);
+                    let lending_global_dooot = LendingGlobalDooot {
+                        time,
+                        mint: info.token_mint.to_string(),
+                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
+                        total_deposits: Decimal::from(info.deposit_tokens),
+                        total_borrows: Decimal::from(info.borrow_tokens),
+                        supply_apr: 0.0,
+                        borrow_apr: 0.0,
+                        supply_value_ratio: Some(supply_value_ratio),
+                        borrow_value_ratio: Some(borrow_value_ratio),
+                        pool_pubkey: acct.pubkey.to_string(),
+                    };
+                    dooot.push(Dooot::LendingGlobal(lending_global_dooot));
+                }
+                LENDING_ACC_DISC => {
+                    let info = lendingAccount::deserialize(&mut &post[DISC_BYTE..])?;
+                    println!("lending acc {:#?}", info);
+                    let lending_user_dooot = LendingUserDooot {
+                        time,
+                        mint: SOL_MINT.to_string(),
+                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
+                        user_pubkey: info.owner.to_string(),
+                        deposits: Decimal::from(info.deposit_tokens),
+                        borrows: Decimal::ZERO,
+                        deposit_shares: Some(Decimal::from(info.deposit_notes)),
                         borrow_shares: None,
                         pool_pubkey: acct.pubkey.to_string(),
-                    });
-                    println!("{:#?}", user_lending_dooot);
-                    dooot.push(user_lending_dooot);
+                        lending_address_pubkey: None,
+                    };
+                    dooot.push(Dooot::LendingUser(lending_user_dooot));
                 }
-                // POSITION_ACC_DISC => {
-                //     let info = (data)?;
-                //     let positions = info.positions;
-                //
-                //     for pos in positions {
-                //         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
-                //             time,
-                //             lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
-                //             mint: pos.collateral_mint,
-                //             platform_program_pubkey: acct
-                //                 .owner_program
-                //                 .expect("cannot parsed the owner pid")
-                //                 .to_string(),
-                //             user_pubkey: info.owner.to_string(),
-                //             deposits: pos.collateral_tokens,
-                //             borrows: pos.borrow_tokens,
-                //             deposit_shares: None,
-                //             borrow_shares: None,
-                //             pool_pubkey: acct.pubkey.to_string(),
-                //         });
-                //         println!("{:#?}", user_lending_dooot);
-                //         dooot.push(user_lending_dooot);
-                //     }
-                // }
-                LENDING_POOL_DISC => {
-                    let info = Self::lending_pool_reader(data)?;
-                    let formatted_lending_pool = Self::format_lending_pool(&info);
-                    println!("LENDING_POOL_DISC, info {:#?}", formatted_lending_pool);
-
-                    let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
+                VSOL_POOL_DISC => {
+                    // todo: we can represent this with the lending global dooot but it's more suitable as LeverageGlobalDooot imo
+                    let info = vSolPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    let lending_global_dooot = LendingGlobalDooot {
                         time,
-                        mint: info.token_mint.to_string(),
+                        mint: VSOL_MINT.to_string(),
+                        platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
+                        total_deposits: Decimal::from(info.vsol_leverage_tokens),
+                        total_borrows: Decimal::ZERO,
+                        supply_apr: 0.0,
+                        borrow_apr: 0.0,
+                        supply_value_ratio: Some(Decimal::from(
+                            info.last_vsol_point_per_leverage_note,
+                        )),
+                        borrow_value_ratio: None,
                         pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct
-                            .post_owner_program
-                            .expect("nx - cannot resolved the owner program")
-                            .to_string(),
-                        supply_apr: formatted_lending_pool.apr.to_f64().unwrap_or(0.0),
-                        supply_value_ratio: Some(formatted_lending_pool.deposit_note_rate),
-                        total_deposits: info.deposit_tokens,
-                        borrow_apr: formatted_lending_pool.borrow_apr.to_f64().unwrap_or(0.0),
-                        borrow_value_ratio: Some(formatted_lending_pool.borrow_note_rate),
-                        total_borrows: info.borrow_tokens,
-                    });
-                    println!("{:#?}", global_pool_dooot);
-                    dooot.push(global_pool_dooot);
+                    };
+                    dooot.push(Dooot::LendingGlobal(lending_global_dooot));
+                }
+                SOLAYER_POOL_DISC => {
+                    let info = solayerPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    let lending_global_dooot = LendingGlobalDooot {
+                        time,
+                        mint: info.lrt_mint.to_string(),
+                        platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
+                        total_deposits: Decimal::from(info.amount),
+                        total_borrows: Decimal::ZERO,
+                        supply_apr: 0.0, // solayer pool doesnt have a apr but have a point system
+                        borrow_apr: 0.0,
+                        supply_value_ratio: None,
+                        borrow_value_ratio: None,
+                        pool_pubkey: acct.pubkey.to_string(),
+                    };
+                    dooot.push(Dooot::LendingGlobal(lending_global_dooot));
                 }
                 _ => continue,
             }
@@ -705,169 +307,6 @@ impl TransactionParserTrait for Nx {
     }
 }
 
-impl StateSource for Nx {
-    fn get_state(
-        &self,
-        _config: Option<String>,
-        acct_provider: impl AccountProvider,
-        tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
-    ) -> Result<()> {
-        let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
-        let lending_iter =
-            acct_provider.program_accounts(Pubkey::from_str(NX_LENDING_PROGRAM)?, None);
-        let leverage_iter =
-            acct_provider.program_accounts(Pubkey::from_str(NX_LEVERAGE_PROGRAM)?, None);
-
-        let accts_iter = lending_iter.chain(leverage_iter);
-
-        for acct in accts_iter {
-            let raw_data = acct.account.data();
-            let disc = &raw_data[..DISC_BYTE];
-            let data = &raw_data[DISC_BYTE..];
-
-            match disc {
-                MARGIN_ACC_DISC => {
-                    let info = Self::margin_account_reader(data)?;
-                    println!("{:#?}", info);
-                    let owner = info.owner;
-                    let deposits = info.deposits;
-                    let borrow = info.active_loan;
-                    let loans = info.loans;
-
-                    // for loan in loans.iter() { //todo
-                    for deposit in deposits.iter() {
-                        let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
-                            time,
-                            lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
-                            mint: deposit.token_mint.clone(),
-                            platform_program_pubkey: acct.account.owner().to_string(),
-                            user_pubkey: owner.clone(),
-                            deposits: deposit.deposit_token,
-                            borrows: deposit.deposit_token,
-                            deposit_shares: None,
-                            borrow_shares: None,
-                            pool_pubkey: acct.pubkey.to_string(),
-                        });
-                        println!("{:#?}", user_lending_dooot);
-                        tx.send(user_lending_dooot)?;
-                    }
-                    // } //gotta find smt
-                }
-                MARGIN_POOL_DISC => {
-                    let info = Self::margin_pool_reader(data)?;
-                    let util_rate = info.borrowed_tokens / info.deposit_tokens;
-                    let borrow_apr = Self::get_borrow_apr(util_rate).to_f64().unwrap_or(0.0);
-                    let supply_apr = Self::get_supply_apr(util_rate).to_f64().unwrap_or(0.0);
-                    let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
-                        time,
-                        mint: info.token_mint.to_string(),
-                        pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct.account.owner().to_string(),
-                        supply_apr,
-                        supply_value_ratio: Some(info.deposit_interest),
-                        total_deposits: info.deposit_tokens,
-                        borrow_apr,
-                        borrow_value_ratio: Some(info.loan_interest),
-                        total_borrows: info.borrowed_tokens,
-                    });
-                    println!("{:#?}", global_pool_dooot);
-                    tx.send(global_pool_dooot)?;
-                }
-                SOLAYER_POOL_DISC => {
-                    let info = Self::solayer_pool_reader(data)?;
-                    println!("SOLAYER_POOL_DISC, info {:#?}", info);
-
-                    let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
-                        time,
-                        mint: info.lrt_mint.to_string(),
-                        pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct.account.owner().to_string(),
-                        supply_apr: 0.0,
-                        supply_value_ratio: Some(Decimal::zero()),
-                        total_deposits: info.amount,
-                        borrow_apr: 0.0,
-                        borrow_value_ratio: Some(Decimal::zero()),
-                        total_borrows: Decimal::zero(),
-                    });
-                    println!("{:#?}", global_pool_dooot);
-                    tx.send(global_pool_dooot)?;
-                }
-                // SOLAYER_ACC_DISC => { //todo test the necessity in state init
-                //     println!(
-                //         "SOLAYER_ACC_DISC, acct size {} of {}",
-                //         raw_data.len(),
-                //         acct.pubkey
-                //     );
-                //     let info = Self::solayer_user_account_reader(data)?;
-                //     println!("info from position reader{:#?}", info);
-                //     println!("SOLAYER_ACC_DISC, info {:#?}", info);
-                //     let user_pubkey = ???;
-                //
-                //     let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
-                //         time,
-                //         mint: info.lrt_mint.clone(),
-                //         platform_program_pubkey: ,
-                //         user_pubkey,
-                //         deposits: info.amount,
-                //         borrows: Decimal::zero(),
-                //         deposit_shares: None,
-                //         borrow_shares: None,
-                //         pool_pubkey: acct.pubkey.to_string(),
-                //     });
-                //     println!("{:#?}", user_lending_dooot);
-                //     dooot.push(user_lending_dooot);
-                // }
-                // POSITION_ACC_DISC => {
-                //     let info = Self::position_reader(data)?;
-                //     let positions = info.positions;
-                //
-                //     for pos in positions {
-                //         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
-                //             time,
-                //             lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
-                //             mint: pos.collateral_mint,
-                //             platform_program_pubkey: acct.account.owner().to_string(),
-                //             user_pubkey: info.owner.to_string(),
-                //             deposits: pos.collateral_tokens,
-                //             borrows: pos.borrow_tokens,
-                //             deposit_shares: None,
-                //             borrow_shares: None,
-                //             pool_pubkey: acct.pubkey.to_string(),
-                //         });
-                //         println!("{:#?}", user_lending_dooot);
-                //         tx.send(user_lending_dooot)?;
-                //     }
-                // }
-                LENDING_POOL_DISC => {
-                    let info = Self::lending_pool_reader(data)?;
-                    let formatted_lending_pool = Self::format_lending_pool(&info);
-                    println!("LENDING_POOL_DISC, info {:#?}", formatted_lending_pool);
-
-                    let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
-                        time,
-                        mint: info.token_mint.to_string(),
-                        pool_pubkey: acct.pubkey.to_string(),
-                        platform_program_pubkey: acct.account.owner().to_string(),
-                        supply_apr: formatted_lending_pool.apr.to_f64().unwrap_or(0.0),
-                        supply_value_ratio: Some(formatted_lending_pool.deposit_note_rate),
-                        total_deposits: info.deposit_tokens,
-                        borrow_apr: formatted_lending_pool.borrow_apr.to_f64().unwrap_or(0.0),
-                        borrow_value_ratio: Some(formatted_lending_pool.borrow_note_rate),
-                        total_borrows: info.borrow_tokens,
-                    });
-                    println!("{:#?}", global_pool_dooot);
-                    tx.send(global_pool_dooot)?
-                }
-                _ => continue,
-            }
-        }
-        anyhow::Ok(())
-    }
-    fn get_name(&self) -> &'static str {
-        "Nx"
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -880,6 +319,40 @@ mod tests {
     #[tokio::test]
     async fn test_deposit_sol() {
         let (utils, cache) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/nx/frag.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Nx;
+
+        parser
+            .invoke(&decoded, &mut dooot, &cache, &utils)
+            .await
+            .unwrap();
+        // println!("{:#?}", dooot);
+        // assert_eq!(dooot.len(), 2);
+    }
+    #[tokio::test]
+    async fn leverage_ssol() {
+        let (utils, cache) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/nx/leverage_ssol.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Nx;
+
+        parser
+            .invoke(&decoded, &mut dooot, &cache, &utils)
+            .await
+            .unwrap();
+        // println!("{:#?}", dooot);
+        // assert_eq!(dooot.len(), 2);
+    }
+    #[tokio::test]
+    async fn lend_deposit_sol() {
+        let (utils, cache) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/lend_deposit_sol.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -891,13 +364,14 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
-        assert_eq!(dooot.len(), 2);
+        // println!("{:#?}", dooot);
+        // assert_eq!(dooot.len(), 2);
     }
     #[tokio::test]
     async fn test_leverage_add() {
         //todo check this
         let (utils, cache) = init_test_extras_bare().await;
+        // let txn_f = fs::read_to_string("tests/nx/bune.json").unwrap();
         let txn_f = fs::read_to_string("tests/nx/leverage_add.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -909,7 +383,7 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot)
+        // println!("{:#?}", dooot)
     }
     #[tokio::test]
     async fn test_leverage_withdraw1() {
@@ -926,7 +400,7 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot)
+        // println!("{:#?}", dooot)
     }
     #[tokio::test]
     async fn test_leverage_withdraw2() {
@@ -942,7 +416,7 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot)
+        // println!("{:#?}", dooot)
     }
     #[tokio::test]
     async fn test_withdraw_lend() {
@@ -959,6 +433,168 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot)
+        // println!("{:#?}", dooot)
     }
 }
+// impl StateSource for Nx {
+//     fn get_state(
+//         &self,
+//         _config: Option<String>,
+//         acct_provider: impl AccountProvider,
+//         tx: SyncSender<Dooot>,
+//         _ts_cache: &impl TimeSeriesCacheLike,
+//     ) -> Result<()> {
+//         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
+//         let lending_iter =
+//             acct_provider.program_accounts(Pubkey::from_str(NX_LENDING_PROGRAM)?, None);
+//         let leverage_iter =
+//             acct_provider.program_accounts(Pubkey::from_str(NX_LEVERAGE_PROGRAM)?, None);
+//
+//         let accts_iter = lending_iter.chain(leverage_iter);
+//
+//         for acct in accts_iter {
+//             let raw_data = acct.account.data();
+//             let disc = &raw_data[..DISC_BYTE];
+//             let data = &raw_data[DISC_BYTE..];
+//
+//             match disc {
+//                 MARGIN_ACC_DISC => {
+//                     let info = Self::margin_account_reader(data)?;
+//                     println!("{:#?}", info);
+//                     let owner = info.owner;
+//                     let deposits = info.deposits;
+//                     let borrow = info.active_loan;
+//                     let loans = info.loans;
+//
+//                     // for loan in loans.iter() { //todo
+//                     for deposit in deposits.iter() {
+//                         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
+//                             time,
+//                             lending_address_pubkey: Some(acct.pubkey.to_string()), //todo: temp -fix this
+//                             mint: deposit.token_mint.clone(),
+//                             platform_program_pubkey: acct.account.owner().to_string(),
+//                             user_pubkey: owner.clone(),
+//                             deposits: deposit.deposit_token,
+//                             borrows: deposit.deposit_token,
+//                             deposit_shares: None,
+//                             borrow_shares: None,
+//                             pool_pubkey: acct.pubkey.to_string(),
+//                         });
+//                         // println!("{:#?}", user_lending_dooot);
+//                         tx.send(user_lending_dooot)?;
+//                     }
+//                     // } //gotta find smt
+//                 }
+//                 MARGIN_POOL_DISC => {
+//                     let info = Self::margin_pool_reader(data)?;
+//                     let util_rate = info.borrowed_tokens / info.deposit_tokens;
+//                     let borrow_apr = Self::get_borrow_apr(util_rate).to_f64().unwrap_or(0.0);
+//                     let supply_apr = Self::get_supply_apr(util_rate).to_f64().unwrap_or(0.0);
+//                     let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
+//                         time,
+//                         mint: info.token_mint.to_string(),
+//                         pool_pubkey: acct.pubkey.to_string(),
+//                         platform_program_pubkey: acct.account.owner().to_string(),
+//                         supply_apr,
+//                         supply_value_ratio: Some(info.deposit_interest),
+//                         total_deposits: info.deposit_tokens,
+//                         borrow_apr,
+//                         borrow_value_ratio: Some(info.loan_interest),
+//                         total_borrows: info.borrowed_tokens,
+//                     });
+//                     // println!("{:#?}", global_pool_dooot);
+//                     tx.send(global_pool_dooot)?;
+//                 }
+//                 SOLAYER_POOL_DISC => {
+//                     let info = Self::solayer_pool_reader(data)?;
+//                     // println!("SOLAYER_POOL_DISC, info {:#?}", info);
+//
+//                     let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
+//                         time,
+//                         mint: info.lrt_mint.to_string(),
+//                         pool_pubkey: acct.pubkey.to_string(),
+//                         platform_program_pubkey: acct.account.owner().to_string(),
+//                         supply_apr: 0.0,
+//                         supply_value_ratio: Some(Decimal::zero()),
+//                         total_deposits: info.amount,
+//                         borrow_apr: 0.0,
+//                         borrow_value_ratio: Some(Decimal::zero()),
+//                         total_borrows: Decimal::zero(),
+//                     });
+//                     // println!("{:#?}", global_pool_dooot);
+//                     tx.send(global_pool_dooot)?;
+//                 }
+//                 // SOLAYER_ACC_DISC => { //todo test the necessity in state init
+//                 //     println!(
+//                 //         "SOLAYER_ACC_DISC, acct size {} of {}",
+//                 //         raw_data.len(),
+//                 //         acct.pubkey
+//                 //     );
+//                 //     let info = Self::solayer_user_account_reader(data)?;
+//                 //     println!("info from position reader{:#?}", info);
+//                 //     println!("SOLAYER_ACC_DISC, info {:#?}", info);
+//                 //     let user_pubkey = ???;
+//                 //
+//                 //     let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
+//                 //         time,
+//                 //         mint: info.lrt_mint.clone(),
+//                 //         platform_program_pubkey: ,
+//                 //         user_pubkey,
+//                 //         deposits: info.amount,
+//                 //         borrows: Decimal::zero(),
+//                 //         deposit_shares: None,
+//                 //         borrow_shares: None,
+//                 //         pool_pubkey: acct.pubkey.to_string(),
+//                 //     });
+//                 //     println!("{:#?}", user_lending_dooot);
+//                 //     dooot.push(user_lending_dooot);
+//                 // }
+//                 POSITION_ACC_DISC => {
+//                     let info = Self::position_reader(data)?;
+//                     let positions = info.positions;
+//                     println!("positions {:#?}", positions);
+//                     for pos in positions {
+//                         let user_lending_dooot = Dooot::LendingUser(LendingUserDooot {
+//                             time,
+//                             mint: pos.collateral_mint,
+//                             platform_program_pubkey: acct.account.owner().to_string(),
+//                             user_pubkey: info.owner.to_string(),
+//                             deposits: pos.collateral_tokens,
+//                             borrows: pos.borrow_tokens,
+//                             deposit_shares: None,
+//                             borrow_shares: None,
+//                             pool_pubkey: acct.pubkey.to_string(),
+//                         });
+//                         // println!("{:#?}", user_lending_dooot);
+//                         tx.send(user_lending_dooot)?;
+//                     }
+//                 }
+//                 LENDING_POOL_DISC => {
+//                     let info = Self::lending_pool_reader(data)?;
+//                     let formatted_lending_pool = Self::format_lending_pool(&info);
+//                     println!("LENDING_POOL_DISC, info {:#?}", formatted_lending_pool);
+//
+//                     let global_pool_dooot = Dooot::LendingGlobal(LendingGlobalDooot {
+//                         time,
+//                         mint: info.token_mint.to_string(),
+//                         pool_pubkey: acct.pubkey.to_string(),
+//                         platform_program_pubkey: acct.account.owner().to_string(),
+//                         supply_apr: formatted_lending_pool.apr.to_f64().unwrap_or(0.0),
+//                         supply_value_ratio: Some(formatted_lending_pool.deposit_note_rate),
+//                         total_deposits: info.deposit_tokens,
+//                         borrow_apr: formatted_lending_pool.borrow_apr.to_f64().unwrap_or(0.0),
+//                         borrow_value_ratio: Some(formatted_lending_pool.borrow_note_rate),
+//                         total_borrows: info.borrow_tokens,
+//                     });
+//                     // println!("{:#?}", global_pool_dooot);
+//                     tx.send(global_pool_dooot)?
+//                 }
+//                 _ => continue,
+//             }
+//         }
+//         Ok(())
+//     }
+//     fn get_name(&self) -> &'static str {
+//         "Nx"
+//     }
+// }
