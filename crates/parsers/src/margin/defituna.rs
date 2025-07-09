@@ -209,16 +209,4 @@ mod tests {
             .await
             .unwrap();
     }
-
-    #[test]
-    fn interest_rate() {
-        // valut.interest_rate = The interest rate of the vault per seconds. (1<<60) / 31536000 = 1152921504606846976 / 31536000 = 100% annually.
-        let rate = 14623560433u64;
-        let annual_rate = rate * 31536000;
-        println!("Annual rate: {}", annual_rate);
-
-        let annual_rate_f64 = annual_rate as f64;
-        let annual_rate_f64 = annual_rate_f64 / (1u64 << 60) as f64;
-        println!("Annual rate: {}", annual_rate_f64);
-    }
 }
