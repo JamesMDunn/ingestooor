@@ -149,11 +149,11 @@ pub enum Dooot {
     SubscriptionUser(SubscriptionUserDooot),
     SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot),
     YieldBearingGlobal(YieldBearingGlobalDooot),
-    DefiTunaFusionPoolGlobal(DefiTunaFusionPoolGlobalDooot),
-    DefiTunaLendingPositionUser(DefiTunaLendingPositionUserDooot),
-    DefiTunaMarket(DefiTunaMarketDooot),
-    DefiTunaTunaPositionUser(DefiTunaTunaPositionUserDooot),
-    DefiTunaVaultGlobal(DefiTunaVaultGlobalDooot),
+    PsDefiTunaFusionPoolGlobal(PsDefiTunaFusionPoolGlobalDooot),
+    PsDefiTunaLendingPositionUser(PsDefiTunaLendingPositionUserDooot),
+    PsDefiTunaMarket(PsDefiTunaMarketDooot),
+    PsDefiTunaTunaPositionUser(PsDefiTunaTunaPositionUserDooot),
+    PsDefiTunaVaultGlobal(PsDefiTunaVaultGlobalDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -223,19 +223,21 @@ impl ToSql for Dooot {
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaFusionPoolGlobal(_s) => {
+            Dooot::PsDefiTunaFusionPoolGlobal(_s) => {
                 Err("DefiTunaFusionPoolGlobalDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaLendingPositionUser(_s) => {
+            Dooot::PsDefiTunaLendingPositionUser(_s) => {
                 Err("DefiTunaLendingPositionUserDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaTunaPositionUser(_s) => {
+            Dooot::PsDefiTunaTunaPositionUser(_s) => {
                 Err("DefiTunaTunaPositionUserDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaVaultGlobal(_s) => {
+            Dooot::PsDefiTunaVaultGlobal(_s) => {
                 Err("DefiTunaVaultGlobalDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaMarket(_s) => Err("DefiTunaMarketDooot cannot write to postgres".into()),
+            Dooot::PsDefiTunaMarket(_s) => {
+                Err("DefiTunaMarketDooot cannot write to postgres".into())
+            }
         }
     }
 
@@ -306,19 +308,21 @@ impl ToSql for Dooot {
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaFusionPoolGlobal(_s) => {
+            Dooot::PsDefiTunaFusionPoolGlobal(_s) => {
                 Err("DefiTunaFusionPoolGlobalDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaLendingPositionUser(_s) => {
+            Dooot::PsDefiTunaLendingPositionUser(_s) => {
                 Err("DefiTunaLendingPositionUserDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaTunaPositionUser(_s) => {
+            Dooot::PsDefiTunaTunaPositionUser(_s) => {
                 Err("DefiTunaTunaPositionUserDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaVaultGlobal(_s) => {
+            Dooot::PsDefiTunaVaultGlobal(_s) => {
                 Err("DefiTunaVaultGlobalDooot cannot write to postgres".into())
             }
-            Dooot::DefiTunaMarket(_s) => Err("DefiTunaMarketDooot cannot write to postgres".into()),
+            Dooot::PsDefiTunaMarket(_s) => {
+                Err("DefiTunaMarketDooot cannot write to postgres".into())
+            }
         }
     }
 }

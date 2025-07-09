@@ -22,12 +22,12 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
-    ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot,
-    DefiTunaFusionPoolGlobalDooot, DefiTunaLendingPositionUserDooot, DefiTunaMarketDooot,
-    DefiTunaTunaPositionUserDooot, DefiTunaVaultGlobalDooot, DlmmGlobalDooot, DlmmUserDooot,
-    DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
-    LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot,
-    MintUnderlyingsGlobalDooot, NativeStakeEventDooot, OraclePriceEventDooot,
+    ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
+    DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
+    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
+    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
+    OraclePriceEventDooot, PsDefiTunaFusionPoolGlobalDooot, PsDefiTunaLendingPositionUserDooot,
+    PsDefiTunaMarketDooot, PsDefiTunaTunaPositionUserDooot, PsDefiTunaVaultGlobalDooot,
     RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
     SolTransferEventDooot, SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot,
     TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
@@ -585,14 +585,14 @@ impl Ingestooor {
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
         let defituna_fusion_pool_global_task =
-            ch_data_writer.make_inserter_task::<DefiTunaFusionPoolGlobalDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaFusionPoolGlobalDooot>()?;
         let defituna_lending_position_user_task =
-            ch_data_writer.make_inserter_task::<DefiTunaLendingPositionUserDooot>()?;
-        let defituna_market_task = ch_data_writer.make_inserter_task::<DefiTunaMarketDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaLendingPositionUserDooot>()?;
+        let defituna_market_task = ch_data_writer.make_inserter_task::<PsDefiTunaMarketDooot>()?;
         let defituna_tuna_position_user_task =
-            ch_data_writer.make_inserter_task::<DefiTunaTunaPositionUserDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaTunaPositionUserDooot>()?;
         let defituna_vault_global_task =
-            ch_data_writer.make_inserter_task::<DefiTunaVaultGlobalDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaVaultGlobalDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {

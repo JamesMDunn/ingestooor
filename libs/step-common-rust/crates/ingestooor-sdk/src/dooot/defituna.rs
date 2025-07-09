@@ -20,11 +20,11 @@ use ts_rs::TS;
 )]
 #[dooot(name = "DefiTunaFusionPoolGlobal")]
 #[clickhouse(
-    table = "incoming_defituna_fusion_pool_global_dooot",
-    queue = "defituna_fusion_pool_global_dooot",
+    table = "incoming_ps_defituna_fusion_pool_global_dooot",
+    queue = "ps_defituna_fusion_pool_global_dooot",
     flush_ms = 5000
 )]
-pub struct DefiTunaFusionPoolGlobalDooot {
+pub struct PsDefiTunaFusionPoolGlobalDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -121,11 +121,11 @@ pub struct DefiTunaFusionPoolGlobalDooot {
 )]
 #[dooot(name = "DefiTunaLendingPositionUser")]
 #[clickhouse(
-    table = "incoming_defituna_lending_position_user_dooot",
-    queue = "defituna_lending_position_user_dooot",
+    table = "incoming_ps_defituna_lending_position_user_dooot",
+    queue = "ps_defituna_lending_position_user_dooot",
     flush_ms = 5000
 )]
-pub struct DefiTunaLendingPositionUserDooot {
+pub struct PsDefiTunaLendingPositionUserDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -164,11 +164,11 @@ pub struct DefiTunaLendingPositionUserDooot {
 )]
 #[dooot(name = "DefiTunaMarket")]
 #[clickhouse(
-    table = "incoming_defituna_market_dooot",
-    queue = "defituna_market_dooot",
+    table = "incoming_ps_defituna_market_dooot",
+    queue = "ps_defituna_market_dooot",
     flush_ms = 5000
 )]
-pub struct DefiTunaMarketDooot {
+pub struct PsDefiTunaMarketDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     /// u64
@@ -216,11 +216,11 @@ pub struct DefiTunaMarketDooot {
 )]
 #[dooot(name = "DefiTunaTunaPositionUser")]
 #[clickhouse(
-    table = "incoming_defituna_tuna_position_user_dooot",
-    queue = "defituna_tuna_position_user_dooot",
+    table = "incoming_ps_defituna_tuna_position_user_dooot",
+    queue = "ps_defituna_tuna_position_user_dooot",
     flush_ms = 5000
 )]
-pub struct DefiTunaTunaPositionUserDooot {
+pub struct PsDefiTunaTunaPositionUserDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -309,11 +309,11 @@ pub struct DefiTunaTunaPositionUserDooot {
 )]
 #[dooot(name = "DefiTunaVaultGlobal")]
 #[clickhouse(
-    table = "incoming_defituna_vault_global_dooot",
-    queue = "defituna_vault_global_dooot",
+    table = "incoming_ps_defituna_vault_global_dooot",
+    queue = "ps_defituna_vault_global_dooot",
     flush_ms = 5000
 )]
-pub struct DefiTunaVaultGlobalDooot {
+pub struct PsDefiTunaVaultGlobalDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"

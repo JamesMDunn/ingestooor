@@ -10,8 +10,8 @@ use step_ingestooor_idl_gens::defituna_gen::defituna::accounts::{
 };
 use step_ingestooor_sdk::{
     dooot::{
-        DefiTunaFusionPoolGlobalDooot, DefiTunaLendingPositionUserDooot, DefiTunaMarketDooot,
-        DefiTunaTunaPositionUserDooot, DefiTunaVaultGlobalDooot, Dooot,
+        Dooot, PsDefiTunaFusionPoolGlobalDooot, PsDefiTunaLendingPositionUserDooot,
+        PsDefiTunaMarketDooot, PsDefiTunaTunaPositionUserDooot, PsDefiTunaVaultGlobalDooot,
     },
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
@@ -93,39 +93,40 @@ impl TransactionParserTrait for DefiTuna {
             match disc {
                 FUSION_POOL_DISCRIMINATOR => {
                     let pool = FusionPool::deserialize(&mut &data[8..])?;
-                    let dooot = Dooot::DefiTunaFusionPoolGlobal(DefiTunaFusionPoolGlobalDooot {
-                        time,
-                        mint_a: pool.token_mint_a.to_string(),
-                        mint_b: pool.token_mint_b.to_string(),
-                        vault_a: pool.token_vault_a.to_string(),
-                        vault_b: pool.token_vault_b.to_string(),
-                        tick_spacing: pool.tick_spacing as i32,
-                        fee_rate: pool.fee_rate as i32,
-                        protocol_fee_rate: pool.protocol_fee_rate as i32,
-                        clp_to_olp_reward_ratio: pool.clp_to_olp_reward_ratio as i32,
-                        order_protocol_fee_rate: pool.order_protocol_fee_rate as i32,
-                        liquidity: pool.liquidity.to_string(),
-                        sqrt_price: pool.sqrt_price.to_string(),
-                        tick_current_index: pool.tick_current_index,
-                        protocol_fee_owed_a: pool.protocol_fee_owed_a.into(),
-                        protocol_fee_owed_b: pool.protocol_fee_owed_b.into(),
-                        fee_growth_global_a: pool.fee_growth_global_a.to_string(),
-                        fee_growth_global_b: pool.fee_growth_global_b.to_string(),
-                        orders_total_amount_a: pool.orders_total_amount_a.into(),
-                        orders_total_amount_b: pool.orders_total_amount_b.into(),
-                        orders_filled_amount_a: pool.orders_filled_amount_a.into(),
-                        orders_filled_amount_b: pool.orders_filled_amount_b.into(),
-                        olp_fee_owed_a: pool.olp_fee_owed_a.into(),
-                        olp_fee_owed_b: pool.olp_fee_owed_b.into(),
-                        closed,
-                    });
+                    let dooot =
+                        Dooot::PsDefiTunaFusionPoolGlobal(PsDefiTunaFusionPoolGlobalDooot {
+                            time,
+                            mint_a: pool.token_mint_a.to_string(),
+                            mint_b: pool.token_mint_b.to_string(),
+                            vault_a: pool.token_vault_a.to_string(),
+                            vault_b: pool.token_vault_b.to_string(),
+                            tick_spacing: pool.tick_spacing as i32,
+                            fee_rate: pool.fee_rate as i32,
+                            protocol_fee_rate: pool.protocol_fee_rate as i32,
+                            clp_to_olp_reward_ratio: pool.clp_to_olp_reward_ratio as i32,
+                            order_protocol_fee_rate: pool.order_protocol_fee_rate as i32,
+                            liquidity: pool.liquidity.to_string(),
+                            sqrt_price: pool.sqrt_price.to_string(),
+                            tick_current_index: pool.tick_current_index,
+                            protocol_fee_owed_a: pool.protocol_fee_owed_a.into(),
+                            protocol_fee_owed_b: pool.protocol_fee_owed_b.into(),
+                            fee_growth_global_a: pool.fee_growth_global_a.to_string(),
+                            fee_growth_global_b: pool.fee_growth_global_b.to_string(),
+                            orders_total_amount_a: pool.orders_total_amount_a.into(),
+                            orders_total_amount_b: pool.orders_total_amount_b.into(),
+                            orders_filled_amount_a: pool.orders_filled_amount_a.into(),
+                            orders_filled_amount_b: pool.orders_filled_amount_b.into(),
+                            olp_fee_owed_a: pool.olp_fee_owed_a.into(),
+                            olp_fee_owed_b: pool.olp_fee_owed_b.into(),
+                            closed,
+                        });
 
                     dooots.push(dooot);
                 }
                 LENDING_POSITION_DISCRIMINATOR => {
                     let pos = LendingPosition::deserialize(&mut &data[8..])?;
                     let dooot =
-                        Dooot::DefiTunaLendingPositionUser(DefiTunaLendingPositionUserDooot {
+                        Dooot::PsDefiTunaLendingPositionUser(PsDefiTunaLendingPositionUserDooot {
                             time,
                             user: pos.authority.to_string(),
                             mint: pos.pool_mint.to_string(),
@@ -138,7 +139,7 @@ impl TransactionParserTrait for DefiTuna {
                 }
                 MARKET_DISCRIMINATOR => {
                     let pos = Market::deserialize(&mut &data[8..])?;
-                    let dooot = Dooot::DefiTunaMarket(DefiTunaMarketDooot {
+                    let dooot = Dooot::PsDefiTunaMarket(PsDefiTunaMarketDooot {
                         time,
                         pool_pubkey: pos.pool.to_string(),
                         borrowed_shares_a: pos.borrowed_shares_a.into(),
@@ -152,32 +153,33 @@ impl TransactionParserTrait for DefiTuna {
                 }
                 TUNA_POSITION_DISCRIMINATOR => {
                     let pos = TunaPosition::deserialize(&mut &data[8..])?;
-                    let dooot = Dooot::DefiTunaTunaPositionUser(DefiTunaTunaPositionUserDooot {
-                        time,
-                        user: pos.authority.to_string(),
-                        pool_pubkey: pos.pool.to_string(),
-                        position_mint: pos.position_mint.to_string(),
-                        liquidity: pos.liquidity.to_string(),
-                        tick_lower_index: pos.tick_lower_index,
-                        tick_upper_index: pos.tick_upper_index,
-                        tick_entry_index: pos.tick_entry_index,
-                        tick_stop_loss_index: pos.tick_stop_loss_index,
-                        loan_shares_a: pos.loan_shares_a.into(),
-                        loan_shares_b: pos.loan_shares_b.into(),
-                        loan_funds_a: pos.loan_funds_a.into(),
-                        loan_funds_b: pos.loan_funds_b.into(),
-                        leftovers_a: pos.leftovers_a.into(),
-                        leftovers_b: pos.leftovers_b.into(),
-                        compounded_yield_a: pos.compounded_yield_a.into(),
-                        compounded_yield_b: pos.compounded_yield_b.into(),
-                        closed,
-                    });
+                    let dooot =
+                        Dooot::PsDefiTunaTunaPositionUser(PsDefiTunaTunaPositionUserDooot {
+                            time,
+                            user: pos.authority.to_string(),
+                            pool_pubkey: pos.pool.to_string(),
+                            position_mint: pos.position_mint.to_string(),
+                            liquidity: pos.liquidity.to_string(),
+                            tick_lower_index: pos.tick_lower_index,
+                            tick_upper_index: pos.tick_upper_index,
+                            tick_entry_index: pos.tick_entry_index,
+                            tick_stop_loss_index: pos.tick_stop_loss_index,
+                            loan_shares_a: pos.loan_shares_a.into(),
+                            loan_shares_b: pos.loan_shares_b.into(),
+                            loan_funds_a: pos.loan_funds_a.into(),
+                            loan_funds_b: pos.loan_funds_b.into(),
+                            leftovers_a: pos.leftovers_a.into(),
+                            leftovers_b: pos.leftovers_b.into(),
+                            compounded_yield_a: pos.compounded_yield_a.into(),
+                            compounded_yield_b: pos.compounded_yield_b.into(),
+                            closed,
+                        });
 
                     dooots.push(dooot);
                 }
                 VAULT_DISCRIMINATOR => {
                     let vault = Vault::deserialize(&mut &data[8..])?;
-                    let dooot = Dooot::DefiTunaVaultGlobal(DefiTunaVaultGlobalDooot {
+                    let dooot = Dooot::PsDefiTunaVaultGlobal(PsDefiTunaVaultGlobalDooot {
                         time,
                         interest_rate: vault.interest_rate.into(),
                         supply_limit: vault.supply_limit.into(),
@@ -229,32 +231,33 @@ impl StateSource for DefiTuna {
                     let Ok(pool) = FusionPool::deserialize(&mut &data[8..]) else {
                         continue;
                     };
-                    let dooot = Dooot::DefiTunaFusionPoolGlobal(DefiTunaFusionPoolGlobalDooot {
-                        time,
-                        mint_a: pool.token_mint_a.to_string(),
-                        mint_b: pool.token_mint_b.to_string(),
-                        vault_a: pool.token_vault_a.to_string(),
-                        vault_b: pool.token_vault_b.to_string(),
-                        tick_spacing: pool.tick_spacing as i32,
-                        fee_rate: pool.fee_rate as i32,
-                        protocol_fee_rate: pool.protocol_fee_rate as i32,
-                        clp_to_olp_reward_ratio: pool.clp_to_olp_reward_ratio as i32,
-                        order_protocol_fee_rate: pool.order_protocol_fee_rate as i32,
-                        liquidity: pool.liquidity.to_string(),
-                        sqrt_price: pool.sqrt_price.to_string(),
-                        tick_current_index: pool.tick_current_index,
-                        protocol_fee_owed_a: pool.protocol_fee_owed_a.into(),
-                        protocol_fee_owed_b: pool.protocol_fee_owed_b.into(),
-                        fee_growth_global_a: pool.fee_growth_global_a.to_string(),
-                        fee_growth_global_b: pool.fee_growth_global_b.to_string(),
-                        orders_total_amount_a: pool.orders_total_amount_a.into(),
-                        orders_total_amount_b: pool.orders_total_amount_b.into(),
-                        orders_filled_amount_a: pool.orders_filled_amount_a.into(),
-                        orders_filled_amount_b: pool.orders_filled_amount_b.into(),
-                        olp_fee_owed_a: pool.olp_fee_owed_a.into(),
-                        olp_fee_owed_b: pool.olp_fee_owed_b.into(),
-                        closed: false,
-                    });
+                    let dooot =
+                        Dooot::PsDefiTunaFusionPoolGlobal(PsDefiTunaFusionPoolGlobalDooot {
+                            time,
+                            mint_a: pool.token_mint_a.to_string(),
+                            mint_b: pool.token_mint_b.to_string(),
+                            vault_a: pool.token_vault_a.to_string(),
+                            vault_b: pool.token_vault_b.to_string(),
+                            tick_spacing: pool.tick_spacing as i32,
+                            fee_rate: pool.fee_rate as i32,
+                            protocol_fee_rate: pool.protocol_fee_rate as i32,
+                            clp_to_olp_reward_ratio: pool.clp_to_olp_reward_ratio as i32,
+                            order_protocol_fee_rate: pool.order_protocol_fee_rate as i32,
+                            liquidity: pool.liquidity.to_string(),
+                            sqrt_price: pool.sqrt_price.to_string(),
+                            tick_current_index: pool.tick_current_index,
+                            protocol_fee_owed_a: pool.protocol_fee_owed_a.into(),
+                            protocol_fee_owed_b: pool.protocol_fee_owed_b.into(),
+                            fee_growth_global_a: pool.fee_growth_global_a.to_string(),
+                            fee_growth_global_b: pool.fee_growth_global_b.to_string(),
+                            orders_total_amount_a: pool.orders_total_amount_a.into(),
+                            orders_total_amount_b: pool.orders_total_amount_b.into(),
+                            orders_filled_amount_a: pool.orders_filled_amount_a.into(),
+                            orders_filled_amount_b: pool.orders_filled_amount_b.into(),
+                            olp_fee_owed_a: pool.olp_fee_owed_a.into(),
+                            olp_fee_owed_b: pool.olp_fee_owed_b.into(),
+                            closed: false,
+                        });
 
                     tx.send(dooot)?;
                 }
@@ -263,7 +266,7 @@ impl StateSource for DefiTuna {
                         continue;
                     };
                     let dooot =
-                        Dooot::DefiTunaLendingPositionUser(DefiTunaLendingPositionUserDooot {
+                        Dooot::PsDefiTunaLendingPositionUser(PsDefiTunaLendingPositionUserDooot {
                             time,
                             user: pos.authority.to_string(),
                             mint: pos.pool_mint.to_string(),
@@ -278,7 +281,7 @@ impl StateSource for DefiTuna {
                     let Ok(pos) = Market::deserialize(&mut &data[8..]) else {
                         continue;
                     };
-                    let dooot = Dooot::DefiTunaMarket(DefiTunaMarketDooot {
+                    let dooot = Dooot::PsDefiTunaMarket(PsDefiTunaMarketDooot {
                         time,
                         pool_pubkey: pos.pool.to_string(),
                         borrowed_shares_a: pos.borrowed_shares_a.into(),
@@ -294,26 +297,27 @@ impl StateSource for DefiTuna {
                     let Ok(pos) = TunaPosition::deserialize(&mut &data[8..]) else {
                         continue;
                     };
-                    let dooot = Dooot::DefiTunaTunaPositionUser(DefiTunaTunaPositionUserDooot {
-                        time,
-                        user: pos.authority.to_string(),
-                        pool_pubkey: pos.pool.to_string(),
-                        position_mint: pos.position_mint.to_string(),
-                        liquidity: pos.liquidity.to_string(),
-                        tick_lower_index: pos.tick_lower_index,
-                        tick_upper_index: pos.tick_upper_index,
-                        tick_entry_index: pos.tick_entry_index,
-                        tick_stop_loss_index: pos.tick_stop_loss_index,
-                        loan_shares_a: pos.loan_shares_a.into(),
-                        loan_shares_b: pos.loan_shares_b.into(),
-                        loan_funds_a: pos.loan_funds_a.into(),
-                        loan_funds_b: pos.loan_funds_b.into(),
-                        leftovers_a: pos.leftovers_a.into(),
-                        leftovers_b: pos.leftovers_b.into(),
-                        compounded_yield_a: pos.compounded_yield_a.into(),
-                        compounded_yield_b: pos.compounded_yield_b.into(),
-                        closed: false,
-                    });
+                    let dooot =
+                        Dooot::PsDefiTunaTunaPositionUser(PsDefiTunaTunaPositionUserDooot {
+                            time,
+                            user: pos.authority.to_string(),
+                            pool_pubkey: pos.pool.to_string(),
+                            position_mint: pos.position_mint.to_string(),
+                            liquidity: pos.liquidity.to_string(),
+                            tick_lower_index: pos.tick_lower_index,
+                            tick_upper_index: pos.tick_upper_index,
+                            tick_entry_index: pos.tick_entry_index,
+                            tick_stop_loss_index: pos.tick_stop_loss_index,
+                            loan_shares_a: pos.loan_shares_a.into(),
+                            loan_shares_b: pos.loan_shares_b.into(),
+                            loan_funds_a: pos.loan_funds_a.into(),
+                            loan_funds_b: pos.loan_funds_b.into(),
+                            leftovers_a: pos.leftovers_a.into(),
+                            leftovers_b: pos.leftovers_b.into(),
+                            compounded_yield_a: pos.compounded_yield_a.into(),
+                            compounded_yield_b: pos.compounded_yield_b.into(),
+                            closed: false,
+                        });
 
                     tx.send(dooot)?;
                 }
@@ -321,7 +325,7 @@ impl StateSource for DefiTuna {
                     let Ok(vault) = Vault::deserialize(&mut &data[8..]) else {
                         continue;
                     };
-                    let dooot = Dooot::DefiTunaVaultGlobal(DefiTunaVaultGlobalDooot {
+                    let dooot = Dooot::PsDefiTunaVaultGlobal(PsDefiTunaVaultGlobalDooot {
                         time,
                         interest_rate: vault.interest_rate.into(),
                         supply_limit: vault.supply_limit.into(),
