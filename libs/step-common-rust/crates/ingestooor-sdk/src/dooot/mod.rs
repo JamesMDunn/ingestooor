@@ -9,6 +9,7 @@ pub mod clob_fill;
 pub mod dlmm;
 pub mod farms;
 pub mod lending;
+mod leverage;
 pub mod liquidity;
 pub mod mint_metadata;
 pub mod mint_underlyings;
