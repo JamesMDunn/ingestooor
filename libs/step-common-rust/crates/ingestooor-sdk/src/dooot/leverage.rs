@@ -6,6 +6,7 @@ use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
+
 #[derive(
     Serialize,
     Deserialize,
@@ -88,6 +89,7 @@ pub struct LeverageGlobalDooot {
     queue = "leverage_user_dooot",
     flush_ms = 2000
 )]
+#[dooot(name = "LeverageUser")]
 pub struct LeverageUserDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",

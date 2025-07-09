@@ -9,7 +9,7 @@ pub mod clob_fill;
 pub mod dlmm;
 pub mod farms;
 pub mod lending;
-mod leverage;
+pub mod leverage;
 pub mod liquidity;
 pub mod mint_metadata;
 pub mod mint_underlyings;
@@ -43,6 +43,8 @@ pub use dlmm::*;
 pub use farms::*;
 #[doc(inline)]
 pub use lending::*;
+#[doc(inline)]
+pub use leverage::*;
 #[doc(inline)]
 pub use liquidity::*;
 #[doc(inline)]
@@ -147,6 +149,8 @@ pub enum Dooot {
     SubscriptionUser(SubscriptionUserDooot),
     SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot),
     YieldBearingGlobal(YieldBearingGlobalDooot),
+    LeverageGlobal(LeverageGlobalDooot),
+    LeverageUser(LeverageUserDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -216,6 +220,8 @@ impl ToSql for Dooot {
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
+            Dooot::LeverageGlobal(_s) => Err("LeverageGlobalDooot cannot write to postgres".into()),
+            Dooot::LeverageUser(_s) => Err("LeverageUserDooot cannot write to postgres".into()),
         }
     }
 
@@ -286,6 +292,8 @@ impl ToSql for Dooot {
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
+            Dooot::LeverageUser(_s) => Err("LeverageUserDooot cannot write to postgres".into()),
+            Dooot::LeverageGlobal(_s) => Err("LeverageGlobalDooot cannot write to postgres".into()),
         }
     }
 }

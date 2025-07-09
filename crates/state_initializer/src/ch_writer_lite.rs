@@ -102,7 +102,9 @@ define_ch_writer_lite! {
     (VaultInfo, VaultInfoDooot, i_vault_info),
     (YieldBearingGlobal, YieldBearingGlobalDooot, i_yield_bearing_global),
     (SubscriptionUser, SubscriptionUserDooot, i_subscription_purchase_user),
-    (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event)
+    (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event),
+    (LeverageUser, LeverageUserDooot, i_leverage_user),
+    (LeverageGlobal, LeverageGlobalDooot, i_leverage_global)
 }
 
 pub struct CHWriterLite {

@@ -24,12 +24,13 @@ use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
     ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
-    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
-    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
-    OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot,
-    SolBalanceUserDooot, SolTransferEventDooot, SubscriptionPurchaseEventDooot,
-    SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
-    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
+    LendingGlobalDooot, LendingUserDooot, LeverageGlobalDooot, LeverageUserDooot,
+    LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot,
+    NativeStakeEventDooot, OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot,
+    SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
+    SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot,
+    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -582,6 +583,8 @@ impl Ingestooor {
         let subs_purchase_task =
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
+        let leverage_user_task = ch_data_writer.make_inserter_task::<LeverageUserDooot>()?;
+        let leverage_global_task = ch_data_writer.make_inserter_task::<LeverageGlobalDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -691,6 +694,12 @@ impl Ingestooor {
             }
             _ = yield_brearing_task => {
                 log::info!("Yield bearing task finished");
+            }
+            _ = leverage_global_task => {
+                log::info!("Leverage Global task finished");
+            }
+            _ = leverage_user_task => {
+                log::info!("Leverage User task finished");
             }
         };
 
