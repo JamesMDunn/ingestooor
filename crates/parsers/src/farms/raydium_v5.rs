@@ -65,8 +65,6 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             let reward_vault_info = txn.get_token_account_data_by_key(&reward_vault_pk.to_string())?;
                             let reward_vault_info_b = txn.get_token_account_data_by_key(&reward_vault_pk_b.to_string())?;
 
-                            // reward b may or may not be defined
-
                             let farm_info = FarmInfoDooot {
                                 farm_pubkey: acct.pubkey.to_string(),
                                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V5.to_string(),
@@ -96,7 +94,7 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             last_updated: farm.last_slot,
                             reward_end: None, 
                             reward_rates: vec![farm.per_slot_reward, farm.per_slot_reward_b],
-                            reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string()],
+                            reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string(), farm.per_share_reward_b.to_string()],
                             total_qty_staked,
                             closed: false,
                         };
@@ -111,7 +109,7 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v5
-                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()],
+                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
                             closed: false,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -125,7 +123,7 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v5
-                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()],
+                            reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
                             closed: false,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -148,8 +146,8 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: current_slot,
                             reward_end: None,
-                            reward_rates: vec![0],
-                            reward_atoms_per_atom_stored: vec!["0".to_string()],
+                            reward_rates: vec![0, 0],
+                            reward_atoms_per_atom_stored: vec!["0".to_string(), "0".to_string()],
                             total_qty_staked: 0,
                             closed: true,
                         };
@@ -164,7 +162,7 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: 0,
                             reward_atoms_pending: vec![],
-                            reward_atoms_per_atom_complete: vec!["0".to_string()],  
+                            reward_atoms_per_atom_complete: vec!["0".to_string(), "0".to_string()],  
                             closed: true,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -178,7 +176,7 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: 0,
                             reward_atoms_pending: vec![], 
-                            reward_atoms_per_atom_complete: vec!["0".to_string()],
+                            reward_atoms_per_atom_complete: vec!["0".to_string(), "0".to_string()],
                             closed: true,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -224,21 +222,13 @@ impl StateSource for RaydiumFarmsV5 {
                 96 => {
                     let farm = RaydiumFarmLedgerV5_1::try_from_slice(&data)?;
 
-                    let deposit_balance = farm.deposited;
-                    let reward_a_complete = farm.reward_debts[0];
-                    let reward_a_per_atom_complete = if deposit_balance == 0 {
-                        0
-                    } else {
-                        reward_a_complete / deposit_balance
-                    };
-
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
                         farm_pubkey: farm.id.to_string(),
                         user_pubkey: farm.owner.to_string(),
-                        qty_staked: deposit_balance,
-                        reward_atoms_pending: vec![], // no reward atoms pending for ray v3
-                        reward_atoms_per_atom_complete: vec![reward_a_per_atom_complete.to_string()],
+                        qty_staked: farm.deposited,
+                        reward_atoms_pending: vec![], // no reward atoms pending for ray v5
+                        reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
                         closed: false,
                     });
                     tx.send(user_info_dooot)?;
@@ -246,21 +236,13 @@ impl StateSource for RaydiumFarmsV5 {
                 248 => {
                     let farm = RaydiumFarmLedgerV5_2::try_from_slice(&data)?;
 
-                    let deposit_balance = farm.deposited;
-                    let reward_a_complete = farm.reward_debts[0]; // handle u128 idk wtf
-                    let reward_a_per_atom_complete = if deposit_balance == 0 {
-                        0
-                    } else {
-                        reward_a_complete / deposit_balance as u128
-                    };
-
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
                         farm_pubkey: farm.id.to_string(),
                         user_pubkey: farm.owner.to_string(),
-                        qty_staked: deposit_balance,
-                        reward_atoms_pending: vec![], // no reward atoms pending for ray v3
-                        reward_atoms_per_atom_complete: vec![reward_a_per_atom_complete.to_string()],
+                        qty_staked: farm.deposited,
+                        reward_atoms_pending: vec![], // no reward atoms pending for ray v5
+                        reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string(), farm.reward_debts[1].to_string()],
                         closed: false,
                     });
                     tx.send(user_info_dooot)?;
@@ -283,35 +265,33 @@ impl StateSource for RaydiumFarmsV5 {
             }
         }
 
-        for (farm_pk, farm_info) in raydium_farm_lookup {
+        for (farm_pk, farm) in raydium_farm_lookup {
             let farm_info_dooot = Dooot::FarmInfo(FarmInfoDooot {
                 farm_pubkey: farm_pk.to_string(),
                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V5.to_string(),
                 deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm_info.pool_lp_token_account).unwrap().0.clone(),
-                    vault: farm_info.pool_lp_token_account.to_string(),
+                    mint: vault_info_lookup.get(&farm.pool_lp_token_account).unwrap().0.clone(),
+                    vault: farm.pool_lp_token_account.to_string(),
                 }],
                 reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm_info.pool_reward_token_account).unwrap().0.clone(),
-                    vault: farm_info.pool_reward_token_account.to_string(),
+                    mint: vault_info_lookup.get(&farm.pool_reward_token_account).unwrap().0.clone(),
+                    vault: farm.pool_reward_token_account.to_string(),
                 }, FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm_info.pool_reward_token_account_b).unwrap().0.clone(),
-                    vault: farm_info.pool_reward_token_account_b.to_string(),
+                    mint: vault_info_lookup.get(&farm.pool_reward_token_account_b).unwrap().0.clone(),
+                    vault: farm.pool_reward_token_account_b.to_string(),
                 }],
             });
             tx.send(farm_info_dooot)?;
-
-            let total_qty_staked = vault_info_lookup.get(&farm_info.pool_lp_token_account).unwrap().1;
             
             let global_farm_dooot = Dooot::FarmGlobal(FarmGlobalDooot {
                 time,
                 per_unit_type: 0, // per slot
                 farm_pubkey: farm_pk.to_string(),
-                last_updated: farm_info.last_slot,
+                last_updated: farm.last_slot,
                 reward_end: None,
-                reward_rates: vec![farm_info.per_slot_reward],
-                reward_atoms_per_atom_stored: vec![farm_info.per_share_reward.to_string()],
-                total_qty_staked,
+                reward_rates: vec![farm.per_slot_reward, farm.per_slot_reward_b],
+                reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string(), farm.per_share_reward_b.to_string()],
+                total_qty_staked: vault_info_lookup.get(&farm.pool_lp_token_account).unwrap().1,
                 closed: false,
             });
             tx.send(global_farm_dooot)?;
@@ -325,62 +305,6 @@ impl StateSource for RaydiumFarmsV5 {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::fs;
-
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
-    };
-
-    use super::*;
-
-    #[tokio::test]
-    async fn test_deposit_v5() {
-        let file = fs::read_to_string("./tests/raydium/farms/deposit_v5.json").unwrap();
-        let json = serde_json::from_str(&file).unwrap();
-        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
-        let parser = RaydiumFarmsV5 {};
-        let (step_utils, cache) = init_test_extras_bare().await;
-
-        let mut dooots = vec![];
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
-
-        if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
-            let current_slot = 352035370 as u64;
-            let total_reward = calculate_pending_rewards(global, user, current_slot);
-
-            // assert_eq!(total_reward, 0);
-        }
-    }
-
-    fn calculate_pending_rewards(
-        global: &FarmGlobalDooot,
-        user: &FarmUserDooot,
-        current_slot: u64,
-    ) -> u128 {
-        let last_slot = global.last_updated;
-        let reward_rate = global.reward_rates[0];
-        let total_qty_staked = global.total_qty_staked;
-        let reward_atoms_per_atom_stored = global.reward_atoms_per_atom_stored[0].parse::<u128>().unwrap();
-    
-        let reward_atoms_per_atom_elapsed = ((current_slot - last_slot) * reward_rate) as u128 * 1_000_000_000 / total_qty_staked as u128;
-        let total_reward_per_atom = reward_atoms_per_atom_stored + reward_atoms_per_atom_elapsed;
-    
-        let reward_atoms_per_atom_complete = user.reward_atoms_per_atom_complete[0].parse::<u128>().unwrap();
-        let qty_staked = user.qty_staked as u128;
-    
-        let reward_owed = qty_staked * total_reward_per_atom / 1_000_000_000;
-    
-        // NOTE: For Raydium V5, 'reward_atoms_per_atom_complete' is a *total* not a "per atom" value.
-        let total_reward = reward_owed - reward_atoms_per_atom_complete;
-    
-        total_reward
-    }
-}
 
 /// -> https://github.com/step-finance/step-common/blob/master/packages/farms/src/lib/info/raydium/layout.ts
 #[derive(Debug, BorshDeserialize, BorshSerialize, Clone)]

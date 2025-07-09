@@ -213,21 +213,13 @@ impl StateSource for RaydiumFarmsV3 {
                 88 => {
                     let farm = RaydiumFarmLedgerV3_1::try_from_slice(&data)?;
 
-                    let deposit_balance = farm.deposited;
-                    let reward_a_complete = farm.reward_debts[0];
-                    let reward_a_per_atom_complete = if deposit_balance == 0 {
-                        0
-                    } else {
-                        reward_a_complete / deposit_balance
-                    };
-
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
                         farm_pubkey: farm.id.to_string(),
                         user_pubkey: farm.owner.to_string(),
-                        qty_staked: deposit_balance,
+                        qty_staked: farm.deposited,
                         reward_atoms_pending: vec![], // no reward atoms pending for ray v3
-                        reward_atoms_per_atom_complete: vec![reward_a_per_atom_complete.to_string()],
+                        reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()],
                         closed: false,
                     });
                     tx.send(user_info_dooot)?;
@@ -235,21 +227,13 @@ impl StateSource for RaydiumFarmsV3 {
                 232 => {
                     let farm = RaydiumFarmLedgerV3_2::try_from_slice(&data)?;
 
-                    let deposit_balance = farm.deposited;
-                    let reward_a_complete = farm.reward_debts[0]; // handle u128 idk wtf
-                    let reward_a_per_atom_complete = if deposit_balance == 0 {
-                        0
-                    } else {
-                        reward_a_complete / deposit_balance as u128
-                    };
-
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
                         farm_pubkey: farm.id.to_string(),
                         user_pubkey: farm.owner.to_string(),
-                        qty_staked: deposit_balance,
+                        qty_staked: farm.deposited,
                         reward_atoms_pending: vec![], // no reward atoms pending for ray v3
-                        reward_atoms_per_atom_complete: vec![reward_a_per_atom_complete.to_string()],
+                        reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                         closed: false,
                     });
                     tx.send(user_info_dooot)?;
