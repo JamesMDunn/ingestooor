@@ -36,7 +36,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
     async fn invoke(
         &self,
         txn: &impl TransactionLike,
-        dooot: &mut Vec<Dooot>,
+        dooots: &mut Vec<Dooot>,
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
@@ -71,31 +71,25 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                                     vault: farm.reward_vault.to_string(),
                                 }],
                             };
-                            dooot.push(Dooot::FarmInfo(farm_info));
+                            dooots.push(Dooot::FarmInfo(farm_info));
                         }
 
                         let total_qty_staked = txn
                             .get_token_account_balance(&farm.lp_vault.to_string(), TxAccountInfoStage::Post)?
                             .unwrap_or(0);
 
-                        let reward_vault_qty = txn
-                            .get_token_account_balance(&farm.reward_vault.to_string(), TxAccountInfoStage::Post)?
-                            .unwrap_or(0);
-
-                        let reward_a_end = current_slot + (reward_vault_qty / farm.per_slot_reward);
-
                         let global_farm_dooot = FarmGlobalDooot {
                             time,
                             per_unit_type: 0,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: farm.last_slot,
-                            reward_end: Some(vec![reward_a_end]), 
+                            reward_end: None, 
                             reward_rates: vec![farm.per_slot_reward],
                             reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string()],
                             total_qty_staked,
                             closed: false,
                         };
-                        dooot.push(Dooot::FarmGlobal(global_farm_dooot));
+                        dooots.push(Dooot::FarmGlobal(global_farm_dooot));
                     }
                     88 => {
                         let farm = RaydiumFarmLedgerV3_1::try_from_slice(&data)?;
@@ -109,7 +103,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
-                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                        dooots.push(Dooot::FarmUser(user_farm_dooot));
                     }
                     232 => {
                         let farm = RaydiumFarmLedgerV3_2::try_from_slice(&data)?;
@@ -123,7 +117,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
-                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                        dooots.push(Dooot::FarmUser(user_farm_dooot));
                     }
                     _ => {
                         continue;
@@ -148,7 +142,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             total_qty_staked: 0,
                             closed: true,
                         };
-                        dooot.push(Dooot::FarmGlobal(global_farm_dooot));
+                        dooots.push(Dooot::FarmGlobal(global_farm_dooot));
                     }
                     88 => {
                         let farm = RaydiumFarmLedgerV3_1::try_from_slice(&data)?;
@@ -162,7 +156,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             reward_atoms_per_atom_complete: vec!["0".to_string()],  
                             closed: true,
                         };
-                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                        dooots.push(Dooot::FarmUser(user_farm_dooot));
                     }
                     232 => {
                         let farm = RaydiumFarmLedgerV3_2::try_from_slice(&data)?;
@@ -176,7 +170,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
                             closed: true,
                         };
-                        dooot.push(Dooot::FarmUser(user_farm_dooot));
+                        dooots.push(Dooot::FarmUser(user_farm_dooot));
                     }
                     _ => {
                         continue;
