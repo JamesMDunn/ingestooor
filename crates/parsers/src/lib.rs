@@ -288,15 +288,9 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(FlashTrade),
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
-<<<<<<< Updated upstream
-        TransactionParser::from(KaminoFarms),
-=======
         // TransactionParser::from(KaminoFarms),
-        TransactionParser::from(JLP),
->>>>>>> Stashed changes
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
-        TransactionParser::from(JLP),
     ]
 }
