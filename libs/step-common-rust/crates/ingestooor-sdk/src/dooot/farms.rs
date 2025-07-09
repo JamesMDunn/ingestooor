@@ -21,15 +21,7 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
 
 /// lookup_farm_info
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "FarmInfo")]
 #[clickhouse(
@@ -45,15 +37,7 @@ pub struct FarmInfoDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "FarmGlobal")]
 #[clickhouse(
@@ -92,15 +76,7 @@ pub struct FarmGlobalDooot {
 // total_reward_atoms_per_atom = reward_atoms_per_atom_stored + ((min(now, reward_end) - last_updated) * reward_atoms_per_atom_elapsed)
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "FarmUser")]
 #[clickhouse(
@@ -120,7 +96,7 @@ pub struct FarmUserDooot {
     pub user_pubkey: String,
     /// u64s
     #[ts(type = "number")]
-    pub qty_staked: u64, 
+    pub qty_staked: u64,
     /// u64s
     #[ts(type = "number[]")]
     pub reward_atoms_pending: Vec<u64>,

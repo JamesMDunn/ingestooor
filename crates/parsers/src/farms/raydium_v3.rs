@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::trait_defs::transaction::{TxAccountInfoStage};
+use step_ingestooor_sdk::trait_defs::transaction::TxAccountInfoStage;
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
@@ -29,9 +29,9 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![
-            TransactionParserFilter::ProgramId(RAYDIUM_FARM_PROGRAM_ID_V3.into()),
-        ]
+        vec![TransactionParserFilter::ProgramId(
+            RAYDIUM_FARM_PROGRAM_ID_V3.into(),
+        )]
     }
     async fn invoke(
         &self,
@@ -56,8 +56,10 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                         let farm = RaydiumFarmStateV3::try_from_slice(&data)?;
 
                         if acct.was_created {
-                            let lp_vault_info = txn.get_token_account_data_by_key(&farm.lp_vault.to_string())?;
-                            let reward_vault_info = txn.get_token_account_data_by_key(&farm.reward_vault.to_string())?;
+                            let lp_vault_info =
+                                txn.get_token_account_data_by_key(&farm.lp_vault.to_string())?;
+                            let reward_vault_info =
+                                txn.get_token_account_data_by_key(&farm.reward_vault.to_string())?;
 
                             let farm_info = FarmInfoDooot {
                                 farm_pubkey: acct.pubkey.to_string(),
@@ -75,7 +77,10 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                         }
 
                         let total_qty_staked = txn
-                            .get_token_account_balance(&farm.lp_vault.to_string(), TxAccountInfoStage::Post)?
+                            .get_token_account_balance(
+                                &farm.lp_vault.to_string(),
+                                TxAccountInfoStage::Post,
+                            )?
                             .unwrap_or(0);
 
                         let global_farm_dooot = FarmGlobalDooot {
@@ -83,7 +88,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             per_unit_type: 0,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: farm.last_slot,
-                            reward_end: None, 
+                            reward_end: None,
                             reward_rates: vec![farm.per_slot_reward],
                             reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string()],
                             total_qty_staked,
@@ -125,8 +130,8 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                 }
             } else if acct.was_closed {
                 let data = acct
-                .unpack_pre_datum()?
-                .ok_or(anyhow::anyhow!("Failed to get pre data"))?;
+                    .unpack_pre_datum()?
+                    .ok_or(anyhow::anyhow!("Failed to get pre data"))?;
 
                 match data.len() {
                     200 => {
@@ -153,7 +158,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: 0,
                             reward_atoms_pending: vec![],
-                            reward_atoms_per_atom_complete: vec!["0".to_string()],  
+                            reward_atoms_per_atom_complete: vec!["0".to_string()],
                             closed: true,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -166,7 +171,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
                             qty_staked: 0,
-                            reward_atoms_pending: vec![], 
+                            reward_atoms_pending: vec![],
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
                             closed: true,
                         };
@@ -198,7 +203,6 @@ impl StateSource for RaydiumFarmsV3 {
         let mut raydium_farm_lookup: HashMap<Pubkey, RaydiumFarmStateV3> = HashMap::new();
         let mut vault_info_lookup: HashMap<Pubkey, (String, u64)> = HashMap::new();
         let mut vault_accounts = HashSet::new();
-
 
         for acct in raydium_accts_iter {
             let pk = acct.pubkey;
@@ -241,8 +245,7 @@ impl StateSource for RaydiumFarmsV3 {
                 _ => {
                     continue;
                 }
-            }   
-          
+            }
         }
 
         let all_accounts_iter = acct_provider.all_accounts();
@@ -261,18 +264,26 @@ impl StateSource for RaydiumFarmsV3 {
                 farm_pubkey: farm_pk.to_string(),
                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V3.to_string(),
                 deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm_info.lp_vault).unwrap().0.clone(),
+                    mint: vault_info_lookup
+                        .get(&farm_info.lp_vault)
+                        .unwrap()
+                        .0
+                        .clone(),
                     vault: farm_info.lp_vault.to_string(),
                 }],
                 reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup.get(&farm_info.reward_vault).unwrap().0.clone(),
+                    mint: vault_info_lookup
+                        .get(&farm_info.reward_vault)
+                        .unwrap()
+                        .0
+                        .clone(),
                     vault: farm_info.reward_vault.to_string(),
                 }],
             });
             tx.send(farm_info_dooot)?;
 
             let total_qty_staked = vault_info_lookup.get(&farm_info.lp_vault).unwrap().1;
-            
+
             let global_farm_dooot = Dooot::FarmGlobal(FarmGlobalDooot {
                 time,
                 per_unit_type: 0, // per slot
@@ -286,7 +297,7 @@ impl StateSource for RaydiumFarmsV3 {
             });
             tx.send(global_farm_dooot)?;
         }
-        
+
         Ok(())
     }
 
@@ -307,7 +318,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_withdraw_all_and_claim_v3() {
-        let file = fs::read_to_string("./tests/raydium/farms/withdraw_all_and_claim_v3.json").unwrap();
+        let file =
+            fs::read_to_string("./tests/raydium/farms/withdraw_all_and_claim_v3.json").unwrap();
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = RaydiumFarmsV3 {};
@@ -359,23 +371,28 @@ mod tests {
         let last_slot = global.last_updated;
         let reward_rate = global.reward_rates[0];
         let total_qty_staked = global.total_qty_staked;
-        let reward_atoms_per_atom_stored = global.reward_atoms_per_atom_stored[0].parse::<u128>().unwrap();
-    
-        let reward_atoms_per_atom_elapsed = ((current_slot - last_slot) * reward_rate) as u128 * 1_000_000_000 / total_qty_staked as u128;
+        let reward_atoms_per_atom_stored = global.reward_atoms_per_atom_stored[0]
+            .parse::<u128>()
+            .unwrap();
+
+        let reward_atoms_per_atom_elapsed = ((current_slot - last_slot) * reward_rate) as u128
+            * 1_000_000_000
+            / total_qty_staked as u128;
         let total_reward_per_atom = reward_atoms_per_atom_stored + reward_atoms_per_atom_elapsed;
-    
-        let reward_atoms_per_atom_complete = user.reward_atoms_per_atom_complete[0].parse::<u128>().unwrap();
+
+        let reward_atoms_per_atom_complete = user.reward_atoms_per_atom_complete[0]
+            .parse::<u128>()
+            .unwrap();
         let qty_staked = user.qty_staked as u128;
-    
+
         let reward_owed = qty_staked * total_reward_per_atom / 1_000_000_000;
-    
+
         // NOTE: For Raydium V3, 'reward_atoms_per_atom_complete' is a *total* not a "per atom" value.
         let total_reward = reward_owed - reward_atoms_per_atom_complete;
-    
+
         total_reward
     }
 }
-
 
 /// all these layouts taken from these links:
 /// -> https://github.com/raydium-io/raydium-sdk/blob/master/src/farm/layout.ts

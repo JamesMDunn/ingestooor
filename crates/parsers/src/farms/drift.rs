@@ -119,8 +119,7 @@ impl TransactionParserTrait for DriftFarms {
 
                 if should_emit {
                     let reward_rate = if post_spot_market.insurance_fund.total_shares > 0 {
-                        vault_balance
-                            / post_spot_market.insurance_fund.total_shares
+                        vault_balance / post_spot_market.insurance_fund.total_shares
                     } else {
                         0
                     };
@@ -231,8 +230,7 @@ impl StateSource for DriftFarms {
                 .expect("vault balance not found");
 
             let reward_rate = if spot_market.insurance_fund.total_shares > 0 {
-                vault_balance
-                    / spot_market.insurance_fund.total_shares
+                vault_balance / spot_market.insurance_fund.total_shares
             } else {
                 0
             };
