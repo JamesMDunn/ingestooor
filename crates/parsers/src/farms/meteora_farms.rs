@@ -1,9 +1,8 @@
 use std::str::FromStr;
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_farms_gen;
 use step_ingestooor_sdk::{
@@ -94,7 +93,7 @@ impl TransactionParserTrait for MeteoraFarms {
                         per_unit_type: 1,
                         last_updated: farm.last_update_time,
                         reward_end: Some(vec![farm.reward_duration_end]),
-                        reward_rates: vec![farm.reward_a_rate.into(), farm.reward_b_rate.into()],
+                        reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
                         reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
                             farm.reward_b_per_token_stored.to_string(),
@@ -115,14 +114,14 @@ impl TransactionParserTrait for MeteoraFarms {
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
                         reward_atoms_pending: vec![
-                            user.reward_a_per_token_pending.into(),
-                            user.reward_b_per_token_pending.into(),
+                            user.reward_a_per_token_pending,
+                            user.reward_b_per_token_pending,
                         ],
                         reward_atoms_per_atom_complete: vec![
                             user.reward_a_per_token_complete.to_string(),
                             user.reward_b_per_token_complete.to_string(),
                         ],
-                        qty_staked: user.balance_staked.into(),
+                        qty_staked: user.balance_staked,
                         closed: false,
                     });
 
@@ -199,7 +198,7 @@ impl StateSource for MeteoraFarms {
                         per_unit_type: 1,
                         last_updated: farm.last_update_time,
                         reward_end: Some(vec![farm.reward_duration_end]),
-                        reward_rates: vec![farm.reward_a_rate.into(), farm.reward_b_rate.into()],
+                        reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
                         reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
                             farm.reward_b_per_token_stored.to_string(),
@@ -221,14 +220,14 @@ impl StateSource for MeteoraFarms {
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
                         reward_atoms_pending: vec![
-                            user.reward_a_per_token_pending.into(),
-                            user.reward_b_per_token_pending.into(),
+                            user.reward_a_per_token_pending,
+                            user.reward_b_per_token_pending,
                         ],
                         reward_atoms_per_atom_complete: vec![
                             user.reward_a_per_token_complete.to_string(),
                             user.reward_b_per_token_complete.to_string(),
                         ],
-                        qty_staked: user.balance_staked.into(),
+                        qty_staked: user.balance_staked,
                         closed: false,
                     });
 

@@ -230,14 +230,14 @@ impl StateSource for RaydiumFarmsV5 {
             let data = acct.account.data();
             match data.len() {
                 224 => {
-                    let farm = RaydiumFarmStateV5::try_from_slice(&data)?;
+                    let farm = RaydiumFarmStateV5::try_from_slice(data)?;
                     raydium_farm_lookup.insert(pk, farm.clone());
                     vault_accounts.insert(farm.pool_lp_token_account);
                     vault_accounts.insert(farm.pool_reward_token_account);
                     vault_accounts.insert(farm.pool_reward_token_account_b);
                 }
                 96 => {
-                    let farm = RaydiumFarmLedgerV5_1::try_from_slice(&data)?;
+                    let farm = RaydiumFarmLedgerV5_1::try_from_slice(data)?;
 
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
@@ -254,7 +254,7 @@ impl StateSource for RaydiumFarmsV5 {
                     tx.send(user_info_dooot)?;
                 }
                 248 => {
-                    let farm = RaydiumFarmLedgerV5_2::try_from_slice(&data)?;
+                    let farm = RaydiumFarmLedgerV5_2::try_from_slice(data)?;
 
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
@@ -294,7 +294,7 @@ impl StateSource for RaydiumFarmsV5 {
                 deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
                     mint: vault_info_lookup
                         .get(&farm.pool_lp_token_account)
-                        .unwrap()
+                        .expect("pool_lp_token_account not found in vault_info_lookup")
                         .0
                         .clone(),
                     vault: farm.pool_lp_token_account.to_string(),
@@ -303,7 +303,7 @@ impl StateSource for RaydiumFarmsV5 {
                     FarmInfoUnderlyingMintVault {
                         mint: vault_info_lookup
                             .get(&farm.pool_reward_token_account)
-                            .unwrap()
+                            .expect("pool_reward_token_account not found in vault_info_lookup")
                             .0
                             .clone(),
                         vault: farm.pool_reward_token_account.to_string(),
@@ -311,7 +311,7 @@ impl StateSource for RaydiumFarmsV5 {
                     FarmInfoUnderlyingMintVault {
                         mint: vault_info_lookup
                             .get(&farm.pool_reward_token_account_b)
-                            .unwrap()
+                            .expect("pool_reward_token_account_b not found in vault_info_lookup")
                             .0
                             .clone(),
                         vault: farm.pool_reward_token_account_b.to_string(),
@@ -333,7 +333,7 @@ impl StateSource for RaydiumFarmsV5 {
                 ],
                 total_qty_staked: vault_info_lookup
                     .get(&farm.pool_lp_token_account)
-                    .unwrap()
+                    .expect("pool_lp_token_account not found in vault_info_lookup for total_qty_staked")
                     .1,
                 closed: false,
             });

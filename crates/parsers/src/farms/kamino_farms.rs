@@ -1,9 +1,7 @@
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use rust_decimal::Decimal;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-use std::cmp::min;
 use std::str::FromStr;
 use step_ingestooor_idl_gens::kamino_farms_gen::kamino_farms::accounts::{farmState, userState};
 use step_ingestooor_sdk::{
@@ -143,7 +141,7 @@ impl TransactionParserTrait for KaminoFarms {
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| x)
+                        .copied()
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
@@ -266,7 +264,7 @@ impl StateSource for KaminoFarms {
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| x)
+                        .copied()
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
