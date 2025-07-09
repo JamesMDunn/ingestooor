@@ -2,17 +2,25 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use step_ingestooor_idl_gens::defituna_gen::defituna::accounts::{TunaPosition, Vault};
+use step_ingestooor_idl_gens::defituna_gen::defituna::accounts::{
+    FusionPool, LendingPosition, Market, TunaPosition, Vault,
+};
 use step_ingestooor_sdk::{
-    dooot::Dooot,
+    dooot::{
+        DefiTunaFusionPoolGlobalDooot, DefiTunaLendingPositionUserDooot, DefiTunaMarketDooot,
+        DefiTunaTunaPositionUserDooot, DefiTunaVaultGlobalDooot, Dooot,
+    },
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 
 pub const DEFITUNA_PROGRAM_ID: &str = "tuna4uSQZncNeeiAMKbstuxA9CUkHH6HmC64wgmnogD";
 
-const VAULT_DISCRIMINATOR: &[u8] = &[0xd3, 0x08, 0xe8, 0x2b, 0x02, 0x98, 0x75, 0x77];
+const FUSION_POOL_DISCRIMINATOR: &[u8] = &[254, 204, 207, 98, 25, 181, 29, 67];
+const LENDING_POSITION_DISCRIMINATOR: &[u8] = &[47, 255, 252, 35, 20, 245, 157, 243];
+const MARKET_DISCRIMINATOR: &[u8] = &[219, 190, 213, 55, 0, 227, 198, 154];
 const TUNA_POSITION_DISCRIMINATOR: &[u8] = &[0x4c, 0xc5, 0xa1, 0x33, 0xe8, 0x0f, 0x89, 0xdc];
+const VAULT_DISCRIMINATOR: &[u8] = &[0xd3, 0x08, 0xe8, 0x2b, 0x02, 0x98, 0x75, 0x77];
 
 pub struct DefiTuna;
 
@@ -35,13 +43,21 @@ impl TransactionParserTrait for DefiTuna {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
+        let time = txn.get_block_time();
         let acct_iter = txn
             .iter_accounts()
-            .filter(|a| a.owner_program == Some(DEFITUNA_PROGRAM_ID));
+            .filter(|a| a.post_owner_program == Some(DEFITUNA_PROGRAM_ID) && a.datum_changed);
 
         for acct in acct_iter {
-            let Some(data) = acct.unpack_post_datum()? else {
-                continue;
+            let pre_data = acct.unpack_pre_datum()?;
+            let post_data = acct.unpack_post_datum()?;
+
+            let (delete, data) = match (pre_data, post_data) {
+                (_, Some(post_data)) => (false, post_data),
+                (Some(pre_data), None) => (true, pre_data),
+                (None, None) => {
+                    continue;
+                }
             };
 
             let Some(disc) = data.get(..8) else {
@@ -49,13 +65,104 @@ impl TransactionParserTrait for DefiTuna {
             };
 
             match disc {
-                VAULT_DISCRIMINATOR => {
-                    let vault = Vault::deserialize(&mut &data[8..])?;
-                    println!("Interest rate of {}: {}", acct.pubkey, vault.interest_rate)
+                FUSION_POOL_DISCRIMINATOR => {
+                    let pool = FusionPool::deserialize(&mut &data[8..])?;
+                    let dooot = Dooot::DefiTunaFusionPoolGlobal(DefiTunaFusionPoolGlobalDooot {
+                        time,
+                        mint_a: pool.token_mint_a.to_string(),
+                        mint_b: pool.token_mint_b.to_string(),
+                        vault_a: pool.token_vault_a.to_string(),
+                        vault_b: pool.token_vault_b.to_string(),
+                        tick_spacing: pool.tick_spacing as i32,
+                        fee_rate: pool.fee_rate as i32,
+                        protocol_fee_rate: pool.protocol_fee_rate as i32,
+                        clp_to_olp_reward_ratio: pool.clp_to_olp_reward_ratio as i32,
+                        order_protocol_fee_rate: pool.order_protocol_fee_rate as i32,
+                        liquidity: pool.liquidity.to_string(),
+                        sqrt_price: pool.sqrt_price.to_string(),
+                        tick_current_index: pool.tick_current_index,
+                        protocol_fee_owed_a: pool.protocol_fee_owed_a.into(),
+                        protocol_fee_owed_b: pool.protocol_fee_owed_b.into(),
+                        fee_growth_global_a: pool.fee_growth_global_a.to_string(),
+                        fee_growth_global_b: pool.fee_growth_global_b.to_string(),
+                        orders_total_amount_a: pool.orders_total_amount_a.into(),
+                        orders_total_amount_b: pool.orders_total_amount_b.into(),
+                        orders_filled_amount_a: pool.orders_filled_amount_a.into(),
+                        orders_filled_amount_b: pool.orders_filled_amount_b.into(),
+                        olp_fee_owed_a: pool.olp_fee_owed_a.into(),
+                        olp_fee_owed_b: pool.olp_fee_owed_b.into(),
+                        is_deleted: delete,
+                    });
+
+                    dooots.push(dooot);
+                }
+                LENDING_POSITION_DISCRIMINATOR => {
+                    let pos = LendingPosition::deserialize(&mut &data[8..])?;
+                    let dooot =
+                        Dooot::DefiTunaLendingPositionUser(DefiTunaLendingPositionUserDooot {
+                            time,
+                            user: pos.authority.to_string(),
+                            mint: pos.pool_mint.to_string(),
+                            deposited_funds: pos.deposited_funds.into(),
+                            deposited_shares: pos.deposited_shares.into(),
+                            is_deleted: delete,
+                        });
+                    dooots.push(dooot);
+                }
+                MARKET_DISCRIMINATOR => {
+                    let pos = Market::deserialize(&mut &data[8..])?;
+                    let dooot = Dooot::DefiTunaMarket(DefiTunaMarketDooot {
+                        time,
+                        pool_pubkey: pos.pool.to_string(),
+                        borrowed_shares_a: pos.borrowed_shares_a.into(),
+                        borrowed_shares_b: pos.borrowed_shares_b.into(),
+                        borrow_limit_a: pos.borrow_limit_a.into(),
+                        borrow_limit_b: pos.borrow_limit_b.into(),
+                        is_deleted: delete,
+                    });
+                    dooots.push(dooot);
                 }
                 TUNA_POSITION_DISCRIMINATOR => {
                     let pos = TunaPosition::deserialize(&mut &data[8..])?;
-                    println!("Tuna position of {}: {:?}", acct.pubkey, pos);
+                    let dooot = Dooot::DefiTunaTunaPositionUser(DefiTunaTunaPositionUserDooot {
+                        time,
+                        user: pos.authority.to_string(),
+                        pool_pubkey: pos.pool.to_string(),
+                        position_mint: pos.position_mint.to_string(),
+                        liquidity: pos.liquidity.to_string(),
+                        tick_lower_index: pos.tick_lower_index,
+                        tick_upper_index: pos.tick_upper_index,
+                        tick_entry_index: pos.tick_entry_index,
+                        tick_stop_loss_index: pos.tick_stop_loss_index,
+                        loan_shares_a: pos.loan_shares_a.into(),
+                        loan_shares_b: pos.loan_shares_b.into(),
+                        loan_funds_a: pos.loan_funds_a.into(),
+                        loan_funds_b: pos.loan_funds_b.into(),
+                        leftovers_a: pos.leftovers_a.into(),
+                        leftovers_b: pos.leftovers_b.into(),
+                        compounded_yield_a: pos.compounded_yield_a.into(),
+                        compounded_yield_b: pos.compounded_yield_b.into(),
+                        is_deleted: delete,
+                    });
+                    dooots.push(dooot);
+                }
+                VAULT_DISCRIMINATOR => {
+                    let vault = Vault::deserialize(&mut &data[8..])?;
+                    let dooot = Dooot::DefiTunaVaultGlobal(DefiTunaVaultGlobalDooot {
+                        time,
+                        interest_rate: vault.interest_rate.into(),
+                        supply_limit: vault.supply_limit.into(),
+                        mint: vault.mint.to_string(),
+                        deposited_funds: vault.deposited_funds.into(),
+                        deposited_shares: vault.deposited_shares.into(),
+                        borrowed_funds: vault.borrowed_funds.into(),
+                        borrowed_shares: vault.borrowed_shares.into(),
+                        unpaid_debt_shares: vault.unpaid_debt_shares.into(),
+                        last_update_timestamp: vault.last_update_timestamp.into(),
+                        is_deleted: delete,
+                    });
+
+                    dooots.push(dooot);
                 }
                 _ => continue,
             }
@@ -70,8 +177,7 @@ mod tests {
     use std::fs;
 
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, trait_defs::transaction::TransactionLike,
-        utils::test_utils::init_test_extras_bare,
+        decoded_transaction::DecodedTransaction, utils::test_utils::init_test_extras_bare,
     };
 
     use crate::{margin::defituna::DefiTuna, TransactionParserTrait};
