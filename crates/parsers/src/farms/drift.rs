@@ -5,7 +5,6 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::drift_gen::drift::accounts::{InsuranceFundStake, SpotMarket};
@@ -18,7 +17,7 @@ use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 
-pub struct Drift;
+pub struct DriftFarms;
 
 pub const DRIFT_PROGRAM_ID: &str = "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH";
 
@@ -27,9 +26,9 @@ pub const INSURANCE_FUND_STAKE_DISCRIMINATOR: [u8; 8] =
     [0x6e, 0xca, 0x0e, 0x2a, 0x5f, 0x49, 0x5a, 0x5f];
 
 #[async_trait]
-impl TransactionParserTrait for Drift {
+impl TransactionParserTrait for DriftFarms {
     fn get_name(&self) -> &'static str {
-        "Drift"
+        "DriftFarms"
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
@@ -164,9 +163,9 @@ impl TransactionParserTrait for Drift {
     }
 }
 
-impl StateSource for Drift {
+impl StateSource for DriftFarms {
     fn get_name(&self) -> &'static str {
-        "Drift"
+        "DriftFarms"
     }
 
     fn get_state(

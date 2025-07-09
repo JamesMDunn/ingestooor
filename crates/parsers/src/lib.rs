@@ -47,7 +47,7 @@ pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use domains::ad::AllDomainsParser;
-pub use farms::drift::Drift;
+pub use farms::drift::DriftFarms;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
 pub use farms::raydium_v3::RaydiumFarmsV3;
@@ -140,7 +140,7 @@ pub enum TransactionParser {
     Solend,
     RaydiumFarmsV3,
     RaydiumFarmsV5,
-    Drift,
+    DriftFarms,
     OkxSwap,
     RewardOptions,
     JupiterDCA,
@@ -217,7 +217,7 @@ impl Clone for TransactionParser {
             TransactionParser::RaydiumFarmsV5(_) => {
                 TransactionParser::RaydiumFarmsV5(RaydiumFarmsV5 {})
             }
-            TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
+            TransactionParser::DriftFarms(_) => TransactionParser::DriftFarms(DriftFarms {}),
             TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
             TransactionParser::RewardOptions(_) => {
                 TransactionParser::RewardOptions(RewardOptions {})
@@ -261,7 +261,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),
-        TransactionParser::from(MeteoraFarms),
+        // TransactionParser::from(MeteoraFarms),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
@@ -281,14 +281,19 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Solend),
         TransactionParser::from(RaydiumFarmsV3),
         TransactionParser::from(RaydiumFarmsV5),
-        TransactionParser::from(Drift),
+        // TransactionParser::from(DriftFarms),
         TransactionParser::from(OkxSwap),
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
         TransactionParser::from(FlashTrade),
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
+<<<<<<< Updated upstream
         TransactionParser::from(KaminoFarms),
+=======
+        // TransactionParser::from(KaminoFarms),
+        TransactionParser::from(JLP),
+>>>>>>> Stashed changes
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
