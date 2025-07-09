@@ -333,7 +333,9 @@ impl StateSource for RaydiumFarmsV5 {
                 ],
                 total_qty_staked: vault_info_lookup
                     .get(&farm.pool_lp_token_account)
-                    .expect("pool_lp_token_account not found in vault_info_lookup for total_qty_staked")
+                    .expect(
+                        "pool_lp_token_account not found in vault_info_lookup for total_qty_staked",
+                    )
                     .1,
                 closed: false,
             });
