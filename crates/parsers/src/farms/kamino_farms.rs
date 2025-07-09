@@ -141,7 +141,7 @@ impl TransactionParserTrait for KaminoFarms {
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| x)
+                        .copied()
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
@@ -264,7 +264,7 @@ impl StateSource for KaminoFarms {
                         .rewards_issued_unclaimed
                         .iter()
                         .filter(|&&x| x > 0)
-                        .map(|&x| x)
+                        .copied()
                         .collect();
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {

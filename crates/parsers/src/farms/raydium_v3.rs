@@ -209,13 +209,13 @@ impl StateSource for RaydiumFarmsV3 {
             let data = acct.account.data();
             match data.len() {
                 200 => {
-                    let farm = RaydiumFarmStateV3::try_from_slice(&data)?;
+                    let farm = RaydiumFarmStateV3::try_from_slice(data)?;
                     raydium_farm_lookup.insert(pk, farm.clone());
                     vault_accounts.insert(farm.lp_vault);
                     vault_accounts.insert(farm.reward_vault);
                 }
                 88 => {
-                    let farm = RaydiumFarmLedgerV3_1::try_from_slice(&data)?;
+                    let farm = RaydiumFarmLedgerV3_1::try_from_slice(data)?;
 
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
@@ -229,7 +229,7 @@ impl StateSource for RaydiumFarmsV3 {
                     tx.send(user_info_dooot)?;
                 }
                 232 => {
-                    let farm = RaydiumFarmLedgerV3_2::try_from_slice(&data)?;
+                    let farm = RaydiumFarmLedgerV3_2::try_from_slice(data)?;
 
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
@@ -266,7 +266,7 @@ impl StateSource for RaydiumFarmsV3 {
                 deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
                     mint: vault_info_lookup
                         .get(&farm_info.lp_vault)
-                        .unwrap()
+                        .expect("lp_vault not found in vault_info_lookup")
                         .0
                         .clone(),
                     vault: farm_info.lp_vault.to_string(),
@@ -274,7 +274,7 @@ impl StateSource for RaydiumFarmsV3 {
                 reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
                     mint: vault_info_lookup
                         .get(&farm_info.reward_vault)
-                        .unwrap()
+                        .expect("reward_vault not found in vault_info_lookup")
                         .0
                         .clone(),
                     vault: farm_info.reward_vault.to_string(),
@@ -282,7 +282,10 @@ impl StateSource for RaydiumFarmsV3 {
             });
             tx.send(farm_info_dooot)?;
 
-            let total_qty_staked = vault_info_lookup.get(&farm_info.lp_vault).unwrap().1;
+            let total_qty_staked = vault_info_lookup
+                .get(&farm_info.lp_vault)
+                .expect("lp_vault not found in vault_info_lookup for total_qty_staked")
+                .1;
 
             let global_farm_dooot = Dooot::FarmGlobal(FarmGlobalDooot {
                 time,
