@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use anyhow::{Result};
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
