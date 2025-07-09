@@ -43,7 +43,7 @@ impl TransactionParserTrait for Marginfi {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -277,7 +277,7 @@ impl StateSource for Marginfi {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let bt = acct_provider.get_block_time();
         let blocktime = convert_blocktime_to_micros(bt, Some(0), None)?;
