@@ -51,6 +51,7 @@ pub use farms::drift::Drift;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
 pub use farms::raydium_v3::RaydiumFarmsV3;
+pub use farms::raydium_v5::RaydiumFarmsV5;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
@@ -139,6 +140,7 @@ pub enum TransactionParser {
     Saros,
     Solend,
     RaydiumFarmsV3,
+    RaydiumFarmsV5,
     Drift,
     OkxSwap,
     RewardOptions,
@@ -214,6 +216,9 @@ impl Clone for TransactionParser {
             TransactionParser::RaydiumFarmsV3(_) => {
                 TransactionParser::RaydiumFarmsV3(RaydiumFarmsV3 {})
             }
+            TransactionParser::RaydiumFarmsV5(_) => {
+                TransactionParser::RaydiumFarmsV5(RaydiumFarmsV5 {})
+            }
             TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
             TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
             TransactionParser::RewardOptions(_) => {
@@ -280,6 +285,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(Saros),
         TransactionParser::from(Solend),
         TransactionParser::from(RaydiumFarmsV3),
+        TransactionParser::from(RaydiumFarmsV5),
         TransactionParser::from(Drift),
         TransactionParser::from(OkxSwap),
         TransactionParser::from(RewardOptions),
