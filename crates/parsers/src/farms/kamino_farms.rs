@@ -5,7 +5,7 @@ use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use std::str::FromStr;
 use step_ingestooor_idl_gens::kamino_farms_gen::kamino_farms::accounts::{farmState, userState};
 use step_ingestooor_sdk::{
-    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmUserDooot},
+    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmPerUnitType, FarmUserDooot},
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -118,9 +118,9 @@ impl TransactionParserTrait for KaminoFarms {
                     let farm_gstate_doot = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        per_unit_type: 1,
+                        per_unit_type: FarmPerUnitType::PerSecond,
                         last_updated: 0, // USE reward_infos.last_issuance[0] since it is the same for all active reward infos *assumption*
-                        reward_end: None,
+                        reward_end: vec![],
                         reward_rates,
                         reward_atoms_per_atom_stored,
                         total_qty_staked: 0, // COME BACK AND FIX
@@ -239,9 +239,9 @@ impl StateSource for KaminoFarms {
                     let farm_gstate_doot = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        per_unit_type: 1,
+                        per_unit_type: FarmPerUnitType::PerSecond,
                         last_updated: 0,
-                        reward_end: None,
+                        reward_end: vec![],
                         reward_rates,
                         reward_atoms_per_atom_stored,
                         total_qty_staked: 0, // COME BACK AND FIX
