@@ -262,7 +262,9 @@ mod tests {
             .await
             .unwrap();
         println!("{:#?}", dooot);
-        assert_eq!(dooot.len(), 2);
+        // nothing in this case since no accounts were created & classic deposits
+        // go directly to 3rd party
+        assert_eq!(dooot.len(), 0);
     }
 
     #[tokio::test]
