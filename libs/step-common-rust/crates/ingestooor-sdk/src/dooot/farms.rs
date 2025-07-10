@@ -73,7 +73,7 @@ pub struct FarmGlobalDooot {
 }
 
 #[repr(u8)]
-#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
+#[derive(serde_repr::Serialize_repr, serde_repr::Deserialize_repr, Debug, Clone, Default, TS)]
 pub enum FarmPerUnitType {
     #[default]
     PerSlot,
