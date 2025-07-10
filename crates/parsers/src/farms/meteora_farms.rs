@@ -6,7 +6,10 @@ use borsh::BorshDeserialize;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_farms_gen;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmPerUnitType, FarmUserDooot},
+    dooot::{
+        Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmPerUnitType,
+        FarmUserDooot,
+    },
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
