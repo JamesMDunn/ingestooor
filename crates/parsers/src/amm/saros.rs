@@ -6,10 +6,11 @@ use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::dooot::{
-    LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, MintUnderlyingsGlobalDooot,
-    SwapEventDooot, SwapFees,
+    CurveType, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
+    MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
 };
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
+use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{
     convert_blocktime_to_micros, get_partially_decoded_variant, get_program_id_of_ix,
@@ -17,8 +18,6 @@ use step_ingestooor_sdk::utils::util_fns::{
 
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
-
-use step_ingestooor_sdk::trait_defs::pod_types::RefFromByteRef;
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
@@ -36,36 +35,40 @@ pub struct SarosPoolInfo {
     pub token_b_mint: String,
     pub trade_fee_numerator: u64,
     pub trade_fee_denominator: u64,
+    pub curve_type: CurveType,
 }
 impl Saros {
     fn get_info_from_acct_data(data: &[u8]) -> Result<SarosPoolInfo> {
-        let info_slice = &data[35..];
-        let token_a = Pubkey::from_bytes(&info_slice[0..32])
-            .map(|pk| pk.to_string())
-            .map_err(|e| anyhow!(e))?;
-        let token_b = Pubkey::from_bytes(&info_slice[32..64])
-            .map(|pk| pk.to_string())
-            .map_err(|e| anyhow!(e))?;
-        let pool_mint = Pubkey::from_bytes(&info_slice[64..96])
-            .map(|pk| pk.to_string())
-            .map_err(|e| anyhow!(e))?;
-        let token_a_mint = Pubkey::from_bytes(&info_slice[96..128])
-            .map(|pk| pk.to_string())
-            .map_err(|e| anyhow!(e))?;
-        let token_b_mint = Pubkey::from_bytes(&info_slice[128..160])
-            .map(|pk| pk.to_string())
-            .map_err(|e| anyhow!(e))?;
-        let trade_fee_numerator = u64::from_le_bytes(info_slice[192..200].try_into()?);
-        let trade_fee_denominator = u64::from_le_bytes(info_slice[200..208].try_into()?);
+        let mut reader = StepAccountReader::new(data);
+        reader.move_index_to(35);
+
+        let token_a = reader.read_next_pubkey()?;
+        let token_b = reader.read_next_pubkey()?;
+        let pool_mint = reader.read_next_pubkey()?;
+        let token_a_mint = reader.read_next_pubkey()?;
+        let token_b_mint = reader.read_next_pubkey()?;
+        let trade_fee_numerator = reader.read_next_le_u64()?;
+        let trade_fee_denominator = reader.read_next_le_u64()?;
+        reader.advance_unclamped(48);
+        let curve_type = reader.read_next_single_byte()?;
+
+        let curve_type = match curve_type {
+            0 => CurveType::ConstantProduct,
+            1 => CurveType::ConstantPrice,
+            2 => CurveType::Stable,
+            3 => CurveType::StableWithOffset,
+            _ => return Err(anyhow!("unknown curve type")),
+        };
 
         Ok(SarosPoolInfo {
-            token_a,
-            token_b,
-            pool_mint,
-            token_a_mint,
-            token_b_mint,
+            token_a: token_a.to_string(),
+            token_b: token_b.to_string(),
+            pool_mint: pool_mint.to_string(),
+            token_a_mint: token_a_mint.to_string(),
+            token_b_mint: token_b_mint.to_string(),
             trade_fee_numerator,
             trade_fee_denominator,
+            curve_type,
         })
     }
 }
@@ -120,6 +123,7 @@ impl TransactionParserTrait for Saros {
                 token_b_mint,
                 trade_fee_numerator,
                 trade_fee_denominator,
+                curve_type,
             } = Saros::get_info_from_acct_data(&post)?;
 
             let was_created = acct.was_created;
@@ -127,7 +131,7 @@ impl TransactionParserTrait for Saros {
             if was_created {
                 let lp_info = Dooot::LPInfo(LPInfoDooot {
                     time,
-                    curve_type: step_ingestooor_sdk::dooot::CurveType::ConstantProduct,
+                    curve_type,
                     lp_mint: Some(pool_mint.clone()),
                     pool: pool_id.into(),
                     program: SAROS_SWAP_PROGRAM.into(),
@@ -426,7 +430,7 @@ impl StateSource for Saros {
 
             let lp_info_schema = Dooot::LPInfo(LPInfoDooot {
                 time: blocktime,
-                curve_type: step_ingestooor_sdk::dooot::CurveType::ConstantProduct,
+                curve_type: pool_info.curve_type.clone(),
                 lp_mint: Some(pool_info.pool_mint.clone()),
                 pool: pk.to_string(),
                 program: SAROS_SWAP_PROGRAM.into(),
