@@ -64,10 +64,8 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             let farm_info = FarmInfoDooot {
                                 farm_pubkey: acct.pubkey.to_string(),
                                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V3.to_string(),
-                                deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                    mint: lp_vault_info.mint,
-                                    vault: farm.lp_vault.to_string(),
-                                }],
+                                deposit_token_mint: lp_vault_info.mint,
+                                deposit_token_vault: farm.lp_vault.to_string(),
                                 reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
                                     mint: reward_vault_info.mint,
                                     vault: farm.reward_vault.to_string(),
@@ -210,6 +208,24 @@ impl StateSource for RaydiumFarmsV3 {
             match data.len() {
                 200 => {
                     let farm = RaydiumFarmStateV3::try_from_slice(data)?;
+                    let mut skip = false;
+                    if farm.lp_vault == Pubkey::default() {
+                        println!(
+                            "Farm {} has default lp_vault. Skipping bc idk how to handle.",
+                            pk
+                        );
+                        skip = true;
+                    }
+                    if farm.reward_vault == Pubkey::default() {
+                        println!(
+                            "Farm {} has default reward_vault. Skipping bc idk how to handle.",
+                            pk
+                        );
+                        skip = true;
+                    }
+                    if skip {
+                        continue;
+                    }
                     raydium_farm_lookup.insert(pk, farm.clone());
                     vault_accounts.insert(farm.lp_vault);
                     vault_accounts.insert(farm.reward_vault);
@@ -253,6 +269,13 @@ impl StateSource for RaydiumFarmsV3 {
             let pk = acct.pubkey;
             if vault_accounts.contains(&pk) {
                 let data = acct.account.data();
+                if data.len() < 73 {
+                    return Err(anyhow::anyhow!(
+                        "Vault account {} has invalid data length {}",
+                        pk,
+                        data.len()
+                    ));
+                }
                 let mint = Pubkey::try_from(&data[0..32])?.to_string();
                 let amount = u64::from_le_bytes(data[64..72].try_into()?);
                 vault_info_lookup.insert(pk, (mint, amount));
@@ -263,14 +286,12 @@ impl StateSource for RaydiumFarmsV3 {
             let farm_info_dooot = Dooot::FarmInfo(FarmInfoDooot {
                 farm_pubkey: farm_pk.to_string(),
                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V3.to_string(),
-                deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup
-                        .get(&farm_info.lp_vault)
-                        .expect("lp_vault not found in vault_info_lookup")
-                        .0
-                        .clone(),
-                    vault: farm_info.lp_vault.to_string(),
-                }],
+                deposit_token_mint: vault_info_lookup
+                    .get(&farm_info.lp_vault)
+                    .expect("lp_vault not found in vault_info_lookup")
+                    .0
+                    .clone(),
+                deposit_token_vault: farm_info.lp_vault.to_string(),
                 reward_token_vaults: vec![FarmInfoUnderlyingMintVault {
                     mint: vault_info_lookup
                         .get(&farm_info.reward_vault)
