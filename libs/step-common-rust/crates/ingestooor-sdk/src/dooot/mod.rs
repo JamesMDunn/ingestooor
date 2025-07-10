@@ -196,9 +196,9 @@ impl ToSql for Dooot {
             Dooot::LPInfo(s) => s.to_sql(ty, out),
             Dooot::DlmmGlobal(s) => s.to_sql(ty, out),
             Dooot::DlmmUser(s) => s.to_sql(ty, out),
-            Dooot::FarmInfo(s) => s.to_sql(ty, out),
-            Dooot::FarmGlobal(s) => s.to_sql(ty, out),
-            Dooot::FarmUser(s) => s.to_sql(ty, out),
+            Dooot::FarmInfo(_s) => Err("FarmInfoDooot cannot write to postgres".into()),
+            Dooot::FarmGlobal(_s) => Err("FarmGlobalDooot cannot write to postgres".into()),
+            Dooot::FarmUser(_s) => Err("FarmUserDooot cannot write to postgres".into()),
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }
@@ -266,9 +266,9 @@ impl ToSql for Dooot {
             Dooot::LPInfo(s) => s.to_sql_checked(ty, out),
             Dooot::DlmmGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::DlmmUser(s) => s.to_sql_checked(ty, out),
-            Dooot::FarmInfo(s) => s.to_sql_checked(ty, out),
-            Dooot::FarmGlobal(s) => s.to_sql_checked(ty, out),
-            Dooot::FarmUser(s) => s.to_sql_checked(ty, out),
+            Dooot::FarmInfo(_s) => Err("FarmInfoDooot cannot write to postgres".into()),
+            Dooot::FarmGlobal(_s) => Err("FarmGlobalDooot cannot write to postgres".into()),
+            Dooot::FarmUser(_s) => Err("FarmUserDooot cannot write to postgres".into()),
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }

@@ -28,7 +28,6 @@ pub use lending::kamino::KaminoLend;
 pub use lending::marginfi::Marginfi;
 pub use staking::flash::FlashTrade;
 pub use staking::fragmetric_restake::FragmetricRestake;
-pub use staking::raydium::RaydiumStaking;
 pub use staking::stake_pool::StakePool;
 
 use step_ingestooor_sdk::dooot::Dooot;
@@ -48,9 +47,11 @@ pub use amm::saros::Saros;
 pub use dex::openbook::parser::Openbook;
 pub use dex::phoenix::parser::PhoenixV1;
 pub use domains::ad::AllDomainsParser;
-pub use farms::drift::Drift;
+pub use farms::drift::DriftFarms;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
+pub use farms::raydium_v3::RaydiumFarmsV3;
+pub use farms::raydium_v5::RaydiumFarmsV5;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
@@ -138,8 +139,9 @@ pub enum TransactionParser {
     AtrixAmmV1,
     Saros,
     Solend,
-    RaydiumStaking,
-    Drift,
+    RaydiumFarmsV3,
+    RaydiumFarmsV5,
+    DriftFarms,
     OkxSwap,
     RewardOptions,
     JupiterDCA,
@@ -211,10 +213,13 @@ impl Clone for TransactionParser {
             TransactionParser::HubbleLend(_) => TransactionParser::HubbleLend(HubbleLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
             TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
-            TransactionParser::RaydiumStaking(_) => {
-                TransactionParser::RaydiumStaking(RaydiumStaking {})
+            TransactionParser::RaydiumFarmsV3(_) => {
+                TransactionParser::RaydiumFarmsV3(RaydiumFarmsV3 {})
             }
-            TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
+            TransactionParser::RaydiumFarmsV5(_) => {
+                TransactionParser::RaydiumFarmsV5(RaydiumFarmsV5 {})
+            }
+            TransactionParser::DriftFarms(_) => TransactionParser::DriftFarms(DriftFarms {}),
             TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
             TransactionParser::RewardOptions(_) => {
                 TransactionParser::RewardOptions(RewardOptions {})
@@ -279,8 +284,9 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SaberPools),
         TransactionParser::from(Saros),
         TransactionParser::from(Solend),
-        // TransactionParser::from(RaydiumStaking),
-        // TransactionParser::from(Drift),
+        TransactionParser::from(RaydiumFarmsV3),
+        TransactionParser::from(RaydiumFarmsV5),
+        // TransactionParser::from(DriftFarms),
         TransactionParser::from(OkxSwap),
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
