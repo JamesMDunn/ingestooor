@@ -8,16 +8,7 @@ use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    postgres_types::ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
     table = "incoming_ps_nx_vsol_pool_dooot",
@@ -162,16 +153,7 @@ pub struct PSNxLendingPoolDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    postgres_types::ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lending_account_dooot",
@@ -216,16 +198,7 @@ pub struct PSNxLendingAccountDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    postgres_types::ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
     table = "incoming_ps_nx_solayer_pool_dooot",
@@ -260,16 +233,7 @@ pub struct PSNxSolayerPoolDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    postgres_types::ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
     table = "incoming_ps_nx_jupiter_account_dooot",
