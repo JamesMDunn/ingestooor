@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::trait_defs::transaction::TxAccountInfoStage;
+use step_ingestooor_sdk::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
@@ -276,6 +277,10 @@ impl StateSource for RaydiumFarmsV5 {
 
         let all_accounts_iter = acct_provider.all_accounts();
         for acct in all_accounts_iter {
+            let owner_pk = acct.account.owner().to_string();
+            if owner_pk != TOKEN_PROGRAM_ID && owner_pk != TOKEN_2022_PROGRAM_ID {
+                continue;
+            }
             let pk = acct.pubkey;
             if vault_accounts.contains(&pk) {
                 let data = acct.account.data();
