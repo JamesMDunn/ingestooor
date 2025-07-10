@@ -6,11 +6,14 @@ use std::{
 use anyhow::Result;
 use clap::Parser;
 use data_access::PGDataWriter;
+use hybrid_cache_manager::HybridCacheManager;
 use log::info;
-use step_ingestooor_sdk::{trait_defs::cache::TimeSeriesCacheLike, utils::step_utils::StepUtils};
-use ts_cache_manager::TsCacheManager;
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
+mod ch_cache_manager;
+mod ch_cache_sql;
 mod data_access;
+mod hybrid_cache_manager;
 mod ingestooor;
 mod parser_manager;
 mod rabbit_factory;
@@ -202,8 +205,6 @@ async fn main() -> Result<()> {
         None
     };
 
-    let cache_manager = Arc::new(TsCacheManager::new(cache_pg_client).await);
-
     // Setup clickhouse, don't connect if clickhouse_writes is false;
     let clickhouse_client = if args.enable_clickhouse_writes {
         let clickhouse_params = &args.clickhouse_params;
@@ -218,6 +219,9 @@ async fn main() -> Result<()> {
     } else {
         None
     };
+
+    let cache_manager =
+        Arc::new(HybridCacheManager::new_manager(cache_pg_client, clickhouse_client.clone()).await);
 
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));
