@@ -51,6 +51,7 @@ pub use domains::ad::AllDomainsParser;
 pub use farms::drift::Drift;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
+pub use lending::nx::Nx;
 pub use lending::solend::parser::Solend;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
@@ -152,6 +153,7 @@ pub enum TransactionParser {
     StepSubscriptions,
     PumpFunAMM,
     JupiterLimitOrderV2,
+    Nx,
 }
 
 impl Clone for TransactionParser {
@@ -237,6 +239,7 @@ impl Clone for TransactionParser {
             TransactionParser::JupiterLimitOrderV2(_) => {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
+            TransactionParser::Nx(_) => TransactionParser::Nx(Nx {}),
         }
     }
 }
@@ -294,5 +297,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
+        TransactionParser::from(Nx),
     ]
 }
