@@ -212,11 +212,17 @@ impl StateSource for RaydiumFarmsV3 {
                     let farm = RaydiumFarmStateV3::try_from_slice(data)?;
                     let mut skip = false;
                     if farm.lp_vault == Pubkey::default() {
-                        println!("Farm {} has default lp_vault. Skipping bc idk how to handle.", pk);
+                        println!(
+                            "Farm {} has default lp_vault. Skipping bc idk how to handle.",
+                            pk
+                        );
                         skip = true;
                     }
                     if farm.reward_vault == Pubkey::default() {
-                        println!("Farm {} has default reward_vault. Skipping bc idk how to handle.", pk);
+                        println!(
+                            "Farm {} has default reward_vault. Skipping bc idk how to handle.",
+                            pk
+                        );
                         skip = true;
                     }
                     if skip {
@@ -266,7 +272,11 @@ impl StateSource for RaydiumFarmsV3 {
             if vault_accounts.contains(&pk) {
                 let data = acct.account.data();
                 if data.len() < 73 {
-                    return Err(anyhow::anyhow!("Vault account {} has invalid data length {}", pk, data.len()));
+                    return Err(anyhow::anyhow!(
+                        "Vault account {} has invalid data length {}",
+                        pk,
+                        data.len()
+                    ));
                 }
                 let mint = Pubkey::try_from(&data[0..32])?.to_string();
                 let amount = u64::from_le_bytes(data[64..72].try_into()?);
