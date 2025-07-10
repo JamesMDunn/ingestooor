@@ -76,10 +76,8 @@ impl TransactionParserTrait for KaminoFarms {
                         let farm_info_doot = Dooot::FarmInfo(FarmInfoDooot {
                             farm_pubkey: acct.pubkey.to_string(),
                             program_pubkey: KAMINO_FARMS_PROGRAM_ID.to_string(),
-                            deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                mint: kamino_farm_state.token.mint.to_string(),
-                                vault: kamino_farm_state.farm_vault.to_string(),
-                            }],
+                            deposit_token_mint: kamino_farm_state.token.mint.to_string(),
+                            deposit_token_vault: kamino_farm_state.farm_vault.to_string(),
                             reward_token_vaults,
                         });
                         dooots.push(farm_info_doot);
@@ -200,10 +198,8 @@ impl StateSource for KaminoFarms {
                     let farm_info_doot = Dooot::FarmInfo(FarmInfoDooot {
                         farm_pubkey: acct.pubkey.to_string(),
                         program_pubkey: KAMINO_FARMS_PROGRAM_ID.to_string(),
-                        deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                            mint: kamino_farm_state.token.mint.to_string(),
-                            vault: kamino_farm_state.farm_vault.to_string(),
-                        }],
+                        deposit_token_mint: kamino_farm_state.token.mint.to_string(),
+                        deposit_token_vault: kamino_farm_state.farm_vault.to_string(),
                         reward_token_vaults,
                     });
                     tx.send(farm_info_doot)?;

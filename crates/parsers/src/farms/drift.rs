@@ -8,7 +8,6 @@ use borsh::BorshDeserialize;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::drift_gen::drift::accounts::{InsuranceFundStake, SpotMarket};
-use step_ingestooor_sdk::dooot::FarmInfoUnderlyingMintVault;
 use step_ingestooor_sdk::dooot::{Dooot, FarmGlobalDooot};
 use step_ingestooor_sdk::dooot::{FarmInfoDooot, FarmUserDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
@@ -75,10 +74,8 @@ impl TransactionParserTrait for DriftFarms {
                 let farm_doot = FarmInfoDooot {
                     farm_pubkey: post_spot_market.pubkey.to_string(),
                     program_pubkey: DRIFT_PROGRAM_ID.to_string(),
-                    deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                        mint: post_spot_market.mint.to_string(),
-                        vault: post_spot_market.insurance_fund.vault.to_string(),
-                    }],
+                    deposit_token_mint: post_spot_market.mint.to_string(),
+                    deposit_token_vault: post_spot_market.insurance_fund.vault.to_string(),
                     reward_token_vaults: vec![],
                 };
                 dooot.push(Dooot::FarmInfo(farm_doot));
@@ -217,10 +214,8 @@ impl StateSource for DriftFarms {
             let farm_doot = FarmInfoDooot {
                 farm_pubkey: spot_market_key.to_string(),
                 program_pubkey: DRIFT_PROGRAM_ID.to_string(),
-                deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: spot_market.mint.to_string(),
-                    vault: spot_market.insurance_fund.vault.to_string(),
-                }],
+                deposit_token_mint: spot_market.mint.to_string(),
+                deposit_token_vault: spot_market.insurance_fund.vault.to_string(),
                 reward_token_vaults: vec![],
             };
             tx.send(Dooot::FarmInfo(farm_doot))?;

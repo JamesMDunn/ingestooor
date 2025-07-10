@@ -31,7 +31,8 @@ impl From<FarmInfoUnderlyingMintVault> for ValueWrapper {
 pub struct FarmInfoDooot {
     pub farm_pubkey: String,
     pub program_pubkey: String,
-    pub deposit_token_vaults: Vec<FarmInfoUnderlyingMintVault>,
+    pub deposit_token_mint: String,
+    pub deposit_token_vault: String,
     pub reward_token_vaults: Vec<FarmInfoUnderlyingMintVault>,
 }
 

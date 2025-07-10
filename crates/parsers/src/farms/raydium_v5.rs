@@ -71,10 +71,8 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                             let farm_info = FarmInfoDooot {
                                 farm_pubkey: acct.pubkey.to_string(),
                                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V5.to_string(),
-                                deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                    mint: lp_vault_info.mint,
-                                    vault: lp_vault_pk.to_string(),
-                                }],
+                                deposit_token_mint: lp_vault_info.mint,
+                                deposit_token_vault: lp_vault_pk.to_string(),
                                 reward_token_vaults: vec![
                                     FarmInfoUnderlyingMintVault {
                                         mint: reward_vault_info.mint,
@@ -291,14 +289,12 @@ impl StateSource for RaydiumFarmsV5 {
             let farm_info_dooot = Dooot::FarmInfo(FarmInfoDooot {
                 farm_pubkey: farm_pk.to_string(),
                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V5.to_string(),
-                deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                    mint: vault_info_lookup
-                        .get(&farm.pool_lp_token_account)
-                        .expect("pool_lp_token_account not found in vault_info_lookup")
-                        .0
-                        .clone(),
-                    vault: farm.pool_lp_token_account.to_string(),
-                }],
+                deposit_token_mint: vault_info_lookup
+                    .get(&farm.pool_lp_token_account)
+                    .expect("pool_lp_token_account not found in vault_info_lookup")
+                    .0
+                    .clone(),
+                deposit_token_vault: farm.pool_lp_token_account.to_string(),
                 reward_token_vaults: vec![
                     FarmInfoUnderlyingMintVault {
                         mint: vault_info_lookup

@@ -66,10 +66,8 @@ impl TransactionParserTrait for MeteoraFarms {
                     let was_created = acct.pre_datum.is_none();
                     if was_created {
                         let farm_info = Dooot::FarmInfo(FarmInfoDooot {
-                            deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                mint: farm.staking_mint.to_string(),
-                                vault: farm.staking_vault.to_string(),
-                            }],
+                            deposit_token_mint: farm.staking_mint.to_string(),
+                            deposit_token_vault: farm.staking_vault.to_string(),
                             reward_token_vaults: vec![
                                 FarmInfoUnderlyingMintVault {
                                     mint: farm.reward_a_mint.to_string(),
@@ -172,10 +170,8 @@ impl StateSource for MeteoraFarms {
                     )?;
 
                     let farm_info = Dooot::FarmInfo(FarmInfoDooot {
-                        deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                            mint: farm.staking_mint.to_string(),
-                            vault: farm.staking_vault.to_string(),
-                        }],
+                        deposit_token_mint: farm.staking_mint.to_string(),
+                        deposit_token_vault: farm.staking_vault.to_string(),
                         reward_token_vaults: vec![
                             FarmInfoUnderlyingMintVault {
                                 mint: farm.reward_a_mint.to_string(),
