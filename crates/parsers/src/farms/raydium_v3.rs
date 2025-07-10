@@ -210,7 +210,6 @@ impl StateSource for RaydiumFarmsV3 {
             match data.len() {
                 200 => {
                     let farm = RaydiumFarmStateV3::try_from_slice(data)?;
-                    raydium_farm_lookup.insert(pk, farm.clone());
                     let mut skip = false;
                     if farm.lp_vault == Pubkey::default() {
                         println!("Farm {} has default lp_vault. Skipping bc idk how to handle.", pk);
@@ -223,6 +222,7 @@ impl StateSource for RaydiumFarmsV3 {
                     if skip {
                         continue;
                     }
+                    raydium_farm_lookup.insert(pk, farm.clone());
                     vault_accounts.insert(farm.lp_vault);
                     vault_accounts.insert(farm.reward_vault);
                 }
