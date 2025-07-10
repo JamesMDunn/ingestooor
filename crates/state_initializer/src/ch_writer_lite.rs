@@ -2,7 +2,6 @@ use anyhow::{Context, Result};
 use clickhouse::{inserter::Inserter, Client, Row};
 use serde::{de::DeserializeOwned, Serialize};
 use std::time::Duration;
-use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 use step_ingestooor_sdk::dooot::*;
 
 const FLUSH_MS: u64 = 5000;
@@ -103,8 +102,15 @@ define_ch_writer_lite! {
     (YieldBearingGlobal, YieldBearingGlobalDooot, i_yield_bearing_global),
     (SubscriptionUser, SubscriptionUserDooot, i_subscription_purchase_user),
     (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event),
-    (LeverageUser, LeverageUserDooot, i_leverage_user),
-    (LeverageGlobal, LeverageGlobalDooot, i_leverage_global)
+    (PSNxPosition, PSNxPositionDooot, i_psnx_position),
+    (PSNxMarginPool, PSNxMarginPoolDooot, i_psnx_margin_pool),
+    (PSNxVSolPool, PSNxVSolPoolDooot, i_psnx_vsol_pool),
+    (PSNxVSolPosition, PSNxVSolPositionDooot, i_psnx_vsol_position),
+    (PSNxLendingPool, PSNxLendingPoolDooot, i_psnx_lending_pool),
+    (PSNxLendingAccount, PSNxLendingAccountDooot, i_psnx_lending_account),
+    (PSNxMarginAccount, PSNxMarginAccountDooot, i_psnx_margin_account),
+    (PSNxJupiterAccount, PSNxJupiterAccountDooot, i_psnx_jupiter_account),
+    (PSNxSolayerPool, PSNxSolayerPoolDooot, i_psnx_solayer_pool)
 }
 
 pub struct CHWriterLite {

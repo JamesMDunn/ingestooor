@@ -24,9 +24,11 @@ use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
     ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
-    LendingGlobalDooot, LendingUserDooot, LeverageGlobalDooot, LeverageUserDooot,
-    LiquidityChangeEventDooot, MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot,
-    NativeStakeEventDooot, OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot,
+    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
+    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
+    OraclePriceEventDooot, PSNxJupiterAccountDooot, PSNxLendingAccountDooot, PSNxLendingPoolDooot,
+    PSNxMarginAccountDooot, PSNxMarginPoolDooot, PSNxPositionDooot, PSNxSolayerPoolDooot,
+    PSNxVSolPoolDooot, PSNxVSolPositionDooot, RepeatingOrderUserDooot, RewardOptionUserDooot,
     SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
     SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot,
     TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
@@ -583,8 +585,19 @@ impl Ingestooor {
         let subs_purchase_task =
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
-        let leverage_user_task = ch_data_writer.make_inserter_task::<LeverageUserDooot>()?;
-        let leverage_global_task = ch_data_writer.make_inserter_task::<LeverageGlobalDooot>()?;
+        let psnx_position_task = ch_data_writer.make_inserter_task::<PSNxPositionDooot>()?;
+        let psnx_margin_pool_task = ch_data_writer.make_inserter_task::<PSNxMarginPoolDooot>()?;
+        let psnx_vsol_pool_task = ch_data_writer.make_inserter_task::<PSNxVSolPoolDooot>()?;
+        let psnx_margin_account_task =
+            ch_data_writer.make_inserter_task::<PSNxMarginAccountDooot>()?;
+        let psnx_solayer_pool_task = ch_data_writer.make_inserter_task::<PSNxSolayerPoolDooot>()?;
+        let psnx_jupiter_account_task =
+            ch_data_writer.make_inserter_task::<PSNxJupiterAccountDooot>()?;
+        let psnx_lending_account_task =
+            ch_data_writer.make_inserter_task::<PSNxLendingAccountDooot>()?;
+        let psnx_lending_pool_task = ch_data_writer.make_inserter_task::<PSNxLendingPoolDooot>()?;
+        let psnx_vsol_position_task =
+            ch_data_writer.make_inserter_task::<PSNxVSolPositionDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -695,14 +708,34 @@ impl Ingestooor {
             _ = yield_brearing_task => {
                 log::info!("Yield bearing task finished");
             }
-            _ = leverage_global_task => {
-                log::info!("Leverage Global task finished");
+            _ = psnx_position_task => {
+                log::info!("PSNx Position task finished");
             }
-            _ = leverage_user_task => {
-                log::info!("Leverage User task finished");
+            _ = psnx_margin_pool_task => {
+                log::info!("PSNx Margin Pool task finished");
             }
-        };
-
+            _ = psnx_vsol_pool_task => {
+                log::info!("PSNx VSol Pool task finished");
+            }
+            _ = psnx_margin_account_task => {
+                log::info!("PSNx Margin Account task finished");
+            }
+            _ = psnx_solayer_pool_task => {
+                log::info!("PSNx Solayer Pool task finished");
+            }
+            _ = psnx_jupiter_account_task => {
+                log::info!("PSNx Jupiter Account task finished");
+            }
+            _ = psnx_lending_account_task => {
+                log::info!("PSNx Lending Account task finished");
+            }
+            _ = psnx_lending_pool_task => {
+                log::info!("PSNx Lending Pool task finished");
+            }
+            _ = psnx_vsol_position_task => {
+                log::info!("PSNx VSol Position task finished");
+            }
+        }
         Ok(())
     }
 

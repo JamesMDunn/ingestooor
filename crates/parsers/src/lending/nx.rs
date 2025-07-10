@@ -1,7 +1,6 @@
-use crate::staking::marinade::SOL_MINT;
 use crate::state_source::{AccountProvider, StateSource};
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use anyhow::{Context, Result};
+use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::Decimal;
@@ -18,9 +17,19 @@ use step_ingestooor_idl_gens::nx_lending_gen::nx_lending::accounts::{
 use step_ingestooor_idl_gens::nx_leverage_gen::nx_leverage::accounts::{
     jupiterAccount, marginAccount, marginPool,
 };
+use step_ingestooor_sdk::dooot::{
+    InterestRateData, PSNxPositionDooot, PositionType, SwapTemp, VSolPositionDetail,
+};
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
-    dooot::{lending::LendingGlobalDooot, Dooot, LendingUserDooot},
+    dooot::{
+        nx::{
+            CollateralDetail, LoanDetail, PSNxJupiterAccountDooot, PSNxLendingAccountDooot,
+            PSNxLendingPoolDooot, PSNxMarginAccountDooot, PSNxMarginPoolDooot,
+            PSNxSolayerPoolDooot, PSNxVSolPoolDooot, PSNxVSolPositionDooot,
+        },
+        Dooot,
+    },
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
@@ -28,7 +37,6 @@ use step_ingestooor_sdk::{
 
 const NX_LEVERAGE_PROGRAM: &str = "NXFiKimQN3QSL3CDhCXddyVmLfrai8HK36bHKaAzK7g";
 const NX_LENDING_PROGRAM: &str = "EHBN9YKtMmrZhj8JZqyBQRGqyyeHw5xUB1Q5eAHszuMt";
-const VSOL_MINT: &str = "vSoLxydx6akxyMD9XEcPvGYNGq6Nn66oqVb3UkGkei7";
 const DISC_BYTE: usize = 8;
 const MARGIN_ACC_DISC: &[u8] = &[0x85, 0xdc, 0xad, 0xd5, 0xb3, 0xd3, 0x2b, 0xee];
 const JUPITER_ACC_DISC: &[u8] = &[0xb6, 0x3b, 0x7d, 0x09, 0x7f, 0xd1, 0xe8, 0x03];
@@ -78,38 +86,26 @@ impl TransactionParserTrait for Nx {
 
             let disc = &post[..DISC_BYTE];
             match disc {
-                //todo: this gotta be leverage dooot
                 FRAG_POSITION_ACC_DISC => {
                     let info = fragmetricPosition::deserialize(&mut &post[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let lending_user_dooot = LendingUserDooot {
+                        let ps_nx_position_dooot = PSNxPositionDooot {
                             time,
-                            mint: pos.collateral_mint.to_string(),
-                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(pos.collateral_tokens),
-                            borrows: Decimal::from(pos.borrow_tokens),
-                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                            pool_pubkey: info.nx_market.to_string(),
-                            lending_address_pubkey: None,
+                            collateral_mint: pos.collateral_mint.to_string(),
+                            borrow_mint: pos.borrow_mint.to_string(),
+                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            collateral_tokens: Decimal::from(pos.collateral_tokens),
+                            borrow_tokens: Decimal::from(pos.borrow_tokens),
+                            collateral_note: Decimal::from(pos.collateral_note),
+                            borrow_note: Decimal::from(pos.borrow_note),
+                            leverage_note: Decimal::from(pos.leverage_note),
+                            leverage_tokens: Decimal::from(pos.leverage_tokens),
+                            liquidation_flag: Decimal::from(pos.liquidation_flag),
+                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            position_type: PositionType::Fragmetric,
                         };
-                        // let leverage_user_dooot = LeverageUserDooot {
-                        //     time,
-                        //     deposit_mint: pos.collateral_mint.to_string(),
-                        //     borrow_mint: pos.borrow_mint.to_string(),
-                        //     platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                        //     user_pubkey: info.owner.to_string(),
-                        //     deposits: Decimal::from(pos.collateral_tokens),
-                        //     borrows: Decimal::from(pos.borrow_tokens),
-                        //     deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                        //     borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                        //     leverage_multiplier: Decimal::from(pos.leverage_multiples),
-                        //     market: info.nx_market.to_string(),
-                        //     leverage_address_pubkey: None, // -> optional position account pda??
-                        // };
-                        dooot.push(Dooot::LendingUser(lending_user_dooot));
+                        dooot.push(Dooot::PSNxPosition(ps_nx_position_dooot));
                     }
                 }
                 //todo: this gotta be leverage dooot
@@ -117,258 +113,211 @@ impl TransactionParserTrait for Nx {
                     let info = position::deserialize(&mut &post[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let lending_user_dooot = LendingUserDooot {
+                        let ps_nx_position_dooot = PSNxPositionDooot {
                             time,
-                            mint: pos.collateral_mint.to_string(),
-                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(pos.collateral_tokens),
-                            borrows: Decimal::from(pos.borrow_tokens),
-                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                            pool_pubkey: info.nx_market.to_string(),
-                            lending_address_pubkey: None,
+                            collateral_mint: pos.collateral_mint.to_string(),
+                            borrow_mint: pos.borrow_mint.to_string(),
+                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            collateral_tokens: Decimal::from(pos.collateral_tokens),
+                            borrow_tokens: Decimal::from(pos.borrow_tokens),
+                            collateral_note: Decimal::from(pos.collateral_note),
+                            borrow_note: Decimal::from(pos.borrow_note),
+                            leverage_note: Decimal::from(pos.leverage_note),
+                            leverage_tokens: Decimal::from(pos.leverage_tokens),
+                            liquidation_flag: Decimal::from(pos.liquidation_flag),
+                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            position_type: PositionType::Solayer,
                         };
-                        // let leverage_user_dooot = LeverageUserDooot {
-                        //     time,
-                        //     deposit_mint: pos.collateral_mint.to_string(),
-                        //     borrow_mint: pos.borrow_mint.to_string(),
-                        //     platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                        //     user_pubkey: info.owner.to_string(),
-                        //     deposits: Decimal::from(pos.collateral_tokens),
-                        //     borrows: Decimal::from(pos.borrow_tokens),
-                        //     deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                        //     borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                        //     leverage_multiplier: Decimal::from(pos.leverage_multiples),
-                        //     market: info.nx_market.to_string(),
-                        //     leverage_address_pubkey: None, // -> optional position account pda??
-                        // };
-                        dooot.push(Dooot::LendingUser(lending_user_dooot));
+                        dooot.push(Dooot::PSNxPosition(ps_nx_position_dooot));
                     }
                 }
                 //todo: this gotta be leverage dooot
                 VSOL_POSITION_ACC_DISC => {
                     let info = vSolPosition::deserialize(&mut &post[DISC_BYTE..])?;
                     let positions = info.positions;
+                    let mut v_sol_positions = Vec::new();
                     for pos in positions {
-                        let lending_user_dooot = LendingUserDooot {
-                            time,
-                            mint: pos.collateral_mint.to_string(),
-                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(pos.collateral_tokens),
-                            borrows: Decimal::from(pos.borrow_tokens),
-                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                            pool_pubkey: info.nx_market.to_string(),
-                            lending_address_pubkey: None,
-                        };
-                        // let leverage_user_dooot = LeverageUserDooot {
-                        //     time,
-                        //     deposit_mint: pos.collateral_mint.to_string(),
-                        //     borrow_mint: pos.borrow_mint.to_string(),
-                        //     platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                        //     user_pubkey: info.owner.to_string(),
-                        //     deposits: Decimal::from(pos.collateral_tokens),
-                        //     borrows: Decimal::from(pos.borrow_tokens),
-                        //     deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                        //     borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                        //     leverage_multiplier: Decimal::from(pos.leverage_multiples),
-                        //     market: info.nx_market.to_string(),
-                        //     leverage_address_pubkey: None, // -> optional position account pda??
-                        // };
-                        dooot.push(Dooot::LendingUser(lending_user_dooot));
+                        v_sol_positions.push(VSolPositionDetail {
+                            collateral_mint: pos.collateral_mint.to_string(),
+                            borrow_mint: pos.borrow_mint.to_string(),
+                            leverage_mint: pos.leverage_mint.to_string(),
+                            collateral_note: Decimal::from(pos.collateral_note),
+                            collateral_tokens: Decimal::from(pos.collateral_tokens),
+                            borrow_note: Decimal::from(pos.borrow_note),
+                            borrow_tokens: Decimal::from(pos.borrow_tokens),
+                            leverage_note: Decimal::from(pos.leverage_note),
+                            leverage_tokens: Decimal::from(pos.leverage_tokens),
+                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            last_points_and_leverage_notes_rate: Decimal::from(
+                                pos.last_points_and_leverage_notes_rate,
+                            ),
+                            point_reward: Decimal::from(pos.point_reward),
+                        });
                     }
+                    let swap_temp_detail = SwapTemp {
+                        before_amount: Decimal::from(info.swap_temp.before_amount),
+                        expected: Decimal::from(info.swap_temp.expected),
+                    };
+
+                    let ps_nx_vsol_position_dooot = PSNxVSolPositionDooot {
+                        time,
+                        nx_market: info.nx_market.to_string(),
+                        owner: info.owner.to_string(),
+                        positions: v_sol_positions,
+                        swap_temp: swap_temp_detail,
+                    };
+                    dooot.push(Dooot::PSNxVSolPosition(ps_nx_vsol_position_dooot));
                 }
                 MARGIN_ACC_DISC => {
                     let info = marginAccount::deserialize(&mut &post[DISC_BYTE..])?;
-                    let deposits = &info.deposits;
-                    let borrows = &info.loans;
 
-                    for deposit in deposits {
-                        let lending_user_dooot = LendingUserDooot {
-                            time,
-                            mint: deposit.token_mint.to_string(),
-                            platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(deposit.deposit_token),
-                            borrows: if borrows.len() == 1 {
-                                Decimal::from(borrows[0].loan_token) //even tho loan is an array, it only has one token every time, checked on the 100+ existing acc
-                            } else {
-                                Decimal::ZERO
-                            },
-                            deposit_shares: Some(Decimal::from(deposit.deposit_note)),
-                            borrow_shares: if borrows.len() == 1 {
-                                Some(Decimal::from(borrows[0].loan_note))
-                            } else {
-                                None
-                            },
-                            pool_pubkey: info.leveragefi.to_string(),
-                            lending_address_pubkey: Some(acct.pubkey.to_string()),
+                    // Convert deposit details to our CollateralDetail struct format
+                    let mut deposits_vec = Vec::new();
+                    for deposit in &info.deposits {
+                        let collateral_detail = CollateralDetail {
+                            token_mint: deposit.token_mint.to_string(),
+                            deposit_note: deposit.deposit_note.to_string(),
+                            deposit_token: Decimal::from(deposit.deposit_token),
+                            market_value: Decimal::from(deposit.market_value),
                         };
-                        dooot.push(Dooot::LendingUser(lending_user_dooot));
-                        if info.active_collateral.to_string() != "11111111111111111111111111111111"
-                        {
-                            let lending_user_dooot = LendingUserDooot {
-                                time,
-                                mint: info.active_collateral.to_string(),
-                                platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                                user_pubkey: info.owner.to_string(),
-                                deposits: if deposit.token_mint == info.active_collateral {
-                                    Decimal::from(deposit.deposit_token)
-                                } else {
-                                    Decimal::ZERO
-                                },
-                                borrows: if borrows.len() == 1 {
-                                    Decimal::from(borrows[0].loan_token)
-                                } else {
-                                    Decimal::ZERO
-                                },
-                                deposit_shares: Some(Decimal::from(info.jlp_notes)),
-                                borrow_shares: if borrows.len() == 1 {
-                                    //todo: fix this
-                                    Some(Decimal::from(borrows[0].loan_note))
-                                } else {
-                                    None
-                                },
-                                pool_pubkey: info.leveragefi.to_string(),
-                                lending_address_pubkey: Some(acct.pubkey.to_string()),
-                            };
-                            dooot.push(Dooot::LendingUser(lending_user_dooot));
-                        }
+                        deposits_vec.push(collateral_detail);
                     }
+
+                    // Convert loan details to our LoanDetail struct format
+                    let mut loans_vec = Vec::new();
+                    for loan in &info.loans {
+                        let loan_detail = LoanDetail {
+                            token_mint: loan.token_mint.to_string(),
+                            loan_note: loan.loan_note.to_string(),
+                            loan_token: Decimal::from(loan.loan_token),
+                        };
+                        loans_vec.push(loan_detail);
+                    }
+                    let swap_temp_detail = SwapTemp {
+                        before_amount: Decimal::from(info.swap_temp.before_amount),
+                        expected: Decimal::from(info.swap_temp.expected),
+                    };
+
+                    // Create the PSNxMarginAccountDooot struct which now exists
+                    let ps_nx_margin_account_dooot = PSNxMarginAccountDooot {
+                        time,
+                        leveragefi: info.leveragefi.to_string(),
+                        owner: info.owner.to_string(),
+                        deposits: deposits_vec,
+                        loans: loans_vec,
+                        leverage: Decimal::from(info.leverage),
+                        jlp_notes: Decimal::from(info.jlp_notes),
+                        active_loan: info.active_loan.to_string(),
+                        active_collateral: info.active_collateral.to_string(),
+                        swap_temp: swap_temp_detail,
+                        account_type: Decimal::from(info.account_type),
+                        liquidation_flag: Decimal::from(info.liquidation_flag),
+                    };
+                    dooot.push(Dooot::PSNxMarginAccount(ps_nx_margin_account_dooot));
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &post[DISC_BYTE..])?;
-                    let lending_global = LendingGlobalDooot {
+                    let ps_nx_margin_pool_dooot = PSNxMarginPoolDooot {
                         time,
-                        mint: info.token_mint.to_string(),
-                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.deposit_tokens),
-                        total_borrows: Decimal::from(info.borrowed_tokens),
-                        supply_apr: 0.0,
-                        borrow_apr: 0.0,
-                        supply_value_ratio: Some(Decimal::from(info.deposit_interest)),
-                        borrow_value_ratio: Some(Decimal::from(info.loan_interest)),
-                        pool_pubkey: acct.pubkey.to_string(),
+                        leveragefi: info.leveragefi.to_string(),
+                        vault: info.vault.to_string(),
+                        fee_destination: info.fee_destination.to_string(),
+                        pool_authority: info.pool_authority.to_string(),
+                        token_mint: info.token_mint.to_string(),
+                        token_price_oracle: info.token_price_oracle.to_string(),
+                        borrowed_tokens: Decimal::from(info.borrowed_tokens),
+                        deposit_tokens: Decimal::from(info.deposit_tokens),
+                        deposit_notes: Decimal::from(info.deposit_notes),
+                        loan_notes: Decimal::from(info.loan_notes),
+                        deposit_interest: Decimal::from(info.deposit_interest),
+                        loan_interest: Decimal::from(info.loan_interest),
+                        protocol_fee: Decimal::from(info.protocol_fee),
+                        accrued_until: info.accrued_until,
+                        utilization_flag: Decimal::from(info.utilization_flag),
                     };
-                    // let leverage_global = LeverageGlobalDooot {
-                    //     time,
-                    //     mint: info.token_mint.to_string(),
-                    //     platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                    //     total_deposits: Decimal::from(info.deposit_tokens),
-                    //     total_borrows: Decimal::from(info.borrowed_tokens),
-                    //     supply_apr: 0.0, // -> can be optional???
-                    //     borrow_apr: 0.0, // -> can be optional???
-                    //     //for the pool's apy calculation in db
-                    //     //--
-                    //     //calculation:
-                    //     // Δt=accrued_until2 −accrued_until1
-                    //     // deposit_growth = deposit_interest_2/deposit_interest_1
-                    //     // borrow_growth = loan_interest_2/loan_interest_1
-                    //     // annualization = seconds_in_year/Δt
-                    //     // (supply or borrow)_apr = ((deposit or borrow)_growth^annualization - 1) x 100%
-                    //     accured_until: info.accrued_until, //i64
-                    //     deposit_interest: Some(Decimal::from(info.deposit_interest)),
-                    //     loan_interest: Some(Decimal::from(info.loan_interest)),
-                    //     //--
-                    //     pool_pubkey: acct.pubkey.to_string(),
-                    // };
-                    dooot.push(Dooot::LendingGlobal(lending_global));
+                    dooot.push(Dooot::PSNxMarginPool(ps_nx_margin_pool_dooot));
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &post[DISC_BYTE..])?;
-                    println!("info {:#?} pk: {:?}", info, acct.pubkey.to_string());
-                    let program = acct
-                        .post_owner_program
-                        .context("failed to get program owner")?
-                        .to_string();
-
-                    let lending_global_dooot = LendingGlobalDooot {
+                    let ps_nx_jupiter_account_dooot = PSNxJupiterAccountDooot {
                         time,
-                        mint: info.jlp_mint.to_string(),
-                        platform_program_pubkey: program,
-                        //todo: ??? jupiter_notes -> it's liability share value... wtf is this acc???
-                        // not importantee.. or is it??? is it can be used in some JLP related calculations?? for now? don't think so.. in the future?? maybe...
-                        total_deposits: Decimal::from(info.jupiter_notes),
-                        total_borrows: Decimal::ZERO,
-                        supply_apr: 0.0,
-                        borrow_apr: 0.0,
-                        supply_value_ratio: None,
-                        borrow_value_ratio: None,
-                        pool_pubkey: "".to_string(),
+                        leveragefi: info.leveragefi.to_string(),
+                        admin: info.admin.to_string(),
+                        jlp_mint: info.jlp_mint.to_string(),
+                        jlp_account: info.jlp_account.to_string(),
+                        jupiter_notes: Decimal::from(info.jupiter_notes),
+                        jlp_position: Decimal::from(info.jlp_position),
                     };
-                    dooot.push(Dooot::LendingGlobal(lending_global_dooot));
+                    dooot.push(Dooot::PSNxJupiterAccount(ps_nx_jupiter_account_dooot));
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &post[DISC_BYTE..])?;
-                    let supply_value_ratio = Decimal::from(info.deposit_interest);
-                    let borrow_value_ratio = Decimal::from(info.borrow_interest);
-                    let lending_global_dooot = LendingGlobalDooot {
+                    let mut rates = Vec::new();
+                    for rate in info.interest_rate_configs {
+                        rates.push(InterestRateData {
+                            utilization_rate: Decimal::from(rate.utilization_rate),
+                            k_value: Decimal::from(rate.k_value),
+                            b_value: Decimal::from(rate.b_value),
+                        });
+                    }
+                    let ps_nx_lending_pool_dooot = PSNxLendingPoolDooot {
                         time,
-                        mint: info.token_mint.to_string(),
-                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.deposit_tokens),
-                        total_borrows: Decimal::from(info.borrow_tokens),
-                        supply_apr: 0.0,
-                        borrow_apr: 0.0,
-                        supply_value_ratio: Some(supply_value_ratio),
-                        borrow_value_ratio: Some(borrow_value_ratio),
-                        pool_pubkey: acct.pubkey.to_string(),
+                        nx_market: info.nx_market.to_string(),
+                        token_mint: info.token_mint.to_string(),
+                        borrow_tokens: Decimal::from(info.borrow_tokens),
+                        borrow_notes: Decimal::from(info.borrow_notes),
+                        deposit_tokens: Decimal::from(info.deposit_tokens),
+                        deposit_notes: Decimal::from(info.deposit_notes),
+                        deposit_interest: Decimal::from(info.deposit_interest),
+                        borrow_interest: Decimal::from(info.borrow_interest),
+                        protocol_fee: Decimal::from(info.protocol_fee),
+                        accrued_until: info.accrued_until,
+                        utilization_flag: Decimal::from(info.utilization_flag),
+                        interest_rate_configs: rates,
                     };
-                    dooot.push(Dooot::LendingGlobal(lending_global_dooot));
+                    dooot.push(Dooot::PSNxLendingPool(ps_nx_lending_pool_dooot));
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &post[DISC_BYTE..])?;
-                    let lending_user_dooot = LendingUserDooot {
+                    let ps_nx_lending_account_dooot = PSNxLendingAccountDooot {
                         time,
-                        mint: SOL_MINT.to_string(),
-                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                        user_pubkey: info.owner.to_string(),
-                        deposits: Decimal::from(info.deposit_tokens),
-                        borrows: Decimal::ZERO,
-                        deposit_shares: Some(Decimal::from(info.deposit_notes)),
-                        borrow_shares: None,
-                        pool_pubkey: acct.pubkey.to_string(),
-                        lending_address_pubkey: None,
+                        nx_market: info.nx_market.to_string(),
+                        owner: info.owner.to_string(),
+                        deposit_notes: Decimal::from(info.deposit_notes),
+                        deposit_tokens: Decimal::from(info.deposit_tokens),
+                        last_note_rate: Decimal::from(info.last_note_rate),
+                        total_reward: Decimal::from(info.total_reward),
                     };
-                    dooot.push(Dooot::LendingUser(lending_user_dooot));
+                    dooot.push(Dooot::PSNxLendingAccount(ps_nx_lending_account_dooot));
                 }
                 VSOL_POOL_DISC => {
-                    // todo: we can represent this with the lending global dooot but it's more suitable as LeverageGlobalDooot imo
                     let info = vSolPool::deserialize(&mut &post[DISC_BYTE..])?;
-                    let lending_global_dooot = LendingGlobalDooot {
+                    let ps_nx_vsol_pool_dooot = PSNxVSolPoolDooot {
                         time,
-                        mint: VSOL_MINT.to_string(),
-                        platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.vsol_leverage_tokens),
-                        total_borrows: Decimal::ZERO,
-                        supply_apr: 0.0,
-                        borrow_apr: 0.0,
-                        supply_value_ratio: Some(Decimal::from(
+                        nx_market: info.nx_market.to_string(),
+                        vsol_leverage_tokens: Decimal::from(info.vsol_leverage_tokens),
+                        vsol_leverage_notes: Decimal::from(info.vsol_leverage_notes),
+                        vsol_points: Decimal::from(info.vsol_points),
+                        last_vsol_point_per_leverage_note: Decimal::from(
                             info.last_vsol_point_per_leverage_note,
-                        )),
-                        borrow_value_ratio: None,
-                        pool_pubkey: acct.pubkey.to_string(),
+                        ),
+                        vsol_points_fee_claimable: Decimal::from(info.vsol_points_fee_claimable),
+                        last_vsol_point_update_time: info.last_vsol_point_update_time,
                     };
-                    dooot.push(Dooot::LendingGlobal(lending_global_dooot));
+                    dooot.push(Dooot::PSNxVSolPool(ps_nx_vsol_pool_dooot));
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &post[DISC_BYTE..])?;
-                    let lending_global_dooot = LendingGlobalDooot {
+                    let ps_nx_solayer_pool_dooot = PSNxSolayerPoolDooot {
                         time,
-                        mint: info.lrt_mint.to_string(),
-                        platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.amount),
-                        total_borrows: Decimal::ZERO,
-                        supply_apr: 0.0, // solayer pool doesnt have a apr but have a point system
-                        borrow_apr: 0.0,
-                        supply_value_ratio: None,
-                        borrow_value_ratio: None,
-                        pool_pubkey: acct.pubkey.to_string(),
+                        nx_market: info.nx_market.to_string(),
+                        lrt_mint: info.lrt_mint.to_string(),
+                        amount: Decimal::from(info.amount),
+                        total_nx_solayer_points: Decimal::from(info.total_nx_solayer_points),
+                        last_update_time: info.last_update_time,
                     };
-                    dooot.push(Dooot::LendingGlobal(lending_global_dooot));
+                    dooot.push(Dooot::PSNxSolayerPool(ps_nx_solayer_pool_dooot));
                 }
                 _ => continue,
             }
@@ -400,24 +349,26 @@ impl StateSource for Nx {
             let data = &raw_data[DISC_BYTE..];
 
             match disc {
-                //todo: this gotta be leverage dooot
                 FRAG_POSITION_ACC_DISC => {
                     let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let lending_user_dooot = LendingUserDooot {
+                        let ps_nx_position_dooot = PSNxPositionDooot {
                             time,
-                            mint: pos.collateral_mint.to_string(),
-                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(pos.collateral_tokens),
-                            borrows: Decimal::from(pos.borrow_tokens),
-                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                            pool_pubkey: info.nx_market.to_string(),
-                            lending_address_pubkey: None,
+                            collateral_mint: pos.collateral_mint.to_string(),
+                            borrow_mint: pos.borrow_mint.to_string(),
+                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            collateral_tokens: Decimal::from(pos.collateral_tokens),
+                            borrow_tokens: Decimal::from(pos.borrow_tokens),
+                            collateral_note: Decimal::from(pos.collateral_note),
+                            borrow_note: Decimal::from(pos.borrow_note),
+                            leverage_note: Decimal::from(pos.leverage_note),
+                            leverage_tokens: Decimal::from(pos.leverage_tokens),
+                            liquidation_flag: Decimal::from(pos.liquidation_flag),
+                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            position_type: PositionType::Fragmetric,
                         };
-                        tx.send(Dooot::LendingUser(lending_user_dooot))?;
+                        tx.send(Dooot::PSNxPosition(ps_nx_position_dooot))?;
                     }
                 }
                 //todo: this gotta be leverage dooot
@@ -425,202 +376,211 @@ impl StateSource for Nx {
                     let info = position::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let lending_user_dooot = LendingUserDooot {
+                        let ps_nx_position_dooot = PSNxPositionDooot {
                             time,
-                            mint: pos.collateral_mint.to_string(),
-                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(pos.collateral_tokens),
-                            borrows: Decimal::from(pos.borrow_tokens),
-                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                            pool_pubkey: info.nx_market.to_string(),
-                            lending_address_pubkey: None,
+                            collateral_mint: pos.collateral_mint.to_string(),
+                            borrow_mint: pos.borrow_mint.to_string(),
+                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            collateral_tokens: Decimal::from(pos.collateral_tokens),
+                            borrow_tokens: Decimal::from(pos.borrow_tokens),
+                            collateral_note: Decimal::from(pos.collateral_note),
+                            borrow_note: Decimal::from(pos.borrow_note),
+                            leverage_note: Decimal::from(pos.leverage_note),
+                            leverage_tokens: Decimal::from(pos.leverage_tokens),
+                            liquidation_flag: Decimal::from(pos.liquidation_flag),
+                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            position_type: PositionType::Fragmetric,
                         };
-                        tx.send(Dooot::LendingUser(lending_user_dooot))?;
+                        tx.send(Dooot::PSNxPosition(ps_nx_position_dooot))?;
                     }
                 }
                 //todo: this gotta be leverage dooot
                 VSOL_POSITION_ACC_DISC => {
                     let info = vSolPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
+                    let mut v_sol_positions = Vec::new();
                     for pos in positions {
-                        let lending_user_dooot = LendingUserDooot {
-                            time,
-                            mint: pos.collateral_mint.to_string(),
-                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(pos.collateral_tokens),
-                            borrows: Decimal::from(pos.borrow_tokens),
-                            deposit_shares: Some(Decimal::from(pos.collateral_note)), //todo : or leverage_tokens?
-                            borrow_shares: Some(Decimal::from(pos.borrow_note)),
-                            pool_pubkey: info.nx_market.to_string(),
-                            lending_address_pubkey: None,
-                        };
-                        tx.send(Dooot::LendingUser(lending_user_dooot))?;
+                        v_sol_positions.push(VSolPositionDetail {
+                            collateral_mint: pos.collateral_mint.to_string(),
+                            borrow_mint: pos.borrow_mint.to_string(),
+                            leverage_mint: pos.leverage_mint.to_string(),
+                            collateral_note: Decimal::from(pos.collateral_note),
+                            collateral_tokens: Decimal::from(pos.collateral_tokens),
+                            borrow_note: Decimal::from(pos.borrow_note),
+                            borrow_tokens: Decimal::from(pos.borrow_tokens),
+                            leverage_note: Decimal::from(pos.leverage_note),
+                            leverage_tokens: Decimal::from(pos.leverage_tokens),
+                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            last_points_and_leverage_notes_rate: Decimal::from(
+                                pos.last_points_and_leverage_notes_rate,
+                            ),
+                            point_reward: Decimal::from(pos.point_reward),
+                        });
                     }
+                    let swap_temp_detail = SwapTemp {
+                        before_amount: Decimal::from(info.swap_temp.before_amount),
+                        expected: Decimal::from(info.swap_temp.expected),
+                    };
+
+                    let ps_nx_vsol_position_dooot = PSNxVSolPositionDooot {
+                        time,
+                        nx_market: info.nx_market.to_string(),
+                        owner: info.owner.to_string(),
+                        positions: v_sol_positions,
+                        swap_temp: swap_temp_detail,
+                    };
+                    tx.send(Dooot::PSNxVSolPosition(ps_nx_vsol_position_dooot))?;
                 }
                 MARGIN_ACC_DISC => {
                     let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let deposits = &info.deposits;
-                    let borrows = &info.loans;
 
-                    for deposit in deposits {
-                        let lending_user_dooot = LendingUserDooot {
-                            time,
-                            mint: deposit.token_mint.to_string(),
-                            platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                            user_pubkey: info.owner.to_string(),
-                            deposits: Decimal::from(deposit.deposit_token),
-                            borrows: if borrows.len() == 1 {
-                                Decimal::from(borrows[0].loan_token) //even tho loan is an array, it only has one token every time, checked on the 100+ existing acc
-                            } else {
-                                Decimal::ZERO
-                            },
-                            deposit_shares: Some(Decimal::from(deposit.deposit_note)),
-                            borrow_shares: if borrows.len() == 1 {
-                                Some(Decimal::from(borrows[0].loan_note))
-                            } else {
-                                None
-                            },
-                            pool_pubkey: info.leveragefi.to_string(),
-                            lending_address_pubkey: Some(acct.pubkey.to_string()),
+                    // Convert deposit details to our CollateralDetail struct format
+                    let mut deposits_vec = Vec::new();
+                    for deposit in &info.deposits {
+                        let collateral_detail = CollateralDetail {
+                            token_mint: deposit.token_mint.to_string(),
+                            deposit_note: deposit.deposit_note.to_string(),
+                            deposit_token: Decimal::from(deposit.deposit_token),
+                            market_value: Decimal::from(deposit.market_value),
                         };
-                        tx.send(Dooot::LendingUser(lending_user_dooot))?;
-                        if info.active_collateral.to_string() != "11111111111111111111111111111111"
-                        {
-                            let lending_user_dooot = LendingUserDooot {
-                                time,
-                                mint: info.active_collateral.to_string(),
-                                platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                                user_pubkey: info.owner.to_string(),
-                                deposits: if deposit.token_mint == info.active_collateral {
-                                    Decimal::from(deposit.deposit_token)
-                                } else {
-                                    Decimal::ZERO
-                                },
-                                borrows: if borrows.len() == 1 {
-                                    Decimal::from(borrows[0].loan_token)
-                                } else {
-                                    Decimal::ZERO
-                                },
-                                deposit_shares: Some(Decimal::from(info.jlp_notes)),
-                                borrow_shares: if borrows.len() == 1 {
-                                    Some(Decimal::from(borrows[0].loan_note))
-                                } else {
-                                    None
-                                },
-                                pool_pubkey: info.leveragefi.to_string(),
-                                lending_address_pubkey: Some(acct.pubkey.to_string()),
-                            };
-                            tx.send(Dooot::LendingUser(lending_user_dooot))?;
-                        }
+                        deposits_vec.push(collateral_detail);
                     }
+
+                    // Convert loan details to our LoanDetail struct format
+                    let mut loans_vec = Vec::new();
+                    for loan in &info.loans {
+                        let loan_detail = LoanDetail {
+                            token_mint: loan.token_mint.to_string(),
+                            loan_note: loan.loan_note.to_string(),
+                            loan_token: Decimal::from(loan.loan_token),
+                        };
+                        loans_vec.push(loan_detail);
+                    }
+                    let swap_temp_detail = SwapTemp {
+                        before_amount: Decimal::from(info.swap_temp.before_amount),
+                        expected: Decimal::from(info.swap_temp.expected),
+                    };
+
+                    // Create the PSNxMarginAccountDooot struct which now exists
+                    let ps_nx_margin_account_dooot = PSNxMarginAccountDooot {
+                        time,
+                        leveragefi: info.leveragefi.to_string(),
+                        owner: info.owner.to_string(),
+                        deposits: deposits_vec,
+                        loans: loans_vec,
+                        leverage: Decimal::from(info.leverage),
+                        jlp_notes: Decimal::from(info.jlp_notes),
+                        active_loan: info.active_loan.to_string(),
+                        active_collateral: info.active_collateral.to_string(),
+                        swap_temp: swap_temp_detail,
+                        account_type: Decimal::from(info.account_type),
+                        liquidation_flag: Decimal::from(info.liquidation_flag),
+                    };
+                    tx.send(Dooot::PSNxMarginAccount(ps_nx_margin_account_dooot))?;
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let lending_global = LendingGlobalDooot {
+                    let ps_nx_margin_pool_dooot = PSNxMarginPoolDooot {
                         time,
-                        mint: info.token_mint.to_string(),
-                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.deposit_tokens),
-                        total_borrows: Decimal::from(info.borrowed_tokens),
-                        supply_apr: 0.0,
-                        borrow_apr: 0.0,
-                        supply_value_ratio: Some(Decimal::from(info.deposit_interest)),
-                        borrow_value_ratio: Some(Decimal::from(info.loan_interest)),
-                        pool_pubkey: acct.pubkey.to_string(),
+                        leveragefi: info.leveragefi.to_string(),
+                        vault: info.vault.to_string(),
+                        fee_destination: info.fee_destination.to_string(),
+                        pool_authority: info.pool_authority.to_string(),
+                        token_mint: info.token_mint.to_string(),
+                        token_price_oracle: info.token_price_oracle.to_string(),
+                        borrowed_tokens: Decimal::from(info.borrowed_tokens),
+                        deposit_tokens: Decimal::from(info.deposit_tokens),
+                        deposit_notes: Decimal::from(info.deposit_notes),
+                        loan_notes: Decimal::from(info.loan_notes),
+                        deposit_interest: Decimal::from(info.deposit_interest),
+                        loan_interest: Decimal::from(info.loan_interest),
+                        protocol_fee: Decimal::from(info.protocol_fee),
+                        accrued_until: info.accrued_until,
+                        utilization_flag: Decimal::from(info.utilization_flag),
                     };
-                    tx.send(Dooot::LendingGlobal(lending_global))?;
+                    tx.send(Dooot::PSNxMarginPool(ps_nx_margin_pool_dooot))?;
                 }
                 JUPITER_ACC_DISC => {
-                    println!("acct pk : {:?}", acct.pubkey);
+                    // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let program = acct.account.owner().to_string();
-
-                    //todo: check this again, cuz looks like a general acc not user specific
-                    let lending_user_dooot = LendingUserDooot {
+                    let ps_nx_jupiter_account_dooot = PSNxJupiterAccountDooot {
                         time,
-                        mint: info.jlp_mint.to_string(),
-                        platform_program_pubkey: program,
-                        user_pubkey: info.admin.to_string(),
-                        deposits: Decimal::from(info.jlp_position),
-                        borrows: Decimal::ZERO,
-                        deposit_shares: Some(Decimal::from(info.jupiter_notes)),
-                        borrow_shares: None,
-                        pool_pubkey: info.leveragefi.to_string(),
-                        lending_address_pubkey: Some(acct.pubkey.to_string()),
+                        leveragefi: info.leveragefi.to_string(),
+                        admin: info.admin.to_string(),
+                        jlp_mint: info.jlp_mint.to_string(),
+                        jlp_account: info.jlp_account.to_string(),
+                        jupiter_notes: Decimal::from(info.jupiter_notes),
+                        jlp_position: Decimal::from(info.jlp_position),
                     };
-                    tx.send(Dooot::LendingUser(lending_user_dooot))?;
+                    tx.send(Dooot::PSNxJupiterAccount(ps_nx_jupiter_account_dooot))?;
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let supply_value_ratio = Decimal::from(info.deposit_interest);
-                    let borrow_value_ratio = Decimal::from(info.borrow_interest);
-                    let lending_global_dooot = LendingGlobalDooot {
+                    let mut rates = Vec::new();
+                    for rate in info.interest_rate_configs {
+                        rates.push(InterestRateData {
+                            utilization_rate: Decimal::from(rate.utilization_rate),
+                            k_value: Decimal::from(rate.k_value),
+                            b_value: Decimal::from(rate.b_value),
+                        });
+                    }
+                    let ps_nx_lending_pool_dooot = PSNxLendingPoolDooot {
                         time,
-                        mint: info.token_mint.to_string(),
-                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.deposit_tokens),
-                        total_borrows: Decimal::from(info.borrow_tokens),
-                        supply_apr: 0.0,
-                        borrow_apr: 0.0,
-                        supply_value_ratio: Some(supply_value_ratio),
-                        borrow_value_ratio: Some(borrow_value_ratio),
-                        pool_pubkey: acct.pubkey.to_string(),
+                        nx_market: acct.pubkey.to_string(), // Using pubkey as market identifier
+                        token_mint: info.token_mint.to_string(),
+                        borrow_tokens: Decimal::from(info.borrow_tokens),
+                        borrow_notes: Decimal::from(info.borrow_notes),
+                        deposit_tokens: Decimal::from(info.deposit_tokens),
+                        deposit_notes: Decimal::from(info.deposit_notes),
+                        deposit_interest: Decimal::from(info.deposit_interest),
+                        borrow_interest: Decimal::from(info.borrow_interest),
+                        protocol_fee: Decimal::from(info.protocol_fee),
+                        accrued_until: info.accrued_until,
+                        utilization_flag: Decimal::from(info.utilization_flag),
+                        interest_rate_configs: rates,
                     };
-                    tx.send(Dooot::LendingGlobal(lending_global_dooot))?;
+                    tx.send(Dooot::PSNxLendingPool(ps_nx_lending_pool_dooot))?;
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let lending_user_dooot = LendingUserDooot {
+                    let ps_nx_lending_account_dooot = PSNxLendingAccountDooot {
                         time,
-                        mint: SOL_MINT.to_string(),
-                        platform_program_pubkey: NX_LENDING_PROGRAM.to_string(),
-                        user_pubkey: info.owner.to_string(),
-                        deposits: Decimal::from(info.deposit_tokens),
-                        borrows: Decimal::ZERO,
-                        deposit_shares: Some(Decimal::from(info.deposit_notes)),
-                        borrow_shares: None,
-                        pool_pubkey: acct.pubkey.to_string(),
-                        lending_address_pubkey: None,
+                        nx_market: info.nx_market.to_string(), // Using pool as market identifier
+                        owner: info.owner.to_string(),
+                        deposit_notes: Decimal::from(info.deposit_notes),
+                        deposit_tokens: Decimal::from(info.deposit_tokens),
+                        last_note_rate: Decimal::from(info.last_note_rate),
+                        total_reward: Decimal::from(info.total_reward),
                     };
-                    tx.send(Dooot::LendingUser(lending_user_dooot))?;
+                    tx.send(Dooot::PSNxLendingAccount(ps_nx_lending_account_dooot))?;
                 }
                 VSOL_POOL_DISC => {
-                    // todo: we can represent this with the lending global dooot but it's more suitable as LeverageGlobalDooot imo
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let lending_global_dooot = LendingGlobalDooot {
+                    let ps_nx_vsol_pool_dooot = PSNxVSolPoolDooot {
                         time,
-                        mint: VSOL_MINT.to_string(),
-                        platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.vsol_leverage_tokens),
-                        total_borrows: Decimal::ZERO,
-                        supply_apr: 0.0,
-                        borrow_apr: 0.0,
-                        supply_value_ratio: Some(Decimal::from(
+                        nx_market: info.nx_market.to_string(),
+                        vsol_leverage_tokens: Decimal::from(info.vsol_leverage_tokens),
+                        vsol_leverage_notes: Decimal::from(info.vsol_leverage_notes),
+                        vsol_points: Decimal::from(info.vsol_points),
+                        last_vsol_point_per_leverage_note: Decimal::from(
                             info.last_vsol_point_per_leverage_note,
-                        )),
-                        borrow_value_ratio: None,
-                        pool_pubkey: acct.pubkey.to_string(),
+                        ),
+                        vsol_points_fee_claimable: Decimal::from(info.vsol_points_fee_claimable),
+                        last_vsol_point_update_time: info.last_vsol_point_update_time,
                     };
-                    tx.send(Dooot::LendingGlobal(lending_global_dooot))?;
+                    tx.send(Dooot::PSNxVSolPool(ps_nx_vsol_pool_dooot))?;
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let lending_global_dooot = LendingGlobalDooot {
+                    let ps_nx_solayer_pool_dooot = PSNxSolayerPoolDooot {
                         time,
-                        mint: info.lrt_mint.to_string(),
-                        platform_program_pubkey: NX_LEVERAGE_PROGRAM.to_string(),
-                        total_deposits: Decimal::from(info.amount),
-                        total_borrows: Decimal::ZERO,
-                        supply_apr: 0.0, // solayer pool doesnt have a apr but have a point system
-                        borrow_apr: 0.0,
-                        supply_value_ratio: None,
-                        borrow_value_ratio: None,
-                        pool_pubkey: acct.pubkey.to_string(),
+                        nx_market: info.nx_market.to_string(),
+                        lrt_mint: info.lrt_mint.to_string(),
+                        amount: Decimal::from(info.amount),
+                        total_nx_solayer_points: Decimal::from(info.total_nx_solayer_points),
+                        last_update_time: info.last_update_time,
                     };
-                    tx.send(Dooot::LendingGlobal(lending_global_dooot))?;
+                    tx.send(Dooot::PSNxSolayerPool(ps_nx_solayer_pool_dooot))?;
                 }
                 _ => continue,
             }
@@ -703,7 +663,7 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 5);
+        assert_eq!(dooot.len(), 4);
     }
     #[tokio::test]
     async fn test_leverage_withdraw1() {
@@ -719,7 +679,7 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 4);
+        assert_eq!(dooot.len(), 3);
     }
     #[tokio::test]
     async fn test_leverage_withdraw2() {
