@@ -8,7 +8,7 @@ use borsh::BorshDeserialize;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::drift_gen::drift::accounts::{InsuranceFundStake, SpotMarket};
-use step_ingestooor_sdk::dooot::{Dooot, FarmGlobalDooot};
+use step_ingestooor_sdk::dooot::{Dooot, FarmGlobalDooot, FarmPerUnitType};
 use step_ingestooor_sdk::dooot::{FarmInfoDooot, FarmUserDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::AccountDatumIterItem;
@@ -124,9 +124,9 @@ impl TransactionParserTrait for DriftFarms {
                         time,
                         farm_pubkey: post_spot_market.pubkey.to_string(),
                         // DOUBLE CHECK
-                        per_unit_type: 1,
+                        per_unit_type: FarmPerUnitType::PerSecond,
                         last_updated: 0,
-                        reward_end: None,
+                        reward_end: vec![],
                         reward_rates: vec![reward_rate as u64], // CHECK u128 CONVERSION
                         reward_atoms_per_atom_stored: vec![],
                         total_qty_staked: 0, // COME BACK AND FIX
@@ -234,9 +234,9 @@ impl StateSource for DriftFarms {
                 time,
                 farm_pubkey: spot_market_key.to_string(),
                 // DOUBLE CHECK
-                per_unit_type: 1,
+                per_unit_type: FarmPerUnitType::PerSecond,
                 last_updated: 0, // NEED TO FIND THIS OR MAKE IT ON OPTION
-                reward_end: None,
+                reward_end: vec![],
                 reward_rates: vec![reward_rate as u64],
                 reward_atoms_per_atom_stored: vec![],
                 total_qty_staked: 0, // COME BACK AND FIX

@@ -10,7 +10,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
 use solana_sdk::account::ReadableAccount;
-use step_ingestooor_sdk::dooot::FarmUserDooot;
+use step_ingestooor_sdk::dooot::{FarmPerUnitType, FarmUserDooot};
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
@@ -97,10 +97,10 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
 
                         let global_farm_dooot = FarmGlobalDooot {
                             time,
-                            per_unit_type: 0,
+                            per_unit_type: FarmPerUnitType::PerSlot,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: farm.last_slot,
-                            reward_end: None,
+                            reward_end: vec![],
                             reward_rates: vec![farm.per_slot_reward, farm.per_slot_reward_b],
                             reward_atoms_per_atom_stored: vec![
                                 farm.per_share_reward.to_string(),
@@ -159,10 +159,10 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
                         // zero out the farm global dooot for a closed farm
                         let global_farm_dooot = FarmGlobalDooot {
                             time,
-                            per_unit_type: 0,
+                            per_unit_type: FarmPerUnitType::PerSlot,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: current_slot,
-                            reward_end: None,
+                            reward_end: vec![],
                             reward_rates: vec![0, 0],
                             reward_atoms_per_atom_stored: vec!["0".to_string(), "0".to_string()],
                             total_qty_staked: 0,
@@ -323,10 +323,10 @@ impl StateSource for RaydiumFarmsV5 {
 
             let global_farm_dooot = Dooot::FarmGlobal(FarmGlobalDooot {
                 time,
-                per_unit_type: 0, // per slot
+                per_unit_type: FarmPerUnitType::PerSlot,
                 farm_pubkey: farm_pk.to_string(),
                 last_updated: farm.last_slot,
-                reward_end: None,
+                reward_end: vec![],
                 reward_rates: vec![farm.per_slot_reward, farm.per_slot_reward_b],
                 reward_atoms_per_atom_stored: vec![
                     farm.per_share_reward.to_string(),

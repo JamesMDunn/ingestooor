@@ -6,7 +6,7 @@ use borsh::BorshDeserialize;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_farms_gen;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmUserDooot},
+    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmPerUnitType, FarmUserDooot},
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -88,9 +88,9 @@ impl TransactionParserTrait for MeteoraFarms {
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        per_unit_type: 1,
+                        per_unit_type: FarmPerUnitType::PerSecond,
                         last_updated: farm.last_update_time,
-                        reward_end: Some(vec![farm.reward_duration_end]),
+                        reward_end: vec![farm.reward_duration_end],
                         reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
                         reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
@@ -191,9 +191,9 @@ impl StateSource for MeteoraFarms {
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        per_unit_type: 1,
+                        per_unit_type: FarmPerUnitType::PerSecond,
                         last_updated: farm.last_update_time,
-                        reward_end: Some(vec![farm.reward_duration_end]),
+                        reward_end: vec![farm.reward_duration_end],
                         reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
                         reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),

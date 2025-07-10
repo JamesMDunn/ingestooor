@@ -51,15 +51,14 @@ pub struct FarmGlobalDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
-    #[ts(type = "number")]
     // 0: per slot, 1: per second
-    pub per_unit_type: u8,
+    pub per_unit_type: FarmPerUnitType,
     // slot, time, etc. defined in per_unit_type
     #[ts(type = "number")]
     pub last_updated: u64,
     // slot, time, etc. defined in per_unit_type
     #[ts(type = "number[]")]
-    pub reward_end: Option<Vec<u64>>,
+    pub reward_end: Vec<u64>,
     #[topic]
     pub farm_pubkey: String,
     /// u64s.
@@ -71,6 +70,23 @@ pub struct FarmGlobalDooot {
     #[ts(type = "number")]
     pub total_qty_staked: u64,
     pub closed: bool,
+}
+
+#[repr(u8)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
+pub enum FarmPerUnitType {
+    #[default]
+    PerSlot,
+    PerSecond,
+}
+
+impl From<FarmPerUnitType> for ValueWrapper {
+    fn from(farm_per_unit_type: FarmPerUnitType) -> Self {
+        match farm_per_unit_type {
+            FarmPerUnitType::PerSlot => "PerSlot".to_string().into(),
+            FarmPerUnitType::PerSecond => "PerSecond".to_string().into(),
+        }
+    }
 }
 
 // total_reward_atoms_per_atom = reward_atoms_per_atom_stored + ((min(now, reward_end) - last_updated) * reward_atoms_per_atom_elapsed)
