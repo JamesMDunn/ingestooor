@@ -1,6 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
-use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
@@ -11,7 +9,6 @@ use ts_rs::TS;
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
@@ -39,71 +36,19 @@ pub struct PsDefiTunaFusionPoolGlobalDooot {
     pub protocol_fee_rate: i32,
     pub clp_to_olp_reward_ratio: i32,
     pub order_protocol_fee_rate: i32,
-    /// u128
-    pub liquidity: String,
-    /// u128
-    pub sqrt_price: String,
+    pub liquidity: u128,
+    pub sqrt_price: u128,   
     pub tick_current_index: i32,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub protocol_fee_owed_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub protocol_fee_owed_b: Decimal,
-    /// u128
-    pub fee_growth_global_a: String,
-    /// u128
-    pub fee_growth_global_b: String,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub orders_total_amount_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub orders_total_amount_b: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub orders_filled_amount_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub orders_filled_amount_b: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub olp_fee_owed_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub olp_fee_owed_b: Decimal,
+    pub protocol_fee_owed_a: u64,
+    pub protocol_fee_owed_b: u64,
+    pub olp_fee_owed_a: u64,
+    pub olp_fee_owed_b: u64,
+    pub fee_growth_global_a: u128,
+    pub fee_growth_global_b: u128,
+    pub orders_total_amount_a: u64,
+    pub orders_total_amount_b: u64,
+    pub orders_filled_amount_a: u64,
+    pub orders_filled_amount_b: u64,
     pub closed: bool,
 }
 
@@ -112,7 +57,6 @@ pub struct PsDefiTunaFusionPoolGlobalDooot {
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
@@ -133,20 +77,8 @@ pub struct PsDefiTunaLendingPositionUserDooot {
     pub time: NaiveDateTime,
     pub user: String,
     pub mint: String,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub deposited_funds: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub deposited_shares: Decimal,
+    pub deposited_funds: u64,
+    pub deposited_shares: u64,
     pub closed: bool,
 }
 
@@ -155,7 +87,6 @@ pub struct PsDefiTunaLendingPositionUserDooot {
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
@@ -172,33 +103,13 @@ pub struct PsDefiTunaMarketDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
     /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub borrowed_shares_a: Decimal,
+    pub borrowed_shares_a: u64,
     /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub borrowed_shares_b: Decimal,
+    pub borrowed_shares_b: u64,
     /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub borrow_limit_a: Decimal,
+    pub borrow_limit_a: u64,
     /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub borrow_limit_b: Decimal,
+    pub borrow_limit_b: u64,
     pub closed: bool,
 }
 
@@ -207,7 +118,6 @@ pub struct PsDefiTunaMarketDooot {
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
@@ -227,71 +137,21 @@ pub struct PsDefiTunaTunaPositionUserDooot {
     )]
     pub time: NaiveDateTime,
     pub user: String,
-    /// Either Orca/Raydium pool
     pub pool_pubkey: String,
     pub position_mint: String,
-    /// u128
-    pub liquidity: String,
+    pub liquidity: u128,
     pub tick_lower_index: i32,
     pub tick_upper_index: i32,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub loan_shares_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub loan_shares_b: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub loan_funds_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub loan_funds_b: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub leftovers_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub leftovers_b: Decimal,
+    pub loan_shares_a: u64,
+    pub loan_shares_b: u64,
+    pub loan_funds_a: u64,
+    pub loan_funds_b: u64,
+    pub leftovers_a: u64,
+    pub leftovers_b: u64,
     pub tick_entry_index: i32,
     pub tick_stop_loss_index: i32,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub compounded_yield_a: Decimal,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub compounded_yield_b: Decimal,
+    pub compounded_yield_a: u64,
+    pub compounded_yield_b: u64,
     pub closed: bool,
 }
 
@@ -300,7 +160,6 @@ pub struct PsDefiTunaTunaPositionUserDooot {
     Deserialize,
     Debug,
     Clone,
-    ToSql,
     Default,
     Dooot,
     TS,
@@ -320,54 +179,13 @@ pub struct PsDefiTunaVaultGlobalDooot {
     )]
     pub time: NaiveDateTime,
     pub mint: String,
-    /// u64
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub deposited_funds: Decimal,
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub deposited_shares: Decimal,
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub borrowed_funds: Decimal,
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub borrowed_shares: Decimal,
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub unpaid_debt_shares: Decimal,
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub interest_rate: Decimal,
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub last_update_timestamp: Decimal,
-    #[ts(type = "number")]
-    #[serde(
-        serialize_with = "crate::serde::ch_decimal::serialize_ch_decimal_u64",
-        deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
-    )]
-    pub supply_limit: Decimal,
+    pub deposited_funds: u64,
+    pub deposited_shares: u64,
+    pub borrowed_funds: u64,
+    pub borrowed_shares: u64,
+    pub unpaid_debt_shares: u64,
+    pub interest_rate: u64,
+    pub last_update_timestamp: u64,
+    pub supply_limit: u64,
     pub closed: bool,
 }
