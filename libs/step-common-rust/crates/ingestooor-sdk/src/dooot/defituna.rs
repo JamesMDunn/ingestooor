@@ -102,13 +102,9 @@ pub struct PsDefiTunaLendingPositionUserDooot {
 pub struct PsDefiTunaMarketDooot {
     pub time: NaiveDateTime,
     pub pool_pubkey: String,
-    /// u64
     pub borrowed_shares_a: u64,
-    /// u64
     pub borrowed_shares_b: u64,
-    /// u64
     pub borrow_limit_a: u64,
-    /// u64
     pub borrow_limit_b: u64,
     pub closed: bool,
 }
