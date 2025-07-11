@@ -110,6 +110,8 @@ pub struct FarmUserDooot {
     pub farm_pubkey: String,
     #[topic]
     pub user_pubkey: String,
+    #[topic]
+    pub position_pubkey: String,
     /// u64s
     #[ts(type = "number")]
     pub qty_staked: u64,
