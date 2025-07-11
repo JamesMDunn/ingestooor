@@ -5,15 +5,7 @@ use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "DefiTunaFusionPoolGlobal")]
 #[clickhouse(
@@ -37,7 +29,7 @@ pub struct PsDefiTunaFusionPoolGlobalDooot {
     pub clp_to_olp_reward_ratio: i32,
     pub order_protocol_fee_rate: i32,
     pub liquidity: u128,
-    pub sqrt_price: u128,   
+    pub sqrt_price: u128,
     pub tick_current_index: i32,
     pub protocol_fee_owed_a: u64,
     pub protocol_fee_owed_b: u64,
@@ -53,15 +45,7 @@ pub struct PsDefiTunaFusionPoolGlobalDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "DefiTunaLendingPositionUser")]
 #[clickhouse(
@@ -83,15 +67,7 @@ pub struct PsDefiTunaLendingPositionUserDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "DefiTunaMarket")]
 #[clickhouse(
@@ -110,15 +86,7 @@ pub struct PsDefiTunaMarketDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "DefiTunaTunaPositionUser")]
 #[clickhouse(
@@ -152,15 +120,7 @@ pub struct PsDefiTunaTunaPositionUserDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "DefiTunaVaultGlobal")]
 #[clickhouse(
