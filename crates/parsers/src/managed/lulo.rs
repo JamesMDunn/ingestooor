@@ -103,46 +103,26 @@ impl TransactionParserTrait for Lulo {
                 // 0 being the first index in the allocations array on the pool
                 // They only have one allocation atm so hardcoding it for now
                 let discriminant_id = format!("{}-{}", acct.pubkey, 0);
-                let scale = 10u128.pow(6); // 10^6 for 6 decimal places
-                let protected_liquidity = pool.allocations[0].protected_amount as u128;
-                let protected_supply = pool.protected_total_supply as u128;
 
-                let protected_price = if protected_supply > 0 {
-                    (protected_liquidity * scale) / protected_supply
-                } else {
-                    0
-                };
-
-                let price = (protected_price as f64) / scale as f64;
+                let amounts = self.get_amounts(pool);
 
                 let protected = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time,
                     mint_pubkey: PROTECTED_MINT.to_string(),
                     platform_program_pubkey: LULO_PROGRAM.to_string(),
                     mints: vec![USDC_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![price],
-                    total_underlying_amounts: vec![protected_liquidity.into()],
+                    total_underlying_amounts: vec![amounts[0].0.into()],
+                    mints_qty_per_one_parent: vec![amounts[0].1],
                     discriminant_id: discriminant_id.clone(),
                 });
-
-                let boosted_liquidity = pool.allocations[0].regular_amount as u128;
-                let boosted_supply = pool.regular_total_supply as u128;
-
-                let boosted_price = if boosted_supply > 0 {
-                    (boosted_liquidity * scale) / boosted_supply
-                } else {
-                    0
-                };
-
-                let boosted_price = (boosted_price as f64) / scale as f64;
 
                 let boosted = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time,
                     mint_pubkey: BOOSTED_MINT.to_string(),
                     platform_program_pubkey: LULO_PROGRAM.to_string(),
                     mints: vec![USDC_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![boosted_price],
-                    total_underlying_amounts: vec![boosted_liquidity.into()],
+                    total_underlying_amounts: vec![amounts[1].0.into()],
+                    mints_qty_per_one_parent: vec![amounts[1].1],
                     discriminant_id,
                 });
 
@@ -188,46 +168,26 @@ impl StateSource for Lulo {
                 let pool = pool::deserialize(&mut &data[8..])?;
 
                 let discriminant_id = format!("{}-{}", acct.pubkey, 0);
-                let scale = 10u128.pow(6); // 10^6 for 6 decimal places
-                let protected_liquidity = pool.allocations[0].protected_amount as u128;
-                let protected_supply = pool.protected_total_supply as u128;
 
-                let protected_price = if protected_supply > 0 {
-                    (protected_liquidity * scale) / protected_supply
-                } else {
-                    0
-                };
-
-                let price = (protected_price as f64) / scale as f64;
+                let amounts = self.get_amounts(pool);
 
                 let protected = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time,
                     mint_pubkey: PROTECTED_MINT.to_string(),
                     platform_program_pubkey: LULO_PROGRAM.to_string(),
                     mints: vec![USDC_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![price],
-                    total_underlying_amounts: vec![protected_liquidity.into()],
+                    total_underlying_amounts: vec![amounts[0].0.into()],
+                    mints_qty_per_one_parent: vec![amounts[0].1],
                     discriminant_id: discriminant_id.clone(),
                 });
-
-                let boosted_liquidity = pool.allocations[0].regular_amount as u128;
-                let boosted_supply = pool.regular_total_supply as u128;
-
-                let boosted_price = if boosted_supply > 0 {
-                    (boosted_liquidity * scale) / boosted_supply
-                } else {
-                    0
-                };
-
-                let boosted_price = (boosted_price as f64) / scale as f64;
 
                 let boosted = Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
                     time,
                     mint_pubkey: BOOSTED_MINT.to_string(),
                     platform_program_pubkey: LULO_PROGRAM.to_string(),
                     mints: vec![USDC_MINT.to_string()],
-                    mints_qty_per_one_parent: vec![boosted_price],
-                    total_underlying_amounts: vec![boosted_liquidity.into()],
+                    total_underlying_amounts: vec![amounts[1].0.into()],
+                    mints_qty_per_one_parent: vec![amounts[1].1],
                     discriminant_id,
                 });
 
@@ -237,6 +197,37 @@ impl StateSource for Lulo {
         }
 
         Ok(())
+    }
+}
+
+impl Lulo {
+    fn get_amounts(&self, pool: pool) -> Vec<(u128, f64)> {
+        let scale = 10u128.pow(6); // 10^6 for 6 decimal places
+        let protected_liquidity = pool.allocations[0].protected_amount as u128;
+        let protected_supply = pool.protected_total_supply as u128;
+
+        let protected_price = if protected_supply > 0 {
+            (protected_liquidity * scale) / protected_supply
+        } else {
+            0
+        };
+        let protected_price = (protected_price as f64) / scale as f64;
+
+        let boosted_liquidity = pool.allocations[0].regular_amount as u128
+            - pool.allocations[0].pending_withdrawals as u128;
+        let boosted_supply = pool.regular_total_supply as u128;
+
+        let boosted_price = if boosted_supply > 0 {
+            (boosted_liquidity * scale) / boosted_supply
+        } else {
+            0
+        };
+        let boosted_price = (boosted_price as f64) / scale as f64;
+
+        vec![
+            (protected_liquidity, protected_price),
+            (boosted_liquidity, boosted_price),
+        ]
     }
 }
 
@@ -289,7 +280,7 @@ mod tests {
         };
 
         assert_eq!(protected.mints_qty_per_one_parent, vec![1.024678]);
-        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.057663]);
+        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.046086]);
     }
 
     #[tokio::test]
@@ -314,6 +305,6 @@ mod tests {
         };
 
         assert_eq!(protected.mints_qty_per_one_parent, vec![1.024812]);
-        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.056128]);
+        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.046306]);
     }
 }
