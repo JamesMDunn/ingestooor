@@ -3,7 +3,6 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::Result;
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
-use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
 use std::str::FromStr;
@@ -18,15 +17,15 @@ use step_ingestooor_idl_gens::nx_leverage_gen::nx_leverage::accounts::{
     jupiterAccount, marginAccount, marginPool,
 };
 use step_ingestooor_sdk::dooot::{
-    InterestRateData, PSNxPositionDooot, PositionType, SwapTemp, VSolPositionDetail,
+    InterestRateData, PositionType, PsNxPositionDooot, SwapTemp, VSolPositionDetail,
 };
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{
         nx::{
-            CollateralDetail, LoanDetail, PSNxJupiterAccountDooot, PSNxLendingAccountDooot,
-            PSNxLendingPoolDooot, PSNxMarginAccountDooot, PSNxMarginPoolDooot,
-            PSNxSolayerPoolDooot, PSNxVSolPoolDooot, PSNxVSolPositionDooot,
+            CollateralDetail, LoanDetail, PsNxJupiterAccountDooot, PsNxLendingAccountDooot,
+            PsNxLendingPoolDooot, PsNxMarginAccountDooot, PsNxMarginPoolDooot,
+            PsNxSolayerPoolDooot, PsNxVSolPoolDooot, PsNxVSolPositionDooot,
         },
         Dooot,
     },
@@ -88,50 +87,58 @@ impl TransactionParserTrait for Nx {
             match disc {
                 FRAG_POSITION_ACC_DISC => {
                     let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = PSNxPositionDooot {
+                        let ps_nx_position_dooot = PsNxPositionDooot {
                             time,
+                            account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
                             leverage_mint: info.nx_market.to_string(),
-                            collateral_tokens: Decimal::from(pos.collateral_tokens),
-                            borrow_tokens: Decimal::from(pos.borrow_tokens),
-                            collateral_note: Decimal::from(pos.collateral_note),
-                            borrow_note: Decimal::from(pos.borrow_note),
-                            leverage_note: Decimal::from(pos.leverage_note),
-                            leverage_tokens: Decimal::from(pos.leverage_tokens),
-                            liquidation_flag: Decimal::from(pos.liquidation_flag),
-                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            collateral_tokens: pos.collateral_tokens,
+                            borrow_tokens: pos.borrow_tokens,
+                            collateral_note: pos.collateral_note,
+                            borrow_note: pos.borrow_note,
+                            leverage_note: pos.leverage_note,
+                            leverage_tokens: pos.leverage_tokens,
+                            liquidation_flag: pos.liquidation_flag,
+                            leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Fragmetric,
                         };
-                        dooot.push(Dooot::PSNxPosition(ps_nx_position_dooot));
+                        dooot.push(Dooot::PsNxPosition(ps_nx_position_dooot));
                     }
                 }
                 SOLAYER_POSITION_ACC_DISC => {
                     let info = position::deserialize(&mut &data[DISC_BYTE..])?;
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = PSNxPositionDooot {
+                        let ps_nx_position_dooot = PsNxPositionDooot {
                             time,
+                            account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
                             leverage_mint: info.nx_market.to_string(),
-                            collateral_tokens: Decimal::from(pos.collateral_tokens),
-                            borrow_tokens: Decimal::from(pos.borrow_tokens),
-                            collateral_note: Decimal::from(pos.collateral_note),
-                            borrow_note: Decimal::from(pos.borrow_note),
-                            leverage_note: Decimal::from(pos.leverage_note),
-                            leverage_tokens: Decimal::from(pos.leverage_tokens),
-                            liquidation_flag: Decimal::from(pos.liquidation_flag),
-                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            collateral_tokens: pos.collateral_tokens,
+                            borrow_tokens: pos.borrow_tokens,
+                            collateral_note: pos.collateral_note,
+                            borrow_note: pos.borrow_note,
+                            leverage_note: pos.leverage_note,
+                            leverage_tokens: pos.leverage_tokens,
+                            liquidation_flag: pos.liquidation_flag,
+                            leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Solayer,
                         };
-                        dooot.push(Dooot::PSNxPosition(ps_nx_position_dooot));
+                        dooot.push(Dooot::PsNxPosition(ps_nx_position_dooot));
                     }
                 }
                 VSOL_POSITION_ACC_DISC => {
                     let info = vSolPosition::deserialize(&mut &data[DISC_BYTE..])?;
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+
                     let positions = info.positions;
                     let mut v_sol_positions = Vec::new();
                     for pos in positions {
@@ -139,43 +146,44 @@ impl TransactionParserTrait for Nx {
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
                             leverage_mint: pos.leverage_mint.to_string(),
-                            collateral_note: Decimal::from(pos.collateral_note),
-                            collateral_tokens: Decimal::from(pos.collateral_tokens),
-                            borrow_note: Decimal::from(pos.borrow_note),
-                            borrow_tokens: Decimal::from(pos.borrow_tokens),
-                            leverage_note: Decimal::from(pos.leverage_note),
-                            leverage_tokens: Decimal::from(pos.leverage_tokens),
-                            leverage_multiples: Decimal::from(pos.leverage_multiples),
-                            last_points_and_leverage_notes_rate: Decimal::from(
-                                pos.last_points_and_leverage_notes_rate,
-                            ),
-                            point_reward: Decimal::from(pos.point_reward),
+                            collateral_note: pos.collateral_note,
+                            collateral_tokens: pos.collateral_tokens,
+                            borrow_note: pos.borrow_note,
+                            borrow_tokens: pos.borrow_tokens,
+                            leverage_note: pos.leverage_note,
+                            leverage_tokens: pos.leverage_tokens,
+                            leverage_multiples: pos.leverage_multiples,
+                            last_points_and_leverage_notes_rate: pos
+                                .last_points_and_leverage_notes_rate,
+                            point_reward: pos.point_reward,
                         });
                     }
                     let swap_temp_detail = SwapTemp {
-                        before_amount: Decimal::from(info.swap_temp.before_amount),
-                        expected: Decimal::from(info.swap_temp.expected),
+                        before_amount: info.swap_temp.before_amount,
+                        expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_vsol_position_dooot = PSNxVSolPositionDooot {
+                    let ps_nx_vsol_position_dooot = PsNxVSolPositionDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         owner: info.owner.to_string(),
                         positions: v_sol_positions,
                         swap_temp: swap_temp_detail,
                     };
-                    dooot.push(Dooot::PSNxVSolPosition(ps_nx_vsol_position_dooot));
+                    dooot.push(Dooot::PsNxVSolPosition(ps_nx_vsol_position_dooot));
                 }
                 MARGIN_ACC_DISC => {
                     let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
 
                     let mut deposits_vec = Vec::new();
                     for deposit in &info.deposits {
                         let collateral_detail = CollateralDetail {
                             token_mint: deposit.token_mint.to_string(),
                             deposit_note: deposit.deposit_note.to_string(),
-                            deposit_token: Decimal::from(deposit.deposit_token),
-                            market_value: Decimal::from(deposit.market_value),
+                            deposit_token: deposit.deposit_token,
+                            market_value: deposit.market_value,
                         };
                         deposits_vec.push(collateral_detail);
                     }
@@ -185,134 +193,145 @@ impl TransactionParserTrait for Nx {
                         let loan_detail = LoanDetail {
                             token_mint: loan.token_mint.to_string(),
                             loan_note: loan.loan_note.to_string(),
-                            loan_token: Decimal::from(loan.loan_token),
+                            loan_token: loan.loan_token,
                         };
                         loans_vec.push(loan_detail);
                     }
                     let swap_temp_detail = SwapTemp {
-                        before_amount: Decimal::from(info.swap_temp.before_amount),
-                        expected: Decimal::from(info.swap_temp.expected),
+                        before_amount: info.swap_temp.before_amount,
+                        expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_margin_account_dooot = PSNxMarginAccountDooot {
+                    let ps_nx_margin_account_dooot = PsNxMarginAccountDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
                         owner: info.owner.to_string(),
                         deposits: deposits_vec,
                         loans: loans_vec,
-                        leverage: Decimal::from(info.leverage),
-                        jlp_notes: Decimal::from(info.jlp_notes),
+                        leverage: info.leverage,
+                        jlp_notes: info.jlp_notes,
                         active_loan: info.active_loan.to_string(),
                         active_collateral: info.active_collateral.to_string(),
                         swap_temp: swap_temp_detail,
-                        account_type: Decimal::from(info.account_type),
-                        liquidation_flag: Decimal::from(info.liquidation_flag),
+                        account_type: info.account_type,
+                        liquidation_flag: info.liquidation_flag,
                     };
-                    dooot.push(Dooot::PSNxMarginAccount(ps_nx_margin_account_dooot));
+                    dooot.push(Dooot::PsNxMarginAccount(ps_nx_margin_account_dooot));
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_margin_pool_dooot = PSNxMarginPoolDooot {
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+                    let ps_nx_margin_pool_dooot = PsNxMarginPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
                         vault: info.vault.to_string(),
                         fee_destination: info.fee_destination.to_string(),
                         pool_authority: info.pool_authority.to_string(),
                         token_mint: info.token_mint.to_string(),
                         token_price_oracle: info.token_price_oracle.to_string(),
-                        borrowed_tokens: Decimal::from(info.borrowed_tokens),
-                        deposit_tokens: Decimal::from(info.deposit_tokens),
-                        deposit_notes: Decimal::from(info.deposit_notes),
-                        loan_notes: Decimal::from(info.loan_notes),
-                        deposit_interest: Decimal::from(info.deposit_interest),
-                        loan_interest: Decimal::from(info.loan_interest),
-                        protocol_fee: Decimal::from(info.protocol_fee),
+                        borrowed_tokens: info.borrowed_tokens,
+                        deposit_tokens: info.deposit_tokens,
+                        deposit_notes: info.deposit_notes,
+                        loan_notes: info.loan_notes,
+                        deposit_interest: info.deposit_interest,
+                        loan_interest: info.loan_interest,
+                        protocol_fee: info.protocol_fee,
                         accrued_until: info.accrued_until,
-                        utilization_flag: Decimal::from(info.utilization_flag),
+                        utilization_flag: info.utilization_flag,
                     };
-                    dooot.push(Dooot::PSNxMarginPool(ps_nx_margin_pool_dooot));
+                    dooot.push(Dooot::PsNxMarginPool(ps_nx_margin_pool_dooot));
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_jupiter_account_dooot = PSNxJupiterAccountDooot {
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+                    let ps_nx_jupiter_account_dooot = PsNxJupiterAccountDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
                         admin: info.admin.to_string(),
                         jlp_mint: info.jlp_mint.to_string(),
                         jlp_account: info.jlp_account.to_string(),
-                        jupiter_notes: Decimal::from(info.jupiter_notes),
-                        jlp_position: Decimal::from(info.jlp_position),
+                        jupiter_notes: info.jupiter_notes,
+                        jlp_position: info.jlp_position,
                     };
-                    dooot.push(Dooot::PSNxJupiterAccount(ps_nx_jupiter_account_dooot));
+                    dooot.push(Dooot::PsNxJupiterAccount(ps_nx_jupiter_account_dooot));
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
                     let mut rates = Vec::new();
                     for rate in info.interest_rate_configs {
                         rates.push(InterestRateData {
-                            utilization_rate: Decimal::from(rate.utilization_rate),
-                            k_value: Decimal::from(rate.k_value),
-                            b_value: Decimal::from(rate.b_value),
+                            utilization_rate: rate.utilization_rate,
+                            k_value: rate.k_value,
+                            b_value: rate.b_value,
                         });
                     }
-                    let ps_nx_lending_pool_dooot = PSNxLendingPoolDooot {
+                    let ps_nx_lending_pool_dooot = PsNxLendingPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         token_mint: info.token_mint.to_string(),
-                        borrow_tokens: Decimal::from(info.borrow_tokens),
-                        borrow_notes: Decimal::from(info.borrow_notes),
-                        deposit_tokens: Decimal::from(info.deposit_tokens),
-                        deposit_notes: Decimal::from(info.deposit_notes),
-                        deposit_interest: Decimal::from(info.deposit_interest),
-                        borrow_interest: Decimal::from(info.borrow_interest),
-                        protocol_fee: Decimal::from(info.protocol_fee),
+                        borrow_tokens: info.borrow_tokens,
+                        borrow_notes: info.borrow_notes,
+                        deposit_tokens: info.deposit_tokens,
+                        deposit_notes: info.deposit_notes,
+                        deposit_interest: info.deposit_interest,
+                        borrow_interest: info.borrow_interest,
+                        protocol_fee: info.protocol_fee,
                         accrued_until: info.accrued_until,
-                        utilization_flag: Decimal::from(info.utilization_flag),
+                        utilization_flag: info.utilization_flag,
                         interest_rate_configs: rates,
                     };
-                    dooot.push(Dooot::PSNxLendingPool(ps_nx_lending_pool_dooot));
+                    dooot.push(Dooot::PsNxLendingPool(ps_nx_lending_pool_dooot));
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_lending_account_dooot = PSNxLendingAccountDooot {
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+                    let ps_nx_lending_account_dooot = PsNxLendingAccountDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         owner: info.owner.to_string(),
-                        deposit_notes: Decimal::from(info.deposit_notes),
-                        deposit_tokens: Decimal::from(info.deposit_tokens),
-                        last_note_rate: Decimal::from(info.last_note_rate),
-                        total_reward: Decimal::from(info.total_reward),
+                        deposit_notes: info.deposit_notes,
+                        deposit_tokens: info.deposit_tokens,
+                        last_note_rate: info.last_note_rate,
+                        total_reward: info.total_reward,
                     };
-                    dooot.push(Dooot::PSNxLendingAccount(ps_nx_lending_account_dooot));
+                    dooot.push(Dooot::PsNxLendingAccount(ps_nx_lending_account_dooot));
                 }
                 VSOL_POOL_DISC => {
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_vsol_pool_dooot = PSNxVSolPoolDooot {
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+                    let ps_nx_vsol_pool_dooot = PsNxVSolPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
-                        vsol_leverage_tokens: Decimal::from(info.vsol_leverage_tokens),
-                        vsol_leverage_notes: Decimal::from(info.vsol_leverage_notes),
-                        vsol_points: Decimal::from(info.vsol_points),
-                        last_vsol_point_per_leverage_note: Decimal::from(
-                            info.last_vsol_point_per_leverage_note,
-                        ),
-                        vsol_points_fee_claimable: Decimal::from(info.vsol_points_fee_claimable),
+                        vsol_leverage_tokens: info.vsol_leverage_tokens,
+                        vsol_leverage_notes: info.vsol_leverage_notes,
+                        vsol_points: info.vsol_points,
+                        last_vsol_point_per_leverage_note: info.last_vsol_point_per_leverage_note,
+                        vsol_points_fee_claimable: info.vsol_points_fee_claimable,
                         last_vsol_point_update_time: info.last_vsol_point_update_time,
                     };
-                    dooot.push(Dooot::PSNxVSolPool(ps_nx_vsol_pool_dooot));
+                    dooot.push(Dooot::PsNxVSolPool(ps_nx_vsol_pool_dooot));
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_solayer_pool_dooot = PSNxSolayerPoolDooot {
+                    println!("{:?}\n{:#?}", acct.pubkey, info);
+                    let ps_nx_solayer_pool_dooot = PsNxSolayerPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         lrt_mint: info.lrt_mint.to_string(),
-                        amount: Decimal::from(info.amount),
-                        total_nx_solayer_points: Decimal::from(info.total_nx_solayer_points),
+                        amount: info.amount,
+                        total_nx_solayer_points: info.total_nx_solayer_points,
                         last_update_time: info.last_update_time,
                     };
-                    dooot.push(Dooot::PSNxSolayerPool(ps_nx_solayer_pool_dooot));
+                    dooot.push(Dooot::PsNxSolayerPool(ps_nx_solayer_pool_dooot));
                 }
                 _ => continue,
             }
@@ -348,44 +367,46 @@ impl StateSource for Nx {
                     let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = PSNxPositionDooot {
+                        let ps_nx_position_dooot = PsNxPositionDooot {
                             time,
+                            account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
                             leverage_mint: info.nx_market.to_string(),
-                            collateral_tokens: Decimal::from(pos.collateral_tokens),
-                            borrow_tokens: Decimal::from(pos.borrow_tokens),
-                            collateral_note: Decimal::from(pos.collateral_note),
-                            borrow_note: Decimal::from(pos.borrow_note),
-                            leverage_note: Decimal::from(pos.leverage_note),
-                            leverage_tokens: Decimal::from(pos.leverage_tokens),
-                            liquidation_flag: Decimal::from(pos.liquidation_flag),
-                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            collateral_tokens: pos.collateral_tokens,
+                            borrow_tokens: pos.borrow_tokens,
+                            collateral_note: pos.collateral_note,
+                            borrow_note: pos.borrow_note,
+                            leverage_note: pos.leverage_note,
+                            leverage_tokens: pos.leverage_tokens,
+                            liquidation_flag: pos.liquidation_flag,
+                            leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Fragmetric,
                         };
-                        tx.send(Dooot::PSNxPosition(ps_nx_position_dooot))?;
+                        tx.send(Dooot::PsNxPosition(ps_nx_position_dooot))?;
                     }
                 }
                 SOLAYER_POSITION_ACC_DISC => {
                     let info = position::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = PSNxPositionDooot {
+                        let ps_nx_position_dooot = PsNxPositionDooot {
                             time,
+                            account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
                             leverage_mint: info.nx_market.to_string(),
-                            collateral_tokens: Decimal::from(pos.collateral_tokens),
-                            borrow_tokens: Decimal::from(pos.borrow_tokens),
-                            collateral_note: Decimal::from(pos.collateral_note),
-                            borrow_note: Decimal::from(pos.borrow_note),
-                            leverage_note: Decimal::from(pos.leverage_note),
-                            leverage_tokens: Decimal::from(pos.leverage_tokens),
-                            liquidation_flag: Decimal::from(pos.liquidation_flag),
-                            leverage_multiples: Decimal::from(pos.leverage_multiples),
+                            collateral_tokens: pos.collateral_tokens,
+                            borrow_tokens: pos.borrow_tokens,
+                            collateral_note: pos.collateral_note,
+                            borrow_note: pos.borrow_note,
+                            leverage_note: pos.leverage_note,
+                            leverage_tokens: pos.leverage_tokens,
+                            liquidation_flag: pos.liquidation_flag,
+                            leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Solayer,
                         };
-                        tx.send(Dooot::PSNxPosition(ps_nx_position_dooot))?;
+                        tx.send(Dooot::PsNxPosition(ps_nx_position_dooot))?;
                     }
                 }
                 VSOL_POSITION_ACC_DISC => {
@@ -397,32 +418,32 @@ impl StateSource for Nx {
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
                             leverage_mint: pos.leverage_mint.to_string(),
-                            collateral_note: Decimal::from(pos.collateral_note),
-                            collateral_tokens: Decimal::from(pos.collateral_tokens),
-                            borrow_note: Decimal::from(pos.borrow_note),
-                            borrow_tokens: Decimal::from(pos.borrow_tokens),
-                            leverage_note: Decimal::from(pos.leverage_note),
-                            leverage_tokens: Decimal::from(pos.leverage_tokens),
-                            leverage_multiples: Decimal::from(pos.leverage_multiples),
-                            last_points_and_leverage_notes_rate: Decimal::from(
-                                pos.last_points_and_leverage_notes_rate,
-                            ),
-                            point_reward: Decimal::from(pos.point_reward),
+                            collateral_note: pos.collateral_note,
+                            collateral_tokens: pos.collateral_tokens,
+                            borrow_note: pos.borrow_note,
+                            borrow_tokens: pos.borrow_tokens,
+                            leverage_note: pos.leverage_note,
+                            leverage_tokens: pos.leverage_tokens,
+                            leverage_multiples: pos.leverage_multiples,
+                            last_points_and_leverage_notes_rate: pos
+                                .last_points_and_leverage_notes_rate,
+                            point_reward: pos.point_reward,
                         });
                     }
                     let swap_temp_detail = SwapTemp {
-                        before_amount: Decimal::from(info.swap_temp.before_amount),
-                        expected: Decimal::from(info.swap_temp.expected),
+                        before_amount: info.swap_temp.before_amount,
+                        expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_vsol_position_dooot = PSNxVSolPositionDooot {
+                    let ps_nx_vsol_position_dooot = PsNxVSolPositionDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         owner: info.owner.to_string(),
                         positions: v_sol_positions,
                         swap_temp: swap_temp_detail,
                     };
-                    tx.send(Dooot::PSNxVSolPosition(ps_nx_vsol_position_dooot))?;
+                    tx.send(Dooot::PsNxVSolPosition(ps_nx_vsol_position_dooot))?;
                 }
                 MARGIN_ACC_DISC => {
                     let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
@@ -432,8 +453,8 @@ impl StateSource for Nx {
                         let collateral_detail = CollateralDetail {
                             token_mint: deposit.token_mint.to_string(),
                             deposit_note: deposit.deposit_note.to_string(),
-                            deposit_token: Decimal::from(deposit.deposit_token),
-                            market_value: Decimal::from(deposit.market_value),
+                            deposit_token: deposit.deposit_token,
+                            market_value: deposit.market_value,
                         };
                         deposits_vec.push(collateral_detail);
                     }
@@ -443,134 +464,139 @@ impl StateSource for Nx {
                         let loan_detail = LoanDetail {
                             token_mint: loan.token_mint.to_string(),
                             loan_note: loan.loan_note.to_string(),
-                            loan_token: Decimal::from(loan.loan_token),
+                            loan_token: loan.loan_token,
                         };
                         loans_vec.push(loan_detail);
                     }
                     let swap_temp_detail = SwapTemp {
-                        before_amount: Decimal::from(info.swap_temp.before_amount),
-                        expected: Decimal::from(info.swap_temp.expected),
+                        before_amount: info.swap_temp.before_amount,
+                        expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_margin_account_dooot = PSNxMarginAccountDooot {
+                    let ps_nx_margin_account_dooot = PsNxMarginAccountDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
                         owner: info.owner.to_string(),
                         deposits: deposits_vec,
                         loans: loans_vec,
-                        leverage: Decimal::from(info.leverage),
-                        jlp_notes: Decimal::from(info.jlp_notes),
+                        leverage: info.leverage,
+                        jlp_notes: info.jlp_notes,
                         active_loan: info.active_loan.to_string(),
                         active_collateral: info.active_collateral.to_string(),
                         swap_temp: swap_temp_detail,
-                        account_type: Decimal::from(info.account_type),
-                        liquidation_flag: Decimal::from(info.liquidation_flag),
+                        account_type: info.account_type,
+                        liquidation_flag: info.liquidation_flag,
                     };
-                    tx.send(Dooot::PSNxMarginAccount(ps_nx_margin_account_dooot))?;
+                    tx.send(Dooot::PsNxMarginAccount(ps_nx_margin_account_dooot))?;
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_margin_pool_dooot = PSNxMarginPoolDooot {
+                    let ps_nx_margin_pool_dooot = PsNxMarginPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
                         vault: info.vault.to_string(),
                         fee_destination: info.fee_destination.to_string(),
                         pool_authority: info.pool_authority.to_string(),
                         token_mint: info.token_mint.to_string(),
                         token_price_oracle: info.token_price_oracle.to_string(),
-                        borrowed_tokens: Decimal::from(info.borrowed_tokens),
-                        deposit_tokens: Decimal::from(info.deposit_tokens),
-                        deposit_notes: Decimal::from(info.deposit_notes),
-                        loan_notes: Decimal::from(info.loan_notes),
-                        deposit_interest: Decimal::from(info.deposit_interest),
-                        loan_interest: Decimal::from(info.loan_interest),
-                        protocol_fee: Decimal::from(info.protocol_fee),
+                        borrowed_tokens: info.borrowed_tokens,
+                        deposit_tokens: info.deposit_tokens,
+                        deposit_notes: info.deposit_notes,
+                        loan_notes: info.loan_notes,
+                        deposit_interest: info.deposit_interest,
+                        loan_interest: info.loan_interest,
+                        protocol_fee: info.protocol_fee,
                         accrued_until: info.accrued_until,
-                        utilization_flag: Decimal::from(info.utilization_flag),
+                        utilization_flag: info.utilization_flag,
                     };
-                    tx.send(Dooot::PSNxMarginPool(ps_nx_margin_pool_dooot))?;
+                    tx.send(Dooot::PsNxMarginPool(ps_nx_margin_pool_dooot))?;
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_jupiter_account_dooot = PSNxJupiterAccountDooot {
+                    let ps_nx_jupiter_account_dooot = PsNxJupiterAccountDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
                         admin: info.admin.to_string(),
                         jlp_mint: info.jlp_mint.to_string(),
                         jlp_account: info.jlp_account.to_string(),
-                        jupiter_notes: Decimal::from(info.jupiter_notes),
-                        jlp_position: Decimal::from(info.jlp_position),
+                        jupiter_notes: info.jupiter_notes,
+                        jlp_position: info.jlp_position,
                     };
-                    tx.send(Dooot::PSNxJupiterAccount(ps_nx_jupiter_account_dooot))?;
+                    tx.send(Dooot::PsNxJupiterAccount(ps_nx_jupiter_account_dooot))?;
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
                     let mut rates = Vec::new();
                     for rate in info.interest_rate_configs {
                         rates.push(InterestRateData {
-                            utilization_rate: Decimal::from(rate.utilization_rate),
-                            k_value: Decimal::from(rate.k_value),
-                            b_value: Decimal::from(rate.b_value),
+                            utilization_rate: rate.utilization_rate,
+                            k_value: rate.k_value,
+                            b_value: rate.b_value,
                         });
                     }
-                    let ps_nx_lending_pool_dooot = PSNxLendingPoolDooot {
+                    let ps_nx_lending_pool_dooot = PsNxLendingPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         token_mint: info.token_mint.to_string(),
-                        borrow_tokens: Decimal::from(info.borrow_tokens),
-                        borrow_notes: Decimal::from(info.borrow_notes),
-                        deposit_tokens: Decimal::from(info.deposit_tokens),
-                        deposit_notes: Decimal::from(info.deposit_notes),
-                        deposit_interest: Decimal::from(info.deposit_interest),
-                        borrow_interest: Decimal::from(info.borrow_interest),
-                        protocol_fee: Decimal::from(info.protocol_fee),
+                        borrow_tokens: info.borrow_tokens,
+                        borrow_notes: info.borrow_notes,
+                        deposit_tokens: info.deposit_tokens,
+                        deposit_notes: info.deposit_notes,
+                        deposit_interest: info.deposit_interest,
+                        borrow_interest: info.borrow_interest,
+                        protocol_fee: info.protocol_fee,
                         accrued_until: info.accrued_until,
-                        utilization_flag: Decimal::from(info.utilization_flag),
+                        utilization_flag: info.utilization_flag,
                         interest_rate_configs: rates,
                     };
-                    tx.send(Dooot::PSNxLendingPool(ps_nx_lending_pool_dooot))?;
+                    tx.send(Dooot::PsNxLendingPool(ps_nx_lending_pool_dooot))?;
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_lending_account_dooot = PSNxLendingAccountDooot {
+                    let ps_nx_lending_account_dooot = PsNxLendingAccountDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         owner: info.owner.to_string(),
-                        deposit_notes: Decimal::from(info.deposit_notes),
-                        deposit_tokens: Decimal::from(info.deposit_tokens),
-                        last_note_rate: Decimal::from(info.last_note_rate),
-                        total_reward: Decimal::from(info.total_reward),
+                        deposit_notes: info.deposit_notes,
+                        deposit_tokens: info.deposit_tokens,
+                        last_note_rate: info.last_note_rate,
+                        total_reward: info.total_reward,
                     };
-                    tx.send(Dooot::PSNxLendingAccount(ps_nx_lending_account_dooot))?;
+                    tx.send(Dooot::PsNxLendingAccount(ps_nx_lending_account_dooot))?;
                 }
                 VSOL_POOL_DISC => {
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_vsol_pool_dooot = PSNxVSolPoolDooot {
+                    let ps_nx_vsol_pool_dooot = PsNxVSolPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
-                        vsol_leverage_tokens: Decimal::from(info.vsol_leverage_tokens),
-                        vsol_leverage_notes: Decimal::from(info.vsol_leverage_notes),
-                        vsol_points: Decimal::from(info.vsol_points),
-                        last_vsol_point_per_leverage_note: Decimal::from(
-                            info.last_vsol_point_per_leverage_note,
-                        ),
-                        vsol_points_fee_claimable: Decimal::from(info.vsol_points_fee_claimable),
+                        vsol_leverage_tokens: info.vsol_leverage_tokens,
+                        vsol_leverage_notes: info.vsol_leverage_notes,
+                        vsol_points: info.vsol_points,
+                        last_vsol_point_per_leverage_note: info.last_vsol_point_per_leverage_note,
+                        vsol_points_fee_claimable: info.vsol_points_fee_claimable,
                         last_vsol_point_update_time: info.last_vsol_point_update_time,
                     };
-                    tx.send(Dooot::PSNxVSolPool(ps_nx_vsol_pool_dooot))?;
+                    tx.send(Dooot::PsNxVSolPool(ps_nx_vsol_pool_dooot))?;
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_solayer_pool_dooot = PSNxSolayerPoolDooot {
+                    let ps_nx_solayer_pool_dooot = PsNxSolayerPoolDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
                         lrt_mint: info.lrt_mint.to_string(),
-                        amount: Decimal::from(info.amount),
-                        total_nx_solayer_points: Decimal::from(info.total_nx_solayer_points),
+                        amount: info.amount,
+                        total_nx_solayer_points: info.total_nx_solayer_points,
                         last_update_time: info.last_update_time,
                     };
-                    tx.send(Dooot::PSNxSolayerPool(ps_nx_solayer_pool_dooot))?;
+                    tx.send(Dooot::PsNxSolayerPool(ps_nx_solayer_pool_dooot))?;
                 }
                 _ => continue,
             }
