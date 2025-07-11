@@ -149,6 +149,7 @@ impl TransactionParserTrait for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
+                        position_pubkey: acct.pubkey.to_string(),
                         qty_staked: kamino_user_state.active_stake_scaled as u64,
                         reward_atoms_per_atom_complete: vec![], // Not provided for the user
                         reward_atoms_pending,
@@ -270,6 +271,7 @@ impl StateSource for KaminoFarms {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
+                        position_pubkey: acct.pubkey.to_string(),
                         qty_staked: kamino_user_state.active_stake_scaled as u64,
                         reward_atoms_per_atom_complete: vec![],
                         reward_atoms_pending,
