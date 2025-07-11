@@ -24,8 +24,8 @@ use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
     ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
-    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
-    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
+    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot,
+    MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
     OraclePriceEventDooot, PsNxJupiterAccountDooot, PsNxLendingAccountDooot, PsNxLendingPoolDooot,
     PsNxMarginAccountDooot, PsNxMarginPoolDooot, PsNxPositionDooot, PsNxSolayerPoolDooot,
     PsNxVSolPoolDooot, PsNxVSolPositionDooot, RepeatingOrderUserDooot, RewardOptionUserDooot,
@@ -569,6 +569,8 @@ impl Ingestooor {
         let sol_balance_task = ch_data_writer.make_inserter_task::<SolBalanceUserDooot>()?;
         let liquidity_change_event_task =
             ch_data_writer.make_inserter_task::<LiquidityChangeEventDooot>()?;
+        let managed_account_task =
+            ch_data_writer.make_inserter_task::<ManagedAccountUserDooot>()?;
         let lp_info_gstate_task = ch_data_writer.make_inserter_task::<LPInfoDooot>()?;
         let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmGlobalDooot>()?;
         let lp_user_dlmm_position_task = ch_data_writer.make_inserter_task::<DlmmUserDooot>()?;
@@ -656,6 +658,9 @@ impl Ingestooor {
             }
             _ = global_clmm_state_task => {
                 log::info!("Global clmm state task finished");
+            }
+            _ = managed_account_task => {
+                log::info!("Managed account task finished");
             }
             _ = user_clmm_state_task => {
                 log::info!("User clmm state task finished");

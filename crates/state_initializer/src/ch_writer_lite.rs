@@ -97,6 +97,7 @@ define_ch_writer_lite! {
     (TokenMissingOwner, TokenMissingOwnerGlobalDooot, i_token_missing_owner),
     (ClaimableBalanceUser, ClaimableBalanceUserDooot, i_claimable_balance_user),
     (TokenPriceGlobal, TokenPriceGlobalDooot, i_token_price_global),
+    (ManagedAccountUser, ManagedAccountUserDooot, i_managed_account_user),
     (RewardOptionUser, RewardOptionUserDooot, i_reward_option_user),
     (VaultInfo, VaultInfoDooot, i_vault_info),
     (YieldBearingGlobal, YieldBearingGlobalDooot, i_yield_bearing_global),

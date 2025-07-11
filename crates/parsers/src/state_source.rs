@@ -31,11 +31,13 @@ use crate::spl::tokens::TokenTransfer;
 use crate::spl::yield_bearing::jlp::JLP;
 use crate::staking::flash::FlashTrade;
 use crate::staking::fragmetric_restake::FragmetricRestake;
-use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, Drift, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults};
+use crate::{
+    AtrixAmmV1, DriftFarms, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults, RaydiumFarmsV3,
+    RaydiumFarmsV5,
+};
 
 pub struct StateSourceParserManager;
 
@@ -66,8 +68,9 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(Solend),
-            StateSourcingParser::from(RaydiumStaking),
-            StateSourcingParser::from(Drift),
+            StateSourcingParser::from(RaydiumFarmsV3),
+            StateSourcingParser::from(RaydiumFarmsV5),
+            StateSourcingParser::from(DriftFarms),
             StateSourcingParser::from(JupiterDCA),
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
@@ -123,8 +126,9 @@ pub enum StateSourcingParser {
     RaydiumAmmV4,
     Solend,
     Saros,
-    RaydiumStaking,
-    Drift,
+    RaydiumFarmsV3,
+    RaydiumFarmsV5,
+    DriftFarms,
     JupiterDCA,
     FlashTrade,
     FragmetricRestake,

@@ -6,7 +6,7 @@ use borsh::BorshDeserialize;
 
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
-    dooot::{Dooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmUserDooot},
+    dooot::{Dooot, FarmInfoDooot, FarmUserDooot},
     trait_defs::{
         cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
     },
@@ -57,10 +57,8 @@ impl crate::TransactionParserTrait for JupiterStaking {
             if discrim == Locker::discriminator().1 {
                 let locker = Locker::deserialize(&mut &data[8..])?;
                 let farm_info = Dooot::FarmInfo(FarmInfoDooot {
-                    deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                        mint: locker.token_mint.to_string(),
-                        vault: acct.pubkey.to_string(), // vault is the users escrows
-                    }],
+                    deposit_token_mint: locker.token_mint.to_string(),
+                    deposit_token_vault: acct.pubkey.to_string(), // vault is the users escrows
                     reward_token_vaults: vec![],
                     farm_pubkey: acct.pubkey.to_string(),
                     program_pubkey: JUPITER_STAKING_PROGRAM_ID.to_string(),
@@ -71,12 +69,13 @@ impl crate::TransactionParserTrait for JupiterStaking {
                 let escrow = Escrow::deserialize(&mut &data[8..])?;
                 let farm_user = Dooot::FarmUser(FarmUserDooot {
                     time,
-                    last_updated_slot: None,
                     farm_pubkey: escrow.locker.to_string(),
                     user_pubkey: escrow.owner.to_string(),
-                    reward_tokens_pending: vec![],
-                    reward_tokens_complete: vec![],
-                    token_deposits: vec![escrow.amount.into()],
+                    position_pubkey: acct.pubkey.to_string(),
+                    qty_staked: escrow.amount,
+                    reward_atoms_pending: vec![],
+                    reward_atoms_per_atom_complete: vec![],
+                    closed: false,
                 });
                 dooot.push(farm_user);
             }
@@ -106,10 +105,8 @@ impl StateSource for JupiterStaking {
             if data.starts_with(Locker::discriminator().1) {
                 let locker = Locker::deserialize(&mut &data[8..])?;
                 let farm_info = Dooot::FarmInfo(FarmInfoDooot {
-                    deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                        mint: locker.token_mint.to_string(),
-                        vault: acct.pubkey.to_string(), // vault is the users escrows
-                    }],
+                    deposit_token_mint: locker.token_mint.to_string(),
+                    deposit_token_vault: acct.pubkey.to_string(), // vault is the users escrows
                     reward_token_vaults: vec![],
                     farm_pubkey: acct.pubkey.to_string(),
                     program_pubkey: JUPITER_STAKING_PROGRAM_ID.to_string(),
@@ -120,12 +117,13 @@ impl StateSource for JupiterStaking {
                 let escrow = Escrow::deserialize(&mut &data[8..])?;
                 let farm_user = Dooot::FarmUser(FarmUserDooot {
                     time,
-                    last_updated_slot: None,
                     farm_pubkey: escrow.locker.to_string(),
                     user_pubkey: escrow.owner.to_string(),
-                    reward_tokens_pending: vec![],
-                    reward_tokens_complete: vec![],
-                    token_deposits: vec![escrow.amount.into()],
+                    position_pubkey: acct.pubkey.to_string(),
+                    qty_staked: escrow.amount,
+                    reward_atoms_pending: vec![],
+                    reward_atoms_per_atom_complete: vec![],
+                    closed: false,
                 });
                 tx.send(farm_user)?;
             }
