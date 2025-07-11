@@ -26,11 +26,10 @@ use step_ingestooor_sdk::dooot::{
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
     LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
     MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
-    OraclePriceEventDooot, PsNxLendJupiterAccountDooot, PsNxLendLendingAccountDooot,
-    PsNxLendLendingPoolDooot, PsNxLendMarginAccountDooot, PsNxLendMarginPoolDooot,
-    PsNxLendPositionDooot, PsNxLendSolayerPoolDooot, PsNxLendVSolPoolDooot,
-    PsNxLendVSolPositionDooot, RepeatingOrderUserDooot, RewardOptionUserDooot,
-    SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
+    NxLendJupiterAccountDooot, NxLendLendingAccountDooot, NxLendLendingPoolDooot,
+    NxLendMarginAccountDooot, NxLendMarginPoolDooot, NxLendPositionDooot, NxLendSolayerPoolDooot,
+    NxLendVSolPoolDooot, NxLendVSolPositionDooot, OraclePriceEventDooot, RepeatingOrderUserDooot,
+    RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
     SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot,
     TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
     YieldBearingGlobalDooot,
@@ -586,22 +585,21 @@ impl Ingestooor {
         let subs_purchase_task =
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
-        let psnx_position_task = ch_data_writer.make_inserter_task::<PsNxLendPositionDooot>()?;
-        let psnx_margin_pool_task =
-            ch_data_writer.make_inserter_task::<PsNxLendMarginPoolDooot>()?;
-        let psnx_vsol_pool_task = ch_data_writer.make_inserter_task::<PsNxLendVSolPoolDooot>()?;
+        let psnx_position_task = ch_data_writer.make_inserter_task::<NxLendPositionDooot>()?;
+        let psnx_margin_pool_task = ch_data_writer.make_inserter_task::<NxLendMarginPoolDooot>()?;
+        let psnx_vsol_pool_task = ch_data_writer.make_inserter_task::<NxLendVSolPoolDooot>()?;
         let psnx_margin_account_task =
-            ch_data_writer.make_inserter_task::<PsNxLendMarginAccountDooot>()?;
+            ch_data_writer.make_inserter_task::<NxLendMarginAccountDooot>()?;
         let psnx_solayer_pool_task =
-            ch_data_writer.make_inserter_task::<PsNxLendSolayerPoolDooot>()?;
+            ch_data_writer.make_inserter_task::<NxLendSolayerPoolDooot>()?;
         let psnx_jupiter_account_task =
-            ch_data_writer.make_inserter_task::<PsNxLendJupiterAccountDooot>()?;
+            ch_data_writer.make_inserter_task::<NxLendJupiterAccountDooot>()?;
         let psnx_lending_account_task =
-            ch_data_writer.make_inserter_task::<PsNxLendLendingAccountDooot>()?;
+            ch_data_writer.make_inserter_task::<NxLendLendingAccountDooot>()?;
         let psnx_lending_pool_task =
-            ch_data_writer.make_inserter_task::<PsNxLendLendingPoolDooot>()?;
+            ch_data_writer.make_inserter_task::<NxLendLendingPoolDooot>()?;
         let psnx_vsol_position_task =
-            ch_data_writer.make_inserter_task::<PsNxLendVSolPositionDooot>()?;
+            ch_data_writer.make_inserter_task::<NxLendVSolPositionDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {

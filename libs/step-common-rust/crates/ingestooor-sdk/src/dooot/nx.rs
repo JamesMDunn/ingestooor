@@ -10,11 +10,11 @@ use ts_rs::TS;
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_vsol_pool_dooot",
-    queue = "ps_nx_lend_vsol_pool_dooot",
+    queue = "nx_lend_vsol_pool_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendVSolPool")]
-pub struct PsNxLendVSolPoolDooot {
+#[dooot(name = "NxLendVSolPool")]
+pub struct NxLendVSolPoolDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -38,11 +38,11 @@ pub struct PsNxLendVSolPoolDooot {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_lending_pool_dooot",
-    queue = "ps_nx_lend_lending_pool_dooot",
+    queue = "nx_lend_lending_pool_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendLendingPool")]
-pub struct PsNxLendLendingPoolDooot {
+#[dooot(name = "NxLendLendingPool")]
+pub struct NxLendLendingPoolDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -71,11 +71,11 @@ pub struct PsNxLendLendingPoolDooot {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_lending_account_dooot",
-    queue = "ps_nx_lend_lending_account_dooot",
+    queue = "nx_lend_lending_account_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendLendingAccount")]
-pub struct PsNxLendLendingAccountDooot {
+#[dooot(name = "NxLendLendingAccount")]
+pub struct NxLendLendingAccountDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -98,11 +98,11 @@ pub struct PsNxLendLendingAccountDooot {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_solayer_pool_dooot",
-    queue = "ps_nx_lend_solayer_pool_dooot",
+    queue = "nx_lend_solayer_pool_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendSolayerPool")]
-pub struct PsNxLendSolayerPoolDooot {
+#[dooot(name = "NxLendSolayerPool")]
+pub struct NxLendSolayerPoolDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -124,11 +124,11 @@ pub struct PsNxLendSolayerPoolDooot {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_jupiter_account_dooot",
-    queue = "ps_nx_lend_jupiter_account_dooot",
+    queue = "nx_lend_jupiter_account_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendJupiterAccount")]
-pub struct PsNxLendJupiterAccountDooot {
+#[dooot(name = "NxLendJupiterAccount")]
+pub struct NxLendJupiterAccountDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -161,11 +161,11 @@ pub enum PositionType {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_position_dooot",
-    queue = "ps_nx_lend_position_dooot",
+    queue = "nx_lend_position_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendPosition")]
-pub struct PsNxLendPositionDooot {
+#[dooot(name = "NxLendPosition")]
+pub struct NxLendPositionDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -195,11 +195,11 @@ pub struct PsNxLendPositionDooot {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_margin_pool_dooot",
-    queue = "ps_nx_lend_margin_pool_dooot",
+    queue = "nx_lend_margin_pool_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendMarginPool")]
-pub struct PsNxLendMarginPoolDooot {
+#[dooot(name = "NxLendMarginPool")]
+pub struct NxLendMarginPoolDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -231,11 +231,11 @@ pub struct PsNxLendMarginPoolDooot {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_margin_account_dooot",
-    queue = "ps_nx_lend_margin_account_dooot",
+    queue = "nx_lend_margin_account_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendMarginAccount")]
-pub struct PsNxLendMarginAccountDooot {
+#[dooot(name = "NxLendMarginAccount")]
+pub struct NxLendMarginAccountDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -261,11 +261,11 @@ pub struct PsNxLendMarginAccountDooot {
 )]
 #[clickhouse(
     table = "incoming_ps_nx_lend_vsol_position_dooot",
-    queue = "ps_nx_lend_vsol_position_dooot",
+    queue = "nx_lend_vsol_position_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "PSNxLendVSolPosition")]
-pub struct PsNxLendVSolPositionDooot {
+#[dooot(name = "NxLendVSolPosition")]
+pub struct NxLendVSolPositionDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
