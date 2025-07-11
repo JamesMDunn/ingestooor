@@ -270,7 +270,12 @@ impl TransactionParserTrait for Saros {
                                 fees: vec![SwapFees {
                                     mint: mint_in.to_string(),
                                     amount: Decimal::from(
-                                        amount_in * trade_fee_numerator / trade_fee_denominator,
+                                        amount_in
+                                            .checked_mul(trade_fee_numerator)
+                                            .and_then(|product| {
+                                                product.checked_div(trade_fee_denominator)
+                                            })
+                                            .unwrap_or(0),
                                     ),
                                 }],
                                 tx_sig: decoded_transaction.get_signature().to_string(),
