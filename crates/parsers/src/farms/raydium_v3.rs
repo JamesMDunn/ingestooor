@@ -102,6 +102,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             time,
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
+                            position_pubkey: acct.pubkey.to_string(),
                             qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v3
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
@@ -116,6 +117,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             time,
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
+                            position_pubkey: acct.pubkey.to_string(),
                             qty_staked: farm.deposited,
                             reward_atoms_pending: vec![], // no reward atoms pending for ray v3
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
@@ -155,6 +157,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             time,
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
+                            position_pubkey: acct.pubkey.to_string(),
                             qty_staked: 0,
                             reward_atoms_pending: vec![],
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
@@ -169,6 +172,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             time,
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
+                            position_pubkey: acct.pubkey.to_string(),
                             qty_staked: 0,
                             reward_atoms_pending: vec![],
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
@@ -238,6 +242,7 @@ impl StateSource for RaydiumFarmsV3 {
                         time,
                         farm_pubkey: farm.id.to_string(),
                         user_pubkey: farm.owner.to_string(),
+                        position_pubkey: acct.pubkey.to_string(),
                         qty_staked: farm.deposited,
                         reward_atoms_pending: vec![], // no reward atoms pending for ray v3
                         reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()],
@@ -252,6 +257,7 @@ impl StateSource for RaydiumFarmsV3 {
                         time,
                         farm_pubkey: farm.id.to_string(),
                         user_pubkey: farm.owner.to_string(),
+                        position_pubkey: acct.pubkey.to_string(),
                         qty_staked: farm.deposited,
                         reward_atoms_pending: vec![], // no reward atoms pending for ray v3
                         reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3

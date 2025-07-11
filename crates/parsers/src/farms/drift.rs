@@ -146,6 +146,7 @@ impl TransactionParserTrait for DriftFarms {
                     time,
                     user_pubkey: insurance_fund_stake_datum.pubkey.to_string(),
                     farm_pubkey: post_spot_market.pubkey.to_string(),
+                    position_pubkey: insurance_fund_stake_datum.pubkey.to_string(),
                     qty_staked: insurance_fund_stake.if_shares as u64, // CHECK u128 CONVERSION
                     reward_atoms_pending: vec![],
                     reward_atoms_per_atom_complete: vec![],
@@ -182,8 +183,10 @@ impl StateSource for DriftFarms {
         let mut user_dooots = vec![];
         // grouped by market index
         let mut insurance_fund_stake_accounts = HashMap::new();
+        let mut insurance_fund_stake_pubkeys = HashMap::new();
         for account in drift_accounts {
             let data = account.account.data();
+            let pubkey = account.pubkey;
             let Some(discrim) = data.get(..8) else {
                 continue;
             };
@@ -198,6 +201,7 @@ impl StateSource for DriftFarms {
                     .entry(insurance_fund_stake.market_index)
                     .or_insert(vec![])
                     .push(insurance_fund_stake);
+                insurance_fund_stake_pubkeys.insert(insurance_fund_stake.market_index, pubkey);
             }
         }
 
@@ -252,6 +256,10 @@ impl StateSource for DriftFarms {
                         time,
                         user_pubkey: insurance_fund_stake.authority.to_string(),
                         farm_pubkey: spot_market_key.to_string(),
+                        position_pubkey: insurance_fund_stake_pubkeys
+                            .get(&spot_market.market_index)
+                            .expect("position pubkey not found")
+                            .to_string(),
                         qty_staked: insurance_fund_stake.if_shares as u64, // CHECK u128 CONVERSION
                         reward_atoms_pending: vec![],
                         reward_atoms_per_atom_complete: vec![],

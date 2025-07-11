@@ -114,6 +114,7 @@ impl TransactionParserTrait for MeteoraFarms {
                         time,
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
+                        position_pubkey: acct.pubkey.to_string(),
                         reward_atoms_pending: vec![
                             user.reward_a_per_token_pending,
                             user.reward_b_per_token_pending,
@@ -218,6 +219,7 @@ impl StateSource for MeteoraFarms {
                         time,
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
+                        position_pubkey: acct.pubkey.to_string(),
                         reward_atoms_pending: vec![
                             user.reward_a_per_token_pending,
                             user.reward_b_per_token_pending,
