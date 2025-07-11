@@ -76,7 +76,7 @@ impl TransactionParserTrait for Nx {
         );
 
         for acct in accts_iter {
-            let Some(post) = acct.unpack_post_datum()? else {
+            let Some(data) = acct.unpack_post_datum()? else {
                 log::warn!(
                     "No post datum for MarginFi acct {}, may be closed",
                     acct.pubkey
@@ -84,17 +84,17 @@ impl TransactionParserTrait for Nx {
                 continue;
             };
 
-            let disc = &post[..DISC_BYTE];
+            let disc = &data[..DISC_BYTE];
             match disc {
                 FRAG_POSITION_ACC_DISC => {
-                    let info = fragmetricPosition::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
                         let ps_nx_position_dooot = PSNxPositionDooot {
                             time,
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
-                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            leverage_mint: info.nx_market.to_string(),
                             collateral_tokens: Decimal::from(pos.collateral_tokens),
                             borrow_tokens: Decimal::from(pos.borrow_tokens),
                             collateral_note: Decimal::from(pos.collateral_note),
@@ -108,16 +108,15 @@ impl TransactionParserTrait for Nx {
                         dooot.push(Dooot::PSNxPosition(ps_nx_position_dooot));
                     }
                 }
-                //todo: this gotta be leverage dooot
                 SOLAYER_POSITION_ACC_DISC => {
-                    let info = position::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = position::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
                         let ps_nx_position_dooot = PSNxPositionDooot {
                             time,
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
-                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            leverage_mint: info.nx_market.to_string(),
                             collateral_tokens: Decimal::from(pos.collateral_tokens),
                             borrow_tokens: Decimal::from(pos.borrow_tokens),
                             collateral_note: Decimal::from(pos.collateral_note),
@@ -131,9 +130,8 @@ impl TransactionParserTrait for Nx {
                         dooot.push(Dooot::PSNxPosition(ps_nx_position_dooot));
                     }
                 }
-                //todo: this gotta be leverage dooot
                 VSOL_POSITION_ACC_DISC => {
-                    let info = vSolPosition::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = vSolPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     let mut v_sol_positions = Vec::new();
                     for pos in positions {
@@ -169,9 +167,8 @@ impl TransactionParserTrait for Nx {
                     dooot.push(Dooot::PSNxVSolPosition(ps_nx_vsol_position_dooot));
                 }
                 MARGIN_ACC_DISC => {
-                    let info = marginAccount::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
 
-                    // Convert deposit details to our CollateralDetail struct format
                     let mut deposits_vec = Vec::new();
                     for deposit in &info.deposits {
                         let collateral_detail = CollateralDetail {
@@ -183,7 +180,6 @@ impl TransactionParserTrait for Nx {
                         deposits_vec.push(collateral_detail);
                     }
 
-                    // Convert loan details to our LoanDetail struct format
                     let mut loans_vec = Vec::new();
                     for loan in &info.loans {
                         let loan_detail = LoanDetail {
@@ -198,7 +194,6 @@ impl TransactionParserTrait for Nx {
                         expected: Decimal::from(info.swap_temp.expected),
                     };
 
-                    // Create the PSNxMarginAccountDooot struct which now exists
                     let ps_nx_margin_account_dooot = PSNxMarginAccountDooot {
                         time,
                         leveragefi: info.leveragefi.to_string(),
@@ -216,7 +211,7 @@ impl TransactionParserTrait for Nx {
                     dooot.push(Dooot::PSNxMarginAccount(ps_nx_margin_account_dooot));
                 }
                 MARGIN_POOL_DISC => {
-                    let info = marginPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
                     let ps_nx_margin_pool_dooot = PSNxMarginPoolDooot {
                         time,
                         leveragefi: info.leveragefi.to_string(),
@@ -239,7 +234,7 @@ impl TransactionParserTrait for Nx {
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
-                    let info = jupiterAccount::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
                     let ps_nx_jupiter_account_dooot = PSNxJupiterAccountDooot {
                         time,
                         leveragefi: info.leveragefi.to_string(),
@@ -252,7 +247,7 @@ impl TransactionParserTrait for Nx {
                     dooot.push(Dooot::PSNxJupiterAccount(ps_nx_jupiter_account_dooot));
                 }
                 LENDING_POOL_DISC => {
-                    let info = lendingPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
                     let mut rates = Vec::new();
                     for rate in info.interest_rate_configs {
                         rates.push(InterestRateData {
@@ -279,7 +274,7 @@ impl TransactionParserTrait for Nx {
                     dooot.push(Dooot::PSNxLendingPool(ps_nx_lending_pool_dooot));
                 }
                 LENDING_ACC_DISC => {
-                    let info = lendingAccount::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
                     let ps_nx_lending_account_dooot = PSNxLendingAccountDooot {
                         time,
                         nx_market: info.nx_market.to_string(),
@@ -292,7 +287,7 @@ impl TransactionParserTrait for Nx {
                     dooot.push(Dooot::PSNxLendingAccount(ps_nx_lending_account_dooot));
                 }
                 VSOL_POOL_DISC => {
-                    let info = vSolPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
                     let ps_nx_vsol_pool_dooot = PSNxVSolPoolDooot {
                         time,
                         nx_market: info.nx_market.to_string(),
@@ -308,7 +303,7 @@ impl TransactionParserTrait for Nx {
                     dooot.push(Dooot::PSNxVSolPool(ps_nx_vsol_pool_dooot));
                 }
                 SOLAYER_POOL_DISC => {
-                    let info = solayerPool::deserialize(&mut &post[DISC_BYTE..])?;
+                    let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
                     let ps_nx_solayer_pool_dooot = PSNxSolayerPoolDooot {
                         time,
                         nx_market: info.nx_market.to_string(),
@@ -357,7 +352,7 @@ impl StateSource for Nx {
                             time,
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
-                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            leverage_mint: info.nx_market.to_string(),
                             collateral_tokens: Decimal::from(pos.collateral_tokens),
                             borrow_tokens: Decimal::from(pos.borrow_tokens),
                             collateral_note: Decimal::from(pos.collateral_note),
@@ -371,7 +366,6 @@ impl StateSource for Nx {
                         tx.send(Dooot::PSNxPosition(ps_nx_position_dooot))?;
                     }
                 }
-                //todo: this gotta be leverage dooot
                 SOLAYER_POSITION_ACC_DISC => {
                     let info = position::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
@@ -380,7 +374,7 @@ impl StateSource for Nx {
                             time,
                             collateral_mint: pos.collateral_mint.to_string(),
                             borrow_mint: pos.borrow_mint.to_string(),
-                            leverage_mint: info.nx_market.to_string(), // Using market as the leverage mint for now
+                            leverage_mint: info.nx_market.to_string(),
                             collateral_tokens: Decimal::from(pos.collateral_tokens),
                             borrow_tokens: Decimal::from(pos.borrow_tokens),
                             collateral_note: Decimal::from(pos.collateral_note),
@@ -389,12 +383,11 @@ impl StateSource for Nx {
                             leverage_tokens: Decimal::from(pos.leverage_tokens),
                             liquidation_flag: Decimal::from(pos.liquidation_flag),
                             leverage_multiples: Decimal::from(pos.leverage_multiples),
-                            position_type: PositionType::Fragmetric,
+                            position_type: PositionType::Solayer,
                         };
                         tx.send(Dooot::PSNxPosition(ps_nx_position_dooot))?;
                     }
                 }
-                //todo: this gotta be leverage dooot
                 VSOL_POSITION_ACC_DISC => {
                     let info = vSolPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
@@ -434,7 +427,6 @@ impl StateSource for Nx {
                 MARGIN_ACC_DISC => {
                     let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
 
-                    // Convert deposit details to our CollateralDetail struct format
                     let mut deposits_vec = Vec::new();
                     for deposit in &info.deposits {
                         let collateral_detail = CollateralDetail {
@@ -446,7 +438,6 @@ impl StateSource for Nx {
                         deposits_vec.push(collateral_detail);
                     }
 
-                    // Convert loan details to our LoanDetail struct format
                     let mut loans_vec = Vec::new();
                     for loan in &info.loans {
                         let loan_detail = LoanDetail {
@@ -461,7 +452,6 @@ impl StateSource for Nx {
                         expected: Decimal::from(info.swap_temp.expected),
                     };
 
-                    // Create the PSNxMarginAccountDooot struct which now exists
                     let ps_nx_margin_account_dooot = PSNxMarginAccountDooot {
                         time,
                         leveragefi: info.leveragefi.to_string(),
@@ -526,7 +516,7 @@ impl StateSource for Nx {
                     }
                     let ps_nx_lending_pool_dooot = PSNxLendingPoolDooot {
                         time,
-                        nx_market: acct.pubkey.to_string(), // Using pubkey as market identifier
+                        nx_market: info.nx_market.to_string(),
                         token_mint: info.token_mint.to_string(),
                         borrow_tokens: Decimal::from(info.borrow_tokens),
                         borrow_notes: Decimal::from(info.borrow_notes),
@@ -545,7 +535,7 @@ impl StateSource for Nx {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
                     let ps_nx_lending_account_dooot = PSNxLendingAccountDooot {
                         time,
-                        nx_market: info.nx_market.to_string(), // Using pool as market identifier
+                        nx_market: info.nx_market.to_string(),
                         owner: info.owner.to_string(),
                         deposit_notes: Decimal::from(info.deposit_notes),
                         deposit_tokens: Decimal::from(info.deposit_tokens),
@@ -695,7 +685,7 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 4); //todo: ask quellen -> do we want the zero values, (in order to keep updated the db)
+        assert_eq!(dooot.len(), 4);
     }
     #[tokio::test]
     async fn test_withdraw_lend() {
