@@ -127,6 +127,8 @@ fn create_repeating_order_dooot(
         output_account_pubkey: dca.out_account.to_string(),
         sale_amount_mint_pubkey: dca.input_mint.to_string(), // For DCA, the sale amount mint is the input mint
         sale_amount_per_cycle: dca.in_amount_per_cycle,
+        min_out_amount: if dca.min_out_amount == 0 { None } else { Some(dca.min_out_amount) },
+        max_out_amount: if dca.max_out_amount == 0 { None } else { Some(dca.max_out_amount) },
         in_deposited: dca.in_deposited,
         in_withdrawn: dca.in_withdrawn,
         in_used: dca.in_used,
