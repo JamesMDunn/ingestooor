@@ -54,36 +54,13 @@ impl TransactionParserTrait for DefiTuna {
         });
 
         for acct in acct_iter {
-            let pre_data = acct.unpack_pre_datum()?;
-            let post_data = acct.unpack_post_datum()?;
+            let pre_data = acct.unpack_pre_datum()?.map(|d| (d.is_empty(), d));
+            let post_data = acct.unpack_post_datum()?.map(|d| (d.is_empty(), d));
 
             let (closed, data) = match (pre_data, post_data) {
-                (pre, Some(post)) => match (pre, post.is_empty()) {
-                    (_, false) => {
-                        // Post bytes are not empty, so this is a simple change.
-                        // We don't care what happens with pre bytes (datum_changed = true)
-                        (false, post)
-                    }
-                    (Some(pre), true) if !pre.is_empty() => {
-                        // We went from Some(non-empty) to Some(empty)
-                        // and counts as a "closed" account
-                        (true, pre)
-                    }
-                    _ => {
-                        // Two possibilities at this point:
-                        // 1. We went from None to Some(empty)
-                        // 2. Both pre and post are empty
-                        // Either way we don't care, skip.
-                        continue;
-                    }
-                },
-                (Some(pre), None) => {
-                    // We went from Some(non-empty) to None, clearly closed.
-                    (true, pre)
-                }
-                (None, None) => {
-                    continue;
-                }
+                (_, Some((false, post))) => (false, post),
+                (Some((false, pre)), None | Some((true, _))) => (true, pre),
+                _ => continue,
             };
 
             let Some(disc) = data.get(..8) else {
