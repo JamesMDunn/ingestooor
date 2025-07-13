@@ -66,7 +66,7 @@ impl TransactionParserTrait for Lulo {
                         account_pubkey: acct.pubkey.to_string(),
                         user_pubkey: user_acc.owner.to_string(),
                         program_id: LULO_PROGRAM.to_string(),
-                        is_closed: false,
+                        closed: false,
                     });
                     dooot.push(managed_acct);
                 }
@@ -85,7 +85,7 @@ impl TransactionParserTrait for Lulo {
                         account_pubkey: acct.pubkey.to_string(),
                         user_pubkey: user_acc.owner.to_string(),
                         program_id: LULO_PROGRAM.to_string(),
-                        is_closed: true,
+                        closed: true,
                     });
                     dooot.push(managed_acct);
                 }
@@ -160,7 +160,7 @@ impl StateSource for Lulo {
                     account_pubkey: acct.pubkey.to_string(),
                     user_pubkey: user_acc.owner.to_string(),
                     program_id: LULO_PROGRAM.to_string(),
-                    is_closed: false,
+                    closed: false,
                 });
                 tx.send(managed_acct)?;
             }
