@@ -32,5 +32,5 @@ pub struct ManagedAccountUserDooot {
     pub account_pubkey: String,
     pub user_pubkey: String,
     pub program_id: String,
-    pub is_closed: bool,
+    pub closed: bool,
 }
