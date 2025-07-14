@@ -103,13 +103,13 @@ define_ch_writer_lite! {
     (SubscriptionUser, SubscriptionUserDooot, i_subscription_purchase_user),
     (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event),
     (NxLendPosition, NxLendPositionDooot, i_nx_lend_position),
-    (NxLendMarginPool, NxLendMarginPoolDooot, i_nx_lend_margin_pool),
+    (NxLeverageMarginPool, NxLeverageMarginPoolDooot, i_nx_leverage_margin_pool),
     (NxLendVSolPool, NxLendVSolPoolDooot, i_nx_lend_vsol_pool),
     (NxLendVSolPosition, NxLendVSolPositionDooot, i_nx_lend_vsol_position),
     (NxLendLendingPool, NxLendLendingPoolDooot, i_nx_lend_lending_pool),
     (NxLendLendingAccount, NxLendLendingAccountDooot, i_nx_lend_lending_account),
-    (NxLendMarginAccount, NxLendMarginAccountDooot, i_nx_lend_margin_account),
-    (NxLendJupiterAccount, NxLendJupiterAccountDooot, i_nx_lend_jupiter_account),
+    (NxLeverageMarginAccount, NxLeverageMarginAccountDooot, i_nx_leverage_margin_account),
+    (NxLeverageJupiterAccount, NxLeverageJupiterAccountDooot, i_nx_leverage_jupiter_account),
     (NxLendSolayerPool, NxLendSolayerPoolDooot, i_nx_lend_solayer_pool)
 }
 

@@ -26,13 +26,13 @@ use step_ingestooor_sdk::dooot::{
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
     LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
     MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
-    NxLendJupiterAccountDooot, NxLendLendingAccountDooot, NxLendLendingPoolDooot,
-    NxLendMarginAccountDooot, NxLendMarginPoolDooot, NxLendPositionDooot, NxLendSolayerPoolDooot,
-    NxLendVSolPoolDooot, NxLendVSolPositionDooot, OraclePriceEventDooot, RepeatingOrderUserDooot,
-    RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
-    SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot,
-    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
-    YieldBearingGlobalDooot,
+    NxLendLendingAccountDooot, NxLendLendingPoolDooot, NxLendPositionDooot, NxLendSolayerPoolDooot,
+    NxLendVSolPoolDooot, NxLendVSolPositionDooot, NxLeverageJupiterAccountDooot,
+    NxLeverageMarginAccountDooot, NxLeverageMarginPoolDooot, OraclePriceEventDooot,
+    RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
+    SolTransferEventDooot, SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot,
+    TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
+    TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -585,20 +585,21 @@ impl Ingestooor {
         let subs_purchase_task =
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
-        let psnx_position_task = ch_data_writer.make_inserter_task::<NxLendPositionDooot>()?;
-        let psnx_margin_pool_task = ch_data_writer.make_inserter_task::<NxLendMarginPoolDooot>()?;
-        let psnx_vsol_pool_task = ch_data_writer.make_inserter_task::<NxLendVSolPoolDooot>()?;
-        let psnx_margin_account_task =
-            ch_data_writer.make_inserter_task::<NxLendMarginAccountDooot>()?;
-        let psnx_solayer_pool_task =
+        let nx_lend_position_task = ch_data_writer.make_inserter_task::<NxLendPositionDooot>()?;
+        let nx_leverage_margin_pool_task =
+            ch_data_writer.make_inserter_task::<NxLeverageMarginPoolDooot>()?;
+        let nx_lend_vsol_pool_task = ch_data_writer.make_inserter_task::<NxLendVSolPoolDooot>()?;
+        let nx_leverage_margin_account_task =
+            ch_data_writer.make_inserter_task::<NxLeverageMarginAccountDooot>()?;
+        let nx_lend_solayer_pool_task =
             ch_data_writer.make_inserter_task::<NxLendSolayerPoolDooot>()?;
-        let psnx_jupiter_account_task =
-            ch_data_writer.make_inserter_task::<NxLendJupiterAccountDooot>()?;
-        let psnx_lending_account_task =
+        let nx_leverage_jupiter_account_task =
+            ch_data_writer.make_inserter_task::<NxLeverageJupiterAccountDooot>()?;
+        let nx_lend_lending_account_task =
             ch_data_writer.make_inserter_task::<NxLendLendingAccountDooot>()?;
-        let psnx_lending_pool_task =
+        let nx_lend_lending_pool_task =
             ch_data_writer.make_inserter_task::<NxLendLendingPoolDooot>()?;
-        let psnx_vsol_position_task =
+        let nx_lend_vsol_position_task =
             ch_data_writer.make_inserter_task::<NxLendVSolPositionDooot>()?;
 
         tokio::select! {
@@ -710,32 +711,32 @@ impl Ingestooor {
             _ = yield_brearing_task => {
                 log::info!("Yield bearing task finished");
             }
-            _ = psnx_position_task => {
-                log::info!("PSNx Lend Position task finished");
+            _ = nx_lend_position_task => {
+                log::info!("Nx Lend Position task finished");
             }
-            _ = psnx_margin_pool_task => {
-                log::info!("PSNx Lend Margin Pool task finished");
+            _ = nx_leverage_margin_pool_task => {
+                log::info!("Nx Leverage Margin Pool task finished");
             }
-            _ = psnx_vsol_pool_task => {
-                log::info!("PSNx Lend VSol Pool task finished");
+            _ = nx_lend_vsol_pool_task => {
+                log::info!("Nx Lend VSol Pool task finished");
             }
-            _ = psnx_margin_account_task => {
-                log::info!("PSNx Lend Margin Account task finished");
+            _ = nx_leverage_margin_account_task => {
+                log::info!("Nx Leverage Margin Account task finished");
             }
-            _ = psnx_solayer_pool_task => {
-                log::info!("PSNx Lend Solayer Pool task finished");
+            _ = nx_lend_solayer_pool_task => {
+                log::info!("Nx Lend Solayer Pool task finished");
             }
-            _ = psnx_jupiter_account_task => {
-                log::info!("PSNx Lend Jupiter Account task finished");
+            _ = nx_leverage_jupiter_account_task => {
+                log::info!("Nx Leverage Jupiter Account task finished");
             }
-            _ = psnx_lending_account_task => {
-                log::info!("PSNx Lend Lending Account task finished");
+            _ = nx_lend_lending_account_task => {
+                log::info!("Nx Lend Lending Account task finished");
             }
-            _ = psnx_lending_pool_task => {
-                log::info!("PSNx Lend Lending Pool task finished");
+            _ = nx_lend_lending_pool_task => {
+                log::info!("Nx Lend Lending Pool task finished");
             }
-            _ = psnx_vsol_position_task => {
-                log::info!("PSNx Lend VSol Position task finished");
+            _ = nx_lend_vsol_position_task => {
+                log::info!("Nx Lend VSol Position task finished");
             }
         }
         Ok(())

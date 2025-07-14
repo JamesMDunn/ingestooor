@@ -8,10 +8,7 @@ use solana_sdk::pubkey::Pubkey;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::nx_lending_gen::nx_lending::accounts::{
-    fragmetricPosition, lendingAccount, lendingPool, solayerPool,
-};
-use step_ingestooor_idl_gens::nx_lending_gen::nx_lending::accounts::{
-    position, vSolPool, vSolPosition,
+    fragmetricPosition, lendingAccount, lendingPool, position, solayerPool, vSolPool, vSolPosition,
 };
 use step_ingestooor_idl_gens::nx_leverage_gen::nx_leverage::accounts::{
     jupiterAccount, marginAccount, marginPool,
@@ -20,10 +17,10 @@ use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{
         nx::{
-            CollateralDetail, InterestRateData, LoanDetail, NxLendJupiterAccountDooot,
-            NxLendLendingAccountDooot, NxLendLendingPoolDooot, NxLendMarginAccountDooot,
-            NxLendMarginPoolDooot, NxLendPositionDooot, NxLendSolayerPoolDooot,
-            NxLendVSolPoolDooot, NxLendVSolPositionDooot, PositionType, SwapTemp,
+            CollateralDetail, InterestRateData, LoanDetail, NxLendLendingAccountDooot,
+            NxLendLendingPoolDooot, NxLendPositionDooot, NxLendSolayerPoolDooot,
+            NxLendVSolPoolDooot, NxLendVSolPositionDooot, NxLeverageJupiterAccountDooot,
+            NxLeverageMarginAccountDooot, NxLeverageMarginPoolDooot, PositionType, SwapTemp,
             VSolPositionDetail,
         },
         Dooot,
@@ -201,7 +198,7 @@ impl TransactionParserTrait for Nx {
                         expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_margin_account_dooot = NxLendMarginAccountDooot {
+                    let ps_nx_margin_account_dooot = NxLeverageMarginAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -216,12 +213,12 @@ impl TransactionParserTrait for Nx {
                         account_type: info.account_type,
                         liquidation_flag: info.liquidation_flag,
                     };
-                    dooot.push(Dooot::NxLendMarginAccount(ps_nx_margin_account_dooot));
+                    dooot.push(Dooot::NxLeverageMarginAccount(ps_nx_margin_account_dooot));
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
                     println!("{:?}\n{:#?}", acct.pubkey, info);
-                    let ps_nx_margin_pool_dooot = NxLendMarginPoolDooot {
+                    let ps_nx_margin_pool_dooot = NxLeverageMarginPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -240,13 +237,13 @@ impl TransactionParserTrait for Nx {
                         accrued_until: info.accrued_until,
                         utilization_flag: info.utilization_flag,
                     };
-                    dooot.push(Dooot::NxLendMarginPool(ps_nx_margin_pool_dooot));
+                    dooot.push(Dooot::NxLeverageMarginPool(ps_nx_margin_pool_dooot));
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
                     println!("{:?}\n{:#?}", acct.pubkey, info);
-                    let ps_nx_jupiter_account_dooot = NxLendJupiterAccountDooot {
+                    let ps_nx_jupiter_account_dooot = NxLeverageJupiterAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -256,7 +253,7 @@ impl TransactionParserTrait for Nx {
                         jupiter_notes: info.jupiter_notes,
                         jlp_position: info.jlp_position,
                     };
-                    dooot.push(Dooot::NxLendJupiterAccount(ps_nx_jupiter_account_dooot));
+                    dooot.push(Dooot::NxLeverageJupiterAccount(ps_nx_jupiter_account_dooot));
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -472,7 +469,7 @@ impl StateSource for Nx {
                         expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_margin_account_dooot = NxLendMarginAccountDooot {
+                    let ps_nx_margin_account_dooot = NxLeverageMarginAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -487,11 +484,11 @@ impl StateSource for Nx {
                         account_type: info.account_type,
                         liquidation_flag: info.liquidation_flag,
                     };
-                    tx.send(Dooot::NxLendMarginAccount(ps_nx_margin_account_dooot))?;
+                    tx.send(Dooot::NxLeverageMarginAccount(ps_nx_margin_account_dooot))?;
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_margin_pool_dooot = NxLendMarginPoolDooot {
+                    let ps_nx_margin_pool_dooot = NxLeverageMarginPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -510,12 +507,12 @@ impl StateSource for Nx {
                         accrued_until: info.accrued_until,
                         utilization_flag: info.utilization_flag,
                     };
-                    tx.send(Dooot::NxLendMarginPool(ps_nx_margin_pool_dooot))?;
+                    tx.send(Dooot::NxLeverageMarginPool(ps_nx_margin_pool_dooot))?;
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_jupiter_account_dooot = NxLendJupiterAccountDooot {
+                    let ps_nx_jupiter_account_dooot = NxLeverageJupiterAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -525,7 +522,7 @@ impl StateSource for Nx {
                         jupiter_notes: info.jupiter_notes,
                         jlp_position: info.jlp_position,
                     };
-                    tx.send(Dooot::NxLendJupiterAccount(ps_nx_jupiter_account_dooot))?;
+                    tx.send(Dooot::NxLeverageJupiterAccount(ps_nx_jupiter_account_dooot))?;
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
