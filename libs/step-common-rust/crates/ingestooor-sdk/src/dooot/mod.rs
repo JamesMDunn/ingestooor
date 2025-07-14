@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub mod account_info;
 pub mod clmm;
 pub mod clob_fill;
-pub mod defituna;
+pub mod defi_tuna;
 pub mod dlmm;
 pub mod farms;
 pub mod lending;
@@ -38,7 +38,7 @@ pub use clmm::*;
 #[doc(inline)]
 pub use clob_fill::*;
 #[doc(inline)]
-pub use defituna::*;
+pub use defi_tuna::*;
 #[doc(inline)]
 pub use dlmm::*;
 #[doc(inline)]
