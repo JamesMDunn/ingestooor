@@ -287,7 +287,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(HubbleLend),
         TransactionParser::from(MeteoraDLMM),
         TransactionParser::from(SaberPools),
-        TransactionParser::from(Saros),
+        // TransactionParser::from(Saros),
         TransactionParser::from(Solend),
         TransactionParser::from(RaydiumFarmsV3),
         TransactionParser::from(RaydiumFarmsV5),
