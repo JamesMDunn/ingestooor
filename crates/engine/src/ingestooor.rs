@@ -26,13 +26,14 @@ use step_ingestooor_sdk::dooot::{
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
     LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
     MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
-    PsNxLendLendingAccountDooot, PsNxLendLendingPoolDooot, PsNxLendPositionDooot, PsNxLendSolayerPoolDooot,
-    PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot, PsNxLeverageJupiterAccountDooot,
-    PsNxLeverageMarginAccountDooot, PsNxLeverageMarginPoolDooot, OraclePriceEventDooot,
-    RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
-    SolTransferEventDooot, SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot,
-    TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
-    TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
+    OraclePriceEventDooot, PsNxLendLendingAccountDooot, PsNxLendLendingPoolDooot,
+    PsNxLendPositionDooot, PsNxLendSolayerPoolDooot, PsNxLendVSolPoolDooot,
+    PsNxLendVSolPositionDooot, PsNxLeverageJupiterAccountDooot, PsNxLeverageMarginAccountDooot,
+    PsNxLeverageMarginPoolDooot, RepeatingOrderUserDooot, RewardOptionUserDooot,
+    SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
+    SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot,
+    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -588,7 +589,8 @@ impl Ingestooor {
         let nx_lend_position_task = ch_data_writer.make_inserter_task::<PsNxLendPositionDooot>()?;
         let nx_leverage_margin_pool_task =
             ch_data_writer.make_inserter_task::<PsNxLeverageMarginPoolDooot>()?;
-        let nx_lend_vsol_pool_task = ch_data_writer.make_inserter_task::<PsNxLendVSolPoolDooot>()?;
+        let nx_lend_vsol_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendVSolPoolDooot>()?;
         let nx_leverage_margin_account_task =
             ch_data_writer.make_inserter_task::<PsNxLeverageMarginAccountDooot>()?;
         let nx_lend_solayer_pool_task =

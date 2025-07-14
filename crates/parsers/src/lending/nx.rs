@@ -17,11 +17,11 @@ use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{
         nx::{
-            CollateralDetail, InterestRateData, LoanDetail, PsNxLendLendingAccountDooot,
-            PsNxLendLendingPoolDooot, PsNxLendPositionDooot, PsNxLendSolayerPoolDooot,
-            PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot, PsNxLeverageJupiterAccountDooot,
-            PsNxLeverageMarginAccountDooot, PsNxLeverageMarginPoolDooot, PositionType, SwapTemp,
-            VSolPositionDetail,
+            CollateralDetail, InterestRateData, LoanDetail, PositionType,
+            PsNxLendLendingAccountDooot, PsNxLendLendingPoolDooot, PsNxLendPositionDooot,
+            PsNxLendSolayerPoolDooot, PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot,
+            PsNxLeverageJupiterAccountDooot, PsNxLeverageMarginAccountDooot,
+            PsNxLeverageMarginPoolDooot, SwapTemp, VSolPositionDetail,
         },
         Dooot,
     },
