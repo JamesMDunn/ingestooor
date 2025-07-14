@@ -102,15 +102,15 @@ define_ch_writer_lite! {
     (YieldBearingGlobal, YieldBearingGlobalDooot, i_yield_bearing_global),
     (SubscriptionUser, SubscriptionUserDooot, i_subscription_purchase_user),
     (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event),
-    (NxLendPosition, NxLendPositionDooot, i_nx_lend_position),
-    (NxLeverageMarginPool, NxLeverageMarginPoolDooot, i_nx_leverage_margin_pool),
-    (NxLendVSolPool, NxLendVSolPoolDooot, i_nx_lend_vsol_pool),
-    (NxLendVSolPosition, NxLendVSolPositionDooot, i_nx_lend_vsol_position),
-    (NxLendLendingPool, NxLendLendingPoolDooot, i_nx_lend_lending_pool),
-    (NxLendLendingAccount, NxLendLendingAccountDooot, i_nx_lend_lending_account),
-    (NxLeverageMarginAccount, NxLeverageMarginAccountDooot, i_nx_leverage_margin_account),
-    (NxLeverageJupiterAccount, NxLeverageJupiterAccountDooot, i_nx_leverage_jupiter_account),
-    (NxLendSolayerPool, NxLendSolayerPoolDooot, i_nx_lend_solayer_pool)
+    (NxLendPosition, PsNxLendPositionDooot, i_nx_lend_position),
+    (NxLeverageMarginPool, PsNxLeverageMarginPoolDooot, i_nx_leverage_margin_pool),
+    (NxLendVSolPool, PsNxLendVSolPoolDooot, i_nx_lend_vsol_pool),
+    (NxLendVSolPosition, PsNxLendVSolPositionDooot, i_nx_lend_vsol_position),
+    (NxLendLendingPool, PsNxLendLendingPoolDooot, i_nx_lend_lending_pool),
+    (NxLendLendingAccount, PsNxLendLendingAccountDooot, i_nx_lend_lending_account),
+    (NxLeverageMarginAccount, PsNxLeverageMarginAccountDooot, i_nx_leverage_margin_account),
+    (NxLeverageJupiterAccount, PsNxLeverageJupiterAccountDooot, i_nx_leverage_jupiter_account),
+    (NxLendSolayerPool, PsNxLendSolayerPoolDooot, i_nx_lend_solayer_pool)
 }
 
 pub struct CHWriterLite {
