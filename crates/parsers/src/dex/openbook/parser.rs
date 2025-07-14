@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{ClobFillGlobalDooot, Dooot},
-    structs::ts_cache_error::TsCacheError,
+    structs::cache_error::CacheError,
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
@@ -233,7 +233,7 @@ impl Openbook {
                         .await
                     {
                         Ok(wrapped) => wrapped,
-                        Err(TsCacheError::NoValueFound(_, _)) => None,
+                        Err(CacheError::NoValueFound(_, _)) => None,
                         Err(e) => return Err(e.into()),
                     };
                     if let Some(wrapped) = wrapped {
