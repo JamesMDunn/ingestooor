@@ -1,6 +1,9 @@
 use anyhow::{anyhow, Context, Result};
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
+use step_ingestooor_sdk::utils::token_metadata::{
+    get_metadata_extension_data_from_tlv, MetadataExtensionData,
+};
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::SyncSender;
@@ -565,6 +568,19 @@ impl StateSource for TokenTransfer {
                 TokenAccountType::TokenKegMint
                 | TokenAccountType::TokenT22Mint
                 | TokenAccountType::TokenT22MintWithExtensions => {
+                    if matches!(acct_type, TokenAccountType::TokenT22MintWithExtensions) {
+                        // Get extensions data from tlv data
+                        let Some(tlv_data) = acc_data.get(82..) else {
+                            continue;
+                        };
+                        let Some(MetadataExtensionData {
+                            pointer_address,
+                            metadata,
+                        }) = get_metadata_extension_data_from_tlv(tlv_data)
+                        else {
+                            continue;
+                        };
+                    }
                     let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
 
                     let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
