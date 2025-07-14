@@ -26,10 +26,12 @@ use step_ingestooor_sdk::dooot::{
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
     LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot,
     MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
-    OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot,
-    SolBalanceUserDooot, SolTransferEventDooot, SubscriptionPurchaseEventDooot,
-    SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
-    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
+    OraclePriceEventDooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot,
+    PsDefiTunaMarketDooot, PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
+    RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
+    SolTransferEventDooot, SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot,
+    TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
+    TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -584,6 +586,15 @@ impl Ingestooor {
         let subs_purchase_task =
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
+        let defituna_fusion_pool_global_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaFusionPoolDooot>()?;
+        let defituna_lending_position_user_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaLendingPositionDooot>()?;
+        let defituna_market_task = ch_data_writer.make_inserter_task::<PsDefiTunaMarketDooot>()?;
+        let defituna_tuna_position_user_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaTunaPositionDooot>()?;
+        let defituna_vault_global_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaVaultDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -696,6 +707,21 @@ impl Ingestooor {
             }
             _ = yield_brearing_task => {
                 log::info!("Yield bearing task finished");
+            }
+            _ = defituna_fusion_pool_global_task => {
+                log::info!("DefiTuna fusion pool global task finished");
+            }
+            _ = defituna_lending_position_user_task => {
+                log::info!("DefiTuna lending position user task finished");
+            }
+            _ = defituna_market_task => {
+                log::info!("DefiTuna market task finished");
+            }
+            _ = defituna_tuna_position_user_task => {
+                log::info!("DefiTuna tuna position user task finished");
+            }
+            _ = defituna_vault_global_task => {
+                log::info!("DefiTuna vault global task finished");
             }
         };
 

@@ -4,6 +4,7 @@ pub mod domains;
 pub mod farms;
 pub mod lending;
 pub mod managed;
+pub mod margin;
 pub mod mint_metadata;
 pub mod misc;
 pub mod oracles;
