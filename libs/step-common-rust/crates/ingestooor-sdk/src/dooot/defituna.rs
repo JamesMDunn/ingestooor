@@ -19,6 +19,7 @@ pub struct PsDefiTunaFusionPoolGlobalDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    pub account_pubkey: String,
     pub mint_a: String,
     pub mint_b: String,
     pub vault_a: String,
@@ -59,6 +60,7 @@ pub struct PsDefiTunaLendingPositionUserDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    pub account_pubkey: String,
     pub user: String,
     pub mint: String,
     pub deposited_funds: u64,
@@ -77,6 +79,7 @@ pub struct PsDefiTunaLendingPositionUserDooot {
 )]
 pub struct PsDefiTunaMarketDooot {
     pub time: NaiveDateTime,
+    pub account_pubkey: String,
     pub pool_pubkey: String,
     pub borrowed_shares_a: u64,
     pub borrowed_shares_b: u64,
@@ -100,6 +103,7 @@ pub struct PsDefiTunaTunaPositionUserDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    pub account_pubkey: String,
     pub user: String,
     pub pool_pubkey: String,
     pub position_mint: String,
@@ -134,6 +138,7 @@ pub struct PsDefiTunaVaultGlobalDooot {
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
     )]
     pub time: NaiveDateTime,
+    pub account_pubkey: String,
     pub mint: String,
     pub deposited_funds: u64,
     pub deposited_shares: u64,

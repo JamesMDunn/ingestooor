@@ -73,6 +73,7 @@ impl TransactionParserTrait for DefiTuna {
                     let dooot =
                         Dooot::PsDefiTunaFusionPoolGlobal(PsDefiTunaFusionPoolGlobalDooot {
                             time,
+                            account_pubkey: acct.pubkey.to_string(),
                             mint_a: pool.token_mint_a.to_string(),
                             mint_b: pool.token_mint_b.to_string(),
                             vault_a: pool.token_vault_a.to_string(),
@@ -105,6 +106,7 @@ impl TransactionParserTrait for DefiTuna {
                     let dooot =
                         Dooot::PsDefiTunaLendingPositionUser(PsDefiTunaLendingPositionUserDooot {
                             time,
+                            account_pubkey: acct.pubkey.to_string(),
                             user: pos.authority.to_string(),
                             mint: pos.pool_mint.to_string(),
                             deposited_funds: pos.deposited_funds,
@@ -118,6 +120,7 @@ impl TransactionParserTrait for DefiTuna {
                     let pos = Market::deserialize(&mut &data[8..])?;
                     let dooot = Dooot::PsDefiTunaMarket(PsDefiTunaMarketDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         pool_pubkey: pos.pool.to_string(),
                         borrowed_shares_a: pos.borrowed_shares_a,
                         borrowed_shares_b: pos.borrowed_shares_b,
@@ -133,6 +136,7 @@ impl TransactionParserTrait for DefiTuna {
                     let dooot =
                         Dooot::PsDefiTunaTunaPositionUser(PsDefiTunaTunaPositionUserDooot {
                             time,
+                            account_pubkey: acct.pubkey.to_string(),
                             user: pos.authority.to_string(),
                             pool_pubkey: pos.pool.to_string(),
                             position_mint: pos.position_mint.to_string(),
@@ -158,6 +162,7 @@ impl TransactionParserTrait for DefiTuna {
                     let vault = Vault::deserialize(&mut &data[8..])?;
                     let dooot = Dooot::PsDefiTunaVaultGlobal(PsDefiTunaVaultGlobalDooot {
                         time,
+                        account_pubkey: acct.pubkey.to_string(),
                         interest_rate: vault.interest_rate,
                         supply_limit: vault.supply_limit,
                         mint: vault.mint.to_string(),
@@ -211,6 +216,7 @@ impl StateSource for DefiTuna {
                     let dooot =
                         Dooot::PsDefiTunaFusionPoolGlobal(PsDefiTunaFusionPoolGlobalDooot {
                             time,
+                            account_pubkey: acc.pubkey.to_string(),
                             mint_a: pool.token_mint_a.to_string(),
                             mint_b: pool.token_mint_b.to_string(),
                             vault_a: pool.token_vault_a.to_string(),
@@ -245,6 +251,7 @@ impl StateSource for DefiTuna {
                     let dooot =
                         Dooot::PsDefiTunaLendingPositionUser(PsDefiTunaLendingPositionUserDooot {
                             time,
+                            account_pubkey: acc.pubkey.to_string(),
                             user: pos.authority.to_string(),
                             mint: pos.pool_mint.to_string(),
                             deposited_funds: pos.deposited_funds,
@@ -260,6 +267,7 @@ impl StateSource for DefiTuna {
                     };
                     let dooot = Dooot::PsDefiTunaMarket(PsDefiTunaMarketDooot {
                         time,
+                        account_pubkey: acc.pubkey.to_string(),
                         pool_pubkey: pos.pool.to_string(),
                         borrowed_shares_a: pos.borrowed_shares_a,
                         borrowed_shares_b: pos.borrowed_shares_b,
@@ -277,6 +285,7 @@ impl StateSource for DefiTuna {
                     let dooot =
                         Dooot::PsDefiTunaTunaPositionUser(PsDefiTunaTunaPositionUserDooot {
                             time,
+                            account_pubkey: acc.pubkey.to_string(),
                             user: pos.authority.to_string(),
                             pool_pubkey: pos.pool.to_string(),
                             position_mint: pos.position_mint.to_string(),
@@ -304,6 +313,7 @@ impl StateSource for DefiTuna {
                     };
                     let dooot = Dooot::PsDefiTunaVaultGlobal(PsDefiTunaVaultGlobalDooot {
                         time,
+                        account_pubkey: acc.pubkey.to_string(),
                         interest_rate: vault.interest_rate,
                         supply_limit: vault.supply_limit,
                         mint: vault.mint.to_string(),
