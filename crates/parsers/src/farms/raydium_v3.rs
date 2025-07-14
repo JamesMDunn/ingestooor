@@ -87,7 +87,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             per_unit_type: FarmPerUnitType::PerSlot,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: farm.last_slot,
-                            reward_end: vec![],
+                            reward_end: vec![u64::MAX],
                             reward_rates: vec![farm.per_slot_reward],
                             reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string()],
                             total_qty_staked,
@@ -104,7 +104,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: farm.deposited,
-                            reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                            reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
@@ -119,7 +119,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: farm.deposited,
-                            reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                            reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
@@ -142,7 +142,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             per_unit_type: FarmPerUnitType::PerSlot,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: current_slot,
-                            reward_end: vec![],
+                            reward_end: vec![u64::MAX],
                             reward_rates: vec![0],
                             reward_atoms_per_atom_stored: vec!["0".to_string()],
                             total_qty_staked: 0,
@@ -159,7 +159,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: 0,
-                            reward_atoms_pending: vec![],
+                            reward_atoms_pending: vec![0],
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
                             closed: true,
                         };
@@ -174,7 +174,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: 0,
-                            reward_atoms_pending: vec![],
+                            reward_atoms_pending: vec![0],
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
                             closed: true,
                         };
@@ -244,7 +244,7 @@ impl StateSource for RaydiumFarmsV3 {
                         user_pubkey: farm.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: farm.deposited,
-                        reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                        reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                         reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()],
                         closed: false,
                     });
@@ -259,7 +259,7 @@ impl StateSource for RaydiumFarmsV3 {
                         user_pubkey: farm.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: farm.deposited,
-                        reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                        reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                         reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                         closed: false,
                     });
@@ -324,7 +324,7 @@ impl StateSource for RaydiumFarmsV3 {
                 per_unit_type: FarmPerUnitType::PerSlot,
                 farm_pubkey: farm_pk.to_string(),
                 last_updated: farm_info.last_slot,
-                reward_end: vec![],
+                reward_end: vec![u64::MAX],
                 reward_rates: vec![farm_info.per_slot_reward],
                 reward_atoms_per_atom_stored: vec![farm_info.per_share_reward.to_string()],
                 total_qty_staked,
