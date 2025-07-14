@@ -75,6 +75,11 @@ pub mod hubble_lending_gen {
     anchor_lang::declare_program!(hubble_lending);
 }
 
+pub mod jupiter_staking_gen {
+    use anchor_lang::declare_program;
+    declare_program!(jupiter_staking);
+}
+
 pub mod kamino_farms_gen {
     anchor_lang::declare_program!(kamino_farms);
 }
@@ -82,4 +87,8 @@ pub mod kamino_farms_gen {
 pub mod jupiter_perp_gen {
     use anchor_lang::declare_program;
     declare_program!(jup_perps);
+}
+
+pub mod lulo_gen {
+    anchor_lang::declare_program!(lulo);
 }
