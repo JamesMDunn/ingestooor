@@ -123,12 +123,12 @@ pub struct NxLendSolayerPoolDooot {
     Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
-    table = "incoming_ps_nx_lend_jupiter_account_dooot",
-    queue = "nx_lend_jupiter_account_dooot",
+    table = "incoming_ps_nx_leverage_jupiter_account_dooot",
+    queue = "nx_leverage_jupiter_account_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "NxLendJupiterAccount")]
-pub struct NxLendJupiterAccountDooot {
+#[dooot(name = "NxLeverageJupiterAccount")]
+pub struct NxLeverageJupiterAccountDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -194,12 +194,12 @@ pub struct NxLendPositionDooot {
     Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
-    table = "incoming_ps_nx_lend_margin_pool_dooot",
-    queue = "nx_lend_margin_pool_dooot",
+    table = "incoming_ps_nx_leverage_margin_pool_dooot",
+    queue = "nx_leverage_margin_pool_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "NxLendMarginPool")]
-pub struct NxLendMarginPoolDooot {
+#[dooot(name = "NxLeverageMarginPool")]
+pub struct NxLeverageMarginPoolDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -230,12 +230,12 @@ pub struct NxLendMarginPoolDooot {
     Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
-    table = "incoming_ps_nx_lend_margin_account_dooot",
-    queue = "nx_lend_margin_account_dooot",
+    table = "incoming_ps_nx_leverage_margin_account_dooot",
+    queue = "nx_leverage_margin_account_dooot",
     flush_ms = 2000
 )]
-#[dooot(name = "NxLendMarginAccount")]
-pub struct NxLendMarginAccountDooot {
+#[dooot(name = "NxLeverageMarginAccount")]
+pub struct NxLeverageMarginAccountDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"

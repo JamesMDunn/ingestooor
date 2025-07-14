@@ -154,11 +154,11 @@ pub enum Dooot {
     SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot),
     YieldBearingGlobal(YieldBearingGlobalDooot),
     NxLendPosition(NxLendPositionDooot),
-    NxLendMarginPool(NxLendMarginPoolDooot),
+    NxLeverageMarginPool(NxLeverageMarginPoolDooot),
     NxLendVSolPool(NxLendVSolPoolDooot),
-    NxLendMarginAccount(NxLendMarginAccountDooot),
+    NxLeverageMarginAccount(NxLeverageMarginAccountDooot),
     NxLendSolayerPool(NxLendSolayerPoolDooot),
-    NxLendJupiterAccount(NxLendJupiterAccountDooot),
+    NxLeverageJupiterAccount(NxLeverageJupiterAccountDooot),
     NxLendLendingAccount(NxLendLendingAccountDooot),
     NxLendLendingPool(NxLendLendingPoolDooot),
     NxLendVSolPosition(NxLendVSolPositionDooot),
@@ -234,32 +234,28 @@ impl ToSql for Dooot {
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
-            Dooot::NxLendPosition(_s) => {
-                Err("PSNxLendPositionDooot cannot write to postgres".into())
+            Dooot::NxLendPosition(_s) => Err("NxLendPositionDooot cannot write to postgres".into()),
+            Dooot::NxLeverageMarginPool(_s) => {
+                Err("NxLendMarginPoolDooot cannot write to postgres".into())
             }
-            Dooot::NxLendMarginPool(_s) => {
-                Err("PSNxLendMarginPoolDooot cannot write to postgres".into())
-            }
-            Dooot::NxLendVSolPool(_s) => {
-                Err("PSNxLendVSolPoolDooot cannot write to postgres".into())
-            }
-            Dooot::NxLendMarginAccount(_s) => {
-                Err("PSNxLendMarginAccountDooot cannot write to postgres".into())
+            Dooot::NxLendVSolPool(_s) => Err("NxLendVSolPoolDooot cannot write to postgres".into()),
+            Dooot::NxLeverageMarginAccount(_s) => {
+                Err("NxLeverageMarginAccountDooot cannot write to postgres".into())
             }
             Dooot::NxLendSolayerPool(_s) => {
-                Err("PSNxLendSolayerPoolDooot cannot write to postgres".into())
+                Err("NxLendSolayerPoolDooot cannot write to postgres".into())
             }
-            Dooot::NxLendJupiterAccount(_s) => {
-                Err("PSNxLendJupiterAccountDooot cannot write to postgres".into())
+            Dooot::NxLeverageJupiterAccount(_s) => {
+                Err("NxLeverageJupiterAccountDooot cannot write to postgres".into())
             }
             Dooot::NxLendLendingAccount(_s) => {
-                Err("PSNxLendLendingAccountDooot cannot write to postgres".into())
+                Err("NxLendLendingAccountDooot cannot write to postgres".into())
             }
             Dooot::NxLendLendingPool(_s) => {
-                Err("PSNxLendLendingPoolDooot cannot write to postgres".into())
+                Err("NxLendLendingPoolDooot cannot write to postgres".into())
             }
             Dooot::NxLendVSolPosition(_s) => {
-                Err("PSNxLendVSolPositionDooot cannot write to postgres".into())
+                Err("NxLendVSolPositionDooot cannot write to postgres".into())
             }
         }
     }
@@ -334,32 +330,28 @@ impl ToSql for Dooot {
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
             }
-            Dooot::NxLendPosition(_s) => {
-                Err("PSNxLendPositionDooot cannot write to postgres".into())
+            Dooot::NxLendPosition(_s) => Err("NxLendPositionDooot cannot write to postgres".into()),
+            Dooot::NxLeverageMarginPool(_s) => {
+                Err("NxLeverageMarginPoolDooot cannot write to postgres".into())
             }
-            Dooot::NxLendMarginPool(_s) => {
-                Err("PSNxLendMarginPoolDooot cannot write to postgres".into())
-            }
-            Dooot::NxLendVSolPool(_s) => {
-                Err("PSNxLendVSolPoolDooot cannot write to postgres".into())
-            }
-            Dooot::NxLendMarginAccount(_s) => {
-                Err("PSNxLendMarginAccountDooot cannot write to postgres".into())
+            Dooot::NxLendVSolPool(_s) => Err("NxLendVSolPoolDooot cannot write to postgres".into()),
+            Dooot::NxLeverageMarginAccount(_s) => {
+                Err("NxLeverageMarginAccountDooot cannot write to postgres".into())
             }
             Dooot::NxLendSolayerPool(_s) => {
-                Err("PSNxLendSolayerPoolDooot cannot write to postgres".into())
+                Err("NxLendSolayerPoolDooot cannot write to postgres".into())
             }
-            Dooot::NxLendJupiterAccount(_s) => {
-                Err("PSNxLendJupiterAccountDooot cannot write to postgres".into())
+            Dooot::NxLeverageJupiterAccount(_s) => {
+                Err("NxLeverageJupiterAccountDooot cannot write to postgres".into())
             }
             Dooot::NxLendLendingAccount(_s) => {
-                Err("PSNxLendLendingAccountDooot cannot write to postgres".into())
+                Err("NxLendLendingAccountDooot cannot write to postgres".into())
             }
             Dooot::NxLendLendingPool(_s) => {
-                Err("PSNxLendLendingPoolDooot cannot write to postgres".into())
+                Err("NxLendLendingPoolDooot cannot write to postgres".into())
             }
             Dooot::NxLendVSolPosition(_s) => {
-                Err("PSNxLendVSolPositionDooot cannot write to postgres".into())
+                Err("NxLendVSolPositionDooot cannot write to postgres".into())
             }
         }
     }
