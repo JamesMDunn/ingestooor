@@ -17,11 +17,11 @@ use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{
         nx::{
-            CollateralDetail, InterestRateData, LoanDetail, NxLendLendingAccountDooot,
-            NxLendLendingPoolDooot, NxLendPositionDooot, NxLendSolayerPoolDooot,
-            NxLendVSolPoolDooot, NxLendVSolPositionDooot, NxLeverageJupiterAccountDooot,
-            NxLeverageMarginAccountDooot, NxLeverageMarginPoolDooot, PositionType, SwapTemp,
-            VSolPositionDetail,
+            CollateralDetail, InterestRateData, LoanDetail, PositionType,
+            PsNxLendLendingAccountDooot, PsNxLendLendingPoolDooot, PsNxLendPositionDooot,
+            PsNxLendSolayerPoolDooot, PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot,
+            PsNxLeverageJupiterAccountDooot, PsNxLeverageMarginAccountDooot,
+            PsNxLeverageMarginPoolDooot, SwapTemp, VSolPositionDetail,
         },
         Dooot,
     },
@@ -87,7 +87,7 @@ impl TransactionParserTrait for Nx {
 
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = NxLendPositionDooot {
+                        let ps_nx_position_dooot = PsNxLendPositionDooot {
                             time,
                             account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
@@ -112,7 +112,7 @@ impl TransactionParserTrait for Nx {
 
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = NxLendPositionDooot {
+                        let ps_nx_position_dooot = PsNxLendPositionDooot {
                             time,
                             account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
@@ -159,7 +159,7 @@ impl TransactionParserTrait for Nx {
                         expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_vsol_position_dooot = NxLendVSolPositionDooot {
+                    let ps_nx_vsol_position_dooot = PsNxLendVSolPositionDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -198,7 +198,7 @@ impl TransactionParserTrait for Nx {
                         expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_margin_account_dooot = NxLeverageMarginAccountDooot {
+                    let ps_nx_margin_account_dooot = PsNxLeverageMarginAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -218,7 +218,7 @@ impl TransactionParserTrait for Nx {
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
                     println!("{:?}\n{:#?}", acct.pubkey, info);
-                    let ps_nx_margin_pool_dooot = NxLeverageMarginPoolDooot {
+                    let ps_nx_margin_pool_dooot = PsNxLeverageMarginPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -243,7 +243,7 @@ impl TransactionParserTrait for Nx {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
                     println!("{:?}\n{:#?}", acct.pubkey, info);
-                    let ps_nx_jupiter_account_dooot = NxLeverageJupiterAccountDooot {
+                    let ps_nx_jupiter_account_dooot = PsNxLeverageJupiterAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -266,7 +266,7 @@ impl TransactionParserTrait for Nx {
                             b_value: rate.b_value,
                         });
                     }
-                    let ps_nx_lending_pool_dooot = NxLendLendingPoolDooot {
+                    let ps_nx_lending_pool_dooot = PsNxLendLendingPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -287,7 +287,7 @@ impl TransactionParserTrait for Nx {
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
                     println!("{:?}\n{:#?}", acct.pubkey, info);
-                    let ps_nx_lending_account_dooot = NxLendLendingAccountDooot {
+                    let ps_nx_lending_account_dooot = PsNxLendLendingAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -302,7 +302,7 @@ impl TransactionParserTrait for Nx {
                 VSOL_POOL_DISC => {
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
                     println!("{:?}\n{:#?}", acct.pubkey, info);
-                    let ps_nx_vsol_pool_dooot = NxLendVSolPoolDooot {
+                    let ps_nx_vsol_pool_dooot = PsNxLendVSolPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -318,7 +318,7 @@ impl TransactionParserTrait for Nx {
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
                     println!("{:?}\n{:#?}", acct.pubkey, info);
-                    let ps_nx_solayer_pool_dooot = NxLendSolayerPoolDooot {
+                    let ps_nx_solayer_pool_dooot = PsNxLendSolayerPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -363,7 +363,7 @@ impl StateSource for Nx {
                     let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = NxLendPositionDooot {
+                        let ps_nx_position_dooot = PsNxLendPositionDooot {
                             time,
                             account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
@@ -386,7 +386,7 @@ impl StateSource for Nx {
                     let info = position::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
                     for pos in positions {
-                        let ps_nx_position_dooot = NxLendPositionDooot {
+                        let ps_nx_position_dooot = PsNxLendPositionDooot {
                             time,
                             account_pubkey: acct.pubkey.to_string(),
                             collateral_mint: pos.collateral_mint.to_string(),
@@ -431,7 +431,7 @@ impl StateSource for Nx {
                         expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_vsol_position_dooot = NxLendVSolPositionDooot {
+                    let ps_nx_vsol_position_dooot = PsNxLendVSolPositionDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -469,7 +469,7 @@ impl StateSource for Nx {
                         expected: info.swap_temp.expected,
                     };
 
-                    let ps_nx_margin_account_dooot = NxLeverageMarginAccountDooot {
+                    let ps_nx_margin_account_dooot = PsNxLeverageMarginAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -488,7 +488,7 @@ impl StateSource for Nx {
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_margin_pool_dooot = NxLeverageMarginPoolDooot {
+                    let ps_nx_margin_pool_dooot = PsNxLeverageMarginPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -512,7 +512,7 @@ impl StateSource for Nx {
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_jupiter_account_dooot = NxLeverageJupiterAccountDooot {
+                    let ps_nx_jupiter_account_dooot = PsNxLeverageJupiterAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         leveragefi: info.leveragefi.to_string(),
@@ -534,7 +534,7 @@ impl StateSource for Nx {
                             b_value: rate.b_value,
                         });
                     }
-                    let ps_nx_lending_pool_dooot = NxLendLendingPoolDooot {
+                    let ps_nx_lending_pool_dooot = PsNxLendLendingPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -554,7 +554,7 @@ impl StateSource for Nx {
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_lending_account_dooot = NxLendLendingAccountDooot {
+                    let ps_nx_lending_account_dooot = PsNxLendLendingAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -568,7 +568,7 @@ impl StateSource for Nx {
                 }
                 VSOL_POOL_DISC => {
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_vsol_pool_dooot = NxLendVSolPoolDooot {
+                    let ps_nx_vsol_pool_dooot = PsNxLendVSolPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
@@ -583,7 +583,7 @@ impl StateSource for Nx {
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_solayer_pool_dooot = NxLendSolayerPoolDooot {
+                    let ps_nx_solayer_pool_dooot = PsNxLendSolayerPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
                         nx_market: info.nx_market.to_string(),
