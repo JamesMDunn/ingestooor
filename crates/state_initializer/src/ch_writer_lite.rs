@@ -102,11 +102,11 @@ define_ch_writer_lite! {
     (YieldBearingGlobal, YieldBearingGlobalDooot, i_yield_bearing_global),
     (SubscriptionUser, SubscriptionUserDooot, i_subscription_purchase_user),
     (SubscriptionPurchaseEvent, SubscriptionPurchaseEventDooot, i_subscription_event),
-    (PsDefiTunaFusionPoolGlobal, PsDefiTunaFusionPoolGlobalDooot, i_defituna_fusion_pool_global),
-    (PsDefiTunaLendingPositionUser, PsDefiTunaLendingPositionUserDooot, i_defituna_lending_position_user),
+    (PsDefiTunaFusionPool, PsDefiTunaFusionPoolDooot, i_defituna_fusion_pool_global),
+    (PsDefiTunaLendingPosition, PsDefiTunaLendingPositionDooot, i_defituna_lending_position_user),
     (PsDefiTunaMarket, PsDefiTunaMarketDooot, i_defituna_market),
-    (PsDefiTunaTunaPositionUser, PsDefiTunaTunaPositionUserDooot, i_defituna_tuna_position_user),
-    (PsDefiTunaVaultGlobal, PsDefiTunaVaultGlobalDooot, i_defituna_vault_global)
+    (PsDefiTunaTunaPosition, PsDefiTunaTunaPositionDooot, i_defituna_tuna_position_user),
+    (PsDefiTunaVault, PsDefiTunaVaultDooot, i_defituna_vault_global)
 }
 
 pub struct CHWriterLite {

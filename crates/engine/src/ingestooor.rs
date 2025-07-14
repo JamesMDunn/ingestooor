@@ -26,8 +26,8 @@ use step_ingestooor_sdk::dooot::{
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
     LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
     MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
-    OraclePriceEventDooot, PsDefiTunaFusionPoolGlobalDooot, PsDefiTunaLendingPositionUserDooot,
-    PsDefiTunaMarketDooot, PsDefiTunaTunaPositionUserDooot, PsDefiTunaVaultGlobalDooot,
+    OraclePriceEventDooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot,
+    PsDefiTunaMarketDooot, PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
     RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
     SolTransferEventDooot, SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot,
     TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
@@ -585,14 +585,14 @@ impl Ingestooor {
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
         let defituna_fusion_pool_global_task =
-            ch_data_writer.make_inserter_task::<PsDefiTunaFusionPoolGlobalDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaFusionPoolDooot>()?;
         let defituna_lending_position_user_task =
-            ch_data_writer.make_inserter_task::<PsDefiTunaLendingPositionUserDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaLendingPositionDooot>()?;
         let defituna_market_task = ch_data_writer.make_inserter_task::<PsDefiTunaMarketDooot>()?;
         let defituna_tuna_position_user_task =
-            ch_data_writer.make_inserter_task::<PsDefiTunaTunaPositionUserDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaTunaPositionDooot>()?;
         let defituna_vault_global_task =
-            ch_data_writer.make_inserter_task::<PsDefiTunaVaultGlobalDooot>()?;
+            ch_data_writer.make_inserter_task::<PsDefiTunaVaultDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
