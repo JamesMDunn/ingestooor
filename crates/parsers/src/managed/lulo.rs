@@ -54,13 +54,13 @@ impl TransactionParserTrait for Lulo {
                 continue;
             }
             if acct.was_created {
-                let Some(pre) = acct.unpack_pre_datum()? else {
-                    log::warn!("Failed to unpack pre datum for Lulo.");
+                let Some(post) = acct.unpack_post_datum()? else {
+                    log::warn!("Failed to unpack post datum for Lulo.");
                     continue;
                 };
-                let disc = &pre[..8];
+                let disc = &post[..8];
                 if disc == USER_ACCOUNT_DISC {
-                    let user_acc = userAccount::deserialize(&mut &pre[8..])?;
+                    let user_acc = userAccount::deserialize(&mut &post[8..])?;
                     let managed_acct = Dooot::ManagedAccountUser(ManagedAccountUserDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
@@ -73,13 +73,13 @@ impl TransactionParserTrait for Lulo {
             }
 
             if acct.was_closed {
-                let Some(post) = acct.unpack_post_datum()? else {
-                    log::warn!("Failed to unpack post datum for Lulo.");
+                let Some(pre) = acct.unpack_pre_datum()? else {
+                    log::warn!("Failed to unpack pre datum for Lulo.");
                     continue;
                 };
-                let disc = &post[..8];
+                let disc = &pre[..8];
                 if disc == USER_ACCOUNT_DISC {
-                    let user_acc = userAccount::deserialize(&mut &post[8..])?;
+                    let user_acc = userAccount::deserialize(&mut &pre[8..])?;
                     let managed_acct = Dooot::ManagedAccountUser(ManagedAccountUserDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
@@ -94,7 +94,7 @@ impl TransactionParserTrait for Lulo {
 
         for acct in post_accts {
             let Some(post) = acct.unpack_post_datum()? else {
-                log::warn!("Failed to unpack post datum for Lulo.");
+                log::warn!("Failed to unpack post datum for Lulo pools.");
                 continue;
             };
             let disc = &post[..8];
