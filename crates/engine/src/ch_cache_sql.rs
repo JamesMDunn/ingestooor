@@ -15,7 +15,7 @@ impl ChCacheSql {
         "SELECT * from vw_global_time_mint_supply(mint_pubkey = ?, time = ?)";
 
     pub const GET_TOKEN_ACCOUNT_BALANCE: &'static str =
-        "SELECT * from vw_user_time_token_balance(token_account_pubkey = ?, time = ?)";
+        "SELECT * from vw_global_time_token_balance(token_account_pubkey = ?, time = ?)";
 
     pub const BASIC_SET: &'static str =
         "INSERT INTO timeseries_cache (cache_key, cache_value, as_of) VALUES (?, ?, ?)";
