@@ -11,7 +11,6 @@ use std::sync::mpsc::SyncSender;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
-use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use crate::state_source::{AccountProvider, StateSource};
@@ -521,7 +520,7 @@ impl StateSource for TokenTransfer {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
 
-        let mut ptr_accounts = HashMap::new();
+        // let mut ptr_accounts = HashMap::new();
 
         let accs_iter = acct_provider.all_accounts().filter_map(|acc| {
             let acc_data = acc.account.data();
@@ -546,82 +545,92 @@ impl StateSource for TokenTransfer {
         for (a, acct_type) in accs_iter {
             let account_pubkey = a.pubkey.to_string();
             let acc_data = a.account.data();
-            let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
+            // let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
 
             match acct_type {
                 TokenAccountType::TokenKegTokenAccount
                 | TokenAccountType::TokenT22TokenAccount
                 | TokenAccountType::TokenT22TokenAccountWithExtensions => {
-                    let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into()?);
-                    if balance == 0 {
-                        continue;
-                    }
+                    // let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into()?);
+                    // if balance == 0 {
+                    //     continue;
+                    // }
 
-                    let balance_dooot_rows = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
-                        balance: Decimal::from(balance),
-                        time: time_stamp,
-                        mint_pubkey: Pubkey::try_from(&acc_data[0..32])?.to_string(),
-                        owner_pubkey: Pubkey::try_from(&acc_data[32..64])?.to_string(),
-                        token_account_pubkey: account_pubkey.clone(),
-                        spl_version,
-                    });
-                    tx.send(balance_dooot_rows)?;
+                    // let balance_dooot_rows = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
+                    //     balance: Decimal::from(balance),
+                    //     time: time_stamp,
+                    //     mint_pubkey: Pubkey::try_from(&acc_data[0..32])?.to_string(),
+                    //     owner_pubkey: Pubkey::try_from(&acc_data[32..64])?.to_string(),
+                    //     token_account_pubkey: account_pubkey.clone(),
+                    //     spl_version,
+                    // });
+                    // tx.send(balance_dooot_rows)?;
                 }
                 TokenAccountType::TokenKegMint
                 | TokenAccountType::TokenT22Mint
                 | TokenAccountType::TokenT22MintWithExtensions => {
                     if matches!(acct_type, TokenAccountType::TokenT22MintWithExtensions) {
                         // Get extensions data from tlv data
-                        let Some(tlv_data) = acc_data.get(82..) else {
-                            continue;
-                        };
-                        let Some(MetadataExtensionData {
-                            pointer_address,
-                            metadata,
-                        }) = get_metadata_extension_data_from_tlv(tlv_data)
-                        else {
-                            continue;
-                        };
+                        if let Some(tlv_data) = acc_data.get(82..) {
+                            if let Some(MetadataExtensionData {
+                                pointer_address,
+                                metadata,
+                            }) = get_metadata_extension_data_from_tlv(tlv_data)
+                            {
+                                match (metadata, pointer_address) {
+                                    (Some(metadata), _) => {
+                                        // Just use metadata
+                                        let mi_dooot = Dooot::MintInfo(MintInfoDooot {
+                                            time: time_stamp,
+                                            mint: account_pubkey.clone(),
+                                            metadata_uri: Some(metadata.uri),
+                                            name: Some(metadata.name),
+                                            symbol: Some(metadata.symbol),
+                                            ..Default::default()
+                                        });
 
-                        match (metadata, pointer_address) {
-                            (Some(metadata), _) => {
-                                // Just use metadata
-                                let mi_dooot = Dooot::MintInfo(MintInfoDooot {
-                                    time: time_stamp,
-                                    mint: account_pubkey.clone(),
-                                    metadata_uri: Some(metadata.uri),
-                                    name: Some(metadata.name),
-                                    symbol: Some(metadata.symbol),
-                                    ..Default::default()
-                                });
+                                        tx.send(mi_dooot)?;
+                                    }
+                                    (None, Some(_ptr_addr)) => {
+                                        // For now do nothing
+                                        // if ptr_addr == a.pubkey {
+                                        //     // We should already handle mints that point to themselves above.
+                                        //     continue;
+                                        // }
 
-                                tx.send(mi_dooot)?;
-                            }
-                            (None, Some(ptr_addr)) => {
-                                ptr_accounts.insert(ptr_addr, a.pubkey);
-                            }
-                            (None, None) => {
-                                // Do nothing
+                                        // ptr_accounts.insert(ptr_addr, a.pubkey);
+                                    }
+                                    (None, None) => {
+                                        // Do nothing
+                                    }
+                                }
                             }
                         }
                     }
-                    let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
+                    // let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
 
-                    let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
-                        block_time: time_stamp,
-                        mint: account_pubkey.clone(),
-                        spl_version,
-                        total_supply: supply.into(),
-                    });
+                    // let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
+                    //     block_time: time_stamp,
+                    //     mint: account_pubkey.clone(),
+                    //     spl_version,
+                    //     total_supply: supply.into(),
+                    // });
 
-                    tx.send(supply_row)?;
+                    // tx.send(supply_row)?;
                 }
                 _ => continue,
             }
         }
 
-        // Do iteration over ptr accounts
-        // ...
+        // TODO: Do iteration over ptr accounts,
+        // But we may not need for now
+        // for acct in acct_provider.all_accounts() {
+        //     let pk = acct.pubkey;
+        //     if !ptr_accounts.contains_key(&pk) {
+        //         continue;
+        //     }
+        //     let data = acct.account.data();
+        // }
 
         Ok(())
     }
