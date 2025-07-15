@@ -521,6 +521,8 @@ impl StateSource for TokenTransfer {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
 
+        let mut ptr_accounts = HashMap::new();
+
         let accs_iter = acct_provider.all_accounts().filter_map(|acc| {
             let acc_data = acc.account.data();
             let owner_id = acc.account.owner().to_string();
@@ -580,6 +582,28 @@ impl StateSource for TokenTransfer {
                         else {
                             continue;
                         };
+
+                        match (metadata, pointer_address) {
+                            (Some(metadata), _) => {
+                                // Just use metadata
+                                let mi_dooot = Dooot::MintInfo(MintInfoDooot {
+                                    time: time_stamp,
+                                    mint: account_pubkey.clone(),
+                                    metadata_uri: Some(metadata.uri),
+                                    name: Some(metadata.name),
+                                    symbol: Some(metadata.symbol),
+                                    ..Default::default()
+                                });
+
+                                tx.send(mi_dooot)?;
+                            }
+                            (None, Some(ptr_addr)) => {
+                                ptr_accounts.insert(ptr_addr, a.pubkey);
+                            }
+                            (None, None) => {
+                                // Do nothing
+                            }
+                        }
                     }
                     let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
 
@@ -595,6 +619,9 @@ impl StateSource for TokenTransfer {
                 _ => continue,
             }
         }
+
+        // Do iteration over ptr accounts
+        // ...
 
         Ok(())
     }

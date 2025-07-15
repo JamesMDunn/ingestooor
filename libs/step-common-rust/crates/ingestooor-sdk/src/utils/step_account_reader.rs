@@ -50,7 +50,7 @@ impl<'a> StepAccountReader<'a> {
     ///
     /// The new index is clamped to 0.
     #[inline]
-    pub fn rewind(&mut self, by: usize) {
+    pub fn rewind_clamped(&mut self, by: usize) {
         self.current_index = self.current_index.saturating_sub(by);
     }
 
