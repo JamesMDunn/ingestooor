@@ -137,6 +137,7 @@ pub enum TransactionParser {
     RaydiumCLMM,
     SaberPools,
     AtrixAmmV1,
+    DefiTuna,
     Saros,
     Solend,
     RaydiumStaking,
@@ -167,6 +168,7 @@ impl Clone for TransactionParser {
             TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::PythReader(_) => TransactionParser::PythReader(PythReader {}),
+            TransactionParser::DefiTuna(_) => TransactionParser::DefiTuna(DefiTuna {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::AllDomainsParser(_) => {
                 TransactionParser::AllDomainsParser(AllDomainsParser {})
@@ -263,6 +265,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
+        TransactionParser::from(DefiTuna),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
