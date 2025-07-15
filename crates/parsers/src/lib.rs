@@ -57,6 +57,7 @@ pub use farms::raydium_v5::RaydiumFarmsV5;
 pub use farms::raydium_v6::RaydiumFarmsV6;
 pub use lending::solend::parser::Solend;
 pub use managed::lulo::Lulo;
+pub use margin::defi_tuna::DefiTuna;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
 pub use repeating_order::JupiterDCA;
@@ -142,6 +143,7 @@ pub enum TransactionParser {
     RaydiumCLMM,
     SaberPools,
     AtrixAmmV1,
+    DefiTuna,
     Saros,
     Solend,
     RaydiumFarmsV3,
@@ -175,6 +177,7 @@ impl Clone for TransactionParser {
             TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::PythReader(_) => TransactionParser::PythReader(PythReader {}),
+            TransactionParser::DefiTuna(_) => TransactionParser::DefiTuna(DefiTuna {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::AllDomainsParser(_) => {
                 TransactionParser::AllDomainsParser(AllDomainsParser {})
@@ -282,6 +285,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
+        TransactionParser::from(DefiTuna),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
