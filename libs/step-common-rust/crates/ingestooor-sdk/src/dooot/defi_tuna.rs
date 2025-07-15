@@ -105,7 +105,7 @@ pub struct PsDefiTunaMarketDooot {
     pub version: u16,
     pub bump: [u8; 1],
     #[ts(type = "string")]
-    pub market_maker: MarketMaker,
+    pub market_maker: String,
     pub pool: String,
     pub address_lookup_table: String,
     pub max_leverage: u32,
@@ -184,13 +184,13 @@ pub struct PsDefiTunaTunaPositionDooot {
     pub tick_stop_loss_index: i32,
     pub tick_take_profit_index: i32,
     #[ts(type = "string")]
-    pub state: TunaPositionState,
+    pub state: String,
     pub swap_to_token_on_limit_order: u8,
     pub compounded_yield_a: u64,
     pub compounded_yield_b: u64,
     pub flags: u32,
     #[ts(type = "string")]
-    pub market_maker: MarketMaker,
+    pub market_maker: String,
     pub closed: bool,
 }
 
