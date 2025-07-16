@@ -100,6 +100,10 @@ impl From<MarketMaker> for ValueWrapper {
     flush_ms = 5000
 )]
 pub struct PsDefiTunaMarketDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
     pub time: NaiveDateTime,
     pub account_pubkey: String,
     pub version: u16,
