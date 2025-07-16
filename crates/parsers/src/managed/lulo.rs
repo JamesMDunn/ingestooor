@@ -4,14 +4,16 @@ use borsh::BorshDeserialize;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey;
 use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::dooot::{ManagedAccountUserDooot, MintUnderlyingsGlobalDooot};
+use step_ingestooor_sdk::dooot::{
+    ClaimableBalanceUserDooot, ManagedAccountUserDooot, MintUnderlyingsGlobalDooot,
+};
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{dooot::Dooot, trait_defs::cache::TimeSeriesCacheLike};
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
-use step_ingestooor_idl_gens::lulo_gen::lulo::accounts::{pool, userAccount};
+use step_ingestooor_idl_gens::lulo_gen::lulo::accounts::{pendingWithdrawal, pool, userAccount};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 
 pub const LULO_PROGRAM: &str = "FL3X2pRsQ9zHENpZSKDRREtccwJuei8yg9fwDu9UN69Q";
@@ -19,7 +21,7 @@ pub const LULO_PROGRAM_PUBKEY: Pubkey = pubkey!("FL3X2pRsQ9zHENpZSKDRREtccwJuei8
 
 pub const USER_ACCOUNT_DISC: &[u8] = &[0xd3, 0x21, 0x88, 0x10, 0xba, 0x6e, 0xf2, 0x7f];
 pub const POOL_DISC: &[u8] = &[0xf1, 0x9a, 0x6d, 0x04, 0x11, 0xb1, 0x6d, 0xbc];
-
+pub const PENDING_WITHDRAWALS: &[u8] = &[0x3d, 0x67, 0xb3, 0xb1, 0x94, 0xc7, 0x3f, 0xab];
 pub const BOOSTED_MINT: &str = "5vRM838fdN83YMK4Xau4pLyt9sC1cfvsQbHce8t35wj5";
 pub const PROTECTED_MINT: &str = "DGuwEKWqapDjicWinSk8GaPx35pn5vvXAjXyd8rAwE4u";
 pub const USDC_MINT: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -54,25 +56,6 @@ impl TransactionParserTrait for Lulo {
                 continue;
             }
             if acct.was_created {
-                let Some(pre) = acct.unpack_pre_datum()? else {
-                    log::warn!("Failed to unpack pre datum for Lulo.");
-                    continue;
-                };
-                let disc = &pre[..8];
-                if disc == USER_ACCOUNT_DISC {
-                    let user_acc = userAccount::deserialize(&mut &pre[8..])?;
-                    let managed_acct = Dooot::ManagedAccountUser(ManagedAccountUserDooot {
-                        time,
-                        account_pubkey: acct.pubkey.to_string(),
-                        user_pubkey: user_acc.owner.to_string(),
-                        program_id: LULO_PROGRAM.to_string(),
-                        is_closed: false,
-                    });
-                    dooot.push(managed_acct);
-                }
-            }
-
-            if acct.was_closed {
                 let Some(post) = acct.unpack_post_datum()? else {
                     log::warn!("Failed to unpack post datum for Lulo.");
                     continue;
@@ -85,20 +68,53 @@ impl TransactionParserTrait for Lulo {
                         account_pubkey: acct.pubkey.to_string(),
                         user_pubkey: user_acc.owner.to_string(),
                         program_id: LULO_PROGRAM.to_string(),
-                        is_closed: true,
+                        closed: false,
                     });
                     dooot.push(managed_acct);
+                }
+            } else if acct.was_closed {
+                let Some(pre) = acct.unpack_pre_datum()? else {
+                    log::warn!("Failed to unpack pre datum for Lulo.");
+                    continue;
+                };
+                let disc = &pre[..8];
+                if disc == USER_ACCOUNT_DISC {
+                    let user_acc = userAccount::deserialize(&mut &pre[8..])?;
+                    let managed_acct = Dooot::ManagedAccountUser(ManagedAccountUserDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        user_pubkey: user_acc.owner.to_string(),
+                        program_id: LULO_PROGRAM.to_string(),
+                        closed: true,
+                    });
+                    dooot.push(managed_acct);
+                }
+                if disc == PENDING_WITHDRAWALS {
+                    let pending = pendingWithdrawal::deserialize(&mut &pre[8..])?;
+                    let claimable = Dooot::ClaimableBalanceUser(ClaimableBalanceUserDooot {
+                        time,
+                        amount: 0.into(),
+                        mint: USDC_MINT.to_string(),
+                        owner: pending.owner.to_string(),
+                        program: LULO_PROGRAM.to_string(),
+                        relates_to: acct.pubkey.to_string(),
+                        relates_to_type: "l".to_string(),
+                    });
+                    dooot.push(claimable)
                 }
             }
         }
 
         for acct in post_accts {
             let Some(post) = acct.unpack_post_datum()? else {
-                log::warn!("Failed to unpack post datum for Lulo.");
+                log::warn!("Failed to unpack post datum for Lulo pools.");
                 continue;
             };
             let disc = &post[..8];
-            if disc == POOL_DISC && acct.datum_changed {
+            if !acct.datum_changed {
+                continue;
+            }
+            if disc == POOL_DISC {
                 let pool = pool::deserialize(&mut &post[8..])?;
                 // 0 being the first index in the allocations array on the pool
                 // They only have one allocation atm so hardcoding it for now
@@ -128,6 +144,19 @@ impl TransactionParserTrait for Lulo {
 
                 dooot.push(protected);
                 dooot.push(boosted);
+            }
+            if disc == PENDING_WITHDRAWALS {
+                let pending = pendingWithdrawal::deserialize(&mut &post[8..])?;
+                let claimable = Dooot::ClaimableBalanceUser(ClaimableBalanceUserDooot {
+                    time,
+                    amount: pending.native_amount.into(),
+                    mint: USDC_MINT.to_string(),
+                    owner: pending.owner.to_string(),
+                    program: LULO_PROGRAM.to_string(),
+                    relates_to: acct.pubkey.to_string(),
+                    relates_to_type: "l".to_string(),
+                });
+                dooot.push(claimable)
             }
         }
 
@@ -160,7 +189,7 @@ impl StateSource for Lulo {
                     account_pubkey: acct.pubkey.to_string(),
                     user_pubkey: user_acc.owner.to_string(),
                     program_id: LULO_PROGRAM.to_string(),
-                    is_closed: false,
+                    closed: false,
                 });
                 tx.send(managed_acct)?;
             }
@@ -193,6 +222,19 @@ impl StateSource for Lulo {
 
                 tx.send(protected)?;
                 tx.send(boosted)?;
+            }
+            if disc == PENDING_WITHDRAWALS {
+                let pending = pendingWithdrawal::deserialize(&mut &data[8..])?;
+                let claimable = Dooot::ClaimableBalanceUser(ClaimableBalanceUserDooot {
+                    time,
+                    amount: pending.native_amount.into(),
+                    mint: USDC_MINT.to_string(),
+                    owner: pending.owner.to_string(),
+                    program: LULO_PROGRAM.to_string(),
+                    relates_to: acct.pubkey.to_string(),
+                    relates_to_type: "l".to_string(),
+                });
+                tx.send(claimable)?;
             }
         }
 
@@ -234,6 +276,7 @@ impl Lulo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rust_decimal::Decimal;
     use std::fs;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
@@ -296,15 +339,77 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 2);
-        let Dooot::MintUnderlyingsGlobal(protected) = &dooot[0] else {
+        assert_eq!(dooot.len(), 3);
+        let Dooot::ClaimableBalanceUser(withdraw) = &dooot[0] else {
+            panic!("Expected a ClaimableBalanceUser dooot");
+        };
+        let Dooot::MintUnderlyingsGlobal(protected) = &dooot[1] else {
             panic!("Expected a mint underlyings global dooot");
         };
-        let Dooot::MintUnderlyingsGlobal(boosted) = &dooot[1] else {
+        let Dooot::MintUnderlyingsGlobal(boosted) = &dooot[2] else {
+            panic!("Expected a mint underlyings global dooot");
+        };
+        assert_eq!(withdraw.amount, Decimal::from(23005195));
+        assert_eq!(protected.mints_qty_per_one_parent, vec![1.024812]);
+        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.046306]);
+    }
+    #[tokio::test]
+    async fn test_lulo_boosted_withdraw_2() {
+        let f_str = fs::read_to_string("./tests/lulo/boosted_withdraw_2.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: Lulo = Lulo;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 3);
+        let Dooot::ClaimableBalanceUser(withdraw) = &dooot[0] else {
+            panic!("Expected a ClaimableBalanceUser dooot");
+        };
+        let Dooot::MintUnderlyingsGlobal(protected) = &dooot[1] else {
             panic!("Expected a mint underlyings global dooot");
         };
 
-        assert_eq!(protected.mints_qty_per_one_parent, vec![1.024812]);
-        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.046306]);
+        let Dooot::MintUnderlyingsGlobal(boosted) = &dooot[2] else {
+            panic!("Expected a mint underlyings global dooot");
+        };
+
+        assert_eq!(withdraw.amount, Decimal::from(2002562));
+        assert_eq!(protected.mints_qty_per_one_parent, vec![1.025637]);
+        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.047605]);
+    }
+
+    #[tokio::test]
+    async fn test_lulo_claim() {
+        let f_str = fs::read_to_string("./tests/lulo/claim.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: Lulo = Lulo;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooot.len(), 3);
+        let Dooot::ClaimableBalanceUser(withdraw) = &dooot[0] else {
+            panic!("Expected a ClaimableBalanceUser dooot");
+        };
+        let Dooot::MintUnderlyingsGlobal(protected) = &dooot[1] else {
+            panic!("Expected a mint underlyings global dooot");
+        };
+
+        let Dooot::MintUnderlyingsGlobal(boosted) = &dooot[2] else {
+            panic!("Expected a mint underlyings global dooot");
+        };
+
+        assert_eq!(withdraw.amount, Decimal::from(0));
+        assert_eq!(protected.mints_qty_per_one_parent, vec![1.025645]);
+        assert_eq!(boosted.mints_qty_per_one_parent, vec![1.047618]);
     }
 }

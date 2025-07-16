@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub mod account_info;
 pub mod clmm;
 pub mod clob_fill;
+pub mod defi_tuna;
 pub mod dlmm;
 pub mod farms;
 pub mod lending;
@@ -38,6 +39,8 @@ pub use account_info::*;
 pub use clmm::*;
 #[doc(inline)]
 pub use clob_fill::*;
+#[doc(inline)]
+pub use defi_tuna::*;
 #[doc(inline)]
 pub use dlmm::*;
 #[doc(inline)]
@@ -153,6 +156,11 @@ pub enum Dooot {
     SubscriptionUser(SubscriptionUserDooot),
     SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot),
     YieldBearingGlobal(YieldBearingGlobalDooot),
+    PsDefiTunaFusionPool(PsDefiTunaFusionPoolDooot),
+    PsDefiTunaLendingPosition(PsDefiTunaLendingPositionDooot),
+    PsDefiTunaMarket(PsDefiTunaMarketDooot),
+    PsDefiTunaTunaPosition(PsDefiTunaTunaPositionDooot),
+    PsDefiTunaVault(PsDefiTunaVaultDooot),
     NxLendPosition(PsNxLendPositionDooot),
     NxLeverageMarginPool(PsNxLeverageMarginPoolDooot),
     NxLendVSolPool(PsNxLendVSolPoolDooot),
@@ -233,6 +241,21 @@ impl ToSql for Dooot {
             }
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaFusionPool(_s) => {
+                Err("DefiTunaFusionPoolGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaLendingPosition(_s) => {
+                Err("DefiTunaLendingPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaTunaPosition(_s) => {
+                Err("DefiTunaTunaPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaVault(_s) => {
+                Err("DefiTunaVaultGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaMarket(_s) => {
+                Err("DefiTunaMarketDooot cannot write to postgres".into())
             }
             Dooot::NxLendPosition(_s) => Err("NxLendPositionDooot cannot write to postgres".into()),
             Dooot::NxLeverageMarginPool(_s) => {
@@ -329,6 +352,21 @@ impl ToSql for Dooot {
             }
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaFusionPool(_s) => {
+                Err("DefiTunaFusionPoolGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaLendingPosition(_s) => {
+                Err("DefiTunaLendingPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaTunaPosition(_s) => {
+                Err("DefiTunaTunaPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaVault(_s) => {
+                Err("DefiTunaVaultGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaMarket(_s) => {
+                Err("DefiTunaMarketDooot cannot write to postgres".into())
             }
             Dooot::NxLendPosition(_s) => Err("NxLendPositionDooot cannot write to postgres".into()),
             Dooot::NxLeverageMarginPool(_s) => {
