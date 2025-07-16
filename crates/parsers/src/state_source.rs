@@ -23,6 +23,7 @@ use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
+use crate::lending::nx::Nx;
 use crate::lending::solend::parser::Solend;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
@@ -76,6 +77,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
             StateSourcingParser::from(JLP),
+            StateSourcingParser::from(Nx),
         ]
     }
 
@@ -133,6 +135,7 @@ pub enum StateSourcingParser {
     PumpFunAMM,
     JupiterLimitOrderV2,
     JLP,
+    Nx,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,
