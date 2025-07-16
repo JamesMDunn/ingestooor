@@ -201,6 +201,24 @@ impl TransactionParserTrait for TokenTransfer {
                         | TokenAccountType::TokenT22MintWithExtensions
                         | TokenAccountType::TokenT22Mint => {
                             let mint = acct.pubkey;
+                            let extracted_metadata = post_bytes.get(166..).and_then(|tlv_data| {
+                                get_metadata_extension_data_from_tlv(tlv_data)?.metadata
+                            });
+
+                            if let Some(metadata) = extracted_metadata {
+                                // Emit a metadata dooot if data present
+                                let mi_dooot = Dooot::MintInfo(MintInfoDooot {
+                                    time,
+                                    name: Some(metadata.name),
+                                    symbol: Some(metadata.symbol),
+                                    metadata_uri: Some(metadata.uri),
+                                    mint: mint.to_string(),
+                                    ..Default::default()
+                                });
+
+                                dooot.push(mi_dooot);
+                            }
+
                             let supply_changed = match pre {
                                 Some((_, pre_bytes)) => {
                                     let pre_supply_bytes = &pre_bytes[36..44];
@@ -571,7 +589,7 @@ impl StateSource for TokenTransfer {
                 | TokenAccountType::TokenT22MintWithExtensions => {
                     if matches!(acct_type, TokenAccountType::TokenT22MintWithExtensions) {
                         // Get extensions data from tlv data
-                        if let Some(tlv_data) = acc_data.get(82..) {
+                        if let Some(tlv_data) = acc_data.get(166..) {
                             if let Some(MetadataExtensionData {
                                 pointer_address,
                                 metadata,

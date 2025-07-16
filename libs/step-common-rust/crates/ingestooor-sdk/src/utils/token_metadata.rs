@@ -77,8 +77,8 @@ pub fn get_metadata_extension_data_from_tlv(data: &[u8]) -> Option<MetadataExten
 }
 
 fn read_next_t22_metadata_string_field(reader: &mut StepAccountReader) -> Option<String> {
-    // Sizes of strings in token22 metadata is a u32, different than borsh
-    let len = reader.read_next_le_u32().ok()?;
-    let bytes = reader.read_next_bytes(len as usize).ok()?;
+    // Sizes of strings in token22 metadata are u32s, different than borsh
+    let len = reader.read_next_le_u32().ok()? as usize;
+    let bytes = reader.read_next_bytes(len).ok()?;
     String::from_utf8(bytes.to_vec()).ok()
 }
