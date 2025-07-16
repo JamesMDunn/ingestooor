@@ -251,7 +251,7 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 Self::get_order_information_v2(&buf[DISC_LEN..])?
             } else {
                 Self::get_order_information_v1(&buf[DISC_LEN..], acct.pubkey.to_string())?
-                //they dont have specific order id in V1 and the only txn they have cancelOrder, so that im passing acct pk as unique_id
+                //they don't have specific order id in V1 and the only txn they have cancelOrder, so that im passing acct pk as unique_id
             };
             let prog = acct.post_owner_program.unwrap_or(JUPITER_LO_V2).to_string();
             let (price, unfilled_qty) = match acct.post_owner_program {
