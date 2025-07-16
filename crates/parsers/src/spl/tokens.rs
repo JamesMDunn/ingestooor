@@ -625,6 +625,19 @@ impl StateSource for TokenTransfer {
                             }
                         }
                     }
+                    // Emit a dooot for decimals
+                    let decimals = acc_data[0x2c];
+
+                    let mi_dooot = Dooot::MintInfo(MintInfoDooot {
+                        time: time_stamp,
+                        mint: account_pubkey.clone(),
+                        decimals: Some(decimals as i16),
+                        ..Default::default()
+                    });
+
+                    tx.send(mi_dooot)?;
+
+                    // Emit a dooot for supply
                     // let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
 
                     // let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
