@@ -575,4 +575,18 @@ mod tests {
             panic!("Expected a ClobUser variant in cancel_order");
         }
     }
+    #[tokio::test]
+    async fn decimal_fix_test() {
+        let f_str = fs::read_to_string("./tests/jupiter/jup_decimal_fix_dlq.json").unwrap();
+        let f_json: DecodedTransaction =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
+                .unwrap();
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooot = vec![];
+        let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
+        parser
+            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .await
+            .unwrap();
+    }
 }
