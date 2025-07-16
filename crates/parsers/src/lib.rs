@@ -55,6 +55,7 @@ pub use farms::meteora_farms::MeteoraFarms;
 pub use farms::raydium_v3::RaydiumFarmsV3;
 pub use farms::raydium_v5::RaydiumFarmsV5;
 pub use farms::raydium_v6::RaydiumFarmsV6;
+pub use lending::nx::Nx;
 pub use lending::solend::parser::Solend;
 pub use managed::lulo::Lulo;
 pub use margin::defi_tuna::DefiTuna;
@@ -162,6 +163,7 @@ pub enum TransactionParser {
     StepSubscriptions,
     PumpFunAMM,
     JupiterLimitOrderV2,
+    Nx,
 }
 
 impl Clone for TransactionParser {
@@ -255,6 +257,7 @@ impl Clone for TransactionParser {
             TransactionParser::JupiterLimitOrderV2(_) => {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
+            TransactionParser::Nx(_) => TransactionParser::Nx(Nx {}),
         }
     }
 }
@@ -316,5 +319,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
+        TransactionParser::from(Nx),
     ]
 }

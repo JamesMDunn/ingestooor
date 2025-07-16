@@ -88,6 +88,14 @@ pub mod jupiter_perp_gen {
     use anchor_lang::declare_program;
     declare_program!(jup_perps);
 }
+pub mod nx_lending_gen {
+    use anchor_lang::declare_program;
+    declare_program!(nx_lending);
+}
+pub mod nx_leverage_gen {
+    use anchor_lang::declare_program;
+    declare_program!(nx_leverage);
+}
 
 pub mod lulo_gen {
     anchor_lang::declare_program!(lulo);
