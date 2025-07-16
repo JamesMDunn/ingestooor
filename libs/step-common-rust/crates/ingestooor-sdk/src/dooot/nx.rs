@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
+use strum_macros::Display;
 use ts_rs::TS;
 
 #[derive(
@@ -148,7 +149,17 @@ pub struct PsNxLeverageJupiterAccountDooot {
     pub jlp_position: u64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
+#[derive(
+    serde_repr::Serialize_repr,
+    serde_repr::Deserialize_repr,
+    Debug,
+    Clone,
+    Default,
+    TS,
+    PartialEq,
+    Display,
+)]
+#[repr(u16)]
 pub enum PositionType {
     Fragmetric,
     Solayer,
@@ -187,7 +198,7 @@ pub struct PsNxLendPositionDooot {
     pub leverage_tokens: u64,
     pub liquidation_flag: u64,
     pub leverage_multiples: u64,
-    pub position_type: PositionType,
+    pub position_type: String,
 }
 
 #[derive(
@@ -379,6 +390,16 @@ impl From<InterestRateData> for ValueWrapper {
 
 impl From<PositionType> for ValueWrapper {
     fn from(value: PositionType) -> Self {
-        format!("{:?}", value).into()
+        match value {
+            PositionType::Fragmetric => {
+                ValueWrapper::new(evalexpr::Value::String("Fragmetric".to_string()))
+            }
+            PositionType::Solayer => {
+                ValueWrapper::new(evalexpr::Value::String("Solayer".to_string()))
+            }
+            PositionType::Normal => {
+                ValueWrapper::new(evalexpr::Value::String("Normal".to_string()))
+            }
+        }
     }
 }

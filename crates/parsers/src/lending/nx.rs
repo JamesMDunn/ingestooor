@@ -83,7 +83,6 @@ impl TransactionParserTrait for Nx {
             match disc {
                 FRAG_POSITION_ACC_DISC => {
                     let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
 
                     let positions = info.positions;
                     for pos in positions {
@@ -101,14 +100,13 @@ impl TransactionParserTrait for Nx {
                             leverage_tokens: pos.leverage_tokens,
                             liquidation_flag: pos.liquidation_flag,
                             leverage_multiples: pos.leverage_multiples,
-                            position_type: PositionType::Fragmetric,
+                            position_type: PositionType::Fragmetric.to_string(),
                         };
                         dooot.push(Dooot::NxLendPosition(ps_nx_position_dooot));
                     }
                 }
                 SOLAYER_POSITION_ACC_DISC => {
                     let info = position::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
 
                     let positions = info.positions;
                     for pos in positions {
@@ -126,14 +124,13 @@ impl TransactionParserTrait for Nx {
                             leverage_tokens: pos.leverage_tokens,
                             liquidation_flag: pos.liquidation_flag,
                             leverage_multiples: pos.leverage_multiples,
-                            position_type: PositionType::Solayer,
+                            position_type: PositionType::Solayer.to_string(),
                         };
                         dooot.push(Dooot::NxLendPosition(ps_nx_position_dooot));
                     }
                 }
                 VSOL_POSITION_ACC_DISC => {
                     let info = vSolPosition::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
 
                     let positions = info.positions;
                     let mut v_sol_positions = Vec::new();
@@ -171,7 +168,6 @@ impl TransactionParserTrait for Nx {
                 }
                 MARGIN_ACC_DISC => {
                     let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
 
                     let mut deposits_vec = Vec::new();
                     for deposit in &info.deposits {
@@ -217,7 +213,6 @@ impl TransactionParserTrait for Nx {
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
                     let ps_nx_margin_pool_dooot = PsNxLeverageMarginPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
@@ -242,7 +237,6 @@ impl TransactionParserTrait for Nx {
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
                     let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
                     let ps_nx_jupiter_account_dooot = PsNxLeverageJupiterAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
@@ -257,7 +251,6 @@ impl TransactionParserTrait for Nx {
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
                     let mut rates = Vec::new();
                     for rate in info.interest_rate_configs {
                         rates.push(InterestRateData {
@@ -286,7 +279,6 @@ impl TransactionParserTrait for Nx {
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
                     let ps_nx_lending_account_dooot = PsNxLendLendingAccountDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
@@ -301,7 +293,6 @@ impl TransactionParserTrait for Nx {
                 }
                 VSOL_POOL_DISC => {
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
                     let ps_nx_vsol_pool_dooot = PsNxLendVSolPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
@@ -317,7 +308,6 @@ impl TransactionParserTrait for Nx {
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    println!("{:?}\n{:#?}", acct.pubkey, info);
                     let ps_nx_solayer_pool_dooot = PsNxLendSolayerPoolDooot {
                         time,
                         account_pubkey: acct.pubkey.to_string(),
@@ -377,7 +367,7 @@ impl StateSource for Nx {
                             leverage_tokens: pos.leverage_tokens,
                             liquidation_flag: pos.liquidation_flag,
                             leverage_multiples: pos.leverage_multiples,
-                            position_type: PositionType::Fragmetric,
+                            position_type: PositionType::Fragmetric.to_string(),
                         };
                         tx.send(Dooot::NxLendPosition(ps_nx_position_dooot))?;
                     }
@@ -400,7 +390,7 @@ impl StateSource for Nx {
                             leverage_tokens: pos.leverage_tokens,
                             liquidation_flag: pos.liquidation_flag,
                             leverage_multiples: pos.leverage_multiples,
-                            position_type: PositionType::Solayer,
+                            position_type: PositionType::Solayer.to_string(),
                         };
                         tx.send(Dooot::NxLendPosition(ps_nx_position_dooot))?;
                     }
