@@ -93,7 +93,7 @@ impl TransactionParserTrait for MeteoraFarms {
                         farm_pubkey: acct.pubkey.to_string(),
                         per_unit_type: FarmPerUnitType::PerSecond,
                         last_updated: farm.last_update_time,
-                        reward_end: vec![farm.reward_duration_end],
+                        reward_end: vec![farm.reward_duration_end, farm.reward_duration_end],
                         reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
                         reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
@@ -197,7 +197,7 @@ impl StateSource for MeteoraFarms {
                         farm_pubkey: acct.pubkey.to_string(),
                         per_unit_type: FarmPerUnitType::PerSecond,
                         last_updated: farm.last_update_time,
-                        reward_end: vec![farm.reward_duration_end],
+                        reward_end: vec![farm.reward_duration_end, farm.reward_duration_end],
                         reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
                         reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
@@ -262,6 +262,8 @@ mod tests {
 
     use crate::{MeteoraFarms, TransactionParserTrait};
 
+    use super::*;
+
     #[tokio::test]
     async fn test_meteora_farms() {
         let (utils, cache) = init_test_extras_bare().await;
@@ -278,5 +280,69 @@ mod tests {
 
         println!("{:?}", dooots);
         assert_eq!(dooots.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn test_withdraw_partial() {
+        let (utils, cache) = init_test_extras_bare().await;
+        let file_json = fs::read_to_string("tests/meteora_farms/withdraw_partial.json").unwrap();
+        let value = serde_json::from_str(&file_json).unwrap();
+
+        let tx = DecodedTransaction::from_rabbit_message_json(value).unwrap();
+
+        let mut dooots = vec![];
+        MeteoraFarms
+            .invoke(&tx, &mut dooots, &cache, &utils)
+            .await
+            .unwrap();
+
+
+        if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
+            // user account is closed so rewards should be 0
+            let current_time = 1752726417 as u64;
+            let rewards = calculate_pending_rewards(global, user, current_time);
+            println!("{:?}", rewards);
+        };
+
+        println!("{:?}", dooots);
+        assert_eq!(dooots.len(), 2);
+    }
+
+    fn calculate_pending_rewards(
+        global: &FarmGlobalDooot,
+        user: &FarmUserDooot,
+        current_time: u64,
+    ) -> Vec<u128> {
+        let mut rewards: Vec<u128> = vec![];
+
+        for (i, reward_rate) in global.reward_rates.iter().enumerate() {
+            let last_updated = global.last_updated;
+            let last_applicable = if current_time > global.reward_end[i] {
+                global.reward_end[i]
+            } else {
+                current_time
+            };
+            let reward_atoms_per_atom_elapsed = ((last_applicable - last_updated) * reward_rate) as u128
+                / global.total_qty_staked as u128;
+
+            let reward_atoms_per_atom_stored = global.reward_atoms_per_atom_stored[i]
+                .parse::<u128>()
+                .unwrap();
+
+            let total_reward_per_atom =
+                reward_atoms_per_atom_stored + reward_atoms_per_atom_elapsed;
+
+            let reward_atoms_per_atom_complete = user.reward_atoms_per_atom_complete[i]
+                .parse::<u128>()
+                .unwrap();
+            let reward_owed =
+                user.qty_staked as u128 * (total_reward_per_atom - reward_atoms_per_atom_complete) / 1_000_000_000;
+
+            let reward_atoms = reward_owed + user.reward_atoms_pending[i] as u128;
+
+            rewards.push(reward_atoms);
+        }
+
+        rewards
     }
 }
