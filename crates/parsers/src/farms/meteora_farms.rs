@@ -296,7 +296,6 @@ mod tests {
             .await
             .unwrap();
 
-
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // user account is closed so rewards should be 0
             let current_time = 1752726417 as u64;
@@ -322,7 +321,8 @@ mod tests {
             } else {
                 current_time
             };
-            let reward_atoms_per_atom_elapsed = ((last_applicable - last_updated) * reward_rate) as u128
+            let reward_atoms_per_atom_elapsed = ((last_applicable - last_updated) * reward_rate)
+                as u128
                 / global.total_qty_staked as u128;
 
             let reward_atoms_per_atom_stored = global.reward_atoms_per_atom_stored[i]
@@ -335,8 +335,9 @@ mod tests {
             let reward_atoms_per_atom_complete = user.reward_atoms_per_atom_complete[i]
                 .parse::<u128>()
                 .unwrap();
-            let reward_owed =
-                user.qty_staked as u128 * (total_reward_per_atom - reward_atoms_per_atom_complete) / 1_000_000_000;
+            let reward_owed = user.qty_staked as u128
+                * (total_reward_per_atom - reward_atoms_per_atom_complete)
+                / 1_000_000_000;
 
             let reward_atoms = reward_owed + user.reward_atoms_pending[i] as u128;
 
