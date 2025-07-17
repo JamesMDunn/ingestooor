@@ -9810,7 +9810,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "step-common-rust"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -9829,7 +9829,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-clickhouse-derive"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -9838,7 +9838,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-derive"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -9848,7 +9848,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-engine"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9894,7 +9894,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-idl-gens"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "anchor-lang",
  "anyhow",
@@ -9906,7 +9906,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-parsers"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "arrayref",
@@ -9952,7 +9952,7 @@ dependencies = [
 
 [[package]]
 name = "step-ingestooor-sdk"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "anchor-lang",
  "anyhow",
