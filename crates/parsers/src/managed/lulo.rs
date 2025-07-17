@@ -178,6 +178,8 @@ impl StateSource for Lulo {
         let accts = acct_provider.program_accounts(LULO_PROGRAM_PUBKEY, None);
         let block_time = acct_provider.get_block_time();
         let time = convert_blocktime_to_micros(block_time, Some(0), None)?;
+        // grouping doots so when we write there is no timeouts
+        let mut all_doots = vec![];
 
         for acct in accts {
             let data = acct.account.data();
@@ -191,7 +193,7 @@ impl StateSource for Lulo {
                     program_id: LULO_PROGRAM.to_string(),
                     closed: false,
                 });
-                tx.send(managed_acct)?;
+                all_doots.push(managed_acct);
             }
             if disc == POOL_DISC {
                 let pool = pool::deserialize(&mut &data[8..])?;
@@ -220,8 +222,8 @@ impl StateSource for Lulo {
                     discriminant_id,
                 });
 
-                tx.send(protected)?;
-                tx.send(boosted)?;
+                all_doots.push(protected);
+                all_doots.push(boosted);
             }
             if disc == PENDING_WITHDRAWALS {
                 let pending = pendingWithdrawal::deserialize(&mut &data[8..])?;
@@ -234,8 +236,12 @@ impl StateSource for Lulo {
                     relates_to: acct.pubkey.to_string(),
                     relates_to_type: "l".to_string(),
                 });
-                tx.send(claimable)?;
+                all_doots.push(claimable);
             }
+        }
+
+        for doot in all_doots {
+            tx.send(doot)?;
         }
 
         Ok(())
