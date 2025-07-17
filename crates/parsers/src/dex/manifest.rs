@@ -2,9 +2,12 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use bytemuck::{Pod, Zeroable};
 use itertools::Itertools;
+use num_enum::{IntoPrimitive, TryFromPrimitive};
 use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 
+use step_ingestooor_sdk::dooot::ClobUserDooot;
 use step_ingestooor_sdk::{
     dooot::{ClobFillGlobalDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
@@ -14,6 +17,8 @@ use step_ingestooor_sdk::{
 
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/logs.rs#L174
 const FILL_LOG_DISCRIMINANT: [u8; 8] = [58, 230, 242, 3, 75, 113, 4, 169];
+const PLACE_ORDER_LOG_DISCRIMINANT: [u8; 8] = [157, 118, 247, 213, 47, 19, 164, 120];
+const CANCEL_ORDER_LOG_DISCRIMINANT: [u8; 8] = [22, 65, 71, 33, 244, 235, 255, 215];
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/constants.rs#22
 pub const MARKET_FIXED_DISCRIMINANT: u64 = 4859840929024028656;
 
@@ -40,9 +45,84 @@ pub struct FillLog {
     pub is_maker_global: u8,
     pub _padding: [u8; 14],
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(transparent)]
+pub struct PodBool(pub u8);
+impl PodBool {
+    pub const fn from_bool(b: bool) -> Self {
+        Self(if b { 1 } else { 0 })
+    }
+}
 
+impl From<bool> for PodBool {
+    fn from(b: bool) -> Self {
+        Self::from_bool(b)
+    }
+}
+unsafe impl bytemuck::Zeroable for OrderType {}
+unsafe impl Pod for OrderType {}
+#[derive(Debug, PartialEq, Clone, Copy, IntoPrimitive, TryFromPrimitive, Default)]
+#[repr(u8)]
+pub enum OrderType {
+    // Normal limit order.
+    #[default]
+    Limit = 0,
+    // Does not rest. Take only.
+    ImmediateOrCancel = 1,
+    // Fails if would cross the orderbook.
+    PostOnly = 2,
+    // Global orders are post only but use funds from the global account.
+    Global = 3,
+    // Reverse orders behave like an AMM. When filled, they place an order on
+    // the other side of the book with a small fee (spread).
+    Reverse = 4,
+}
+#[repr(C)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
+pub struct PlaceOrderLog {
+    pub market: Pubkey,
+    pub trader: Pubkey,
+    pub price: QuoteAtomsPerBaseAtom,
+    pub base_atoms: BaseAtoms,
+    pub order_sequence_number: u64,
+    pub order_index: u32,
+    pub last_valid_slot: u32,
+    pub order_type: OrderType,
+    pub is_bid: PodBool,
+    pub _padding: [u8; 6],
+}
+#[derive(Clone, Copy, Default, Zeroable, Pod, Debug)]
+#[repr(C)]
+pub struct QuoteAtomsPerBaseAtom {
+    pub(crate) inner: [u64; 2],
+}
+#[repr(C)]
+#[derive(Clone, Copy, Zeroable, Pod)]
+pub struct PlaceOrderLogV2 {
+    pub market: Pubkey,
+    pub trader: Pubkey,
+    pub payer: Pubkey,
+    pub price: QuoteAtomsPerBaseAtom,
+    pub base_atoms: BaseAtoms,
+    pub order_sequence_number: u64,
+    pub order_index: u32,
+    pub last_valid_slot: u32,
+    pub order_type: OrderType,
+    pub is_bid: PodBool,
+    pub _padding: [u8; 6],
+}
+#[derive(Debug, Clone, Copy, Zeroable, Pod)]
+#[repr(transparent)]
+pub struct BaseAtoms {
+    inner: u64,
+}
+
+#[derive(Debug, Clone, Copy, Zeroable, Pod)]
+#[repr(transparent)]
+pub struct QuoteAtoms {
+    inner: u64,
+}
 const MANIFEST_PROGRAM: &str = "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms";
-
 pub struct Manifest;
 
 #[async_trait]
@@ -76,9 +156,31 @@ impl TransactionParserTrait for Manifest {
                     false
                 }
             });
+
         if !any_ixs_that_fill {
             return Ok(());
         }
+        // let accounts = txn
+        //     .iter_accounts()
+        //     .filter(|a| a.datum_changed && a.post_owner_program == MANIFEST_PROGRAM.into());
+
+        // for acct in accounts {
+        //     let data = match acct.unpack_post_datum()? {
+        //         Some(d) => d,
+        //         None => {
+        //             log::warn!(
+        //                 "Manifest: Missing post datum (could be closed) for account {}",
+        //                 acct.pubkey
+        //             );
+        //             continue;
+        //         }
+        //     };
+        //     if data[..8] == PLACE_ORDER_LOG_DISCRIMINANT {
+        //         let placed_order = bytemuck::try_from_bytes::<PlaceOrderLog>(&data[8..]);
+        //         println!("placed_order: {:#?}", placed_order);
+        //     } else if data[..8] == CANCEL_ORDER_LOG_DISCRIMINANT {
+        //     }
+        // }
 
         //there was a batch update or swap
         //get all the logs
@@ -87,6 +189,7 @@ impl TransactionParserTrait for Manifest {
         let fills = logs
             .iter()
             .filter_map(|log| {
+                println!("log: {:?}", log[..8].to_vec());
                 if log.len() < 8 {
                     None
                 } else if log[0..8] == FILL_LOG_DISCRIMINANT {
@@ -98,7 +201,23 @@ impl TransactionParserTrait for Manifest {
             })
             .collect::<Result<Vec<&FillLog>, _>>()
             .map_err(|e| anyhow::anyhow!("Could not parse fill log: {}", e))?;
-        if fills.is_empty() {
+        let placed_orders = logs
+            .iter()
+            .filter_map(|log| {
+                println!("log: {:?}", log[..8].to_vec());
+                if log.len() < 8 {
+                    None
+                } else if log[..8] == PLACE_ORDER_LOG_DISCRIMINANT {
+                    let placed_order = bytemuck::try_from_bytes::<PlaceOrderLog>(&log[8..]);
+                    Some(placed_order)
+                } else {
+                    None
+                }
+            })
+            .collect::<Result<Vec<&PlaceOrderLog>, _>>()
+            .map_err(|e| anyhow::anyhow!("Could not parse place order log: {}", e))?;
+
+        if fills.is_empty() && placed_orders.is_empty() {
             return Ok(());
         }
 
@@ -164,6 +283,27 @@ impl TransactionParserTrait for Manifest {
                     price,
                 }));
             }
+            for placed_order in &placed_orders {
+                // let scale_factor = 10_u64.pow(quote_mint_decimals as u32) as f64
+                //     / 10u64.pow(base_mint_decimals as u32) as f64;
+                // let price = placed_order.price.inner[0] as f64 * scale_factor;
+                // let decimal_price = Decimal::from_f64_retain(price).context("failed to  convert price to decimal price")?;
+                let clob_dooot = ClobUserDooot {
+                    time: txn.get_block_time(),
+                    program: MANIFEST_PROGRAM.to_string(),
+                    market: market_pubkey.clone(),
+                    account: "".to_string(),
+                    owner: placed_order.trader.to_string(),
+                    order_id: placed_order.order_index.to_string(),
+                    is_buy: placed_order.is_bid.0 != 0,
+                    price: Decimal::from(placed_order.price.inner[0]),
+                    unfilled_qty: Default::default(),
+                    base_mint: base_mint_pubkey.clone(),
+                    quote_mint: quote_mint_pubkey.clone(),
+                    expiry_ts: None,
+                };
+                dooot.push(Dooot::ClobUser(clob_dooot));
+            }
         }
         Ok(())
     }
@@ -188,6 +328,22 @@ mod tests {
     use serde_json::Value;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
+    #[tokio::test]
+    async fn market_info() {
+        let cache = SimpleMemCache::new(None).await;
+
+        let message_json = fs::read_to_string("./tests/manifest/market_info.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooots = vec![];
+        let parser = Manifest;
+        parser
+            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+        println!("{:#?}", dooots);
+    }
     #[tokio::test]
     async fn same_decimals() {
         let cache = SimpleMemCache::new(None).await;
@@ -257,6 +413,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
+        println!("{:#?}", dooots);
 
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.first().unwrap();
