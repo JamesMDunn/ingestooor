@@ -106,18 +106,22 @@ impl TransactionParserTrait for RaydiumFarmsV6 {
                     296 => {
                         let farm = RaydiumFarmLedgerV6_1::try_from_slice(&data)?;
 
+                        let mut reward_atoms_per_atom_complete: Vec<String> = vec![];
+                        let mut reward_atoms_pending: Vec<u64> = vec![];
+
+                        for debt in &farm.reward_debts {
+                            reward_atoms_per_atom_complete.push(debt.to_string());
+                            reward_atoms_pending.push(0);
+                        }
+
                         let user_farm_dooot = FarmUserDooot {
                             time,
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: farm.deposited,
-                            reward_atoms_pending: vec![],
-                            reward_atoms_per_atom_complete: farm
-                                .reward_debts
-                                .iter()
-                                .map(|x| x.to_string())
-                                .collect(),
+                            reward_atoms_pending,
+                            reward_atoms_per_atom_complete,
                             closed: false,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
@@ -171,18 +175,22 @@ impl StateSource for RaydiumFarmsV6 {
                 296 => {
                     let farm = RaydiumFarmLedgerV6_1::try_from_slice(data)?;
 
+                    let mut reward_atoms_per_atom_complete: Vec<String> = vec![];
+                    let mut reward_atoms_pending: Vec<u64> = vec![];
+
+                    for debt in &farm.reward_debts {
+                        reward_atoms_per_atom_complete.push(debt.to_string());
+                        reward_atoms_pending.push(0);
+                    }
+
                     let user_info_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
                         farm_pubkey: farm.id.to_string(),
                         user_pubkey: farm.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: farm.deposited,
-                        reward_atoms_pending: vec![],
-                        reward_atoms_per_atom_complete: farm
-                            .reward_debts
-                            .iter()
-                            .map(|x| x.to_string())
-                            .collect(),
+                        reward_atoms_pending,
+                        reward_atoms_per_atom_complete,
                         closed: false,
                     });
                     tx.send(user_info_dooot)?;
