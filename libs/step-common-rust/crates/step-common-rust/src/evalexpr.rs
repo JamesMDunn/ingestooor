@@ -145,6 +145,12 @@ impl From<u64> for ValueWrapper {
     }
 }
 
+impl From<u128> for ValueWrapper {
+    fn from(i: u128) -> Self {
+        ValueWrapper(evalexpr::Value::String(i.to_string()))
+    }
+}
+
 impl From<f32> for ValueWrapper {
     fn from(f: f32) -> Self {
         ValueWrapper(Value::Float(f.into()))

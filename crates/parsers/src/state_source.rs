@@ -17,6 +17,7 @@ use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
+use crate::managed::lulo::Lulo;
 
 use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
@@ -37,7 +38,7 @@ use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
 use crate::{
     AtrixAmmV1, DriftFarms, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults, RaydiumFarmsV3,
-    RaydiumFarmsV5,
+    RaydiumFarmsV5, RaydiumFarmsV6,
 };
 
 pub struct StateSourceParserManager;
@@ -65,12 +66,14 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
+            StateSourcingParser::from(Lulo),
             StateSourcingParser::from(AtrixAmmV1),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(Solend),
             StateSourcingParser::from(RaydiumFarmsV3),
             StateSourcingParser::from(RaydiumFarmsV5),
+            StateSourcingParser::from(RaydiumFarmsV6),
             StateSourcingParser::from(DriftFarms),
             StateSourcingParser::from(JupiterDCA),
             StateSourcingParser::from(FlashTrade),
@@ -125,12 +128,14 @@ pub enum StateSourcingParser {
     RaydiumCLMM,
     MeteoraDLMM,
     SaberPools,
+    Lulo,
     AtrixAmmV1,
     RaydiumAmmV4,
     Solend,
     Saros,
     RaydiumFarmsV3,
     RaydiumFarmsV5,
+    RaydiumFarmsV6,
     DriftFarms,
     JupiterDCA,
     FlashTrade,

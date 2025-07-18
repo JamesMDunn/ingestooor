@@ -87,7 +87,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             per_unit_type: FarmPerUnitType::PerSlot,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: farm.last_slot,
-                            reward_end: vec![],
+                            reward_end: vec![u64::MAX],
                             reward_rates: vec![farm.per_slot_reward],
                             reward_atoms_per_atom_stored: vec![farm.per_share_reward.to_string()],
                             total_qty_staked,
@@ -104,7 +104,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: farm.deposited,
-                            reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                            reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
@@ -119,7 +119,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: farm.deposited,
-                            reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                            reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                             reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                             closed: false,
                         };
@@ -142,7 +142,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             per_unit_type: FarmPerUnitType::PerSlot,
                             farm_pubkey: acct.pubkey.to_string(),
                             last_updated: current_slot,
-                            reward_end: vec![],
+                            reward_end: vec![u64::MAX],
                             reward_rates: vec![0],
                             reward_atoms_per_atom_stored: vec!["0".to_string()],
                             total_qty_staked: 0,
@@ -159,7 +159,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: 0,
-                            reward_atoms_pending: vec![],
+                            reward_atoms_pending: vec![0],
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
                             closed: true,
                         };
@@ -174,7 +174,7 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
                             qty_staked: 0,
-                            reward_atoms_pending: vec![],
+                            reward_atoms_pending: vec![0],
                             reward_atoms_per_atom_complete: vec!["0".to_string()],
                             closed: true,
                         };
@@ -244,7 +244,7 @@ impl StateSource for RaydiumFarmsV3 {
                         user_pubkey: farm.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: farm.deposited,
-                        reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                        reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                         reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()],
                         closed: false,
                     });
@@ -259,7 +259,7 @@ impl StateSource for RaydiumFarmsV3 {
                         user_pubkey: farm.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: farm.deposited,
-                        reward_atoms_pending: vec![], // no reward atoms pending for ray v3
+                        reward_atoms_pending: vec![0], // no reward atoms pending for ray v3
                         reward_atoms_per_atom_complete: vec![farm.reward_debts[0].to_string()], // only a single reward for ray v3
                         closed: false,
                     });
@@ -324,7 +324,7 @@ impl StateSource for RaydiumFarmsV3 {
                 per_unit_type: FarmPerUnitType::PerSlot,
                 farm_pubkey: farm_pk.to_string(),
                 last_updated: farm_info.last_slot,
-                reward_end: vec![],
+                reward_end: vec![u64::MAX],
                 reward_rates: vec![farm_info.per_slot_reward],
                 reward_atoms_per_atom_stored: vec![farm_info.per_share_reward.to_string()],
                 total_qty_staked,
@@ -368,7 +368,7 @@ mod tests {
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // user account is closed so rewards should be 0
-            let current_slot = 351998820 as u64;
+            let current_slot = 351998820_u64;
             let total_reward = calculate_pending_rewards(global, user, current_slot);
 
             assert_eq!(total_reward, 0);
@@ -391,7 +391,7 @@ mod tests {
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // at this slot time total rewards for this user should be 57 RAY atoms
-            let current_slot = 351995999 as u64;
+            let current_slot = 351995999_u64;
             let total_reward = calculate_pending_rewards(global, user, current_slot);
 
             assert_eq!(total_reward, 57);
@@ -423,9 +423,8 @@ mod tests {
         let reward_owed = qty_staked * total_reward_per_atom / 1_000_000_000;
 
         // NOTE: For Raydium V3, 'reward_atoms_per_atom_complete' is a *total* not a "per atom" value.
-        let total_reward = reward_owed - reward_atoms_per_atom_complete;
 
-        total_reward
+        reward_owed - reward_atoms_per_atom_complete
     }
 }
 
