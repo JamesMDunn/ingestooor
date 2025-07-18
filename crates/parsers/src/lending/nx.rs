@@ -173,7 +173,7 @@ impl TransactionParserTrait for Nx {
                     for deposit in &info.deposits {
                         let collateral_detail = CollateralDetail {
                             token_mint: deposit.token_mint.to_string(),
-                            deposit_note: deposit.deposit_note.to_string(),
+                            deposit_note: deposit.deposit_note,
                             deposit_token: deposit.deposit_token,
                             market_value: deposit.market_value,
                         };
@@ -184,7 +184,7 @@ impl TransactionParserTrait for Nx {
                     for loan in &info.loans {
                         let loan_detail = LoanDetail {
                             token_mint: loan.token_mint.to_string(),
-                            loan_note: loan.loan_note.to_string(),
+                            loan_note: loan.loan_note,
                             loan_token: loan.loan_token,
                         };
                         loans_vec.push(loan_detail);
@@ -341,12 +341,9 @@ impl StateSource for Nx {
         let leverage_iter =
             acct_provider.program_accounts(Pubkey::from_str(NX_LEVERAGE_PROGRAM)?, None);
 
-        let accts_iter = lending_iter.chain(leverage_iter);
-
-        for acct in accts_iter {
-            let raw_data = acct.account.data();
-            let disc = &raw_data[..DISC_BYTE];
-            let data = &raw_data[DISC_BYTE..];
+        for acct in lending_iter {
+            let data = acct.account.data();
+            let disc = &data[..DISC_BYTE];
 
             match disc {
                 FRAG_POSITION_ACC_DISC => {
@@ -431,89 +428,6 @@ impl StateSource for Nx {
                     };
                     tx.send(Dooot::NxLendVSolPosition(ps_nx_vsol_position_dooot))?;
                 }
-                MARGIN_ACC_DISC => {
-                    let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
-
-                    let mut deposits_vec = Vec::new();
-                    for deposit in &info.deposits {
-                        let collateral_detail = CollateralDetail {
-                            token_mint: deposit.token_mint.to_string(),
-                            deposit_note: deposit.deposit_note.to_string(),
-                            deposit_token: deposit.deposit_token,
-                            market_value: deposit.market_value,
-                        };
-                        deposits_vec.push(collateral_detail);
-                    }
-
-                    let mut loans_vec = Vec::new();
-                    for loan in &info.loans {
-                        let loan_detail = LoanDetail {
-                            token_mint: loan.token_mint.to_string(),
-                            loan_note: loan.loan_note.to_string(),
-                            loan_token: loan.loan_token,
-                        };
-                        loans_vec.push(loan_detail);
-                    }
-                    let swap_temp_detail = SwapTemp {
-                        before_amount: info.swap_temp.before_amount,
-                        expected: info.swap_temp.expected,
-                    };
-
-                    let ps_nx_margin_account_dooot = PsNxLeverageMarginAccountDooot {
-                        time,
-                        account_pubkey: acct.pubkey.to_string(),
-                        leveragefi: info.leveragefi.to_string(),
-                        owner: info.owner.to_string(),
-                        deposits: deposits_vec,
-                        loans: loans_vec,
-                        leverage: info.leverage,
-                        jlp_notes: info.jlp_notes,
-                        active_loan: info.active_loan.to_string(),
-                        active_collateral: info.active_collateral.to_string(),
-                        swap_temp: swap_temp_detail,
-                        account_type: info.account_type,
-                        liquidation_flag: info.liquidation_flag,
-                    };
-                    tx.send(Dooot::NxLeverageMarginAccount(ps_nx_margin_account_dooot))?;
-                }
-                MARGIN_POOL_DISC => {
-                    let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_margin_pool_dooot = PsNxLeverageMarginPoolDooot {
-                        time,
-                        account_pubkey: acct.pubkey.to_string(),
-                        leveragefi: info.leveragefi.to_string(),
-                        vault: info.vault.to_string(),
-                        fee_destination: info.fee_destination.to_string(),
-                        pool_authority: info.pool_authority.to_string(),
-                        token_mint: info.token_mint.to_string(),
-                        token_price_oracle: info.token_price_oracle.to_string(),
-                        borrowed_tokens: info.borrowed_tokens,
-                        deposit_tokens: info.deposit_tokens,
-                        deposit_notes: info.deposit_notes,
-                        loan_notes: info.loan_notes,
-                        deposit_interest: info.deposit_interest,
-                        loan_interest: info.loan_interest,
-                        protocol_fee: info.protocol_fee,
-                        accrued_until: info.accrued_until,
-                        utilization_flag: info.utilization_flag,
-                    };
-                    tx.send(Dooot::NxLeverageMarginPool(ps_nx_margin_pool_dooot))?;
-                }
-                JUPITER_ACC_DISC => {
-                    // "The jupiter account to receive the leveraged loan tokens" -global
-                    let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
-                    let ps_nx_jupiter_account_dooot = PsNxLeverageJupiterAccountDooot {
-                        time,
-                        account_pubkey: acct.pubkey.to_string(),
-                        leveragefi: info.leveragefi.to_string(),
-                        admin: info.admin.to_string(),
-                        jlp_mint: info.jlp_mint.to_string(),
-                        jlp_account: info.jlp_account.to_string(),
-                        jupiter_notes: info.jupiter_notes,
-                        jlp_position: info.jlp_position,
-                    };
-                    tx.send(Dooot::NxLeverageJupiterAccount(ps_nx_jupiter_account_dooot))?;
-                }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
                     let mut rates = Vec::new();
@@ -583,6 +497,98 @@ impl StateSource for Nx {
                         last_update_time: info.last_update_time,
                     };
                     tx.send(Dooot::NxLendSolayerPool(ps_nx_solayer_pool_dooot))?;
+                }
+                _ => continue,
+            }
+        }
+
+        for acct in leverage_iter {
+            let data = acct.account.data();
+            let disc = &data[..DISC_BYTE];
+
+            match disc {
+                MARGIN_ACC_DISC => {
+                    let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
+
+                    let mut deposits_vec = Vec::new();
+                    for deposit in &info.deposits {
+                        let collateral_detail = CollateralDetail {
+                            token_mint: deposit.token_mint.to_string(),
+                            deposit_note: deposit.deposit_note,
+                            deposit_token: deposit.deposit_token,
+                            market_value: deposit.market_value,
+                        };
+                        deposits_vec.push(collateral_detail);
+                    }
+
+                    let mut loans_vec = Vec::new();
+                    for loan in &info.loans {
+                        let loan_detail = LoanDetail {
+                            token_mint: loan.token_mint.to_string(),
+                            loan_note: loan.loan_note,
+                            loan_token: loan.loan_token,
+                        };
+                        loans_vec.push(loan_detail);
+                    }
+                    let swap_temp_detail = SwapTemp {
+                        before_amount: info.swap_temp.before_amount,
+                        expected: info.swap_temp.expected,
+                    };
+
+                    let ps_nx_margin_account_dooot = PsNxLeverageMarginAccountDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        leveragefi: info.leveragefi.to_string(),
+                        owner: info.owner.to_string(),
+                        deposits: deposits_vec,
+                        loans: loans_vec,
+                        leverage: info.leverage,
+                        jlp_notes: info.jlp_notes,
+                        active_loan: info.active_loan.to_string(),
+                        active_collateral: info.active_collateral.to_string(),
+                        swap_temp: swap_temp_detail,
+                        account_type: info.account_type,
+                        liquidation_flag: info.liquidation_flag,
+                    };
+                    tx.send(Dooot::NxLeverageMarginAccount(ps_nx_margin_account_dooot))?;
+                }
+                MARGIN_POOL_DISC => {
+                    let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
+                    let ps_nx_margin_pool_dooot = PsNxLeverageMarginPoolDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        leveragefi: info.leveragefi.to_string(),
+                        vault: info.vault.to_string(),
+                        fee_destination: info.fee_destination.to_string(),
+                        pool_authority: info.pool_authority.to_string(),
+                        token_mint: info.token_mint.to_string(),
+                        token_price_oracle: info.token_price_oracle.to_string(),
+                        borrowed_tokens: info.borrowed_tokens,
+                        deposit_tokens: info.deposit_tokens,
+                        deposit_notes: info.deposit_notes,
+                        loan_notes: info.loan_notes,
+                        deposit_interest: info.deposit_interest,
+                        loan_interest: info.loan_interest,
+                        protocol_fee: info.protocol_fee,
+                        accrued_until: info.accrued_until,
+                        utilization_flag: info.utilization_flag,
+                    };
+                    tx.send(Dooot::NxLeverageMarginPool(ps_nx_margin_pool_dooot))?;
+                }
+                JUPITER_ACC_DISC => {
+                    // "The jupiter account to receive the leveraged loan tokens" -global
+                    let info = jupiterAccount::deserialize(&mut &data[DISC_BYTE..])?;
+                    let ps_nx_jupiter_account_dooot = PsNxLeverageJupiterAccountDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        leveragefi: info.leveragefi.to_string(),
+                        admin: info.admin.to_string(),
+                        jlp_mint: info.jlp_mint.to_string(),
+                        jlp_account: info.jlp_account.to_string(),
+                        jupiter_notes: info.jupiter_notes,
+                        jlp_position: info.jlp_position,
+                    };
+                    tx.send(Dooot::NxLeverageJupiterAccount(ps_nx_jupiter_account_dooot))?;
                 }
                 _ => continue,
             }
