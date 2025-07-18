@@ -6,7 +6,6 @@ use num_enum::{IntoPrimitive, TryFromPrimitive};
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
-
 use step_ingestooor_sdk::dooot::ClobUserDooot;
 use step_ingestooor_sdk::{
     dooot::{ClobFillGlobalDooot, Dooot},
@@ -14,17 +13,29 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
-
+const CREATE_MARKET_LOG_DISCRIMINANT: [u8; 8] = [33, 31, 11, 6, 133, 143, 39, 71];
+const CLAIM_SEAT_LOG_DISCRIMINANT: [u8; 8] = [129, 77, 152, 210, 218, 144, 163, 56];
+const DEPOSIT_LOG_DISCRIMINANT: [u8; 8] = [23, 214, 24, 34, 52, 104, 109, 188];
+const WITHDRAW_LOG_DISCRIMINANT: [u8; 8] = [112, 218, 111, 63, 18, 95, 136, 35];
+const GLOBAL_CREATE_LOG_DISCRIMINANT: [u8; 8] = [188, 25, 199, 77, 26, 15, 142, 193];
+const GLOBAL_ADD_TRADER_LOG_DISCRIMINANT: [u8; 8] = [129, 246, 90, 94, 87, 186, 242, 7];
+const GLOBAL_CLAIM_SEAT_LOG_DISCRIMINANT: [u8; 8] = [164, 46, 227, 175, 3, 143, 73, 86];
+const GLOBAL_DEPOSIT_LOG_DISCRIMINANT: [u8; 8] = [16, 26, 72, 1, 145, 232, 182, 71];
+const GLOBAL_WITHDRAW_LOG_DISCRIMINANT: [u8; 8] = [206, 118, 67, 64, 124, 109, 157, 201];
+const GLOBAL_EVICT_LOG_DISCRIMINANT: [u8; 8] = [250, 180, 155, 38, 98, 223, 82, 223];
+const GLOBAL_CLEANUP_LOG_DISCRIMINANT: [u8; 8] = [193, 249, 115, 186, 42, 126, 196, 82];
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/logs.rs#L174
 const FILL_LOG_DISCRIMINANT: [u8; 8] = [58, 230, 242, 3, 75, 113, 4, 169];
 const PLACE_ORDER_LOG_DISCRIMINANT: [u8; 8] = [157, 118, 247, 213, 47, 19, 164, 120];
 const CANCEL_ORDER_LOG_DISCRIMINANT: [u8; 8] = [22, 65, 71, 33, 244, 235, 255, 215];
+const PLACE_ORDER_LOG_V2_DISCRIMINANT: [u8; 8] = [189, 97, 159, 235, 136, 5, 1, 141];
+
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/constants.rs#22
 pub const MARKET_FIXED_DISCRIMINANT: u64 = 4859840929024028656;
 
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/logs.rs#L67
 #[repr(C)]
-#[derive(Clone, Copy, Zeroable, Pod)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
 pub struct FillLog {
     pub market: Pubkey,
     pub maker: Pubkey,
@@ -53,7 +64,6 @@ impl PodBool {
         Self(if b { 1 } else { 0 })
     }
 }
-
 impl From<bool> for PodBool {
     fn from(b: bool) -> Self {
         Self::from_bool(b)
@@ -116,7 +126,6 @@ pub struct PlaceOrderLogV2 {
 pub struct BaseAtoms {
     inner: u64,
 }
-
 #[derive(Debug, Clone, Copy, Zeroable, Pod)]
 #[repr(transparent)]
 pub struct QuoteAtoms {
@@ -160,27 +169,6 @@ impl TransactionParserTrait for Manifest {
         if !any_ixs_that_fill {
             return Ok(());
         }
-        // let accounts = txn
-        //     .iter_accounts()
-        //     .filter(|a| a.datum_changed && a.post_owner_program == MANIFEST_PROGRAM.into());
-
-        // for acct in accounts {
-        //     let data = match acct.unpack_post_datum()? {
-        //         Some(d) => d,
-        //         None => {
-        //             log::warn!(
-        //                 "Manifest: Missing post datum (could be closed) for account {}",
-        //                 acct.pubkey
-        //             );
-        //             continue;
-        //         }
-        //     };
-        //     if data[..8] == PLACE_ORDER_LOG_DISCRIMINANT {
-        //         let placed_order = bytemuck::try_from_bytes::<PlaceOrderLog>(&data[8..]);
-        //         println!("placed_order: {:#?}", placed_order);
-        //     } else if data[..8] == CANCEL_ORDER_LOG_DISCRIMINANT {
-        //     }
-        // }
 
         //there was a batch update or swap
         //get all the logs
@@ -189,7 +177,6 @@ impl TransactionParserTrait for Manifest {
         let fills = logs
             .iter()
             .filter_map(|log| {
-                println!("log: {:?}", log[..8].to_vec());
                 if log.len() < 8 {
                     None
                 } else if log[0..8] == FILL_LOG_DISCRIMINANT {
@@ -201,6 +188,7 @@ impl TransactionParserTrait for Manifest {
             })
             .collect::<Result<Vec<&FillLog>, _>>()
             .map_err(|e| anyhow::anyhow!("Could not parse fill log: {}", e))?;
+
         let placed_orders = logs
             .iter()
             .filter_map(|log| {
@@ -209,6 +197,7 @@ impl TransactionParserTrait for Manifest {
                     None
                 } else if log[..8] == PLACE_ORDER_LOG_DISCRIMINANT {
                     let placed_order = bytemuck::try_from_bytes::<PlaceOrderLog>(&log[8..]);
+                    println!("placed_order: {:#?}", placed_order);
                     Some(placed_order)
                 } else {
                     None
@@ -216,6 +205,22 @@ impl TransactionParserTrait for Manifest {
             })
             .collect::<Result<Vec<&PlaceOrderLog>, _>>()
             .map_err(|e| anyhow::anyhow!("Could not parse place order log: {}", e))?;
+        //
+        // let cancelled_orders = logs
+        //     .iter()
+        //     .filter_map(|log| {
+        //         println!("log: {:?}", log[..8].to_vec());
+        //         if log.len() < 8 {
+        //             None
+        //         } else if log[..8] == CANCEL_ORDER_LOG_DISCRIMINANT {
+        //             let cancelled_order = bytemuck::try_from_bytes::<CancelLimitOrderLog>(&log[8..]);
+        //             Some(cancelled_order)
+        //         } else {
+        //             None
+        //         }
+        //     })
+        //     .collect::<Result<Vec<&PlaceOrderLog>, _>>()
+        //     .map_err(|e| anyhow::anyhow!("Could not parse place order log: {}", e))?;
 
         if fills.is_empty() && placed_orders.is_empty() {
             return Ok(());
@@ -256,6 +261,7 @@ impl TransactionParserTrait for Manifest {
             for fill in fills {
                 //price is atoms to atoms so need to move decimal appropriately
                 //this might be backwards
+                println!("fill: {:#?}", fill);
                 let price = u64_slice_to_u128(fill.price)
                     .to_f64()
                     .ok_or(anyhow::anyhow!("Could not convert price to f64"))?;
@@ -282,6 +288,22 @@ impl TransactionParserTrait for Manifest {
                     base_qty: fill.base_atoms as f64 / 10u64.pow(base_mint_decimals as u32) as f64,
                     price,
                 }));
+
+                // let clob_dooot = ClobUserDooot {
+                //     time: txn.get_block_time(),
+                //     program: MANIFEST_PROGRAM.to_string(),
+                //     market: market_pubkey.clone(),
+                //     account: "".to_string(),
+                //     owner: fill.trader.to_string(),
+                //     order_id: placed_order.order_index.to_string(),
+                //     is_buy: placed_order.is_bid.0 != 0,
+                //     price: Decimal::from(placed_order.price.inner[0]),
+                //     unfilled_qty: Decimal::from(placed_order.base_atoms.inner[0]),
+                //     base_mint: base_mint_pubkey.clone(),
+                //     quote_mint: quote_mint_pubkey.clone(),
+                //     expiry_ts: None,
+                // };
+                // dooot.push(Dooot::ClobUser(clob_dooot));
             }
             for placed_order in &placed_orders {
                 // let scale_factor = 10_u64.pow(quote_mint_decimals as u32) as f64
@@ -297,7 +319,7 @@ impl TransactionParserTrait for Manifest {
                     order_id: placed_order.order_index.to_string(),
                     is_buy: placed_order.is_bid.0 != 0,
                     price: Decimal::from(placed_order.price.inner[0]),
-                    unfilled_qty: Default::default(),
+                    unfilled_qty: Decimal::from(placed_order.base_atoms.inner),
                     base_mint: base_mint_pubkey.clone(),
                     quote_mint: quote_mint_pubkey.clone(),
                     expiry_ts: None,
