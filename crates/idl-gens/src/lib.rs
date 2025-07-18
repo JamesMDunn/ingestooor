@@ -83,3 +83,7 @@ pub mod jupiter_perp_gen {
     use anchor_lang::declare_program;
     declare_program!(jup_perps);
 }
+
+pub mod lulo_gen {
+    anchor_lang::declare_program!(lulo);
+}

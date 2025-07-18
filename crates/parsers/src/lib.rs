@@ -3,6 +3,7 @@ pub mod dex;
 pub mod domains;
 pub mod farms;
 pub mod lending;
+pub mod managed;
 pub mod margin;
 pub mod mint_metadata;
 pub mod misc;
@@ -53,6 +54,7 @@ pub use farms::drift::Drift;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
 pub use lending::solend::parser::Solend;
+pub use managed::lulo::Lulo;
 pub use margin::defi_tuna::DefiTuna;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
@@ -108,6 +110,7 @@ pub enum TransactionParser {
     JupV6,
     PhoenixV1,
     SolTransfer,
+    Lulo,
     Manifest,
     PythReader,
     XStepStaking,
@@ -173,6 +176,7 @@ impl Clone for TransactionParser {
             TransactionParser::AllDomainsParser(_) => {
                 TransactionParser::AllDomainsParser(AllDomainsParser {})
             }
+            TransactionParser::Lulo(_) => TransactionParser::Lulo(Lulo {}),
             TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
             TransactionParser::SolayerAvs(_) => TransactionParser::SolayerAvs(SolayerAvs {}),
@@ -248,6 +252,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
+        TransactionParser::from(Lulo),
         // TransactionParser::from(AllDomainsParser),
         TransactionParser::from(PythReader),
         TransactionParser::from(Manifest),

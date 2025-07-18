@@ -11,6 +11,7 @@ pub mod dlmm;
 pub mod farms;
 pub mod lending;
 pub mod liquidity;
+pub mod managed_account;
 pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod native_stake;
@@ -47,6 +48,8 @@ pub use farms::*;
 pub use lending::*;
 #[doc(inline)]
 pub use liquidity::*;
+#[doc(inline)]
+pub use managed_account::*;
 #[doc(inline)]
 pub use mint_metadata::*;
 #[doc(inline)]
@@ -130,6 +133,7 @@ pub enum Dooot {
     LPInfo(LPInfoDooot),
     MintInfo(MintInfoDooot),
     MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot),
+    ManagedAccountUser(ManagedAccountUserDooot),
     NativeStakeEvent(NativeStakeEventDooot),
     NftEvent(NftEventDooot),
     ClobUser(ClobUserDooot),
@@ -192,6 +196,9 @@ impl ToSql for Dooot {
             Dooot::ClobUser(s) => s.to_sql(ty, out),
             Dooot::RepeatingOrderUser(_s) => {
                 Err("RepeatingOrderUserDooot cannot write to postgres".into())
+            }
+            Dooot::ManagedAccountUser(_s) => {
+                Err("ManagedAccountUserDooot cannot write to postgres".into())
             }
             Dooot::LendingGlobal(s) => s.to_sql(ty, out),
             Dooot::LendingUser(s) => s.to_sql(ty, out),
@@ -279,6 +286,9 @@ impl ToSql for Dooot {
             Dooot::LendingUser(s) => s.to_sql_checked(ty, out),
             Dooot::RepeatingOrderUser(_s) => {
                 Err("RepeatingOrderUserDooot cannot write to postgres".into())
+            }
+            Dooot::ManagedAccountUser(_s) => {
+                Err("ManagedAccountUserDooot cannot write to postgres".into())
             }
             Dooot::ClaimableBalanceUser(s) => s.to_sql(ty, out),
             Dooot::ClmmGlobal(s) => s.to_sql_checked(ty, out),
