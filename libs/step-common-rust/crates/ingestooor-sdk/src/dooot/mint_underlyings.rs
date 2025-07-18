@@ -25,7 +25,7 @@ use ts_rs::TS;
 #[clickhouse(
     table = "incoming_mint_underlyings_global_dooot",
     queue = "mint_underlyings_global_dooot",
-    flush_ms = 5000
+    flush_ms = 20000
 )]
 pub struct MintUnderlyingsGlobalDooot {
     #[serde(

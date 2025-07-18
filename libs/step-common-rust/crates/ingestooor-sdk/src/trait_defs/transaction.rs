@@ -480,6 +480,11 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 return Ok(bal.ui_token_amount.decimals as u64);
             }
         }
+        if let Ok(Some(data)) = self.get_account_data_after(target_mint) {
+            if data.len() >= 45 {
+                return Ok(data[44] as u64);
+            }
+        }
         Err(anyhow!(
             "No token balance entry for mint `{}` found",
             target_mint
