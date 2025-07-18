@@ -6,6 +6,7 @@ pub mod marginfi_gen;
 pub mod meteora_amm_gen;
 pub mod meteora_dlmm_gen;
 pub mod meteora_farms_gen;
+pub mod nx_lending_gen;
 pub mod orca_whirlies_gen;
 pub mod raydium_clmm_gen;
 
@@ -86,10 +87,6 @@ pub mod kamino_farms_gen {
 pub mod jupiter_perp_gen {
     use anchor_lang::declare_program;
     declare_program!(jup_perps);
-}
-pub mod nx_lending_gen {
-    use anchor_lang::declare_program;
-    declare_program!(nx_lending);
 }
 pub mod nx_leverage_gen {
     use anchor_lang::declare_program;
