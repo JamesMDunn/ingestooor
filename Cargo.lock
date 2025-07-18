@@ -4634,6 +4634,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "parser-gen"
+version = "0.5.0"
+dependencies = [
+ "anyhow",
+ "clap 3.2.25",
+ "dotenv",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
