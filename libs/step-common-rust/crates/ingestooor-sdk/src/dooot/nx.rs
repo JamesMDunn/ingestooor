@@ -293,7 +293,7 @@ pub struct PsNxLendVSolPositionDooot {
 #[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
 pub struct CollateralDetail {
     pub token_mint: String,
-    pub deposit_note: String,
+    pub deposit_note: u64,
     pub deposit_token: u64,
     pub market_value: u64,
 }
@@ -301,7 +301,7 @@ pub struct CollateralDetail {
 #[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
 pub struct LoanDetail {
     pub token_mint: String,
-    pub loan_note: String,
+    pub loan_note: u64,
     pub loan_token: u64,
 }
 
