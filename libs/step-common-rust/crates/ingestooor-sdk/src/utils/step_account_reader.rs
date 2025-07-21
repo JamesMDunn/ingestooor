@@ -184,25 +184,6 @@ impl<'a> StepAccountReader<'a> {
         Ok(value)
     }
 
-    /// Reads a little-endian u32 from the data.
-    ///
-    /// Returns an error if the read would go out of bounds.
-    #[inline]
-    pub fn read_le_u32(&self) -> Result<u32> {
-        let bytes = self.read_bytes(4)?;
-        Ok(u32::from_le_bytes(bytes.try_into()?))
-    }
-
-    /// Reads a little-endian u32 from the data and advances the index.
-    ///
-    /// Returns an error if the read would go out of bounds.
-    #[inline]
-    pub fn read_next_le_u32(&mut self) -> Result<u32> {
-        let value = self.read_le_u32()?;
-        self.advance_unclamped(4);
-        Ok(value)
-    }
-
     /// Reads a little-endian i32 from the data.
     ///
     /// Returns an error if the read would go out of bounds.
