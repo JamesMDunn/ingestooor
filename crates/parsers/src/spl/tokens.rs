@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Context, Result};
+use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::token_metadata::{
@@ -563,26 +564,26 @@ impl StateSource for TokenTransfer {
         for (a, acct_type) in accs_iter {
             let account_pubkey = a.pubkey.to_string();
             let acc_data = a.account.data();
-            // let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
+            let spl_version = get_spl_version_from_program_id(&a.account.owner().to_string());
 
             match acct_type {
                 TokenAccountType::TokenKegTokenAccount
                 | TokenAccountType::TokenT22TokenAccount
                 | TokenAccountType::TokenT22TokenAccountWithExtensions => {
-                    // let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into()?);
-                    // if balance == 0 {
-                    //     continue;
-                    // }
+                    let balance: u64 = u64::from_le_bytes(acc_data[64..72].try_into()?);
+                    if balance == 0 {
+                        continue;
+                    }
 
-                    // let balance_dooot_rows = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
-                    //     balance: Decimal::from(balance),
-                    //     time: time_stamp,
-                    //     mint_pubkey: Pubkey::try_from(&acc_data[0..32])?.to_string(),
-                    //     owner_pubkey: Pubkey::try_from(&acc_data[32..64])?.to_string(),
-                    //     token_account_pubkey: account_pubkey.clone(),
-                    //     spl_version,
-                    // });
-                    // tx.send(balance_dooot_rows)?;
+                    let balance_dooot_rows = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
+                        balance: Decimal::from(balance),
+                        time: time_stamp,
+                        mint_pubkey: Pubkey::try_from(&acc_data[0..32])?.to_string(),
+                        owner_pubkey: Pubkey::try_from(&acc_data[32..64])?.to_string(),
+                        token_account_pubkey: account_pubkey.clone(),
+                        spl_version,
+                    });
+                    tx.send(balance_dooot_rows)?;
                 }
                 TokenAccountType::TokenKegMint
                 | TokenAccountType::TokenT22Mint
@@ -638,16 +639,16 @@ impl StateSource for TokenTransfer {
                     tx.send(mi_dooot)?;
 
                     // Emit a dooot for supply
-                    // let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
+                    let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
 
-                    // let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
-                    //     block_time: time_stamp,
-                    //     mint: account_pubkey.clone(),
-                    //     spl_version,
-                    //     total_supply: supply.into(),
-                    // });
+                    let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
+                        block_time: time_stamp,
+                        mint: account_pubkey.clone(),
+                        spl_version,
+                        total_supply: supply.into(),
+                    });
 
-                    // tx.send(supply_row)?;
+                    tx.send(supply_row)?;
                 }
                 _ => continue,
             }
@@ -703,7 +704,7 @@ mod tests {
         // 4 total dooots
         // 3 mint metadata rows, 1 initalize mint for dec, 1 for metadata, 1 for update description
         // 1 supply change for mint (init from None to Some(0))
-        assert_eq!(dooot.len(), 4);
+        assert_eq!(dooot.len(), 5);
     }
 
     #[tokio::test]
