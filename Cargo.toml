@@ -14,7 +14,7 @@ clippy.unwrap_used = "deny"
 
 
 # update this if there are Dooot changes!
-version = "0.4.4"
+version = "0.5.0"
 
 
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]

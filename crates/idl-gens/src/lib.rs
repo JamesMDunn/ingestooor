@@ -1,6 +1,7 @@
 use anchor_lang::solana_program::pubkey::Pubkey;
 pub static ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
+pub mod defi_tuna_gen;
 pub mod kamino_lend_gen;
 pub mod marginfi_gen;
 pub mod meteora_amm_gen;
@@ -81,4 +82,8 @@ pub mod kamino_farms_gen {
 pub mod jupiter_perp_gen {
     use anchor_lang::declare_program;
     declare_program!(jup_perps);
+}
+
+pub mod lulo_gen {
+    anchor_lang::declare_program!(lulo);
 }
