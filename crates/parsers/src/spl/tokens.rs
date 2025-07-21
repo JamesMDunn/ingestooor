@@ -1,6 +1,10 @@
 use anyhow::{anyhow, Context, Result};
+use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
+use step_ingestooor_sdk::utils::token_metadata::{
+    get_metadata_extension_data_from_tlv, MetadataExtensionData,
+};
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::SyncSender;
@@ -8,7 +12,6 @@ use std::sync::mpsc::SyncSender;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
-use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 
 use crate::state_source::{AccountProvider, StateSource};
@@ -199,6 +202,24 @@ impl TransactionParserTrait for TokenTransfer {
                         | TokenAccountType::TokenT22MintWithExtensions
                         | TokenAccountType::TokenT22Mint => {
                             let mint = acct.pubkey;
+                            let extracted_metadata = post_bytes.get(166..).and_then(|tlv_data| {
+                                get_metadata_extension_data_from_tlv(tlv_data)?.metadata
+                            });
+
+                            if let Some(metadata) = extracted_metadata {
+                                // Emit a metadata dooot if data present
+                                let mi_dooot = Dooot::MintInfo(MintInfoDooot {
+                                    time,
+                                    name: Some(metadata.name),
+                                    symbol: Some(metadata.symbol),
+                                    metadata_uri: Some(metadata.uri),
+                                    mint: mint.to_string(),
+                                    ..Default::default()
+                                });
+
+                                dooot.push(mi_dooot);
+                            }
+
                             let supply_changed = match pre {
                                 Some((_, pre_bytes)) => {
                                     let pre_supply_bytes = &pre_bytes[36..44];
@@ -518,6 +539,8 @@ impl StateSource for TokenTransfer {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
 
+        // let mut ptr_accounts = HashMap::new();
+
         let accs_iter = acct_provider.all_accounts().filter_map(|acc| {
             let acc_data = acc.account.data();
             let owner_id = acc.account.owner().to_string();
@@ -565,6 +588,57 @@ impl StateSource for TokenTransfer {
                 TokenAccountType::TokenKegMint
                 | TokenAccountType::TokenT22Mint
                 | TokenAccountType::TokenT22MintWithExtensions => {
+                    if matches!(acct_type, TokenAccountType::TokenT22MintWithExtensions) {
+                        // Get extensions data from tlv data
+                        if let Some(tlv_data) = acc_data.get(166..) {
+                            if let Some(MetadataExtensionData {
+                                pointer_address,
+                                metadata,
+                            }) = get_metadata_extension_data_from_tlv(tlv_data)
+                            {
+                                match (metadata, pointer_address) {
+                                    (Some(metadata), _) => {
+                                        // Just use metadata
+                                        let mi_dooot = Dooot::MintInfo(MintInfoDooot {
+                                            time: time_stamp,
+                                            mint: account_pubkey.clone(),
+                                            metadata_uri: Some(metadata.uri),
+                                            name: Some(metadata.name),
+                                            symbol: Some(metadata.symbol),
+                                            ..Default::default()
+                                        });
+
+                                        tx.send(mi_dooot)?;
+                                    }
+                                    (None, Some(_ptr_addr)) => {
+                                        // For now do nothing
+                                        // if ptr_addr == a.pubkey {
+                                        //     // We should already handle mints that point to themselves above.
+                                        //     continue;
+                                        // }
+
+                                        // ptr_accounts.insert(ptr_addr, a.pubkey);
+                                    }
+                                    (None, None) => {
+                                        // Do nothing
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Emit a dooot for decimals
+                    let decimals = acc_data[0x2c];
+
+                    let mi_dooot = Dooot::MintInfo(MintInfoDooot {
+                        time: time_stamp,
+                        mint: account_pubkey.clone(),
+                        decimals: Some(decimals as i16),
+                        ..Default::default()
+                    });
+
+                    tx.send(mi_dooot)?;
+
+                    // Emit a dooot for supply
                     let supply = u64::from_le_bytes(acc_data[36..44].try_into()?);
 
                     let supply_row = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
@@ -579,6 +653,16 @@ impl StateSource for TokenTransfer {
                 _ => continue,
             }
         }
+
+        // TODO: Do iteration over ptr accounts,
+        // But we may not need for now
+        // for acct in acct_provider.all_accounts() {
+        //     let pk = acct.pubkey;
+        //     if !ptr_accounts.contains_key(&pk) {
+        //         continue;
+        //     }
+        //     let data = acct.account.data();
+        // }
 
         Ok(())
     }
@@ -620,7 +704,7 @@ mod tests {
         // 4 total dooots
         // 3 mint metadata rows, 1 initalize mint for dec, 1 for metadata, 1 for update description
         // 1 supply change for mint (init from None to Some(0))
-        assert_eq!(dooot.len(), 4);
+        assert_eq!(dooot.len(), 5);
     }
 
     #[tokio::test]
