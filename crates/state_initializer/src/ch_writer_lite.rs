@@ -107,7 +107,16 @@ define_ch_writer_lite! {
     (PsDefiTunaLendingPosition, PsDefiTunaLendingPositionDooot, i_defituna_lending_position_user),
     (PsDefiTunaMarket, PsDefiTunaMarketDooot, i_defituna_market),
     (PsDefiTunaTunaPosition, PsDefiTunaTunaPositionDooot, i_defituna_tuna_position_user),
-    (PsDefiTunaVault, PsDefiTunaVaultDooot, i_defituna_vault_global)
+    (PsDefiTunaVault, PsDefiTunaVaultDooot, i_defituna_vault_global),
+    (NxLendPosition, PsNxLendPositionDooot, i_nx_lend_position),
+    (NxLeverageMarginPool, PsNxLeverageMarginPoolDooot, i_nx_leverage_margin_pool),
+    (NxLendVSolPool, PsNxLendVSolPoolDooot, i_nx_lend_vsol_pool),
+    (NxLendVSolPosition, PsNxLendVSolPositionDooot, i_nx_lend_vsol_position),
+    (NxLendLendingPool, PsNxLendLendingPoolDooot, i_nx_lend_lending_pool),
+    (NxLendLendingAccount, PsNxLendLendingAccountDooot, i_nx_lend_lending_account),
+    (NxLeverageMarginAccount, PsNxLeverageMarginAccountDooot, i_nx_leverage_margin_account),
+    (NxLeverageJupiterAccount, PsNxLeverageJupiterAccountDooot, i_nx_leverage_jupiter_account),
+    (NxLendSolayerPool, PsNxLendSolayerPoolDooot, i_nx_lend_solayer_pool)
 }
 
 pub struct CHWriterLite {

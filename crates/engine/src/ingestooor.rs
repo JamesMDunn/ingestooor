@@ -28,6 +28,9 @@ use step_ingestooor_sdk::dooot::{
     MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
     OraclePriceEventDooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot,
     PsDefiTunaMarketDooot, PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
+    PsNxLendLendingAccountDooot, PsNxLendLendingPoolDooot, PsNxLendPositionDooot,
+    PsNxLendSolayerPoolDooot, PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot,
+    PsNxLeverageJupiterAccountDooot, PsNxLeverageMarginAccountDooot, PsNxLeverageMarginPoolDooot,
     RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
     SolTransferEventDooot, SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot,
     TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
@@ -595,6 +598,23 @@ impl Ingestooor {
             ch_data_writer.make_inserter_task::<PsDefiTunaTunaPositionDooot>()?;
         let defituna_vault_global_task =
             ch_data_writer.make_inserter_task::<PsDefiTunaVaultDooot>()?;
+        let nx_lend_position_task = ch_data_writer.make_inserter_task::<PsNxLendPositionDooot>()?;
+        let nx_leverage_margin_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLeverageMarginPoolDooot>()?;
+        let nx_lend_vsol_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendVSolPoolDooot>()?;
+        let nx_leverage_margin_account_task =
+            ch_data_writer.make_inserter_task::<PsNxLeverageMarginAccountDooot>()?;
+        let nx_lend_solayer_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendSolayerPoolDooot>()?;
+        let nx_leverage_jupiter_account_task =
+            ch_data_writer.make_inserter_task::<PsNxLeverageJupiterAccountDooot>()?;
+        let nx_lend_lending_account_task =
+            ch_data_writer.make_inserter_task::<PsNxLendLendingAccountDooot>()?;
+        let nx_lend_lending_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendLendingPoolDooot>()?;
+        let nx_lend_vsol_position_task =
+            ch_data_writer.make_inserter_task::<PsNxLendVSolPositionDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -723,8 +743,34 @@ impl Ingestooor {
             _ = defituna_vault_global_task => {
                 log::info!("DefiTuna vault global task finished");
             }
-        };
-
+            _ = nx_lend_position_task => {
+                log::info!("Nx Lend Position task finished");
+            }
+            _ = nx_leverage_margin_pool_task => {
+                log::info!("Nx Leverage Margin Pool task finished");
+            }
+            _ = nx_lend_vsol_pool_task => {
+                log::info!("Nx Lend VSol Pool task finished");
+            }
+            _ = nx_leverage_margin_account_task => {
+                log::info!("Nx Leverage Margin Account task finished");
+            }
+            _ = nx_lend_solayer_pool_task => {
+                log::info!("Nx Lend Solayer Pool task finished");
+            }
+            _ = nx_leverage_jupiter_account_task => {
+                log::info!("Nx Leverage Jupiter Account task finished");
+            }
+            _ = nx_lend_lending_account_task => {
+                log::info!("Nx Lend Lending Account task finished");
+            }
+            _ = nx_lend_lending_pool_task => {
+                log::info!("Nx Lend Lending Pool task finished");
+            }
+            _ = nx_lend_vsol_position_task => {
+                log::info!("Nx Lend VSol Position task finished");
+            }
+        }
         Ok(())
     }
 
