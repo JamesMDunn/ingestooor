@@ -548,14 +548,14 @@ impl Ingestooor {
         let mint_underlyings_task =
             ch_data_writer.make_inserter_task::<MintUnderlyingsGlobalDooot>()?;
         let swap_task = ch_data_writer.make_inserter_task::<SwapEventDooot>()?;
-        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
         let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsGlobalDooot>()?;
         let token_missing_owner_task =
             ch_data_writer.make_inserter_task::<TokenMissingOwnerGlobalDooot>()?;
         let mint_metadata_task = ch_data_writer.make_inserter_task::<MintInfoDooot>()?;
         let account_metadata_task = ch_data_writer.make_inserter_task::<AccountInfoDooot>()?;
         // No NftActivity task
-        let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
+        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
+        let clob_user_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
         let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>()?;
         let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>()?;
         let repeating_order_user_task =
@@ -617,9 +617,6 @@ impl Ingestooor {
             _ = swap_task => {
                 info!("Swap task finished");
             }
-            _ = clob_fill_task => {
-                info!("Clob fill task finished");
-            }
             _ = slot_stats_task => {
                 info!("Slot stats task finished");
             }
@@ -632,8 +629,11 @@ impl Ingestooor {
             _ = account_metadata_task => {
                 info!("Account metadata task finished");
             }
-            _ = open_order_ustate_task => {
-                info!("Open order ustate task finished");
+            _ = clob_fill_task => {
+                info!("Clob fill task finished");
+            }
+            _ = clob_user_task => {
+                info!("Clob User task finished");
             }
             _ = lending_gstate_task => {
                 info!("Lending gstate task finished");

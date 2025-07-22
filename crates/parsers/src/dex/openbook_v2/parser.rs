@@ -859,7 +859,18 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &simple_cache, &step_utils)
             .await
             .unwrap();
-        println!("dooot: {:#?}", dooot);
+
+        let wc = &dooot[0];
+        let is_wallet_claimable = match wc {
+            Dooot::ClaimableBalanceUser(wc) => {
+                assert_eq!(wc.amount.to_string(), "55.95");
+                assert_eq!(wc.mint, "StepAscQoEioFxxWGnh2sLBDFp9d8rvKz2Yp39iDpyT");
+                assert_eq!(wc.relates_to_type, "m");
+                true
+            }
+            _ => false,
+        };
+        assert!(is_wallet_claimable);
         assert_eq!(dooot.len(), 3);
     }
 
@@ -878,7 +889,30 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("dooot: {:#?}", dooot);
+
+        let time = decoded_txn.get_block_time();
+
+        let oo_account = "CdzdkiAbadKkVhcT1rnRb2JYCsps6vUci6eWQUggoBkH".to_string();
+        let key = parser.get_cache_key(&oo_account);
+        let data: Option<String> = cache.get(key, Some(time), None).await?;
+
+        // make sure it has cached correctly
+        if let Some(key) = data {
+            assert_eq!(key, "JAMESC37CTVoFEt7TAEcqBjdjAfAWZiPR1YdWotAFjeQ");
+        }
+
+        let oo_dooot = &dooot[2];
+
+        let oo_dooot = match oo_dooot {
+            Dooot::ClobUser(oo) => {
+                assert_eq!(oo.price.to_string(), "0.0830");
+                assert!(!oo.is_buy);
+                true
+            }
+            _ => false,
+        };
+
+        assert!(oo_dooot);
         assert_eq!(dooot.len(), 3);
         Ok(())
     }
