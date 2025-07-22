@@ -28,13 +28,14 @@ use step_ingestooor_sdk::dooot::{
     MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
     OraclePriceEventDooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot,
     PsDefiTunaMarketDooot, PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
-    PsNxLendLendingAccountDooot, PsNxLendLendingPoolDooot, PsNxLendPositionDooot,
-    PsNxLendSolayerPoolDooot, PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot,
-    PsNxLeverageJupiterAccountDooot, PsNxLeverageMarginAccountDooot, PsNxLeverageMarginPoolDooot,
-    RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot,
-    SolTransferEventDooot, SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot,
-    TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot,
-    TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
+    PsNxLendFragmetricPoolDooot, PsNxLendFragmetricUserDooot, PsNxLendLendingAccountDooot,
+    PsNxLendLendingPoolDooot, PsNxLendPositionDooot, PsNxLendSolayerPoolDooot,
+    PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot, PsNxLeverageJupiterAccountDooot,
+    PsNxLeverageMarginAccountDooot, PsNxLeverageMarginPoolDooot, RepeatingOrderUserDooot,
+    RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
+    SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot,
+    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -615,6 +616,10 @@ impl Ingestooor {
             ch_data_writer.make_inserter_task::<PsNxLendLendingPoolDooot>()?;
         let nx_lend_vsol_position_task =
             ch_data_writer.make_inserter_task::<PsNxLendVSolPositionDooot>()?;
+        let nx_lend_fragmetric_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendFragmetricPoolDooot>()?;
+        let nx_lend_fragmetric_user_task =
+            ch_data_writer.make_inserter_task::<PsNxLendFragmetricUserDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -769,6 +774,12 @@ impl Ingestooor {
             }
             _ = nx_lend_vsol_position_task => {
                 log::info!("Nx Lend VSol Position task finished");
+            }
+            _ = nx_lend_fragmetric_pool_task => {
+                log::info!("Nx Lend Fragmetric Pool task finished");
+            }
+            _ = nx_lend_fragmetric_user_task => {
+                log::info!("Nx Lend Fragmetric User task finished");
             }
         }
         Ok(())

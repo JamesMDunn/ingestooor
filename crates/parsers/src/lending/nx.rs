@@ -8,11 +8,13 @@ use solana_sdk::pubkey::Pubkey;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::nx_lending_gen::nx_lending::accounts::{
-    fragmetricPosition, lendingAccount, lendingPool, position, solayerPool, vSolPool, vSolPosition,
+    fragmetricPool, fragmetricPosition, fragmetricUser, lendingAccount, lendingPool, position,
+    solayerPool, vSolPool, vSolPosition,
 };
 use step_ingestooor_idl_gens::nx_leverage_gen::nx_leverage::accounts::{
     jupiterAccount, marginAccount, marginPool,
 };
+use step_ingestooor_sdk::dooot::{PsNxLendFragmetricPoolDooot, PsNxLendFragmetricUserDooot};
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{
@@ -40,7 +42,9 @@ const MARGIN_POOL_DISC: &[u8] = &[0x8e, 0xff, 0x1c, 0x20, 0xc4, 0xa8, 0xaa, 0xaf
 const LENDING_POOL_DISC: &[u8] = &[0xd0, 0x28, 0xf2, 0x52, 0xba, 0x12, 0x4b, 0x24];
 const SOLAYER_POOL_DISC: &[u8] = &[0x65, 0xc0, 0x27, 0xbf, 0x34, 0xa5, 0x46, 0xf6];
 const VSOL_POOL_DISC: &[u8] = &[0x4a, 0x4c, 0xfc, 0x0d, 0xcf, 0x80, 0x41, 0xda];
+const FRAG_POOL_DISC: &[u8] = &[0x4b, 0xb2, 0x7f, 0x2c, 0x80, 0x21, 0x14, 0x9a];
 const FRAG_POSITION_ACC_DISC: &[u8] = &[0xd6, 0xf2, 0x8f, 0xea, 0x92, 0x1b, 0x15, 0x01];
+const FRAG_USER_ACC_DISC: &[u8] = &[0xde, 0x55, 0x3e, 0xdb, 0x33, 0xdc, 0xae, 0x78];
 const SOLAYER_POSITION_ACC_DISC: &[u8] = &[0xaa, 0xbc, 0x8f, 0xe4, 0x7a, 0x40, 0xf7, 0xd0];
 const VSOL_POSITION_ACC_DISC: &[u8] = &[0x73, 0xc8, 0x9c, 0x26, 0xc2, 0xa1, 0xc0, 0x35];
 
@@ -81,6 +85,36 @@ impl TransactionParserTrait for Nx {
 
             let disc = &data[..DISC_BYTE];
             match disc {
+                FRAG_USER_ACC_DISC => {
+                    let info = fragmetricUser::deserialize(&mut &data[DISC_BYTE..])?;
+
+                    let ps_nx_frag_user_dooot = PsNxLendFragmetricUserDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        nx_market: info.nx_market.to_string(),
+                        owner: info.owner.to_string(),
+                        receipt_token: info.receipt_token.to_string(),
+                        amount: info.amount,
+                        nx_fragmetric_points: info.nx_fragmetric_points,
+                        last_update_time: info.last_update_time,
+                    };
+                    dooot.push(Dooot::PsNxLendFragmetricUser(ps_nx_frag_user_dooot));
+                }
+                FRAG_POOL_DISC => {
+                    let info = fragmetricPool::deserialize(&mut &data[DISC_BYTE..])?;
+
+                    let ps_nx_frag_pool_dooot = PsNxLendFragmetricPoolDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        nx_market: info.nx_market.to_string(),
+                        receipt_token: info.receipt_token.to_string(),
+                        amount: info.amount,
+                        total_nx_fragmetric_points: info.total_nx_fragmetric_points,
+                        last_update_time: info.last_update_time,
+                        padding: info.padding,
+                    };
+                    dooot.push(Dooot::PsNxLendFragmetricPool(ps_nx_frag_pool_dooot));
+                }
                 FRAG_POSITION_ACC_DISC => {
                     let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
 
@@ -102,7 +136,7 @@ impl TransactionParserTrait for Nx {
                             leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Fragmetric.to_string(),
                         };
-                        dooot.push(Dooot::NxLendPosition(ps_nx_position_dooot));
+                        dooot.push(Dooot::PsNxLendPosition(ps_nx_position_dooot));
                     }
                 }
                 SOLAYER_POSITION_ACC_DISC => {
@@ -126,7 +160,7 @@ impl TransactionParserTrait for Nx {
                             leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Solayer.to_string(),
                         };
-                        dooot.push(Dooot::NxLendPosition(ps_nx_position_dooot));
+                        dooot.push(Dooot::PsNxLendPosition(ps_nx_position_dooot));
                     }
                 }
                 VSOL_POSITION_ACC_DISC => {
@@ -164,7 +198,7 @@ impl TransactionParserTrait for Nx {
                         positions: v_sol_positions,
                         swap_temp: swap_temp_detail,
                     };
-                    dooot.push(Dooot::NxLendVSolPosition(ps_nx_vsol_position_dooot));
+                    dooot.push(Dooot::PsNxLendVSolPosition(ps_nx_vsol_position_dooot));
                 }
                 MARGIN_ACC_DISC => {
                     let info = marginAccount::deserialize(&mut &data[DISC_BYTE..])?;
@@ -209,7 +243,7 @@ impl TransactionParserTrait for Nx {
                         account_type: info.account_type,
                         liquidation_flag: info.liquidation_flag,
                     };
-                    dooot.push(Dooot::NxLeverageMarginAccount(ps_nx_margin_account_dooot));
+                    dooot.push(Dooot::PsNxLeverageMarginAccount(ps_nx_margin_account_dooot));
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -232,7 +266,7 @@ impl TransactionParserTrait for Nx {
                         accrued_until: info.accrued_until,
                         utilization_flag: info.utilization_flag,
                     };
-                    dooot.push(Dooot::NxLeverageMarginPool(ps_nx_margin_pool_dooot));
+                    dooot.push(Dooot::PsNxLeverageMarginPool(ps_nx_margin_pool_dooot));
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
@@ -247,7 +281,9 @@ impl TransactionParserTrait for Nx {
                         jupiter_notes: info.jupiter_notes,
                         jlp_position: info.jlp_position,
                     };
-                    dooot.push(Dooot::NxLeverageJupiterAccount(ps_nx_jupiter_account_dooot));
+                    dooot.push(Dooot::PsNxLeverageJupiterAccount(
+                        ps_nx_jupiter_account_dooot,
+                    ));
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -275,7 +311,7 @@ impl TransactionParserTrait for Nx {
                         utilization_flag: info.utilization_flag,
                         interest_rate_configs: rates,
                     };
-                    dooot.push(Dooot::NxLendLendingPool(ps_nx_lending_pool_dooot));
+                    dooot.push(Dooot::PsNxLendLendingPool(ps_nx_lending_pool_dooot));
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
@@ -289,7 +325,7 @@ impl TransactionParserTrait for Nx {
                         last_note_rate: info.last_note_rate,
                         total_reward: info.total_reward,
                     };
-                    dooot.push(Dooot::NxLendLendingAccount(ps_nx_lending_account_dooot));
+                    dooot.push(Dooot::PsNxLendLendingAccount(ps_nx_lending_account_dooot));
                 }
                 VSOL_POOL_DISC => {
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -304,7 +340,7 @@ impl TransactionParserTrait for Nx {
                         vsol_points_fee_claimable: info.vsol_points_fee_claimable,
                         last_vsol_point_update_time: info.last_vsol_point_update_time,
                     };
-                    dooot.push(Dooot::NxLendVSolPool(ps_nx_vsol_pool_dooot));
+                    dooot.push(Dooot::PsNxLendVSolPool(ps_nx_vsol_pool_dooot));
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -317,7 +353,7 @@ impl TransactionParserTrait for Nx {
                         total_nx_solayer_points: info.total_nx_solayer_points,
                         last_update_time: info.last_update_time,
                     };
-                    dooot.push(Dooot::NxLendSolayerPool(ps_nx_solayer_pool_dooot));
+                    dooot.push(Dooot::PsNxLendSolayerPool(ps_nx_solayer_pool_dooot));
                 }
                 _ => continue,
             }
@@ -346,6 +382,34 @@ impl StateSource for Nx {
             let disc = &data[..DISC_BYTE];
 
             match disc {
+                FRAG_USER_ACC_DISC => {
+                    let info = fragmetricUser::deserialize(&mut &data[DISC_BYTE..])?;
+                    let ps_nx_frag_user_dooot = PsNxLendFragmetricUserDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        nx_market: info.nx_market.to_string(),
+                        owner: info.owner.to_string(),
+                        receipt_token: info.receipt_token.to_string(),
+                        amount: info.amount,
+                        nx_fragmetric_points: info.nx_fragmetric_points,
+                        last_update_time: info.last_update_time,
+                    };
+                    all_doots.push(Dooot::PsNxLendFragmetricUser(ps_nx_frag_user_dooot));
+                }
+                FRAG_POOL_DISC => {
+                    let info = fragmetricPool::deserialize(&mut &data[DISC_BYTE..])?;
+                    let ps_nx_frag_pool_dooot = PsNxLendFragmetricPoolDooot {
+                        time,
+                        account_pubkey: acct.pubkey.to_string(),
+                        nx_market: info.nx_market.to_string(),
+                        receipt_token: info.receipt_token.to_string(),
+                        amount: info.amount,
+                        total_nx_fragmetric_points: info.total_nx_fragmetric_points,
+                        last_update_time: info.last_update_time,
+                        padding: info.padding,
+                    };
+                    all_doots.push(Dooot::PsNxLendFragmetricPool(ps_nx_frag_pool_dooot));
+                }
                 FRAG_POSITION_ACC_DISC => {
                     let info = fragmetricPosition::deserialize(&mut &data[DISC_BYTE..])?;
                     let positions = info.positions;
@@ -366,7 +430,7 @@ impl StateSource for Nx {
                             leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Fragmetric.to_string(),
                         };
-                        all_doots.push(Dooot::NxLendPosition(ps_nx_position_dooot));
+                        all_doots.push(Dooot::PsNxLendPosition(ps_nx_position_dooot));
                     }
                 }
                 SOLAYER_POSITION_ACC_DISC => {
@@ -389,7 +453,7 @@ impl StateSource for Nx {
                             leverage_multiples: pos.leverage_multiples,
                             position_type: PositionType::Solayer.to_string(),
                         };
-                        all_doots.push(Dooot::NxLendPosition(ps_nx_position_dooot));
+                        all_doots.push(Dooot::PsNxLendPosition(ps_nx_position_dooot));
                     }
                 }
                 VSOL_POSITION_ACC_DISC => {
@@ -426,7 +490,7 @@ impl StateSource for Nx {
                         positions: v_sol_positions,
                         swap_temp: swap_temp_detail,
                     };
-                    all_doots.push(Dooot::NxLendVSolPosition(ps_nx_vsol_position_dooot));
+                    all_doots.push(Dooot::PsNxLendVSolPosition(ps_nx_vsol_position_dooot));
                 }
                 LENDING_POOL_DISC => {
                     let info = lendingPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -454,7 +518,7 @@ impl StateSource for Nx {
                         utilization_flag: info.utilization_flag,
                         interest_rate_configs: rates,
                     };
-                    all_doots.push(Dooot::NxLendLendingPool(ps_nx_lending_pool_dooot));
+                    all_doots.push(Dooot::PsNxLendLendingPool(ps_nx_lending_pool_dooot));
                 }
                 LENDING_ACC_DISC => {
                     let info = lendingAccount::deserialize(&mut &data[DISC_BYTE..])?;
@@ -468,7 +532,7 @@ impl StateSource for Nx {
                         last_note_rate: info.last_note_rate,
                         total_reward: info.total_reward,
                     };
-                    all_doots.push(Dooot::NxLendLendingAccount(ps_nx_lending_account_dooot));
+                    all_doots.push(Dooot::PsNxLendLendingAccount(ps_nx_lending_account_dooot));
                 }
                 VSOL_POOL_DISC => {
                     let info = vSolPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -483,7 +547,7 @@ impl StateSource for Nx {
                         vsol_points_fee_claimable: info.vsol_points_fee_claimable,
                         last_vsol_point_update_time: info.last_vsol_point_update_time,
                     };
-                    all_doots.push(Dooot::NxLendVSolPool(ps_nx_vsol_pool_dooot));
+                    all_doots.push(Dooot::PsNxLendVSolPool(ps_nx_vsol_pool_dooot));
                 }
                 SOLAYER_POOL_DISC => {
                     let info = solayerPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -496,7 +560,7 @@ impl StateSource for Nx {
                         total_nx_solayer_points: info.total_nx_solayer_points,
                         last_update_time: info.last_update_time,
                     };
-                    all_doots.push(Dooot::NxLendSolayerPool(ps_nx_solayer_pool_dooot));
+                    all_doots.push(Dooot::PsNxLendSolayerPool(ps_nx_solayer_pool_dooot));
                 }
                 _ => continue,
             }
@@ -551,7 +615,7 @@ impl StateSource for Nx {
                         account_type: info.account_type,
                         liquidation_flag: info.liquidation_flag,
                     };
-                    all_doots.push(Dooot::NxLeverageMarginAccount(ps_nx_margin_account_dooot));
+                    all_doots.push(Dooot::PsNxLeverageMarginAccount(ps_nx_margin_account_dooot));
                 }
                 MARGIN_POOL_DISC => {
                     let info = marginPool::deserialize(&mut &data[DISC_BYTE..])?;
@@ -574,7 +638,7 @@ impl StateSource for Nx {
                         accrued_until: info.accrued_until,
                         utilization_flag: info.utilization_flag,
                     };
-                    all_doots.push(Dooot::NxLeverageMarginPool(ps_nx_margin_pool_dooot));
+                    all_doots.push(Dooot::PsNxLeverageMarginPool(ps_nx_margin_pool_dooot));
                 }
                 JUPITER_ACC_DISC => {
                     // "The jupiter account to receive the leveraged loan tokens" -global
@@ -589,7 +653,9 @@ impl StateSource for Nx {
                         jupiter_notes: info.jupiter_notes,
                         jlp_position: info.jlp_position,
                     };
-                    all_doots.push(Dooot::NxLeverageJupiterAccount(ps_nx_jupiter_account_dooot));
+                    all_doots.push(Dooot::PsNxLeverageJupiterAccount(
+                        ps_nx_jupiter_account_dooot,
+                    ));
                 }
                 _ => continue,
             }
@@ -627,7 +693,7 @@ mod tests {
             .invoke(&decoded, &mut dooot, &cache, &utils)
             .await
             .unwrap();
-        assert_eq!(dooot.len(), 2);
+        assert_eq!(dooot.len(), 4);
     }
     #[tokio::test]
     async fn leverage_ssol() {
