@@ -33,11 +33,13 @@ use crate::spl::tokens::TokenTransfer;
 use crate::spl::yield_bearing::jlp::JLP;
 use crate::staking::flash::FlashTrade;
 use crate::staking::fragmetric_restake::FragmetricRestake;
-use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, Drift, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults};
+use crate::{
+    AtrixAmmV1, DriftFarms, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults, RaydiumFarmsV3,
+    RaydiumFarmsV5, RaydiumFarmsV6,
+};
 
 pub struct StateSourceParserManager;
 
@@ -69,12 +71,15 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(Solend),
-            StateSourcingParser::from(RaydiumStaking),
-            StateSourcingParser::from(Drift),
+            StateSourcingParser::from(RaydiumFarmsV3),
+            StateSourcingParser::from(RaydiumFarmsV5),
+            StateSourcingParser::from(RaydiumFarmsV6),
+            StateSourcingParser::from(DriftFarms),
             StateSourcingParser::from(JupiterDCA),
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(JLP),
             StateSourcingParser::from(StepSubscriptions),
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
@@ -97,7 +102,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
@@ -128,16 +133,18 @@ pub enum StateSourcingParser {
     RaydiumAmmV4,
     Solend,
     Saros,
-    RaydiumStaking,
-    Drift,
+    RaydiumFarmsV3,
+    RaydiumFarmsV5,
+    RaydiumFarmsV6,
+    DriftFarms,
     JupiterDCA,
     FlashTrade,
     FragmetricRestake,
     KaminoFarms,
     StepSubscriptions,
     PumpFunAMM,
-    JupiterLimitOrderV2,
     JLP,
+    JupiterLimitOrderV2,
     Nx,
 }
 pub struct AccountProviderAccount {

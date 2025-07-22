@@ -39,7 +39,7 @@ impl TransactionParserTrait for FlashTrade {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let accounts = txn
@@ -99,7 +99,7 @@ impl StateSource for FlashTrade {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let timestamp = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let accts = acct_provider.program_accounts(
