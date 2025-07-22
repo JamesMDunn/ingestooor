@@ -1066,6 +1066,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                                     upper_price: upper_price_sqrt.to_string(),
                                     lower_price: lower_price_sqrt.to_string(),
                                     liquidity_shares: position.liquidity.to_string(),
+                                    closed: false,
                                 });
 
                                 dooot.push(user_clmm_state);
@@ -1210,6 +1211,7 @@ impl StateSource for OrcaWhirlies {
                         upper_price: upper_price_sqrt.to_string(),
                         lower_price: lower_price_sqrt.to_string(),
                         liquidity_shares: position.liquidity.to_string(),
+                        closed: false,
                     });
                     tx.send(user_clmm_state)?;
                 }
