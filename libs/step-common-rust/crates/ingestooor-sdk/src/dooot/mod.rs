@@ -16,6 +16,7 @@ pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod native_stake;
 pub mod nft_activity;
+pub mod nx;
 pub mod open_order;
 pub mod oracle_price;
 pub mod order_book;
@@ -58,6 +59,8 @@ pub use mint_underlyings::*;
 pub use native_stake::*;
 #[doc(inline)]
 pub use nft_activity::*;
+#[doc(inline)]
+pub use nx::*;
 #[doc(inline)]
 pub use open_order::*;
 #[doc(inline)]
@@ -158,6 +161,17 @@ pub enum Dooot {
     PsDefiTunaMarket(PsDefiTunaMarketDooot),
     PsDefiTunaTunaPosition(PsDefiTunaTunaPositionDooot),
     PsDefiTunaVault(PsDefiTunaVaultDooot),
+    PsNxLendPosition(PsNxLendPositionDooot),
+    PsNxLeverageMarginPool(PsNxLeverageMarginPoolDooot),
+    PsNxLendVSolPool(PsNxLendVSolPoolDooot),
+    PsNxLeverageMarginAccount(PsNxLeverageMarginAccountDooot),
+    PsNxLendSolayerPool(PsNxLendSolayerPoolDooot),
+    PsNxLeverageJupiterAccount(PsNxLeverageJupiterAccountDooot),
+    PsNxLendLendingAccount(PsNxLendLendingAccountDooot),
+    PsNxLendLendingPool(PsNxLendLendingPoolDooot),
+    PsNxLendVSolPosition(PsNxLendVSolPositionDooot),
+    PsNxLendFragmetricPool(PsNxLendFragmetricPoolDooot),
+    PsNxLendFragmetricUser(PsNxLendFragmetricUserDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -211,9 +225,9 @@ impl ToSql for Dooot {
             Dooot::LPInfo(s) => s.to_sql(ty, out),
             Dooot::DlmmGlobal(s) => s.to_sql(ty, out),
             Dooot::DlmmUser(s) => s.to_sql(ty, out),
-            Dooot::FarmInfo(s) => s.to_sql(ty, out),
-            Dooot::FarmGlobal(s) => s.to_sql(ty, out),
-            Dooot::FarmUser(s) => s.to_sql(ty, out),
+            Dooot::FarmInfo(_s) => Err("FarmInfoDooot cannot write to postgres".into()),
+            Dooot::FarmGlobal(_s) => Err("FarmGlobalDooot cannot write to postgres".into()),
+            Dooot::FarmUser(_s) => Err("FarmUserDooot cannot write to postgres".into()),
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }
@@ -244,6 +258,39 @@ impl ToSql for Dooot {
             }
             Dooot::PsDefiTunaMarket(_s) => {
                 Err("DefiTunaMarketDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendPosition(_s) => {
+                Err("NxLendPositionDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLeverageMarginPool(_s) => {
+                Err("NxLendMarginPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendVSolPool(_s) => {
+                Err("NxLendVSolPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLeverageMarginAccount(_s) => {
+                Err("NxLeverageMarginAccountDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendSolayerPool(_s) => {
+                Err("NxLendSolayerPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLeverageJupiterAccount(_s) => {
+                Err("NxLeverageJupiterAccountDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendLendingAccount(_s) => {
+                Err("NxLendLendingAccountDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendLendingPool(_s) => {
+                Err("NxLendLendingPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendVSolPosition(_s) => {
+                Err("NxLendVSolPositionDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendFragmetricPool(_s) => {
+                Err("NxLendFragmetricPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendFragmetricUser(_s) => {
+                Err("NxLendFragmetricUserDooot cannot write to postgres".into())
             }
         }
     }
@@ -299,9 +346,9 @@ impl ToSql for Dooot {
             Dooot::LPInfo(s) => s.to_sql_checked(ty, out),
             Dooot::DlmmGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::DlmmUser(s) => s.to_sql_checked(ty, out),
-            Dooot::FarmInfo(s) => s.to_sql_checked(ty, out),
-            Dooot::FarmGlobal(s) => s.to_sql_checked(ty, out),
-            Dooot::FarmUser(s) => s.to_sql_checked(ty, out),
+            Dooot::FarmInfo(_s) => Err("FarmInfoDooot cannot write to postgres".into()),
+            Dooot::FarmGlobal(_s) => Err("FarmGlobalDooot cannot write to postgres".into()),
+            Dooot::FarmUser(_s) => Err("FarmUserDooot cannot write to postgres".into()),
             Dooot::TokenPriceGlobal(_s) => {
                 Err("TokenPriceGlobalDooot cannot write to the database".into())
             }
@@ -332,6 +379,39 @@ impl ToSql for Dooot {
             }
             Dooot::PsDefiTunaMarket(_s) => {
                 Err("DefiTunaMarketDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendPosition(_s) => {
+                Err("NxLendPositionDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLeverageMarginPool(_s) => {
+                Err("NxLeverageMarginPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendVSolPool(_s) => {
+                Err("NxLendVSolPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLeverageMarginAccount(_s) => {
+                Err("NxLeverageMarginAccountDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendSolayerPool(_s) => {
+                Err("NxLendSolayerPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLeverageJupiterAccount(_s) => {
+                Err("NxLeverageJupiterAccountDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendLendingAccount(_s) => {
+                Err("NxLendLendingAccountDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendLendingPool(_s) => {
+                Err("NxLendLendingPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendVSolPosition(_s) => {
+                Err("NxLendVSolPositionDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendFragmetricPool(_s) => {
+                Err("NxLendFragmetricPoolDooot cannot write to postgres".into())
+            }
+            Dooot::PsNxLendFragmetricUser(_s) => {
+                Err("NxLendFragmetricUserDooot cannot write to postgres".into())
             }
         }
     }

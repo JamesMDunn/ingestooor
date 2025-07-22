@@ -53,6 +53,7 @@ pub use domains::ad::AllDomainsParser;
 pub use farms::drift::Drift;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
+pub use lending::nx::Nx;
 pub use lending::solend::parser::Solend;
 pub use managed::lulo::Lulo;
 pub use margin::defi_tuna::DefiTuna;
@@ -156,6 +157,7 @@ pub enum TransactionParser {
     PumpFunAMM,
     JupiterLimitOrderV2,
     JLP,
+    Nx,
 }
 
 impl Clone for TransactionParser {
@@ -240,6 +242,7 @@ impl Clone for TransactionParser {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
             TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
+            TransactionParser::Nx(_) => TransactionParser::Nx(Nx {}),
         }
     }
 }
@@ -297,5 +300,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
         TransactionParser::from(JLP),
+        TransactionParser::from(Nx),
     ]
 }
