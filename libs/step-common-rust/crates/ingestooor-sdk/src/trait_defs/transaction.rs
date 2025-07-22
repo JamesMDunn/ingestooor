@@ -1097,7 +1097,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 }
             }
         }
-        
+
         // If nothing found in post_balances, try pre_balances
         if let OptionSerializer::Some(pre_balances) = self.get_pre_token_balances() {
             if let Some(balance) = pre_balances
@@ -1112,7 +1112,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 }
             }
         }
-        
+
         None
     }
 }

@@ -733,7 +733,6 @@ mod tests {
     async fn invoke_remove_liquidity() {
         let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/raydium/txn_remove_liquidity.json").unwrap();
-        // let txn_json = fs::read_to_string("tests/raydium/txn_create_position.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
         let step_utils = Rc::new(StepUtils::new(None));
