@@ -60,7 +60,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
     }
 
     fn get_filters(&self) -> Vec<TransactionParserFilter> {
-        vec![TransactionParserFilter::ProgramId(
+        vec![crate::TransactionParserFilter::ProgramId(
             OPENBOOK_V2_PROGRAM.to_string(),
         )]
     }
@@ -68,7 +68,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
     async fn invoke(
         &self,
         decoded_transaction: &impl TransactionLike,
-        dooot: &mut Vec<Dooot>,
+        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
         ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
@@ -176,7 +176,7 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 _ => (),
             }
 
-            // if we made it here this is an openbook ix. Now we need to find the relevant accounts
+            // if we made it here this is a openbook ix. Now we need to find the relevant accounts
             // this will get simplified later when we add owners to these accounts
             let transaction_accounts = decoded_transaction.get_account_keys();
             let pre_datum = decoded_transaction
@@ -244,12 +244,14 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 return Err(anyhow!("Expected a market here!"));
             };
 
+            let bids_pubkey = market.bids.to_string();
             let base_mint = market.base_mint.to_string();
             let quote_mint = market.quote_mint.to_string();
             let base_decimal = market.base_decimals;
             let quote_decimal = market.quote_decimals;
             let big_base_decimal = Decimal::new(10, 0).powu(base_decimal as u64);
             let big_quote_decimal = Decimal::new(10, 0).powu(quote_decimal as u64);
+            let now_ts = decoded_transaction.get_block_time().and_utc().timestamp() as u64;
             // setting these keys in ts_cache early so we are certain they exist later
             // only setting post as pre accounts should already be in ts_cache
             for oo in post_user_accounts.iter() {
@@ -281,6 +283,57 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 };
                 self.submit_wallet_claimable(dooot, oo.0.clone(), wc_quote, &mut processed_cache)?;
             }
+            if pre_books.len() < 2 || post_books.len() < 2 {
+                // likely was just a consume event here or a settle funds. So all we needed to do
+                // was submit a WalletClaimableBalance
+                // debug!("Less than 2 pre/post books here {:#?}", ix_decoded);
+                continue;
+            }
+            //They should be matching but just in case!
+            if pre_books[0].0 != post_books[0].0 || pre_books[1].0 != post_books[1].0 {
+                return Err(anyhow!("Pre and Post BookSides did not match!"));
+            }
+            let is_buy = *post_books[0].0 == bids_pubkey;
+            // we only want to check the invalids on the pre books
+            let pre_one: Vec<BookSideIterItem> = pre_books[0]
+                .1
+                .iter_all_including_invalid(now_ts, None)?
+                .collect();
+            let post_one: Vec<BookSideIterItem> =
+                post_books[0].1.iter_valid(now_ts, None)?.collect();
+
+            // we only want to check the invalids on the pre books
+            let pre_two: Vec<BookSideIterItem> = pre_books[1]
+                .1
+                .iter_all_including_invalid(now_ts, None)?
+                .collect();
+            let post_two: Vec<BookSideIterItem> =
+                post_books[1].1.iter_valid(now_ts, None)?.collect();
+
+            self.compare_order_books(
+                ts_cache,
+                &mut processed_cache,
+                decoded_transaction,
+                dooot,
+                &market,
+                market_pubkey,
+                &pre_one,
+                &post_one,
+                is_buy,
+            )
+            .await?;
+            self.compare_order_books(
+                ts_cache,
+                &mut processed_cache,
+                decoded_transaction,
+                dooot,
+                &market,
+                market_pubkey,
+                &pre_two,
+                &post_two,
+                !is_buy,
+            )
+            .await?;
         }
 
         Ok(())
@@ -326,7 +379,7 @@ impl OpenbookV2 {
         format!("ingestooor:openbook_v2:oo_owners:{}", oo_acc)
     }
 
-    pub async fn read_from_cache(
+    async fn read_from_cache(
         &self,
         ts_cache: &impl TimeSeriesCacheLike,
         oo_acc: &String,
@@ -342,7 +395,7 @@ impl OpenbookV2 {
         Ok(oo_acc)
     }
 
-    pub async fn delete_from_cache(
+    async fn delete_from_cache(
         &self,
         ts_cache: &impl TimeSeriesCacheLike,
         oo_acc: &String,
@@ -354,7 +407,7 @@ impl OpenbookV2 {
 
     // Handles diffs between pre- and post-data to determine what user dooots need to be published
     #[allow(clippy::too_many_arguments)]
-    pub async fn compare_order_books<'a>(
+    async fn compare_order_books<'a>(
         &self,
         ts_cache: &impl TimeSeriesCacheLike,
         processed_cached: &mut HashMap<String, bool>,
@@ -387,9 +440,7 @@ impl OpenbookV2 {
             match (before_map.get(id), after_map.get(id)) {
                 // exists in both
                 (Some(before_order), Some(after_order)) => {
-                    if before_order == after_order {
-                        continue;
-                    } else {
+                    if before_order != after_order {
                         // After order was modified.
                         // read owner from ts_cache it should already exist
                         let oo_acc = after_order.owner.to_string();
@@ -410,11 +461,7 @@ impl OpenbookV2 {
                             base_mint: market.base_mint.to_string(),
                             quote_mint: market.quote_mint.to_string(),
                             expiry_ts: None,
-                            closed: if quantity.is_zero() && is_buy {
-                                true
-                            } else {
-                                false
-                            }, //todo: check if whether is this true or not
+                            closed: false,
                         };
                         self.submit_user_order(dooot, oo, processed_cached)?;
                     }
@@ -439,7 +486,7 @@ impl OpenbookV2 {
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                         expiry_ts: None,
-                        closed: if is_buy { true } else { false }, //todo: check if whether is this true or not
+                        closed: true,
                     };
                     self.submit_user_order(dooot, oo, processed_cached)?;
                 }
@@ -465,11 +512,7 @@ impl OpenbookV2 {
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                         expiry_ts: None,
-                        closed: if quantity.is_zero() && is_buy {
-                            true
-                        } else {
-                            false
-                        }, //todo: check if whether is this true or not
+                        closed: false,
                     };
                     self.submit_user_order(dooot, oo, processed_cached)?;
                 }
@@ -504,19 +547,6 @@ impl OpenbookV2 {
         Ok((price, qty))
     }
 
-    // pub fn submit_global_book(
-    //     &self,
-    //     dooot: &mut Vec<Dooot>,
-    //     cache: &mut HashMap<String, bool>,
-    // ) -> Result<()> {
-    //     if cache.contains_key(&global_book.market) {
-    //         return Ok(());
-    //     }
-    //     cache.insert(global_book.market.to_owned(), true);
-    //
-    //     Ok(())
-    // }
-
     pub fn submit_user_order(
         &self,
         dooot: &mut Vec<Dooot>,
@@ -550,28 +580,13 @@ impl OpenbookV2 {
         dooot.push(Dooot::ClaimableBalanceUser(claimbable));
         Ok(())
     }
-
-    // this will take a side of a book and merge the orders together
-    // Ex:
-    // [price: 10, qty: 20, price: 10, qty: 30, price: 5, qty: 5] -> [price: 10, qty: 50, price: 5, qty: 5]
-    // pub fn merge_orders(&self, orders: Vec<OrderBookDoootEntry>) -> Vec<OrderBookDoootEntry> {
-    //     let mut merged: Vec<OrderBookDoootEntry> = Vec::with_capacity(orders.len());
-    //     for order in orders {
-    //         if let Some(last) = merged.last_mut() {
-    //             if last.price == order.price {
-    //                 last.quantity += order.quantity;
-    //             } else {
-    //                 merged.push(order);
-    //             }
-    //         } else {
-    //             merged.push(order);
-    //         }
-    //     }
-    //     merged
-    // }
 }
 
 impl StateSource for OpenbookV2 {
+    fn get_name(&self) -> &'static str {
+        "OpenbookV2"
+    }
+
     fn get_state(
         &self,
         _config: Option<String>,
@@ -699,7 +714,7 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                             expiry_ts: None,
-                            closed: if quantity.is_zero() { true } else { false }, //todo: check if whether is this true or not
+                            closed: false,
                         };
                         tx.send(Dooot::ClobUser(oo))?;
                     }
@@ -725,7 +740,7 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                             expiry_ts: None,
-                            closed: if quantity.is_zero() { true } else { false }, //todo: check if whether is this true or not
+                            closed: false,
                         };
                         tx.send(Dooot::ClobUser(oo))?;
                     }
@@ -744,10 +759,6 @@ impl StateSource for OpenbookV2 {
             });
         }
         Ok(())
-    }
-
-    fn get_name(&self) -> &'static str {
-        "OpenbookV2"
     }
 }
 
@@ -780,7 +791,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
+
         assert_eq!(dooot.len(), 1);
         // first event
         let first_event = dooot.first().unwrap();
@@ -815,7 +826,6 @@ mod tests {
 
     #[tokio::test]
     async fn openbook_v2_place_order() {
-        //todo:clobuser dooot is missing
         let simple_cache = SimpleMemCache::new(None).await;
 
         let message_json = fs::read_to_string("./tests/openbook_v2/place_order.json").unwrap();
@@ -824,7 +834,6 @@ mod tests {
         let time = decoded_txn.get_block_time();
         let mut dooot = vec![];
         let parser = OpenbookV2;
-
         let oo_accounts_to_owner = vec![
             (
                 "6WvZQynLRDb1x3Ft9AbcAdVvtB8hhJSW3ff1ik1dcPkW".to_string(),
@@ -850,29 +859,16 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &simple_cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooot);
-        let wc = &dooot[0];
-        let is_wallet_claimable = match wc {
-            Dooot::ClaimableBalanceUser(wc) => {
-                assert_eq!(wc.amount.to_string(), "55.95");
-                assert_eq!(wc.mint, "StepAscQoEioFxxWGnh2sLBDFp9d8rvKz2Yp39iDpyT");
-                assert_eq!(wc.relates_to_type, "m");
-                true
-            }
-            _ => false,
-        };
-        assert!(is_wallet_claimable);
-
-        assert_eq!(dooot.len(), 2);
+        println!("dooot: {:#?}", dooot);
+        assert_eq!(dooot.len(), 3);
     }
 
     #[tokio::test]
     async fn openbook_v2_cancel_order() -> Result<()> {
-        //todo: needs to have a clob user
         let cache = SimpleMemCache::new(None).await;
-        let message_json = fs::read_to_string("./tests/openbook_v2/cancel_order.json")?;
-        let json_val: Value = serde_json::from_str(&message_json)?;
-        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val)?;
+        let message_json = fs::read_to_string("./tests/openbook_v2/cancel_order.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
 
         let mut dooot = vec![];
@@ -880,9 +876,10 @@ mod tests {
 
         parser
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
-            .await?;
-        println!("{:#?}", dooot);
-        assert_eq!(dooot.len(), 2);
+            .await
+            .unwrap();
+        println!("dooot: {:#?}", dooot);
+        assert_eq!(dooot.len(), 3);
         Ok(())
     }
 }

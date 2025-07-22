@@ -432,7 +432,7 @@ impl StateSource for JupiterLimitOrderV2 {
                 base_mint: info.input_mint,
                 quote_mint: info.output_mint,
                 expiry_ts: info.expiry_ts,
-                closed: true, //todo: check if whether is this true or not
+                closed: false,
             });
             if let Err(e) = tx.send(clob_user_dooot) {
                 log::warn!("Failed to send dooot for {}: {:?}", order_pubkey, e);
@@ -503,7 +503,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
-
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
@@ -534,7 +533,6 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-
         assert_eq!(dooot.len(), 1);
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(!clob.is_buy);
@@ -567,7 +565,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
-
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "16616626560520775950");
