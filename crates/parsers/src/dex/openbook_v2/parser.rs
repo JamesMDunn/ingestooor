@@ -15,10 +15,7 @@ use step_ingestooor_idl_gens::openbook_v2_gen::openbook_v2::{
     utils::{Event, InstructionUnion},
 };
 use step_ingestooor_sdk::{
-    dooot::{
-        ClaimableBalanceUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, Dooot,
-        OrderBookDoootEntry,
-    },
+    dooot::{ClaimableBalanceUserDooot, ClobFillGlobalDooot, ClobUserDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
     utils::{
@@ -313,9 +310,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
             let post_two: Vec<BookSideIterItem> =
                 post_books[1].1.iter_valid(now_ts, None)?.collect();
 
-            let mut order_side_one: Vec<OrderBookDoootEntry> = vec![];
-            let mut order_side_two: Vec<OrderBookDoootEntry> = vec![];
-
             self.compare_order_books(
                 ch_cache,
                 &mut processed_cache,
@@ -325,7 +319,6 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 market_pubkey,
                 &pre_one,
                 &post_one,
-                &mut order_side_one,
                 is_buy,
             )
             .await?;
@@ -338,43 +331,9 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 market_pubkey,
                 &pre_two,
                 &post_two,
-                &mut order_side_two,
                 !is_buy,
             )
             .await?;
-
-            let bids: Vec<OrderBookDoootEntry>;
-            let asks: Vec<OrderBookDoootEntry>;
-
-            if is_buy {
-                order_side_one
-                    .sort_by(|a, b| b.price.partial_cmp(&a.price).expect("should be comparable"));
-                bids = self.merge_orders(order_side_one);
-
-                order_side_two
-                    .sort_by(|a, b| a.price.partial_cmp(&b.price).expect("should be comparable"));
-                asks = self.merge_orders(order_side_two);
-            } else {
-                order_side_two
-                    .sort_by(|a, b| b.price.partial_cmp(&a.price).expect("should be comparable"));
-                bids = self.merge_orders(order_side_two);
-
-                order_side_one
-                    .sort_by(|a, b| a.price.partial_cmp(&b.price).expect("should be comparable"));
-                asks = self.merge_orders(order_side_one);
-            }
-
-            let global_dooot = ClobGlobalDooot {
-                time: decoded_transaction.get_block_time(),
-                program: OPENBOOK_V2_PROGRAM.to_string(),
-                market: market_pubkey.to_string(),
-                bids,
-                asks,
-                base_mint: market.base_mint.to_string(),
-                quote_mint: market.quote_mint.to_string(),
-            };
-
-            self.submit_global_book(dooot, global_dooot, &mut processed_cache)?;
         }
 
         Ok(())
@@ -420,7 +379,7 @@ impl OpenbookV2 {
         format!("ingestooor.openbook_v2.oo_owners.{}", oo_acc)
     }
 
-    pub async fn read_from_cache(
+    async fn read_from_cache(
         &self,
         ch_cache: &impl TimeSeriesCacheLike,
         oo_acc: &String,
@@ -436,7 +395,7 @@ impl OpenbookV2 {
         Ok(oo_acc)
     }
 
-    pub async fn delete_from_cache(
+    async fn delete_from_cache(
         &self,
         ch_cache: &impl TimeSeriesCacheLike,
         oo_acc: &String,
@@ -446,19 +405,18 @@ impl OpenbookV2 {
         Ok(())
     }
 
-    // Handles diffs between pre and post data to determine what user dooots need to be published
+    // Handles diffs between pre- and post-data to determine what user dooots need to be published
     #[allow(clippy::too_many_arguments)]
-    pub async fn compare_order_books<'a>(
+    async fn compare_order_books<'a>(
         &self,
         ch_cache: &impl TimeSeriesCacheLike,
         processed_cached: &mut HashMap<String, bool>,
         decoded_transaction: &impl TransactionLike,
-        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
+        dooot: &mut Vec<Dooot>,
         market: &Market,
         market_pubkey: &String,
         before: &[BookSideIterItem<'a>],
         after: &[BookSideIterItem<'a>],
-        global_order: &mut Vec<OrderBookDoootEntry>,
         is_buy: bool,
     ) -> Result<()> {
         let before_map: HashMap<u128, &LeafNode> =
@@ -482,19 +440,13 @@ impl OpenbookV2 {
             match (before_map.get(id), after_map.get(id)) {
                 // exists in both
                 (Some(before_order), Some(after_order)) => {
-                    if before_order == after_order {
-                        let (price, quantity) =
-                            self.calculate_price_and_quantity(after_order, market)?;
-                        global_order.push(OrderBookDoootEntry { price, quantity });
-                        continue;
-                    } else {
+                    if before_order != after_order {
                         // After order was modified.
                         // read owner from ch_cache it should already exist
                         let oo_acc = after_order.owner.to_string();
                         let owner = self.read_from_cache(ch_cache, &oo_acc).await?;
                         let (price, quantity) =
                             self.calculate_price_and_quantity(after_order, market)?;
-                        global_order.push(OrderBookDoootEntry { price, quantity });
                         let key = after_order.key;
                         let oo = ClobUserDooot {
                             time,
@@ -509,6 +461,7 @@ impl OpenbookV2 {
                             base_mint: market.base_mint.to_string(),
                             quote_mint: market.quote_mint.to_string(),
                             expiry_ts: None,
+                            closed: false,
                         };
                         self.submit_user_order(dooot, oo, processed_cached)?;
                     }
@@ -529,22 +482,22 @@ impl OpenbookV2 {
                         is_buy,
                         order_id: key.to_string(),
                         price,
-                        unfilled_qty: Decimal::from(0),
+                        unfilled_qty: 0.0,
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                         expiry_ts: None,
+                        closed: true,
                     };
                     self.submit_user_order(dooot, oo, processed_cached)?;
                 }
                 // only existed in post
                 (None, Some(after_order)) => {
                     let oo_acc = after_order.owner.to_string();
-                    // its fine to read here. Should already be added from above
-                    // may be a redudant read but its prob fine
+                    // it's fine to read here. Should already be added from above
+                    // may be a redudant read, but it's prob fine
                     let owner = self.read_from_cache(ch_cache, &oo_acc).await?;
                     let (price, quantity) =
                         self.calculate_price_and_quantity(after_order, market)?;
-                    global_order.push(OrderBookDoootEntry { price, quantity });
                     let key = after_order.key;
                     let oo = ClobUserDooot {
                         time,
@@ -559,6 +512,7 @@ impl OpenbookV2 {
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                         expiry_ts: None,
+                        closed: false,
                     };
                     self.submit_user_order(dooot, oo, processed_cached)?;
                 }
@@ -576,7 +530,7 @@ impl OpenbookV2 {
         &self,
         leaf: &LeafNode,
         market: &Market,
-    ) -> Result<(Decimal, Decimal)> {
+    ) -> Result<(Decimal, f64)> {
         let quantity = leaf.quantity as f64;
         let base_decimals = market.base_decimals as u32;
         let quote_decimals = market.quote_decimals as u32;
@@ -589,29 +543,13 @@ impl OpenbookV2 {
         let price = Decimal::from(leaf.price_data()) * tick_size;
 
         let base_decimals_big = 10u64.pow(market.base_decimals as u32);
-        let converted_quantity = quantity * market.base_lot_size as f64 / base_decimals_big as f64;
-        let qty: Decimal = converted_quantity.try_into()?;
+        let qty = quantity * market.base_lot_size as f64 / base_decimals_big as f64;
         Ok((price, qty))
-    }
-
-    pub fn submit_global_book(
-        &self,
-        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        global_book: ClobGlobalDooot,
-        cache: &mut HashMap<String, bool>,
-    ) -> Result<()> {
-        if cache.contains_key(&global_book.market) {
-            return Ok(());
-        }
-        cache.insert(global_book.market.to_owned(), true);
-
-        dooot.push(Dooot::ClobOrderBookGlobal(global_book));
-        Ok(())
     }
 
     pub fn submit_user_order(
         &self,
-        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
+        dooot: &mut Vec<Dooot>,
         open_order: ClobUserDooot,
         cache: &mut HashMap<String, bool>,
     ) -> Result<()> {
@@ -629,7 +567,7 @@ impl OpenbookV2 {
 
     pub fn submit_wallet_claimable(
         &self,
-        dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
+        dooot: &mut Vec<Dooot>,
         oo_acc: String,
         claimbable: ClaimableBalanceUserDooot,
         cache: &mut HashMap<String, bool>,
@@ -641,25 +579,6 @@ impl OpenbookV2 {
         cache.insert(processed_key, true);
         dooot.push(Dooot::ClaimableBalanceUser(claimbable));
         Ok(())
-    }
-
-    // this will take a side of a book and merge the orders together
-    // Ex:
-    // [price: 10, qty: 20, price: 10, qty: 30, price: 5, qty: 5] -> [price: 10, qty: 50, price: 5, qty: 5]
-    pub fn merge_orders(&self, orders: Vec<OrderBookDoootEntry>) -> Vec<OrderBookDoootEntry> {
-        let mut merged: Vec<OrderBookDoootEntry> = Vec::with_capacity(orders.len());
-        for order in orders {
-            if let Some(last) = merged.last_mut() {
-                if last.price == order.price {
-                    last.quantity += order.quantity;
-                } else {
-                    merged.push(order);
-                }
-            } else {
-                merged.push(order);
-            }
-        }
-        merged
     }
 }
 
@@ -717,9 +636,6 @@ impl StateSource for OpenbookV2 {
         }
 
         for (market_acc, market) in markets.iter() {
-            let mut submitted_g_state = false;
-            let mut g_bids: Vec<OrderBookDoootEntry> = vec![];
-            let mut g_asks: Vec<OrderBookDoootEntry> = vec![];
             let bids_key = market.bids.to_string();
             let asks_key = market.asks.to_string();
             let base_mint = market.base_mint.to_string();
@@ -798,11 +714,9 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                             expiry_ts: None,
+                            closed: false,
                         };
                         tx.send(Dooot::ClobUser(oo))?;
-                    }
-                    if !submitted_g_state {
-                        g_bids.push(OrderBookDoootEntry { price, quantity });
                     }
                 }
 
@@ -826,25 +740,10 @@ impl StateSource for OpenbookV2 {
                             base_mint: base_mint.to_string(),
                             quote_mint: quote_mint.to_string(),
                             expiry_ts: None,
+                            closed: false,
                         };
                         tx.send(Dooot::ClobUser(oo))?;
                     }
-                    if !submitted_g_state {
-                        g_asks.push(OrderBookDoootEntry { price, quantity });
-                    }
-                }
-                if !submitted_g_state {
-                    let global = ClobGlobalDooot {
-                        quote_mint: quote_mint.to_string(),
-                        base_mint: base_mint.to_string(),
-                        program: OPENBOOK_V2_PROGRAM.to_string(),
-                        market: market_acc.to_string(),
-                        time,
-                        bids: g_bids.clone(), // only cloned once, should be fine
-                        asks: g_asks.clone(),
-                    };
-                    tx.send(Dooot::ClobOrderBookGlobal(global))?;
-                    submitted_g_state = true;
                 }
             }
         }
@@ -935,7 +834,6 @@ mod tests {
         let time = decoded_txn.get_block_time();
         let mut dooot = vec![];
         let parser = OpenbookV2;
-
         let oo_accounts_to_owner = vec![
             (
                 "6WvZQynLRDb1x3Ft9AbcAdVvtB8hhJSW3ff1ik1dcPkW".to_string(),
@@ -973,8 +871,7 @@ mod tests {
             _ => false,
         };
         assert!(is_wallet_claimable);
-
-        assert_eq!(dooot.len(), 4);
+        assert_eq!(dooot.len(), 3);
     }
 
     #[tokio::test]
@@ -983,7 +880,6 @@ mod tests {
         let message_json = fs::read_to_string("./tests/openbook_v2/cancel_order.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
-        let time = decoded_txn.get_block_time();
         let step_utils = Rc::new(StepUtils::new(None));
 
         let mut dooot = vec![];
@@ -993,6 +889,8 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
+
+        let time = decoded_txn.get_block_time();
 
         let oo_account = "CdzdkiAbadKkVhcT1rnRb2JYCsps6vUci6eWQUggoBkH".to_string();
         let key = parser.get_cache_key(&oo_account);
@@ -1015,7 +913,7 @@ mod tests {
         };
 
         assert!(oo_dooot);
-        assert_eq!(dooot.len(), 4);
+        assert_eq!(dooot.len(), 3);
         Ok(())
     }
 }
