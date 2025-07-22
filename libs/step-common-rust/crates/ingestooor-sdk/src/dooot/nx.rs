@@ -38,6 +38,58 @@ pub struct PsNxLendVSolPoolDooot {
     Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[clickhouse(
+    table = "incoming_ps_nx_lend_fragmetric_user_dooot",
+    queue = "ps_nx_lend_fragmetric_user_dooot",
+    flush_ms = 2000
+)]
+#[dooot(name = "NxLendFragmetricUser")]
+pub struct PsNxLendFragmetricUserDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
+    pub time: NaiveDateTime,
+    #[topic]
+    pub account_pubkey: String,
+    #[topic]
+    pub nx_market: String,
+    pub owner: String,
+    pub receipt_token: String,
+    pub amount: u64,
+    pub nx_fragmetric_points: u64,
+    pub last_update_time: i64,
+}
+
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
+)]
+#[clickhouse(
+    table = "incoming_ps_nx_lend_fragmetric_pool_dooot",
+    queue = "ps_nx_lend_fragmetric_pool_dooot",
+    flush_ms = 2000
+)]
+#[dooot(name = "NxLendFragmetricPool")]
+pub struct PsNxLendFragmetricPoolDooot {
+    #[serde(
+        serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+        deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+    )]
+    pub time: NaiveDateTime,
+    #[topic]
+    pub account_pubkey: String,
+    #[topic]
+    pub nx_market: String,
+    pub receipt_token: String,
+    pub amount: u64,
+    pub total_nx_fragmetric_points: u64,
+    pub last_update_time: i64,
+    pub padding: [u64; 10],
+}
+
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
+)]
+#[clickhouse(
     table = "incoming_ps_nx_lend_lending_pool_dooot",
     queue = "ps_nx_lend_lending_pool_dooot",
     flush_ms = 2000
