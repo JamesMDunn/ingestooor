@@ -226,9 +226,11 @@ impl TransactionParserTrait for RaydiumCLMM {
     ) -> anyhow::Result<()> {
         let time = txn.get_block_time();
 
-        for acct in txn.iter_accounts()
-        // .filter(|a| a.datum_changed && a.post_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
-        {
+        for acct in txn.iter_accounts().filter(|a| {
+            a.datum_changed
+                && (a.post_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID)
+                    || a.pre_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
+        }) {
             let pre_data = acct.unpack_pre_datum()?.map(|d| (d.is_empty(), d));
             let post_data = acct.unpack_post_datum()?.map(|d| (d.is_empty(), d));
 
@@ -636,7 +638,6 @@ mod tests {
             .invoke(&decoded_txn, &mut schema, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", schema);
         assert_eq!(schema.len(), 5);
         let Dooot::ClmmGlobal(clmm_global) = &schema[0] else {
             panic!("Expected a clmm global dooot");
@@ -742,7 +743,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
-
         // expected ClmmUser dooot with liquidity shares 0
         let Dooot::ClmmUser(clmm_user) = &dooots[0] else {
             panic!("Expected a clmm user dooot");
