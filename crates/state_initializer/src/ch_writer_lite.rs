@@ -86,7 +86,6 @@ define_ch_writer_lite! {
     (NativeStakeEvent, NativeStakeEventDooot, i_native_stake_event),
     (NftEvent, NftEventDooot, i_nft_event),
     (ClobUser, ClobUserDooot, i_clob_user),
-    (ClobOrderBookGlobal, ClobGlobalDooot, i_clob_global),
     (SlotStats, SlotStatsGlobalDooot, i_slot_stats),
     (SolBalanceUser, SolBalanceUserDooot, i_sol_balance_user),
     (SolTransferEvent, SolTransferEventDooot, i_sol_transfer_event),

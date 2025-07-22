@@ -115,7 +115,11 @@ impl JupiterLimitOrderV2 {
             expiry_ts,
         })
     }
-    fn compute_price(info: &OrderInfo, txn: &impl TransactionLike) -> Result<Decimal> {
+    fn compute_price(
+        info: &OrderInfo,
+        txn: &impl TransactionLike,
+        is_buy: bool,
+    ) -> Result<(Decimal, f64)> {
         let making = Self::safe_decimal_from_u128(info.making_amount as u128);
         let taking = Self::safe_decimal_from_u128(info.taking_amount as u128);
 
@@ -123,7 +127,7 @@ impl JupiterLimitOrderV2 {
         let quote_dec = txn.get_token_decimals(&info.output_mint)? as u32;
 
         if taking.is_zero() {
-            return Ok(Decimal::zero());
+            return Ok((Decimal::zero(), 0.0));
         }
 
         let exp = quote_dec as i64 - base_dec as i64;
@@ -140,7 +144,18 @@ impl JupiterLimitOrderV2 {
             .and_then(|v| v.checked_mul(scale))
             .unwrap_or(Decimal::zero());
         price = price.round_dp(CLICKHOUSE_SCALE);
-        Ok(price)
+
+        let raw_qty = if is_buy {
+            info.making_amount as f64
+        } else {
+            info.taking_amount as f64
+        };
+        let dec = if is_buy { base_dec } else { quote_dec } as i32;
+        let mut qty = raw_qty / 10_f64.powi(dec);
+        let factor = 10_f64.powi(CLICKHOUSE_SCALE as i32);
+        qty = (qty * factor).round() / factor;
+
+        Ok((price, qty))
     }
     fn collect_mints_and_orders<A: AccountProvider>(acct_provider: A) -> Result<DecimalsAndOrders> {
         let order_disc = ORDER_ACCOUNT_DISC;
@@ -254,20 +269,16 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 //they don't have specific order id in V1 and the only txn they have cancelOrder, so that im passing acct pk as unique_id
             };
             let prog = acct.post_owner_program.unwrap_or(JUPITER_LO_V2).to_string();
-            let (price, unfilled_qty) = match acct.post_owner_program {
-                None => (Decimal::zero(), Decimal::zero()),
+
+            let (price, unfilled_qty, closed) = match acct.post_owner_program {
+                None => (Decimal::zero(), 0.0, true),
                 Some(_) => {
-                    let price = Self::compute_price(&info, txn)?;
+                    let (price, unfilled_qty) = Self::compute_price(&info, txn, is_buy)?;
                     if price.is_zero() {
                         continue; // means taking is zero
                     }
-                    let rem = if is_buy {
-                        info.making_amount
-                    } else {
-                        info.taking_amount
-                    };
-                    let unfilled_qty = Decimal::from(rem as i128);
-                    (price, unfilled_qty)
+                    let closed = false;
+                    (price, unfilled_qty, closed)
                 }
             };
 
@@ -284,6 +295,7 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 base_mint: info.input_mint,
                 quote_mint: info.output_mint,
                 expiry_ts: info.expiry_ts,
+                closed,
             }));
         }
         Ok(())
@@ -405,7 +417,7 @@ impl StateSource for JupiterLimitOrderV2 {
                 continue;
             }
 
-            let unfilled_qty = Decimal::from(info.making_amount as i128);
+            let unfilled_qty = info.making_amount as f64 / out_decimals as f64;
 
             let clob_user_dooot = Dooot::ClobUser(ClobUserDooot {
                 time,
@@ -420,6 +432,7 @@ impl StateSource for JupiterLimitOrderV2 {
                 base_mint: info.input_mint,
                 quote_mint: info.output_mint,
                 expiry_ts: info.expiry_ts,
+                closed: true, //todo: check if whether is this true or not
             });
             if let Err(e) = tx.send(clob_user_dooot) {
                 log::warn!("Failed to send dooot for {}: {:?}", order_pubkey, e);
@@ -463,7 +476,7 @@ mod tests {
                 "HtNEe9CzqmJqQPS1FksRkLuPiYzBUhRVfR66dznNeysN"
             );
             assert_eq!(clob.price, Decimal::from_str("0").unwrap());
-            assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
+            assert_eq!(clob.unfilled_qty, 0.0);
             assert_eq!(
                 clob.base_mint,
                 "DNvXa6zFwwuKaqrpxFxtLB5cXmWNT88bH752JdDtFBEV"
@@ -495,7 +508,7 @@ mod tests {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
             assert_eq!(clob.price, Decimal::from_str("1.091703917").unwrap());
-            assert_eq!(clob.unfilled_qty, Decimal::from_str("45883320").unwrap());
+            assert_eq!(clob.unfilled_qty, 0.045883320);
             assert_eq!(
                 clob.base_mint,
                 "So11111111111111111111111111111111111111112"
@@ -527,10 +540,7 @@ mod tests {
             assert!(!clob.is_buy);
             assert_eq!(clob.order_id, "17145284959675887166");
             assert_eq!(clob.price, Decimal::from_str("146.509818342").unwrap());
-            assert_eq!(
-                clob.unfilled_qty,
-                Decimal::from_str("107490169425").unwrap()
-            );
+            assert_eq!(clob.unfilled_qty, 107.490169425);
             assert_eq!(
                 clob.base_mint,
                 "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
@@ -562,7 +572,7 @@ mod tests {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "16616626560520775950");
             assert_eq!(clob.price, Decimal::from_str("0").unwrap());
-            assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
+            assert_eq!(clob.unfilled_qty, 0.0);
             assert_eq!(
                 clob.base_mint,
                 "71Jvq4Epe2FCJ7JFSF7jLXdNk1Wy4Bhqd9iL6bEFELvg"
