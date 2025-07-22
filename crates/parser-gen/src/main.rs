@@ -89,6 +89,8 @@ pub enum FieldType {
     Bool,
     // name of the other type?
     Struct(String),
+    Option(String),
+    Enum(String),
 }
 
 // pub struct Field {
@@ -106,6 +108,18 @@ pub struct TypeDef {
     name: String,
     field_type: FieldType,
 }
+
+#[derive(Debug)]
+pub struct TypeKind {
+    Struct(Vec<TypeDef>),
+    Enum(Vec<EnumDef>)
+}
+
+pub struct EnumDef {
+    pub name: String,
+    pub variants: Vec<String>
+}
+
 
 fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     let program_name = args.program_name;
@@ -165,6 +179,22 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .as_array()
                     .expect("variants to be an array");
                 // variant
+                for variant in variants {
+                    let name = variant
+                        .get("name")
+                        .expect("enum variant to have name")
+                        .as_str()
+                        .unwrap()
+                        .to_string();
+                    let ty_def = TypeDef {
+                        name: name.clone(),
+                        field_type: FieldType::Enum(name),
+                    };
+
+                    type_defs
+                        .entry(parent_name.to_string())
+                        .and_modify(|x| x.push(ty_def));
+                }
 
                 // objects of name: <variant names> string
             }
@@ -176,11 +206,13 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .expect("fields struct to be array");
 
                 for field in fields {
-                    let name = field
+                    // aka property name
+                    let child_name = field
                         .get("name")
                         .expect("field to have a name")
                         .as_str()
-                        .unwrap();
+                        .unwrap()
+                        .to_string();
                     let field_type = field.get("type").expect("field to have type");
 
                     if field_type.is_object() {
@@ -192,19 +224,19 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                             let array_type = array[0].clone();
                             let arr_type = if array_type.is_object() {
                                 // // it will be some defined type.
-                                handle_defined_type(&array_type)
+                                // handle_defined_type(&array_type)
                             } else if array_type.is_string() {
-                                array_type.as_str().unwrap().to_string()
+                                array_type.as_str().unwrap().to_string();
                             } else {
                                 panic!("Unknown key in array type");
                             };
                             let array_size = array[1].as_u64().unwrap();
 
-                            println!("{} {} {}", name, arr_type, array_size);
+                            // println!("{} {} {}", name, arr_type, array_size);
                             // fix this we read twice
                         } else if field.get("defined").is_some() {
                             // maybe we could continue and get assigned later.
-                            handle_defined_type(&field);
+                            handle_defined_type(&parent_name, &child_name, &field, &mut type_defs);
                         } else {
                             // todo handle options here which can be a defined type, handle that above
                             panic!("Unknown nested type {:#?}", field);
@@ -231,7 +263,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                             _ => panic!("unknown field type {}", field_type_str),
                         };
                         let ty_def = TypeDef {
-                            name: name.to_string(),
+                            name: child_name.to_string(),
                             field_type,
                         };
 
@@ -250,12 +282,23 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     Ok(())
 }
 
-fn handle_defined_type(parent_type: &Value) -> String {
-    let name = if let Some(defined) = parent_type.get("defined") {
-        let defined_name = defined.get("name").unwrap().as_str().unwrap();
-        defined_name
+fn handle_defined_type(
+    parent_name: &String,
+    child_name: &String,
+    child_type: &Value,
+    type_defs: &mut HashMap<String, Vec<TypeDef>>,
+) {
+    let ty_def = if let Some(defined) = child_type.get("defined") {
+        let defined_name = defined.get("name").unwrap().as_str().unwrap().to_string();
+        TypeDef {
+            name: child_name.to_string(),
+            field_type: FieldType::Struct(defined_name),
+        }
     } else {
-        panic!("Unknown defined type {:#?}", parent_type);
+        panic!("Unknown defined type {:#?}", child_type);
     };
-    name.to_string()
+
+    type_defs
+        .entry(parent_name.to_string())
+        .and_modify(|x| x.push(ty_def));
 }
