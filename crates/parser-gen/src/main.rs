@@ -110,23 +110,23 @@ pub struct TypeDef {
 }
 
 #[derive(Debug)]
-pub struct TypeKind {
+pub enum TypeKind {
     Struct(Vec<TypeDef>),
-    Enum(Vec<EnumDef>)
+    Enum(EnumDef),
 }
 
+#[derive(Debug)]
 pub struct EnumDef {
     pub name: String,
-    pub variants: Vec<String>
+    pub variants: Vec<String>,
 }
-
 
 fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     let program_name = args.program_name;
     let accounts_arr = idl.get("accounts").expect("to find accounts in idl");
     let types_arr = idl.get("types").expect("to find types in idl");
     let mut account_data: HashMap<String, AccountData> = HashMap::new();
-    let mut type_defs: HashMap<String, Vec<TypeDef>> = HashMap::new();
+    let mut type_defs: HashMap<String, TypeKind> = HashMap::new();
 
     for acc in accounts_arr.as_array().expect("accounts to be array") {
         let name = acc
@@ -162,9 +162,6 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             .unwrap()
             .to_string();
         // alloc on first loop
-        if !type_defs.contains_key(&parent_name) {
-            type_defs.insert(parent_name.clone(), vec![]);
-        }
 
         let kind = ty_type
             .get("kind")
@@ -178,7 +175,10 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .expect("enum type to have variants")
                     .as_array()
                     .expect("variants to be an array");
-                // variant
+                let mut ty_def = EnumDef {
+                    name: parent_name.clone(),
+                    variants: vec![],
+                };
                 for variant in variants {
                     let name = variant
                         .get("name")
@@ -186,19 +186,14 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                         .as_str()
                         .unwrap()
                         .to_string();
-                    let ty_def = TypeDef {
-                        name: name.clone(),
-                        field_type: FieldType::Enum(name),
-                    };
-
-                    type_defs
-                        .entry(parent_name.to_string())
-                        .and_modify(|x| x.push(ty_def));
+                    ty_def.variants.push(name);
                 }
-
-                // objects of name: <variant names> string
+                type_defs.insert(parent_name.to_string(), TypeKind::Enum(ty_def));
             }
             "struct" => {
+                if !type_defs.contains_key(&parent_name) {
+                    type_defs.insert(parent_name.clone(), TypeKind::Struct(vec![]));
+                }
                 let fields = ty_type
                     .get("fields")
                     .expect("type struct to have fields")
@@ -269,7 +264,10 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
                         type_defs
                             .entry(parent_name.to_string())
-                            .and_modify(|x| x.push(ty_def));
+                            .and_modify(|x| match x {
+                                TypeKind::Struct(x) => x.push(ty_def),
+                                _ => (),
+                            });
                     }
                 }
             }
@@ -286,7 +284,7 @@ fn handle_defined_type(
     parent_name: &String,
     child_name: &String,
     child_type: &Value,
-    type_defs: &mut HashMap<String, Vec<TypeDef>>,
+    type_defs: &mut HashMap<String, TypeKind>,
 ) {
     let ty_def = if let Some(defined) = child_type.get("defined") {
         let defined_name = defined.get("name").unwrap().as_str().unwrap().to_string();
@@ -300,5 +298,8 @@ fn handle_defined_type(
 
     type_defs
         .entry(parent_name.to_string())
-        .and_modify(|x| x.push(ty_def));
+        .and_modify(|x| match x {
+            TypeKind::Struct(x) => x.push(ty_def),
+            _ => (),
+        });
 }
