@@ -403,9 +403,10 @@ async fn init_database(
     let tasks = (0..3).map(|_| {
         let data_rx = data_rx.clone();
         let cnt = cnt.clone();
-        let mut data_writer = CHWriterLite::new(ch_client.clone());
+        let ch_client_clone = ch_client.clone();
         tokio::spawn(async move {
             while let Ok(dooots) = data_rx.recv() {
+                let mut data_writer = CHWriterLite::new(ch_client_clone.clone());
                 if !db.dry_run {
                     data_writer
                         .write_doots(&dooots)
@@ -422,8 +423,8 @@ async fn init_database(
                         cnt
                     );
                 }
+                data_writer.end().await.expect("Failed to end");
             }
-            data_writer.end().await.expect("Failed to end");
         })
     });
 
