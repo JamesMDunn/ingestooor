@@ -87,6 +87,8 @@ pub enum FieldType {
     String,
     Pubkey,
     Bool,
+    // name of the other type?
+    Struct(String),
 }
 
 // pub struct Field {
@@ -97,7 +99,12 @@ pub enum FieldType {
 pub struct AccountData {
     name: String,
     discrim: Vec<String>,
-    fields: Vec<String>,
+}
+
+#[derive(Debug)]
+pub struct TypeDef {
+    name: String,
+    field_type: FieldType,
 }
 
 fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
@@ -105,6 +112,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     let accounts_arr = idl.get("accounts").expect("to find accounts in idl");
     let types_arr = idl.get("types").expect("to find types in idl");
     let mut account_data: HashMap<String, AccountData> = HashMap::new();
+    let mut type_defs: HashMap<String, Vec<TypeDef>> = HashMap::new();
 
     for acc in accounts_arr.as_array().expect("accounts to be array") {
         let name = acc
@@ -127,13 +135,22 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             AccountData {
                 name: name.to_string(),
                 discrim,
-                fields: vec![],
             },
         );
     }
 
     for t in types_arr.as_array().expect("types to be array") {
         let ty_type = t.get("type").expect("type to have a type");
+        let parent_name = t
+            .get("name")
+            .expect("type to have a name")
+            .as_str()
+            .unwrap()
+            .to_string();
+        // alloc on first loop
+        if !type_defs.contains_key(&parent_name) {
+            type_defs.insert(parent_name.clone(), vec![]);
+        }
 
         let kind = ty_type
             .get("kind")
@@ -167,32 +184,30 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     let field_type = field.get("type").expect("field to have type");
 
                     if field_type.is_object() {
-                        let field = field_type.as_object().unwrap();
+                        let field = field_type;
 
                         // might be "array": ["u8", 32] for example
                         if let Some(array) = field.get("array") {
                             let array = array.as_array().unwrap();
                             let array_type = array[0].clone();
                             let arr_type = if array_type.is_object() {
-                                // it will be some defined type.
-                                if let Some(defined) = array_type.get("defined") {
-                                    let name = defined.get("name").unwrap().as_str().unwrap();
-                                    name
-                                } else {
-                                    panic!("Unknown defined type {:#?}", array_type);
-                                }
+                                // // it will be some defined type.
+                                handle_defined_type(&array_type)
                             } else if array_type.is_string() {
-                                array_type.as_str().unwrap()
+                                array_type.as_str().unwrap().to_string()
                             } else {
                                 panic!("Unknown key in array type");
                             };
                             let array_size = array[1].as_u64().unwrap();
 
                             println!("{} {} {}", name, arr_type, array_size);
-                        } else if let Some(defined) = field.get("defined") {
-                            // todo
+                            // fix this we read twice
+                        } else if field.get("defined").is_some() {
+                            // maybe we could continue and get assigned later.
+                            handle_defined_type(&field);
                         } else {
-                            panic!("Unknown nested type");
+                            // todo handle options here which can be a defined type, handle that above
+                            panic!("Unknown nested type {:#?}", field);
                         }
                     }
                     if field_type.is_string() {
@@ -215,13 +230,32 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                             "pubkey" => FieldType::Pubkey,
                             _ => panic!("unknown field type {}", field_type_str),
                         };
-                        println!("{} {:#?}", name, field_type);
+                        let ty_def = TypeDef {
+                            name: name.to_string(),
+                            field_type,
+                        };
+
+                        type_defs
+                            .entry(parent_name.to_string())
+                            .and_modify(|x| x.push(ty_def));
                     }
                 }
             }
             _ => panic!("unknown type kind {}", kind),
         }
+
+        println!("{:#?}", type_defs);
     }
 
     Ok(())
+}
+
+fn handle_defined_type(parent_type: &Value) -> String {
+    let name = if let Some(defined) = parent_type.get("defined") {
+        let defined_name = defined.get("name").unwrap().as_str().unwrap();
+        defined_name
+    } else {
+        panic!("Unknown defined type {:#?}", parent_type);
+    };
+    name.to_string()
 }
