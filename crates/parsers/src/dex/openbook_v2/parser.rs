@@ -97,17 +97,8 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 None,
             )?;
 
-            let base_decimals = market.base_decimals as u32;
-            let quote_decimals = market.quote_decimals as u32;
-            let quote_size_lots = Decimal::from(market.quote_lot_size);
-            let base_size_lots = Decimal::from(market.base_lot_size);
-            let exponent = base_decimals as i64 - quote_decimals as i64;
-            let factor = Decimal::new(10, 0).powi(exponent);
-            let tick_size = factor * quote_size_lots / base_size_lots;
-            let price_dec = Decimal::from(fill.price) * tick_size;
-            let price = price_dec
-                .to_f64()
-                .ok_or_else(|| anyhow!("Failed to convert price decimal to f64"))?;
+            // Use raw atoms-per-atoms price without decimal adjustments
+            let price = Decimal::from(fill.price);
             let base_decimals_big = 10u64.pow(market.base_decimals as u32);
             let converted_quantity =
                 fill.quantity as f64 * market.base_lot_size as f64 / base_decimals_big as f64;
@@ -482,7 +473,7 @@ impl OpenbookV2 {
                         is_buy,
                         order_id: key.to_string(),
                         price,
-                        unfilled_qty: 0.0,
+                        unfilled_qty: 0,
                         base_mint: market.base_mint.to_string(),
                         quote_mint: market.quote_mint.to_string(),
                         expiry_ts: None,
@@ -530,20 +521,18 @@ impl OpenbookV2 {
         &self,
         leaf: &LeafNode,
         market: &Market,
-    ) -> Result<(Decimal, f64)> {
-        let quantity = leaf.quantity as f64;
-        let base_decimals = market.base_decimals as u32;
-        let quote_decimals = market.quote_decimals as u32;
+    ) -> Result<(Decimal, u64)> {
+        let quantity = leaf.quantity as u64;
 
-        let quote_size_lots = Decimal::from(market.quote_lot_size);
-        let base_size_lots = Decimal::from(market.base_lot_size);
-        let exponent = base_decimals as i64 - quote_decimals as i64;
-        let factor = Decimal::new(10, 0).powi(exponent);
-        let tick_size = factor * quote_size_lots / base_size_lots;
-        let price = Decimal::from(leaf.price_data()) * tick_size;
+        // Use raw atoms-per-atoms price without decimal adjustments
+        let price = Decimal::from(leaf.price_data());
 
         let base_decimals_big = 10u64.pow(market.base_decimals as u32);
-        let qty = quantity * market.base_lot_size as f64 / base_decimals_big as f64;
+        let qty = quantity
+            .checked_mul(market.base_lot_size as u64)
+            .ok_or_else(|| anyhow!("overflow in multiplication"))?
+            .checked_div(base_decimals_big)
+            .ok_or_else(|| anyhow!("overflow in division"))?;
         Ok((price, qty))
     }
 
@@ -797,7 +786,7 @@ mod tests {
         let first_event = dooot.first().unwrap();
         if let Dooot::ClobFillGlobal(clob) = first_event {
             assert_eq!(clob.base_qty, 27508.82);
-            assert_eq!(clob.price, 0.0022);
+            assert_eq!(clob.price, Decimal::from(22));
             assert!(clob.buy_side);
             assert_eq!(
                 clob.base_mint_pubkey,
@@ -905,7 +894,7 @@ mod tests {
 
         let oo_dooot = match oo_dooot {
             Dooot::ClobUser(oo) => {
-                assert_eq!(oo.price.to_string(), "0.0830");
+                assert_eq!(oo.price.to_string(), "830");
                 assert!(!oo.is_buy);
                 true
             }

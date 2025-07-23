@@ -2,7 +2,7 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use bytemuck::{Pod, Zeroable};
 use itertools::Itertools;
-use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::{
@@ -117,7 +117,7 @@ impl TransactionParserTrait for Manifest {
             //yoink the fields we need from the market data
             //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/market.rs#L70
             let base_mint_decimals = market_data[9];
-            let quote_mint_decimals = market_data[10];
+            let _quote_mint_decimals = market_data[10];
 
             let base_mint_pubkey = Pubkey::new_from_array(
                 market_data[16..48]
@@ -137,15 +137,8 @@ impl TransactionParserTrait for Manifest {
             for fill in fills {
                 //price is atoms to atoms so need to move decimal appropriately
                 //this might be backwards
-                let price = u64_slice_to_u128(fill.price)
-                    .to_f64()
-                    .ok_or(anyhow::anyhow!("Could not convert price to f64"))?;
-                let dec_diff = quote_mint_decimals as i16 - base_mint_decimals as i16;
-                let price = if dec_diff > 0 {
-                    price / 10u64.pow(dec_diff as u32) as f64
-                } else {
-                    price * 10u64.pow(dec_diff.unsigned_abs() as u32) as f64
-                } / 10u64.pow(18u32) as f64;
+                // Raw atoms-per-atoms price without decimal adjustments
+                let price = Decimal::from(u64_slice_to_u128(fill.price));
 
                 dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
                     time: txn.get_block_time(),
@@ -233,7 +226,7 @@ mod tests {
                 );
                 assert!(fill.buy_side);
                 assert_eq!(fill.base_qty, 3.0);
-                assert_eq!(fill.price, 0.010248081);
+                assert_eq!(fill.price, Decimal::from(10248081000000000u128));
                 assert_eq!(fill.taker_fee, 0.0);
                 assert_eq!(fill.maker_fee, 0.0);
                 assert_eq!(fill.referrer_pubkey, None);
@@ -288,7 +281,7 @@ mod tests {
                 );
                 assert!(fill.buy_side);
                 assert_eq!(fill.base_qty, 0.004472347);
-                assert_eq!(fill.price, 223.59622000000002);
+                assert_eq!(fill.price, Decimal::from(223596220000000000u128));
                 assert_eq!(fill.taker_fee, 0.0);
                 assert_eq!(fill.maker_fee, 0.0);
                 assert_eq!(fill.referrer_pubkey, None);
