@@ -67,10 +67,10 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .tick_size_in_quote_atoms_per_base_unit
                     .checked_mul(fill_event.price_in_ticks)
                     .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
-                // Raw atoms-per-atoms price as Decimal without decimal normalization
+                // atoms-per-atoms price, no decimal adjustment
                 let price = Decimal::from(price_atoms);
 
-                // Still need fee calculation as float for now
+                // still need fee calculation as float for now
                 let price_f64 = price
                     .to_f64()
                     .ok_or_else(|| anyhow!("Failed to convert Decimal price to f64"))?;
