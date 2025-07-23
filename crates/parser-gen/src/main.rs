@@ -190,11 +190,14 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                 if !type_defs.contains_key(&parent_name) {
                     type_defs.insert(parent_name.clone(), TypeKind::Struct(vec![]));
                 }
-                let fields = ty_type
-                    .get("fields")
-                    .expect("type struct to have fields")
-                    .as_array()
-                    .expect("fields struct to be array");
+                let fields = ty_type.get("fields");
+                let Some(fields) = fields else {
+                    // this struct is empty entirely. We already initialized it above.
+                    // I think this case happens for pdas that hold no data
+                    continue;
+                };
+
+                let fields = fields.as_array().expect("fields struct to be array");
 
                 for field in fields {
                     // aka property name
@@ -265,7 +268,54 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                                         TypeKind::Struct(x) => x.push(ty_def),
                                         _ => (),
                                     });
+                            } else if child_type.is_string() {
+                                let child_type = child_type.as_str().unwrap().to_string();
+                                let ty_def = TypeDef {
+                                    name: child_name.to_string(),
+                                    field_type: FieldType::Vec(child_type.to_string()),
+                                };
+
+                                type_defs
+                                    .entry(parent_name.to_string())
+                                    .and_modify(|x| match x {
+                                        TypeKind::Struct(x) => x.push(ty_def),
+                                        _ => (),
+                                    });
+                            } else {
+                                panic!("Unknown vec type {:#?}", field);
                             };
+                        } else if field.get("option").is_some() {
+                            // could be stringed data type option: "f64" or defined type
+                            let child_type = field.get("option").unwrap();
+                            if child_type.is_string() {
+                                let child_type = child_type.as_str().unwrap().to_string();
+                                let ty_def = TypeDef {
+                                    name: child_name.to_string(),
+                                    field_type: FieldType::Option(child_type),
+                                };
+                                type_defs
+                                    .entry(parent_name.to_string())
+                                    .and_modify(|x| match x {
+                                        TypeKind::Struct(x) => x.push(ty_def),
+                                        _ => (),
+                                    });
+                            } else if child_type.is_object() {
+                                let defined = child_type.get("defined").unwrap();
+                                let defined_name =
+                                    defined.get("name").unwrap().as_str().unwrap().to_string();
+                                let ty_def = TypeDef {
+                                    name: child_name.to_string(),
+                                    field_type: FieldType::Option(defined_name.to_string()),
+                                };
+                                type_defs
+                                    .entry(parent_name.to_string())
+                                    .and_modify(|x| match x {
+                                        TypeKind::Struct(x) => x.push(ty_def),
+                                        _ => (),
+                                    });
+                            } else {
+                                panic!("Unknown option type {:#?}", field);
+                            }
                         } else {
                             // todo handle options here which can be a defined type, handle that above
                             panic!("Unknown nested type {:#?}", field);
@@ -307,9 +357,8 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             }
             _ => panic!("unknown type kind {}", kind),
         }
-
-        println!("{:#?}", type_defs);
     }
+    println!("{:#?}", type_defs);
 
     Ok(())
 }
