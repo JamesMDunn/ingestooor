@@ -116,11 +116,10 @@ impl JupiterLimitOrderV2 {
             return Ok((Decimal::zero(), 0_u64));
         }
 
-        // For atoms-per-atoms price, we want the raw token ratio without decimal adjustment
+        // atoms-per-atoms price, no decimal adjustment
         let mut price = making.checked_div(taking).unwrap_or(Decimal::zero());
         price = price.round_dp(CLICKHOUSE_SCALE);
 
-        // Return raw quantity as u64 directly without floating point conversion
         let unfilled_qty = if is_buy {
             info.making_amount
         } else {
@@ -322,7 +321,7 @@ impl StateSource for JupiterLimitOrderV2 {
                 continue;
             }
 
-            // Using atoms-per-atoms pricing (no decimal normalization)
+            // atoms-per-atoms
             let price = making
                 .checked_div(taking)
                 .unwrap_or(Decimal::zero())

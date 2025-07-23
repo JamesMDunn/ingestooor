@@ -135,7 +135,7 @@ impl crate::TransactionParserTrait for Openbook {
             } else {
                 buy.native_quantity_paid - buy.native_fee_or_rebate
             };
-            // Raw atoms-per-atoms price without decimal normalization
+            // atoms-per-atoms price, no decimal adjustment
             let price = Decimal::from(native_paid_before_fees);
             let taker_fee_native = if buy.maker {
                 sell.native_fee_or_rebate
