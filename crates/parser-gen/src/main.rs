@@ -109,6 +109,8 @@ pub struct TypeDef {
 pub enum TypeKind {
     Struct(Vec<TypeDef>),
     Enum(EnumDef),
+    // kind is 'type'
+    Alias(FieldType),
 }
 
 #[derive(Debug)]
@@ -157,8 +159,6 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             .as_str()
             .unwrap()
             .to_string();
-        // alloc on first loop
-
         let kind = ty_type
             .get("kind")
             .expect("idl types type to have a kind")
@@ -217,14 +217,21 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                             let array_type = array[0].clone();
                             let array_size = array[1].as_u64();
                             if array_type.is_object() {
-                                // // it will be some defined type.
-                                handle_defined_type(
-                                    &parent_name,
-                                    &child_name,
-                                    &array_type,
-                                    &mut type_defs,
-                                    array_size,
-                                );
+                                let nested_array = array_type.get("array");
+                                if nested_array.is_some() {
+                                    //TODO handle this better
+                                    let nested_array = nested_array.unwrap();
+                                } else {
+                                    // it will be some defined type.
+                                    println!("{}", field);
+                                    handle_defined_type(
+                                        &parent_name,
+                                        &child_name,
+                                        &array_type,
+                                        &mut type_defs,
+                                        array_size,
+                                    );
+                                }
                             } else if array_type.is_string() {
                                 let ty_def = TypeDef {
                                     name: child_name.to_string(),
@@ -353,6 +360,24 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                                 _ => (),
                             });
                     }
+                }
+            }
+            "type" => {
+                let alias = ty_type.get("alias").unwrap();
+                //todo same logic as structs
+                let alias_type = alias.get("array");
+                if alias_type.is_some() {
+                    let alias = alias_type.unwrap().as_array().unwrap();
+                    // todo only handling array for now
+                    let ty = alias[0].as_str().unwrap().to_string();
+                    let size = alias[1].as_u64().unwrap();
+
+                    type_defs.insert(
+                        parent_name.to_string(),
+                        TypeKind::Alias(FieldType::Array(ty, size)),
+                    );
+                } else {
+                    panic!("Unknown alias type {}", alias);
                 }
             }
             _ => panic!("unknown type kind {}", kind),
