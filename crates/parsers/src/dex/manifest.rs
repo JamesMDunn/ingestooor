@@ -240,7 +240,6 @@ impl TransactionParserTrait for Manifest {
             //yoink the fields we need from the market data
             //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/market.rs#L70
             let base_mint_decimals = market_data[9];
-            let _quote_mint_decimals = market_data[10];
 
             let base_mint_pubkey = Pubkey::new_from_array(
                 market_data[16..48]
@@ -260,7 +259,7 @@ impl TransactionParserTrait for Manifest {
             for fill in fills {
                 //price is atoms to atoms so need to move decimal appropriately
                 //this might be backwards
-                // Raw atoms-per-atoms price without decimal adjustments
+                //atoms-per-atoms price, no decimal adjustment
                 let price = Decimal::from(u64_slice_to_u128(fill.price));
 
                 dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
