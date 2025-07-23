@@ -5,6 +5,8 @@ pub mod stake_ixs;
 pub mod step_account_reader;
 pub mod step_utils;
 pub mod sys_ixs;
+pub mod t22_extensions;
 pub mod test_utils;
+pub mod token_metadata;
 pub mod types;
 pub mod util_fns;

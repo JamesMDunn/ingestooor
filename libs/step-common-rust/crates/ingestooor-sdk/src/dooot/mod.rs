@@ -5,18 +5,18 @@ use serde::{Deserialize, Serialize};
 
 pub mod account_info;
 pub mod clmm;
-pub mod clob_fill;
+pub mod clob;
+pub mod defi_tuna;
 pub mod dlmm;
 pub mod farms;
 pub mod lending;
 pub mod liquidity;
+pub mod managed_account;
 pub mod mint_metadata;
 pub mod mint_underlyings;
 pub mod native_stake;
 pub mod nft_activity;
-pub mod open_order;
 pub mod oracle_price;
-pub mod order_book;
 pub mod repeating_order;
 pub mod reward_options;
 pub mod slot_stats;
@@ -35,7 +35,9 @@ pub use account_info::*;
 #[doc(inline)]
 pub use clmm::*;
 #[doc(inline)]
-pub use clob_fill::*;
+pub use clob::*;
+#[doc(inline)]
+pub use defi_tuna::*;
 #[doc(inline)]
 pub use dlmm::*;
 #[doc(inline)]
@@ -45,6 +47,8 @@ pub use lending::*;
 #[doc(inline)]
 pub use liquidity::*;
 #[doc(inline)]
+pub use managed_account::*;
+#[doc(inline)]
 pub use mint_metadata::*;
 #[doc(inline)]
 pub use mint_underlyings::*;
@@ -53,11 +57,7 @@ pub use native_stake::*;
 #[doc(inline)]
 pub use nft_activity::*;
 #[doc(inline)]
-pub use open_order::*;
-#[doc(inline)]
 pub use oracle_price::*;
-#[doc(inline)]
-pub use order_book::*;
 #[doc(inline)]
 pub use repeating_order::*;
 #[doc(inline)]
@@ -127,10 +127,10 @@ pub enum Dooot {
     LPInfo(LPInfoDooot),
     MintInfo(MintInfoDooot),
     MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot),
+    ManagedAccountUser(ManagedAccountUserDooot),
     NativeStakeEvent(NativeStakeEventDooot),
     NftEvent(NftEventDooot),
     ClobUser(ClobUserDooot),
-    ClobOrderBookGlobal(ClobGlobalDooot),
     SlotStats(SlotStatsGlobalDooot),
     SolBalanceUser(SolBalanceUserDooot),
     SolTransferEvent(SolTransferEventDooot),
@@ -146,6 +146,11 @@ pub enum Dooot {
     SubscriptionUser(SubscriptionUserDooot),
     SubscriptionPurchaseEvent(SubscriptionPurchaseEventDooot),
     YieldBearingGlobal(YieldBearingGlobalDooot),
+    PsDefiTunaFusionPool(PsDefiTunaFusionPoolDooot),
+    PsDefiTunaLendingPosition(PsDefiTunaLendingPositionDooot),
+    PsDefiTunaMarket(PsDefiTunaMarketDooot),
+    PsDefiTunaTunaPosition(PsDefiTunaTunaPositionDooot),
+    PsDefiTunaVault(PsDefiTunaVaultDooot),
 }
 
 /// Unused, but required for ClickhouseDoootTrait
@@ -180,10 +185,12 @@ impl ToSql for Dooot {
                 Err("OraclePriceEventDooot cannot write to the database".into())
             }
             Dooot::NftEvent(_s) => Err("NftActivityDooot cannot write to the database".into()),
-            Dooot::ClobOrderBookGlobal(s) => s.to_sql(ty, out),
-            Dooot::ClobUser(s) => s.to_sql(ty, out),
+            Dooot::ClobUser(_s) => Err("ClobUserDooot cannot write to postgres".into()),
             Dooot::RepeatingOrderUser(_s) => {
                 Err("RepeatingOrderUserDooot cannot write to postgres".into())
+            }
+            Dooot::ManagedAccountUser(_s) => {
+                Err("ManagedAccountUserDooot cannot write to postgres".into())
             }
             Dooot::LendingGlobal(s) => s.to_sql(ty, out),
             Dooot::LendingUser(s) => s.to_sql(ty, out),
@@ -214,6 +221,21 @@ impl ToSql for Dooot {
             }
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaFusionPool(_s) => {
+                Err("DefiTunaFusionPoolGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaLendingPosition(_s) => {
+                Err("DefiTunaLendingPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaTunaPosition(_s) => {
+                Err("DefiTunaTunaPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaVault(_s) => {
+                Err("DefiTunaVaultGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaMarket(_s) => {
+                Err("DefiTunaMarketDooot cannot write to postgres".into())
             }
         }
     }
@@ -250,12 +272,14 @@ impl ToSql for Dooot {
                 Err("OraclePriceEventDooot cannot write to the database".into())
             }
             Dooot::NftEvent(_s) => Err("NftActivityDooot cannot write to the database".into()),
-            Dooot::ClobOrderBookGlobal(s) => s.to_sql_checked(ty, out),
-            Dooot::ClobUser(s) => s.to_sql_checked(ty, out),
+            Dooot::ClobUser(_s) => Err("ClobUserDooot cannot write to the database".into()),
             Dooot::LendingGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::LendingUser(s) => s.to_sql_checked(ty, out),
             Dooot::RepeatingOrderUser(_s) => {
                 Err("RepeatingOrderUserDooot cannot write to postgres".into())
+            }
+            Dooot::ManagedAccountUser(_s) => {
+                Err("ManagedAccountUserDooot cannot write to postgres".into())
             }
             Dooot::ClaimableBalanceUser(s) => s.to_sql(ty, out),
             Dooot::ClmmGlobal(s) => s.to_sql_checked(ty, out),
@@ -284,6 +308,21 @@ impl ToSql for Dooot {
             }
             Dooot::YieldBearingGlobal(_s) => {
                 Err("YieldBearingGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaFusionPool(_s) => {
+                Err("DefiTunaFusionPoolGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaLendingPosition(_s) => {
+                Err("DefiTunaLendingPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaTunaPosition(_s) => {
+                Err("DefiTunaTunaPositionUserDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaVault(_s) => {
+                Err("DefiTunaVaultGlobalDooot cannot write to postgres".into())
+            }
+            Dooot::PsDefiTunaMarket(_s) => {
+                Err("DefiTunaMarketDooot cannot write to postgres".into())
             }
         }
     }

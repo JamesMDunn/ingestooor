@@ -45,10 +45,10 @@ pub struct RepeatingOrderUserDooot {
     #[ts(type = "number")]
     pub sale_amount_per_cycle: u64,
     /// minimum output amount per cycle
-    #[ts(type = "number?")]
+    #[ts(type = "number | null | undefined")]
     pub min_out_amount: Option<u64>,
     /// maximum output amount per cycle
-    #[ts(type = "number?")]
+    #[ts(type = "number | null | undefined")]
     pub max_out_amount: Option<u64>,
     /// Total amount of input tokens deposited
     #[ts(type = "number")]
