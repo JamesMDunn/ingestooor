@@ -46,7 +46,8 @@ pub struct ClobFillGlobalDooot {
     pub maker_pubkey: String,
     pub buy_side: bool,
     pub base_qty: f64,
-    pub price: f64,
+    #[ts(type = "number")]
+    pub price: Decimal,
     pub taker_fee: f64,
     pub maker_fee: f64,
     #[topic]
@@ -86,8 +87,8 @@ pub struct ClobUserDooot {
     /// Decimal
     #[ts(type = "number")]
     pub price: Decimal,
-    /// Float64
-    pub unfilled_qty: f64,
+    /// Unsigned 64-bit integer
+    pub unfilled_qty: u64,
     #[topic]
     pub base_mint: String,
     #[topic]

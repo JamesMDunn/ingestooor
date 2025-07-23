@@ -3,6 +3,8 @@ use std::ops::{Div, Mul};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 
 use crate::dex::phoenix::events::PhoenixMarketEvent;
 use log::warn;
@@ -59,17 +61,21 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
                 let base_units = base_atoms as f64 / base_decimals_divisor as f64;
 
-                let quote_decimals_divisor = 10u64.pow(market.header.quote_params.decimals);
+                let _quote_decimals_divisor = 10u64.pow(market.header.quote_params.decimals);
                 let price_atoms = market
                     .header
                     .tick_size_in_quote_atoms_per_base_unit
                     .checked_mul(fill_event.price_in_ticks)
                     .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
-                let price_units = (price_atoms as f64)
-                    .div(quote_decimals_divisor as f64)
-                    .div(market.header.raw_base_units_per_base_unit as f64);
+                // Raw atoms-per-atoms price as Decimal without decimal normalization
+                let price = Decimal::from(price_atoms);
+
+                // Still need fee calculation as float for now
+                let price_f64 = price
+                    .to_f64()
+                    .ok_or_else(|| anyhow!("Failed to convert Decimal price to f64"))?;
                 let fee_units = base_units
-                    .mul(price_units)
+                    .mul(price_f64)
                     .mul(market.taker_fee_bps as f64)
                     .div(10000.0);
                 let buy_side = fill_event.order_sequence_number.to_le_bytes()[0] == 1;
@@ -84,7 +90,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     maker_pubkey: fill_event.maker_id.to_string(),
                     buy_side,
                     base_qty: base_units,
-                    price: price_units,
+                    price,
                     taker_fee: fee_units,
                     maker_fee: 0.0,
                     referrer_pubkey: None,
