@@ -30,7 +30,7 @@ fn main() -> Result<()> {
 
 fn read_idl(path: PathBuf, args: ParserGenArgs) -> Result<()> {
     // read file, see if it has anchor spec, else we need to convert it.
-    // get new idl
+
     let file = File::open(path.clone()).expect("to open idl");
     let idl: Value = serde_json::from_reader(file).expect("idl to be json");
 
@@ -38,7 +38,7 @@ fn read_idl(path: PathBuf, args: ParserGenArgs) -> Result<()> {
         Some(metadata) => match metadata.get("spec") {
             Some(_) => {
                 println!("idl already converted");
-                parse_idl(idl, args);
+                parse_idl(idl, args)?;
             }
             None => {
                 // run commnad to anchor convert
@@ -86,12 +86,112 @@ pub enum FieldType {
     Pubkey,
     Bool,
 
-    // strings will be names of the other types
+    // Strings will be names of the other types
     Struct(String),
-    Option(String),
     Enum(String),
-    Array(String, u64),
-    Vec(String),
+    Array(Box<FieldType>, u64),
+    Vec(Box<FieldType>),
+    Option(Box<FieldType>),
+}
+
+impl FieldType {
+    fn from_primitive_str(type_str: &str) -> Option<Self> {
+        match type_str {
+            "u128" => Some(FieldType::U128),
+            "u64" => Some(FieldType::U64),
+            "u32" => Some(FieldType::U32),
+            "u16" => Some(FieldType::U16),
+            "u8" => Some(FieldType::U8),
+            "i128" => Some(FieldType::I128),
+            "i64" => Some(FieldType::I64),
+            "i32" => Some(FieldType::I32),
+            "i16" => Some(FieldType::I16),
+            "i8" => Some(FieldType::I8),
+            "f64" => Some(FieldType::F64),
+            "f32" => Some(FieldType::F32),
+            "string" => Some(FieldType::String),
+            "bool" => Some(FieldType::Bool),
+            "pubkey" => Some(FieldType::Pubkey),
+            _ => None,
+        }
+    }
+
+    fn to_string_representation(&self) -> String {
+        match self {
+            FieldType::U128 => "u128".to_string(),
+            FieldType::U64 => "u64".to_string(),
+            FieldType::U32 => "u32".to_string(),
+            FieldType::U16 => "u16".to_string(),
+            FieldType::U8 => "u8".to_string(),
+            FieldType::I128 => "i128".to_string(),
+            FieldType::I64 => "i64".to_string(),
+            FieldType::I32 => "i32".to_string(),
+            FieldType::I16 => "i16".to_string(),
+            FieldType::I8 => "i8".to_string(),
+            FieldType::F64 => "f64".to_string(),
+            FieldType::F32 => "f32".to_string(),
+            FieldType::String => "string".to_string(),
+            FieldType::Bool => "bool".to_string(),
+            FieldType::Pubkey => "pubkey".to_string(),
+            FieldType::Struct(name) => name.clone(),
+            FieldType::Enum(name) => name.clone(),
+            FieldType::Array(inner, size) => {
+                format!("[{}; {}]", inner.to_string_representation(), size)
+            }
+            FieldType::Vec(inner) => format!("Vec<{}>", inner.to_string_representation()),
+            FieldType::Option(inner) => format!("Option<{}>", inner.to_string_representation()),
+        }
+    }
+}
+
+fn parse_field_type_recursive(field_type: &Value) -> Result<FieldType> {
+    // primitive types. ie "u64", "string", "bool", etc
+    if field_type.is_string() {
+        let type_str = field_type.as_str().unwrap();
+        if let Some(primitive) = FieldType::from_primitive_str(type_str) {
+            return Ok(primitive);
+        } else {
+            return Err(anyhow::anyhow!("Unknown primitive type: {}", type_str));
+        }
+    }
+
+    if field_type.is_object() {
+        // array types (including nested arrays)
+        if let Some(array) = field_type.get("array") {
+            let array = array.as_array().unwrap();
+            let inner_type = parse_field_type_recursive(&array[0])?;
+            let size = array[1].as_u64().unwrap();
+            return Ok(FieldType::Array(Box::new(inner_type), size));
+        }
+
+        // vec types
+        if let Some(vec_type) = field_type.get("vec") {
+            let inner_type = parse_field_type_recursive(vec_type)?;
+            return Ok(FieldType::Vec(Box::new(inner_type)));
+        }
+
+        // option types
+        if let Some(option_type) = field_type.get("option") {
+            let inner_type = parse_field_type_recursive(option_type)?;
+            return Ok(FieldType::Option(Box::new(inner_type)));
+        }
+
+        // defined types
+        if let Some(defined) = field_type.get("defined") {
+            let defined_name = defined.get("name").unwrap().as_str().unwrap().to_string();
+            return Ok(FieldType::Struct(defined_name));
+        }
+    }
+
+    Err(anyhow::anyhow!("Unknown field type: {:#?}", field_type))
+}
+
+fn create_type_def(name: String, field_type: &Value) -> Result<TypeDef> {
+    let parsed_type = parse_field_type_recursive(field_type)?;
+    Ok(TypeDef {
+        name,
+        field_type: parsed_type,
+    })
 }
 
 pub struct AccountData {
@@ -200,7 +300,6 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                 let fields = fields.as_array().expect("fields struct to be array");
 
                 for field in fields {
-                    // aka property name
                     let child_name = field
                         .get("name")
                         .expect("field to have a name")
@@ -209,176 +308,20 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                         .to_string();
                     let field_type = field.get("type").expect("field to have type");
 
-                    if field_type.is_object() {
-                        let field = field_type;
-                        let maybe_array = field.get("array");
-                        if let Some(array) = maybe_array {
-                            let array = array.as_array().unwrap();
-                            let array_type = array[0].clone();
-                            let array_size = array[1].as_u64();
-                            if array_type.is_object() {
-                                let nested_array = array_type.get("array");
-                                if nested_array.is_some() {
-                                    //TODO handle this better
-                                    let nested_array = nested_array.unwrap();
-                                } else {
-                                    // it will be some defined type.
-                                    println!("{}", field);
-                                    handle_defined_type(
-                                        &parent_name,
-                                        &child_name,
-                                        &array_type,
-                                        &mut type_defs,
-                                        array_size,
-                                    );
-                                }
-                            } else if array_type.is_string() {
-                                let ty_def = TypeDef {
-                                    name: child_name.to_string(),
-                                    field_type: FieldType::Array(
-                                        array_type.as_str().unwrap().to_string(),
-                                        array_size.unwrap(),
-                                    ),
-                                };
-                                type_defs
-                                    .entry(parent_name.to_string())
-                                    .and_modify(|x| match x {
-                                        TypeKind::Struct(x) => x.push(ty_def),
-                                        _ => (),
-                                    });
-                            } else {
-                                panic!("Unknown key in array type");
-                            };
-                        } else if field.get("defined").is_some() {
-                            // maybe we could continue and get assigned later.
-                            handle_defined_type(
-                                &parent_name,
-                                &child_name,
-                                &field,
-                                &mut type_defs,
-                                None,
-                            );
-                        } else if field.get("vec").is_some() {
-                            // similar to handle def type copied for now
-                            let child_type = field.get("vec").unwrap();
-                            if let Some(defined) = child_type.get("defined") {
-                                let defined_name =
-                                    defined.get("name").unwrap().as_str().unwrap().to_string();
-                                let ty_def = TypeDef {
-                                    name: child_name.to_string(),
-                                    field_type: FieldType::Vec(defined_name.to_string()),
-                                };
+                    let ty_def = create_type_def(child_name, field_type)?;
 
-                                type_defs
-                                    .entry(parent_name.to_string())
-                                    .and_modify(|x| match x {
-                                        TypeKind::Struct(x) => x.push(ty_def),
-                                        _ => (),
-                                    });
-                            } else if child_type.is_string() {
-                                let child_type = child_type.as_str().unwrap().to_string();
-                                let ty_def = TypeDef {
-                                    name: child_name.to_string(),
-                                    field_type: FieldType::Vec(child_type.to_string()),
-                                };
-
-                                type_defs
-                                    .entry(parent_name.to_string())
-                                    .and_modify(|x| match x {
-                                        TypeKind::Struct(x) => x.push(ty_def),
-                                        _ => (),
-                                    });
-                            } else {
-                                panic!("Unknown vec type {:#?}", field);
-                            };
-                        } else if field.get("option").is_some() {
-                            // could be stringed data type option: "f64" or defined type
-                            let child_type = field.get("option").unwrap();
-                            if child_type.is_string() {
-                                let child_type = child_type.as_str().unwrap().to_string();
-                                let ty_def = TypeDef {
-                                    name: child_name.to_string(),
-                                    field_type: FieldType::Option(child_type),
-                                };
-                                type_defs
-                                    .entry(parent_name.to_string())
-                                    .and_modify(|x| match x {
-                                        TypeKind::Struct(x) => x.push(ty_def),
-                                        _ => (),
-                                    });
-                            } else if child_type.is_object() {
-                                let defined = child_type.get("defined").unwrap();
-                                let defined_name =
-                                    defined.get("name").unwrap().as_str().unwrap().to_string();
-                                let ty_def = TypeDef {
-                                    name: child_name.to_string(),
-                                    field_type: FieldType::Option(defined_name.to_string()),
-                                };
-                                type_defs
-                                    .entry(parent_name.to_string())
-                                    .and_modify(|x| match x {
-                                        TypeKind::Struct(x) => x.push(ty_def),
-                                        _ => (),
-                                    });
-                            } else {
-                                panic!("Unknown option type {:#?}", field);
-                            }
-                        } else {
-                            // todo handle options here which can be a defined type, handle that above
-                            panic!("Unknown nested type {:#?}", field);
-                        }
-                    }
-                    if field_type.is_string() {
-                        let field_type_str = field_type.as_str().unwrap();
-                        let field_type = match field_type_str {
-                            "u128" => FieldType::U128,
-                            "u64" => FieldType::U64,
-                            "u32" => FieldType::U32,
-                            "u16" => FieldType::U16,
-                            "u8" => FieldType::U8,
-                            "i128" => FieldType::I128,
-                            "i64" => FieldType::I64,
-                            "i32" => FieldType::I32,
-                            "i16" => FieldType::I16,
-                            "i8" => FieldType::I8,
-                            "f64" => FieldType::F64,
-                            "f32" => FieldType::F32,
-                            "string" => FieldType::String,
-                            "bool" => FieldType::Bool,
-                            "pubkey" => FieldType::Pubkey,
-                            _ => panic!("unknown field type {}", field_type_str),
-                        };
-                        let ty_def = TypeDef {
-                            name: child_name.to_string(),
-                            field_type,
-                        };
-
-                        type_defs
-                            .entry(parent_name.to_string())
-                            .and_modify(|x| match x {
-                                TypeKind::Struct(x) => x.push(ty_def),
-                                _ => (),
-                            });
-                    }
+                    type_defs
+                        .entry(parent_name.to_string())
+                        .and_modify(|x| match x {
+                            TypeKind::Struct(x) => x.push(ty_def),
+                            _ => (),
+                        });
                 }
             }
             "type" => {
                 let alias = ty_type.get("alias").unwrap();
-                //todo same logic as structs
-                let alias_type = alias.get("array");
-                if alias_type.is_some() {
-                    let alias = alias_type.unwrap().as_array().unwrap();
-                    // todo only handling array for now
-                    let ty = alias[0].as_str().unwrap().to_string();
-                    let size = alias[1].as_u64().unwrap();
-
-                    type_defs.insert(
-                        parent_name.to_string(),
-                        TypeKind::Alias(FieldType::Array(ty, size)),
-                    );
-                } else {
-                    panic!("Unknown alias type {}", alias);
-                }
+                let alias_type = parse_field_type_recursive(alias)?;
+                type_defs.insert(parent_name.to_string(), TypeKind::Alias(alias_type));
             }
             _ => panic!("unknown type kind {}", kind),
         }
@@ -386,36 +329,4 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     println!("{:#?}", type_defs);
 
     Ok(())
-}
-
-fn handle_defined_type(
-    parent_name: &String,
-    child_name: &String,
-    child_type: &Value,
-    type_defs: &mut HashMap<String, TypeKind>,
-    array_size: Option<u64>,
-) {
-    let ty_def = if let Some(defined) = child_type.get("defined") {
-        if let Some(array_size) = array_size {
-            TypeDef {
-                name: child_name.to_string(),
-                field_type: FieldType::Array(child_name.to_string(), array_size),
-            }
-        } else {
-            let defined_name = defined.get("name").unwrap().as_str().unwrap().to_string();
-            TypeDef {
-                name: child_name.to_string(),
-                field_type: FieldType::Struct(defined_name),
-            }
-        }
-    } else {
-        panic!("Unknown defined type {:#?}", child_type);
-    };
-
-    type_defs
-        .entry(parent_name.to_string())
-        .and_modify(|x| match x {
-            TypeKind::Struct(x) => x.push(ty_def),
-            _ => (),
-        });
 }
