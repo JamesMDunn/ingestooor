@@ -2,10 +2,8 @@ use std::{
     collections::HashMap,
     env,
     fs::File,
-    io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    str::FromStr,
 };
 
 use anyhow::Result;
@@ -87,16 +85,14 @@ pub enum FieldType {
     String,
     Pubkey,
     Bool,
-    // name of the other type?
+
+    // strings will be names of the other types
     Struct(String),
     Option(String),
     Enum(String),
+    Array(String, u64),
+    Vec(String),
 }
-
-// pub struct Field {
-//     pub name: String,
-//     pub ty: FieldType,
-// }
 
 pub struct AccountData {
     name: String,
@@ -212,26 +208,64 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
                     if field_type.is_object() {
                         let field = field_type;
-
-                        // might be "array": ["u8", 32] for example
-                        if let Some(array) = field.get("array") {
+                        let maybe_array = field.get("array");
+                        if let Some(array) = maybe_array {
                             let array = array.as_array().unwrap();
                             let array_type = array[0].clone();
-                            let arr_type = if array_type.is_object() {
+                            let array_size = array[1].as_u64();
+                            if array_type.is_object() {
                                 // // it will be some defined type.
-                                // handle_defined_type(&array_type)
+                                handle_defined_type(
+                                    &parent_name,
+                                    &child_name,
+                                    &array_type,
+                                    &mut type_defs,
+                                    array_size,
+                                );
                             } else if array_type.is_string() {
-                                array_type.as_str().unwrap().to_string();
+                                let ty_def = TypeDef {
+                                    name: child_name.to_string(),
+                                    field_type: FieldType::Array(
+                                        array_type.as_str().unwrap().to_string(),
+                                        array_size.unwrap(),
+                                    ),
+                                };
+                                type_defs
+                                    .entry(parent_name.to_string())
+                                    .and_modify(|x| match x {
+                                        TypeKind::Struct(x) => x.push(ty_def),
+                                        _ => (),
+                                    });
                             } else {
                                 panic!("Unknown key in array type");
                             };
-                            let array_size = array[1].as_u64().unwrap();
-
-                            // println!("{} {} {}", name, arr_type, array_size);
-                            // fix this we read twice
                         } else if field.get("defined").is_some() {
                             // maybe we could continue and get assigned later.
-                            handle_defined_type(&parent_name, &child_name, &field, &mut type_defs);
+                            handle_defined_type(
+                                &parent_name,
+                                &child_name,
+                                &field,
+                                &mut type_defs,
+                                None,
+                            );
+                        } else if field.get("vec").is_some() {
+                            // similar to handle def type copied for now
+                            let child_type = field.get("vec").unwrap();
+                            if let Some(defined) = child_type.get("defined") {
+                                let defined_name =
+                                    defined.get("name").unwrap().as_str().unwrap().to_string();
+                                let ty_def = TypeDef {
+                                    name: child_name.to_string(),
+                                    field_type: FieldType::Vec(defined_name.to_string()),
+                                };
+
+                                type_defs
+                                    .entry(parent_name.to_string())
+                                    .and_modify(|x| match x {
+                                        TypeKind::Struct(x) => x.push(ty_def),
+                                        _ => (),
+                                    });
+                            };
                         } else {
                             // todo handle options here which can be a defined type, handle that above
                             panic!("Unknown nested type {:#?}", field);
@@ -285,12 +319,20 @@ fn handle_defined_type(
     child_name: &String,
     child_type: &Value,
     type_defs: &mut HashMap<String, TypeKind>,
+    array_size: Option<u64>,
 ) {
     let ty_def = if let Some(defined) = child_type.get("defined") {
-        let defined_name = defined.get("name").unwrap().as_str().unwrap().to_string();
-        TypeDef {
-            name: child_name.to_string(),
-            field_type: FieldType::Struct(defined_name),
+        if let Some(array_size) = array_size {
+            TypeDef {
+                name: child_name.to_string(),
+                field_type: FieldType::Array(child_name.to_string(), array_size),
+            }
+        } else {
+            let defined_name = defined.get("name").unwrap().as_str().unwrap().to_string();
+            TypeDef {
+                name: child_name.to_string(),
+                field_type: FieldType::Struct(defined_name),
+            }
         }
     } else {
         panic!("Unknown defined type {:#?}", child_type);
