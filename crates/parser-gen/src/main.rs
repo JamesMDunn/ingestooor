@@ -9,6 +9,7 @@ use std::{
 use anyhow::Result;
 use clap::{Args, Parser};
 
+use quote::quote;
 use serde_json::Value;
 
 #[derive(Parser, PartialEq, Eq, Debug)]
@@ -130,9 +131,9 @@ impl FieldType {
             FieldType::I8 => "i8".to_string(),
             FieldType::F64 => "f64".to_string(),
             FieldType::F32 => "f32".to_string(),
-            FieldType::String => "string".to_string(),
+            FieldType::String => "String".to_string(),
             FieldType::Bool => "bool".to_string(),
-            FieldType::Pubkey => "pubkey".to_string(),
+            FieldType::Pubkey => "Pubkey".to_string(),
             FieldType::Struct(name) => name.clone(),
             FieldType::Enum(name) => name.clone(),
             FieldType::Array(inner, size) => {
@@ -326,7 +327,56 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             _ => panic!("unknown type kind {}", kind),
         }
     }
-    println!("{:#?}", type_defs);
+
+    for account in account_data.iter() {
+        let account_name = account.0;
+        let account_type = type_defs.get(account_name).unwrap();
+        let dooot_name = format!("{}{}", program_name, account_name);
+        let incoming_table = format!("incoming_ps_{}_{}_dooot", program_name, account_name);
+        let queue_name = format!("ps_{}_{}_dooot", program_name, account_name);
+        // for some reason need to parse the account name as an ident for formatter
+        let account_name_ident = syn::parse_str::<syn::Ident>(account_name).unwrap();
+        let fields = match account_type {
+            TypeKind::Struct(fields) => fields,
+            _ => panic!("Account type is not a struct"),
+        };
+        let field_definitions = fields
+            .iter()
+            .map(|field| {
+                let field_name = syn::parse_str::<syn::Ident>(&field.name).unwrap();
+                let rust_type_str = field.field_type.to_string_representation();
+                let rust_type = syn::parse_str::<syn::Type>(&rust_type_str).unwrap();
+                quote! {
+                    pub #field_name: #rust_type,
+                }
+            })
+            .collect::<Vec<_>>();
+        let dooot = quote! {
+            #[derive(
+                Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
+            )]
+            #[dooot(name = #dooot_name)]
+            #[clickhouse(
+                table = #incoming_table,
+                queue = #queue_name,
+                flush_ms = 5000
+            )]
+            pub struct #account_name_ident {
+                 #[serde(
+                    serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
+                    deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
+                )]
+                pub time: NaiveDateTime,
+                pub account_pubkey: String,
+                #(#field_definitions)*
+                pub closed: bool,
+            }
+        };
+
+        let syntax_tree = syn::parse2(dooot).unwrap();
+        let formatted_code = prettyplease::unparse(&syntax_tree);
+        println!("{}", formatted_code);
+    }
 
     Ok(())
 }

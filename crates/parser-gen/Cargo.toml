@@ -12,6 +12,9 @@ dotenv = { workspace = true }
 anyhow = { workspace = true }
 serde_json = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
+quote = "1.0.40"
+syn = "2.0.104"
+prettyplease = "0.2.35"
 
 [lints]
 workspace = true
