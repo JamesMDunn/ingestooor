@@ -12,21 +12,9 @@ use step_ingestooor_sdk::{
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
-const CREATE_MARKET_LOG_DISCRIMINANT: [u8; 8] = [33, 31, 11, 6, 133, 143, 39, 71];
-const CLAIM_SEAT_LOG_DISCRIMINANT: [u8; 8] = [129, 77, 152, 210, 218, 144, 163, 56];
-const DEPOSIT_LOG_DISCRIMINANT: [u8; 8] = [23, 214, 24, 34, 52, 104, 109, 188];
-const WITHDRAW_LOG_DISCRIMINANT: [u8; 8] = [112, 218, 111, 63, 18, 95, 136, 35];
-const GLOBAL_CREATE_LOG_DISCRIMINANT: [u8; 8] = [188, 25, 199, 77, 26, 15, 142, 193];
-const GLOBAL_ADD_TRADER_LOG_DISCRIMINANT: [u8; 8] = [129, 246, 90, 94, 87, 186, 242, 7];
-const GLOBAL_CLAIM_SEAT_LOG_DISCRIMINANT: [u8; 8] = [164, 46, 227, 175, 3, 143, 73, 86];
-const GLOBAL_DEPOSIT_LOG_DISCRIMINANT: [u8; 8] = [16, 26, 72, 1, 145, 232, 182, 71];
-const GLOBAL_WITHDRAW_LOG_DISCRIMINANT: [u8; 8] = [206, 118, 67, 64, 124, 109, 157, 201];
-const GLOBAL_EVICT_LOG_DISCRIMINANT: [u8; 8] = [250, 180, 155, 38, 98, 223, 82, 223];
-const GLOBAL_CLEANUP_LOG_DISCRIMINANT: [u8; 8] = [193, 249, 115, 186, 42, 126, 196, 82];
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/logs.rs#L174
 const FILL_LOG_DISCRIMINANT: [u8; 8] = [58, 230, 242, 3, 75, 113, 4, 169];
 const PLACE_ORDER_LOG_DISCRIMINANT: [u8; 8] = [157, 118, 247, 213, 47, 19, 164, 120];
-const CANCEL_ORDER_LOG_DISCRIMINANT: [u8; 8] = [22, 65, 71, 33, 244, 235, 255, 215];
 const PLACE_ORDER_LOG_V2_DISCRIMINANT: [u8; 8] = [189, 97, 159, 235, 136, 5, 1, 141];
 
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/constants.rs#22
@@ -106,7 +94,7 @@ pub struct QuoteAtomsPerBaseAtom {
     pub(crate) inner: [u64; 2],
 }
 #[repr(C)]
-#[derive(Clone, Copy, Zeroable, Pod)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
 pub struct PlaceOrderLogV2 {
     pub market: Pubkey,
     pub trader: Pubkey,
@@ -191,12 +179,10 @@ impl TransactionParserTrait for Manifest {
         let placed_orders = logs
             .iter()
             .filter_map(|log| {
-                println!("log: {:?}", log[..8].to_vec());
                 if log.len() < 8 {
                     None
                 } else if log[..8] == PLACE_ORDER_LOG_DISCRIMINANT {
                     let placed_order = bytemuck::try_from_bytes::<PlaceOrderLog>(&log[8..]);
-                    println!("placed_order: {:#?}", placed_order);
                     Some(placed_order)
                 } else {
                     None
@@ -204,24 +190,22 @@ impl TransactionParserTrait for Manifest {
             })
             .collect::<Result<Vec<&PlaceOrderLog>, _>>()
             .map_err(|e| anyhow::anyhow!("Could not parse place order log: {}", e))?;
-        //
-        // let cancelled_orders = logs
-        //     .iter()
-        //     .filter_map(|log| {
-        //         println!("log: {:?}", log[..8].to_vec());
-        //         if log.len() < 8 {
-        //             None
-        //         } else if log[..8] == CANCEL_ORDER_LOG_DISCRIMINANT {
-        //             let cancelled_order = bytemuck::try_from_bytes::<CancelLimitOrderLog>(&log[8..]);
-        //             Some(cancelled_order)
-        //         } else {
-        //             None
-        //         }
-        //     })
-        //     .collect::<Result<Vec<&PlaceOrderLog>, _>>()
-        //     .map_err(|e| anyhow::anyhow!("Could not parse place order log: {}", e))?;
+        let placed_orders_v2 = logs
+            .iter()
+            .filter_map(|log| {
+                if log.len() < 8 {
+                    None
+                } else if log[..8] == PLACE_ORDER_LOG_V2_DISCRIMINANT {
+                    let placed_order = bytemuck::try_from_bytes::<PlaceOrderLogV2>(&log[8..]);
+                    Some(placed_order)
+                } else {
+                    None
+                }
+            })
+            .collect::<Result<Vec<&PlaceOrderLogV2>, _>>()
+            .map_err(|e| anyhow::anyhow!("Could not parse place order log v2: {}", e))?;
 
-        if fills.is_empty() && placed_orders.is_empty() {
+        if fills.is_empty() && placed_orders.is_empty() && placed_orders_v2.is_empty() {
             return Ok(());
         }
 
@@ -256,9 +240,6 @@ impl TransactionParserTrait for Manifest {
             .to_string();
 
             for fill in fills {
-                //price is atoms to atoms so need to move decimal appropriately
-                //this might be backwards
-                //atoms-per-atoms price, no decimal adjustment
                 let price = Decimal::from(u64_slice_to_u128(fill.price));
 
                 dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
@@ -277,41 +258,40 @@ impl TransactionParserTrait for Manifest {
                     base_qty: fill.base_atoms,
                     price,
                 }));
-
-                // let clob_dooot = ClobUserDooot {
-                //     time: txn.get_block_time(),
-                //     program: MANIFEST_PROGRAM.to_string(),
-                //     market: market_pubkey.clone(),
-                //     account: "".to_string(),
-                //     owner: fill.trader.to_string(),
-                //     order_id: placed_order.order_index.to_string(),
-                //     is_buy: placed_order.is_bid.0 != 0,
-                //     price: Decimal::from(placed_order.price.inner[0]),
-                //     unfilled_qty: Decimal::from(placed_order.base_atoms.inner[0]),
-                //     base_mint: base_mint_pubkey.clone(),
-                //     quote_mint: quote_mint_pubkey.clone(),
-                //     expiry_ts: None,
-                // };
-                // dooot.push(Dooot::ClobUser(clob_dooot));
             }
             for placed_order in &placed_orders {
-                // let scale_factor = 10_u64.pow(quote_mint_decimals as u32) as f64
-                //     / 10u64.pow(base_mint_decimals as u32) as f64;
-                // let price = placed_order.price.inner[0] as f64 * scale_factor;
-                // let decimal_price = Decimal::from_f64_retain(price).context("failed to  convert price to decimal price")?;
                 let clob_dooot = ClobUserDooot {
                     time: txn.get_block_time(),
                     program: MANIFEST_PROGRAM.to_string(),
                     market: market_pubkey.clone(),
-                    account: "".to_string(),
+                    account: "".to_string(), // they don't have a specific order acc so left as empty string
                     owner: placed_order.trader.to_string(),
                     order_id: placed_order.order_index.to_string(),
                     is_buy: placed_order.is_bid.0 != 0,
                     price: Decimal::from(placed_order.price.inner[0]),
-                    unfilled_qty: Decimal::from(placed_order.base_atoms.inner),
+                    unfilled_qty: placed_order.base_atoms.inner,
                     base_mint: base_mint_pubkey.clone(),
                     quote_mint: quote_mint_pubkey.clone(),
                     expiry_ts: None,
+                    closed: false,
+                };
+                dooot.push(Dooot::ClobUser(clob_dooot));
+            }
+            for placed_order in &placed_orders_v2 {
+                let clob_dooot = ClobUserDooot {
+                    time: txn.get_block_time(),
+                    program: MANIFEST_PROGRAM.to_string(),
+                    market: market_pubkey.clone(),
+                    account: "".to_string(), // they don't have a specific order acc so left as empty string
+                    owner: placed_order.trader.to_string(),
+                    order_id: placed_order.order_index.to_string(),
+                    is_buy: placed_order.is_bid.0 != 0,
+                    price: Decimal::from(placed_order.price.inner[0]),
+                    unfilled_qty: placed_order.base_atoms.inner,
+                    base_mint: base_mint_pubkey.clone(),
+                    quote_mint: quote_mint_pubkey.clone(),
+                    expiry_ts: None,
+                    closed: false,
                 };
                 dooot.push(Dooot::ClobUser(clob_dooot));
             }
@@ -370,7 +350,8 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(dooots.len(), 1);
+        assert_eq!(dooots.len(), 2);
+        println!("{:#?}", dooots);
         let dooot = dooots.first().unwrap();
         match dooot {
             Dooot::ClobFillEvent(fill) => {
@@ -426,7 +407,7 @@ mod tests {
             .unwrap();
         println!("{:#?}", dooots);
 
-        assert_eq!(dooots.len(), 1);
+        assert_eq!(dooots.len(), 2);
         let dooot = dooots.first().unwrap();
         match dooot {
             Dooot::ClobFillEvent(fill) => {
