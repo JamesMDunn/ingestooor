@@ -97,18 +97,18 @@ impl crate::TransactionParserTrait for OpenbookV2 {
                 None,
             )?;
 
-            // Use raw atoms-per-atoms price without decimal adjustments
             let price = Decimal::from(fill.price);
-            let base_decimals_big = 10u64.pow(market.base_decimals as u32);
-            let converted_quantity =
-                fill.quantity as f64 * market.base_lot_size as f64 / base_decimals_big as f64;
+            let converted_quantity = fill
+                .quantity
+                .checked_mul(market.base_lot_size)
+                .ok_or_else(|| anyhow!("Overflow during base_qty calculation"))?;
             let buy_side = fill.taker_side == 1;
             let maker_fee = fill.maker_fee as f64 / 100000.0;
             let taker_fee = fill.taker_fee_ceil as f64 / 100000.0;
 
             let clob = ClobFillGlobalDooot {
                 price,
-                base_qty: converted_quantity,
+                base_qty: converted_quantity as u64,
                 maker_fee,
                 referral_fee: 0.0,
                 taker_fee,
@@ -524,7 +524,6 @@ impl OpenbookV2 {
     ) -> Result<(Decimal, u64)> {
         let quantity = leaf.quantity as u64;
 
-        // Use raw atoms-per-atoms price without decimal adjustments
         let price = Decimal::from(leaf.price_data());
 
         let base_decimals_big = 10u64.pow(market.base_decimals as u32);

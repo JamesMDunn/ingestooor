@@ -239,7 +239,6 @@ impl TransactionParserTrait for Manifest {
 
             //yoink the fields we need from the market data
             //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/market.rs#L70
-            let base_mint_decimals = market_data[9];
 
             let base_mint_pubkey = Pubkey::new_from_array(
                 market_data[16..48]
@@ -275,7 +274,7 @@ impl TransactionParserTrait for Manifest {
                     program_id: MANIFEST_PROGRAM.to_string(),
                     buy_side: fill.taker_is_buy == 1,
                     referrer_pubkey: None,
-                    base_qty: fill.base_atoms as f64 / 10u64.pow(base_mint_decimals as u32) as f64,
+                    base_qty: fill.base_atoms,
                     price,
                 }));
 
