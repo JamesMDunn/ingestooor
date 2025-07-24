@@ -59,7 +59,8 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .base_lot_size
                     .checked_mul(fill_event.base_lots_filled)
                     .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
-                let base_units = base_atoms as f64 / base_decimals_divisor as f64;
+                // Store the raw base_atoms as u64 for base_qty
+                let base_units_f64 = base_atoms as f64 / base_decimals_divisor as f64;
 
                 let _quote_decimals_divisor = 10u64.pow(market.header.quote_params.decimals);
                 let price_atoms = market
@@ -74,7 +75,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                 let price_f64 = price
                     .to_f64()
                     .ok_or_else(|| anyhow!("Failed to convert Decimal price to f64"))?;
-                let fee_units = base_units
+                let fee_units = base_units_f64
                     .mul(price_f64)
                     .mul(market.taker_fee_bps as f64)
                     .div(10000.0);
@@ -89,7 +90,7 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     taker_pubkey: group.signer.clone(),
                     maker_pubkey: fill_event.maker_id.to_string(),
                     buy_side,
-                    base_qty: base_units,
+                    base_qty: base_atoms,
                     price,
                     taker_fee: fee_units,
                     maker_fee: 0.0,
