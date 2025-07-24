@@ -22,7 +22,7 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
-    ClmmUserDooot, ClobFillGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot, DoootTrait,
+    ClmmUserDooot, ClobFillEventDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot, DoootTrait,
     FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
     LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot, MintInfoDooot,
     MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
@@ -554,7 +554,7 @@ impl Ingestooor {
         let mint_metadata_task = ch_data_writer.make_inserter_task::<MintInfoDooot>()?;
         let account_metadata_task = ch_data_writer.make_inserter_task::<AccountInfoDooot>()?;
         // No NftActivity task
-        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
+        let clob_fill_event_task = ch_data_writer.make_inserter_task::<ClobFillEventDooot>()?;
         let clob_user_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
         let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>()?;
         let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>()?;
@@ -629,7 +629,7 @@ impl Ingestooor {
             _ = account_metadata_task => {
                 info!("Account metadata task finished");
             }
-            _ = clob_fill_task => {
+            _ = clob_fill_event_task => {
                 info!("Clob fill task finished");
             }
             _ = clob_user_task => {

@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::dooot::ClobUserDooot;
 use step_ingestooor_sdk::{
-    dooot::{ClobFillGlobalDooot, Dooot},
+    dooot::{ClobFillEventDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
@@ -261,7 +261,7 @@ impl TransactionParserTrait for Manifest {
                 //atoms-per-atoms price, no decimal adjustment
                 let price = Decimal::from(u64_slice_to_u128(fill.price));
 
-                dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
+                dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
                     time: txn.get_block_time(),
                     market_pubkey: market_pubkey.clone(),
                     base_mint_pubkey: base_mint_pubkey.clone(),
@@ -373,7 +373,7 @@ mod tests {
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.first().unwrap();
         match dooot {
-            Dooot::ClobFillGlobal(fill) => {
+            Dooot::ClobFillEvent(fill) => {
                 assert_eq!(
                     fill.program_id,
                     "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"
@@ -429,7 +429,7 @@ mod tests {
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.first().unwrap();
         match dooot {
-            Dooot::ClobFillGlobal(fill) => {
+            Dooot::ClobFillEvent(fill) => {
                 assert_eq!(
                     fill.program_id,
                     "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"

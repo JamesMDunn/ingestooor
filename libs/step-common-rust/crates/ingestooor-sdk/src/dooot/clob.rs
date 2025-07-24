@@ -10,13 +10,13 @@ use ts_rs::TS;
 #[derive(
     Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[dooot(name = "ClobFillGlobal")]
+#[dooot(name = "ClobFillEvent")]
 #[clickhouse(
-    table = "incoming_clob_fill_global_dooot",
-    queue = "clob_fill_global_dooot",
+    table = "incoming_clob_fill_event_dooot",
+    queue = "clob_fill_event_dooot",
     flush_ms = 5000
 )]
-pub struct ClobFillGlobalDooot {
+pub struct ClobFillEventDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
