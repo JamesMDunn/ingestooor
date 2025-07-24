@@ -61,7 +61,7 @@ impl TransactionParserTrait for MeteoraAMM {
         &self,
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -194,12 +194,16 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
-            let Some(lp_supply) = ts_cache
+            let Some(lp_supply) = ch_cache
                 .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
                 .await
                 .ok()
                 .flatten()
             else {
+                log::warn!(
+                    "Meteora txn {} missing lp supply in cache",
+                    txn.get_signature()
+                );
                 // TODO: Figure out why there's a race condition with the dooot queue providing supplies,
                 // but then other parsers are not hitting it.
                 continue;
@@ -435,7 +439,7 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {
@@ -728,5 +732,22 @@ mod tests {
         } else {
             panic!("dooot is not a LiquidityChangeEventDooot");
         }
+    }
+
+    #[tokio::test]
+    async fn swap_mint_underlyings() {
+        let file = fs::read_to_string("./tests/meteora_amm/swap_mu.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut d = vec![];
+
+        parser
+            .invoke(&txn, &mut d, &cache, &step_utils)
+            .await
+            .unwrap();
+
+        assert!(!d.is_empty());
     }
 }
