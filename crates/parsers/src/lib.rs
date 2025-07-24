@@ -22,7 +22,9 @@ use anyhow::Result;
 use async_trait::async_trait;
 pub use dex::jupiter::JupiterLimitOrderV2;
 pub use dex::manifest::Manifest;
+pub use dex::openbook::parser::Openbook;
 pub use dex::openbook_v2::parser::OpenbookV2;
+pub use dex::phoenix::parser::PhoenixV1;
 use enum_dispatch::enum_dispatch;
 
 pub use lending::hubble::parser::HubbleLend;
@@ -46,8 +48,6 @@ pub use amm::raydium_v4::RaydiumAmmV4;
 pub use amm::raydium_v5::RaydiumV5;
 pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
-pub use dex::openbook::parser::Openbook;
-pub use dex::phoenix::parser::PhoenixV1;
 pub use domains::ad::AllDomainsParser;
 pub use farms::drift::DriftFarms;
 pub use farms::kamino_farms::KaminoFarms;
@@ -290,7 +290,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(MarinadeFinance),
         TransactionParser::from(DefiTuna),
         TransactionParser::from(KaminoVaults),
-        TransactionParser::from(OpenbookV2),
+        // TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
         TransactionParser::from(SolBalance),
         TransactionParser::from(StakePool),
@@ -314,7 +314,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupiterStaking),
         TransactionParser::from(FragmetricRestake),
         TransactionParser::from(CarrotVault),
-        // TransactionParser::from(KaminoFarms),
+        TransactionParser::from(KaminoFarms),
         TransactionParser::from(JLP),
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),

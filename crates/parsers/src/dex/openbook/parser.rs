@@ -3,6 +3,7 @@ use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
 
 use chrono::NaiveDateTime;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
@@ -134,7 +135,8 @@ impl crate::TransactionParserTrait for Openbook {
             } else {
                 buy.native_quantity_paid - buy.native_fee_or_rebate
             };
-            let price = native_paid_before_fees as f64 / quote_divisor / size;
+            // atoms-per-atoms price, no decimal adjustment
+            let price = Decimal::from(native_paid_before_fees);
             let taker_fee_native = if buy.maker {
                 sell.native_fee_or_rebate
             } else {

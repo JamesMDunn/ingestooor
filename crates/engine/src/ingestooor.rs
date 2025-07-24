@@ -22,10 +22,10 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
-    ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
-    DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
-    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot,
-    MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
+    ClmmUserDooot, ClobFillGlobalDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot, DoootTrait,
+    FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
+    LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot, MintInfoDooot,
+    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
     OraclePriceEventDooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot,
     PsDefiTunaMarketDooot, PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
     PsNxLendFragmetricPoolDooot, PsNxLendFragmetricUserDooot, PsNxLendLendingAccountDooot,
@@ -143,23 +143,23 @@ impl Ingestooor {
                 //wait for either trigger
                 tokio::select! {
                     _ = term_signal.recv() => {
-                        log::info!("received SIGTERM");
+                        info!("received SIGTERM");
                     }
                     _ = int_signal.recv() => {
-                        log::info!("received SIGINT");
+                        info!("received SIGINT");
                     }
                 }
 
-                log::info!("stopping incoming parsing...");
+                info!("stopping incoming parsing...");
                 term_signal_incoming_setter.store(true, std::sync::atomic::Ordering::Relaxed);
-                log::info!(
+                info!(
                     "waiting {SCHEMAS_EXTRA_SECS_AFTER_STOP} seconds to allow dooots to write..."
                 );
                 tokio::time::sleep(std::time::Duration::from_secs(
                     SCHEMAS_EXTRA_SECS_AFTER_STOP,
                 ))
                 .await;
-                log::info!("stopping dooot writing...");
+                info!("stopping dooot writing...");
                 //for whatever reason, this wont stop our dooot consumer task
                 //leaving here to display intent
                 term_signal_dooot_setter.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -263,7 +263,7 @@ impl Ingestooor {
             .take_while(|(.., term_signal)| {
                 let is_term = term_signal.load(std::sync::atomic::Ordering::Relaxed);
                 if is_term {
-                    log::info!("received term signal, stopping message consumer");
+                    info!("received term signal, stopping message consumer");
                 }
                 future::ready(!is_term)
             })
@@ -374,7 +374,7 @@ impl Ingestooor {
         &self,
         mut dooot_receiver: Receiver<(Acker, Vec<Dooot>)>,
     ) -> Result<()> {
-        log::debug!("creating dooot writer");
+        debug!("creating dooot writer");
         if self.prefetch > 16000 {
             log::warn!(
                 "Opening dooot channel... This might fail/hang if prefetch is too high, which it seems to be (current: {})",
@@ -382,7 +382,7 @@ impl Ingestooor {
             );
         }
         let send_channel = self.rabbit.create_channel().await?;
-        log::debug!("Dooot channel opened");
+        debug!("Dooot channel opened");
         //enable transactions
         let dooot_exchange_name = self.queue_info.dooot_queue_name.clone();
 
@@ -390,14 +390,14 @@ impl Ingestooor {
 
         // Will be emptied on every loop, so use up to capacity
         let recv_without_realloc = recv_buffer.capacity();
-        log::debug!("Starting dooot writer loop");
+        debug!("Starting dooot writer loop");
         loop {
-            log::debug!("waiting for dooot vectors");
+            debug!("waiting for dooot vectors");
             dooot_receiver
                 .recv_many(&mut recv_buffer, recv_without_realloc)
                 .await;
 
-            log::debug!("received {} dooot vectors", recv_buffer.len());
+            debug!("received {} dooot vectors", recv_buffer.len());
 
             //per docs, if 0 is recieved, this means the sender has been dropped
             if recv_buffer.is_empty() {
@@ -411,7 +411,7 @@ impl Ingestooor {
 
                 for (dooot_name, dooot) in dooot.into_iter() {
                     let dooot = dooot.collect::<Vec<_>>();
-                    log::debug!(
+                    debug!(
                         "sending dooot {dooot_name} message with {} dooots to {dooot_exchange_name}",
                         dooot.len(),
                     );
@@ -436,7 +436,7 @@ impl Ingestooor {
                     if let Err(e) = send_result {
                         log::error!("failed to send dooot message, nacking: {e:#?}");
                         delivery
-                            .nack(lapin::options::BasicNackOptions::default())
+                            .nack(BasicNackOptions::default())
                             .await
                             .expect("failed to nack message");
                         break 'outer;
@@ -444,12 +444,12 @@ impl Ingestooor {
                 }
                 log::trace!("acked message after sending dooot message");
                 delivery
-                    .ack(lapin::options::BasicAckOptions::default())
+                    .ack(BasicAckOptions::default())
                     .await
                     .expect("failed to ack message");
             }
         }
-        log::info!("dooot rabbit writer has ended");
+        info!("dooot rabbit writer has ended");
         Ok(())
     }
 
@@ -469,13 +469,13 @@ impl Ingestooor {
             .take_while(|_| {
                 let is_term = self.term_signal_dooot.load(std::sync::atomic::Ordering::Relaxed);
                 if is_term {
-                    log::info!("received term signal, stopping dooot consumer");
+                    info!("received term signal, stopping dooot consumer");
                 }
                 future::ready(!is_term)
             })
             // .chunks(500) //todo make this configurable
             .for_each_concurrent(None, move |delivery| async move {
-                log::debug!("received dooot message");
+                debug!("received dooot message");
                 // let delivery: Result<Vec<Delivery>, lapin::Error> = delivery.into_iter().collect();
                 let delivery = delivery.expect("failed to receive dooot message");
                 let dooot_strings = delivery.data.split(|a| *a == b'\n');
@@ -485,7 +485,7 @@ impl Ingestooor {
                     .collect::<Result<Vec<Dooot>, _>>();
                 match message {
                     Ok(dooots) => {
-                        log::debug!("received dooots of length: {:#?}", dooots.len());
+                        debug!("received dooots of length: {:#?}", dooots.len());
                         if dooots.is_empty() { //could be filtered out by proc_name requirement, we dont write everything to tsdb
                             delivery
                                 .ack(BasicAckOptions::default())
@@ -523,13 +523,13 @@ impl Ingestooor {
             })
             .into_future();
         read_task.await;
-        log::info!("dooot consumer has ended");
+        info!("dooot consumer has ended");
         Ok(())
     }
 
     async fn create_clickhouse_doooot_consumer(&self) -> Result<()> {
         let Some(ch_client) = &self.ch_client else {
-            log::info!("No clickhouse client found, not writing to clickhouse");
+            info!("No clickhouse client found, not writing to clickhouse");
             return Ok(());
         };
         let ch_data_writer = CHDataWriter::new(
@@ -552,15 +552,14 @@ impl Ingestooor {
         let mint_underlyings_task =
             ch_data_writer.make_inserter_task::<MintUnderlyingsGlobalDooot>()?;
         let swap_task = ch_data_writer.make_inserter_task::<SwapEventDooot>()?;
-        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
         let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsGlobalDooot>()?;
         let token_missing_owner_task =
             ch_data_writer.make_inserter_task::<TokenMissingOwnerGlobalDooot>()?;
         let mint_metadata_task = ch_data_writer.make_inserter_task::<MintInfoDooot>()?;
         let account_metadata_task = ch_data_writer.make_inserter_task::<AccountInfoDooot>()?;
         // No NftActivity task
-        let order_book_gstate_task = ch_data_writer.make_inserter_task::<ClobGlobalDooot>()?;
-        let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
+        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
+        let clob_user_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
         let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>()?;
         let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>()?;
         let repeating_order_user_task =
@@ -623,130 +622,127 @@ impl Ingestooor {
 
         tokio::select! {
             _ = native_stake_event_task => {
-                log::info!("Native stake event task finished");
+                info!("Native stake event task finished");
             }
             _ = sol_transfer_task => {
-                log::info!("Sol transfer task finished");
+                info!("Sol transfer task finished");
             }
             _ = spl_transfer_task => {
-                log::info!("Spl transfer task finished");
+                info!("Spl transfer task finished");
             }
             _ = spl_token_balance_task => {
-                log::info!("Spl token balance task finished");
+                info!("Spl token balance task finished");
             }
             _ = supply_change_task => {
-                log::info!("Supply change task finished");
+                info!("Supply change task finished");
             }
             _ = mint_underlyings_task => {
-                log::info!("Mint underlyings task finished");
+                info!("Mint underlyings task finished");
             }
             _ = swap_task => {
-                log::info!("Swap task finished");
-            }
-            _ = clob_fill_task => {
-                log::info!("Clob fill task finished");
+                info!("Swap task finished");
             }
             _ = slot_stats_task => {
-                log::info!("Slot stats task finished");
+                info!("Slot stats task finished");
             }
             _ = token_missing_owner_task => {
-                log::info!("Token missing owner task finished");
+                info!("Token missing owner task finished");
             }
             _ = mint_metadata_task => {
-                log::info!("Mint metadata task finished");
+                info!("Mint metadata task finished");
             }
             _ = account_metadata_task => {
-                log::info!("Account metadata task finished");
+                info!("Account metadata task finished");
             }
-            _ = order_book_gstate_task => {
-                log::info!("Order book gstate task finished");
+            _ = clob_fill_task => {
+                info!("Clob fill task finished");
             }
-            _ = open_order_ustate_task => {
-                log::info!("Open order ustate task finished");
+            _ = clob_user_task => {
+                info!("Clob User task finished");
             }
             _ = lending_gstate_task => {
-                log::info!("Lending gstate task finished");
+                info!("Lending gstate task finished");
             }
             _ = lending_ustate_task => {
-                log::info!("Lending ustate task finished");
+                info!("Lending ustate task finished");
             }
             _ = repeating_order_user_task => {
-                log::info!("Repeating order user task finished");
+                info!("Repeating order user task finished");
             }
             _ = wallet_claimable_balance_task => {
-                log::info!("Wallet claimable balance task finished");
+                info!("Wallet claimable balance task finished");
             }
             _ = global_clmm_state_task => {
-                log::info!("Global clmm state task finished");
+                info!("Global clmm state task finished");
             }
             _ = managed_account_task => {
-                log::info!("Managed account task finished");
+                info!("Managed account task finished");
             }
             _ = user_clmm_state_task => {
-                log::info!("User clmm state task finished");
+                info!("User clmm state task finished");
             }
             _ = sol_balance_task => {
-                log::info!("Sol balance task finished");
+                info!("Sol balance task finished");
             }
             _ = liquidity_change_event_task => {
-                log::info!("Liquidity change event task finished");
+                info!("Liquidity change event task finished");
             }
             _ = lp_info_gstate_task => {
-                log::info!("Lp info gstate task finished");
+                info!("Lp info gstate task finished");
             }
             _ = dlmm_bin_array_task => {
-                log::info!("Dlmm bin array task finished");
+                info!("Dlmm bin array task finished");
             }
             _ = lp_user_dlmm_position_task => {
-                log::info!("Lp user dlmm position task finished");
+                info!("Lp user dlmm position task finished");
             }
             _ = farm_info_task => {
-                log::info!("Farm info task finished");
+                info!("Farm info task finished");
             }
             _ = gfarm_state_task => {
-                log::info!("GFarm state task finished");
+                info!("GFarm state task finished");
             }
             _ = ufarm_state_task => {
-                log::info!("UFarm state task finished");
+                info!("UFarm state task finished");
             }
             _ = oracle_price_task => {
-                log::info!("Oracle price task finished");
+                info!("Oracle price task finished");
             }
             _ = token_price_task => {
-                log::info!("Token price task finished");
+                info!("Token price task finished");
             }
             _ = reward_option_user_task => {
-                log::info!("Reward option user task finished");
+                info!("Reward option user task finished");
             }
             _ = vault_info_task => {
-                log::info!("Vault info task finished");
+                info!("Vault info task finished");
             }
             _ = clmm_tick_task => {
-                log::info!("Clmm tick task finished");
+                info!("Clmm tick task finished");
             }
              _ = subs_user_task => {
-                log::info!("Subscription user task finished");
+                info!("Subscription user task finished");
             }
             _ = subs_purchase_task => {
-                log::info!("Subscription purchase task finished");
+                info!("Subscription purchase task finished");
             }
             _ = yield_brearing_task => {
-                log::info!("Yield bearing task finished");
+                info!("Yield bearing task finished");
             }
             _ = defituna_fusion_pool_global_task => {
-                log::info!("DefiTuna fusion pool global task finished");
+                info!("DefiTuna fusion pool global task finished");
             }
             _ = defituna_lending_position_user_task => {
-                log::info!("DefiTuna lending position user task finished");
+                info!("DefiTuna lending position user task finished");
             }
             _ = defituna_market_task => {
-                log::info!("DefiTuna market task finished");
+                info!("DefiTuna market task finished");
             }
             _ = defituna_tuna_position_user_task => {
-                log::info!("DefiTuna tuna position user task finished");
+                info!("DefiTuna tuna position user task finished");
             }
             _ = defituna_vault_global_task => {
-                log::info!("DefiTuna vault global task finished");
+                info!("DefiTuna vault global task finished");
             }
             _ = nx_lend_position_task => {
                 log::info!("Nx Lend Position task finished");
