@@ -223,7 +223,7 @@ mod tests {
                     "CDY3cxDRUrcJp8DNhPS8X6CR3FGDjrErYv1PcgsEeNMV"
                 );
                 assert!(fill.buy_side);
-                assert_eq!(fill.base_qty, 3.0);
+                assert_eq!(fill.base_qty, 3000000);
                 assert_eq!(fill.price, Decimal::from(10248081000000000u128));
                 assert_eq!(fill.taker_fee, 0.0);
                 assert_eq!(fill.maker_fee, 0.0);
@@ -278,7 +278,7 @@ mod tests {
                     "CVxGkSTTkmKCf1RvSw1S72HYe6P8SnWrdiSufoT65gBz"
                 );
                 assert!(fill.buy_side);
-                assert_eq!(fill.base_qty, 0.004472347);
+                assert_eq!(fill.base_qty, 4472347);
                 assert_eq!(fill.price, Decimal::from(223596220000000000u128));
                 assert_eq!(fill.taker_fee, 0.0);
                 assert_eq!(fill.maker_fee, 0.0);

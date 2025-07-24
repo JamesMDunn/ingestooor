@@ -784,7 +784,7 @@ mod tests {
         // first event
         let first_event = dooot.first().unwrap();
         if let Dooot::ClobFillGlobal(clob) = first_event {
-            assert_eq!(clob.base_qty, 27508.82);
+            assert_eq!(clob.base_qty, 27508820000);
             assert_eq!(clob.price, Decimal::from(22));
             assert!(clob.buy_side);
             assert_eq!(
