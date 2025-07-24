@@ -69,7 +69,7 @@ define_ch_writer_lite! {
     (ClmmGlobal, ClmmGlobalDooot, i_clmm_global),
     (ClmmUser, ClmmUserDooot, i_clmm_user),
     (ClmmTickGlobal, ClmmTickGlobalDooot, i_clmm_tick_global),
-    (ClobFillGlobal, ClobFillGlobalDooot, i_clob_fill_global),
+    (ClobFillEvent, ClobFillEventDooot, i_clob_fill_event),
     (OraclePriceEvent, OraclePriceEventDooot, i_oracle_price_event),
     (DlmmGlobal, DlmmGlobalDooot, i_dlmm_global),
     (DlmmUser, DlmmUserDooot, i_dlmm_user),
