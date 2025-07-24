@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    dooot::{ClobFillGlobalDooot, Dooot},
+    dooot::{ClobFillEventDooot, Dooot},
     structs::cache_error::CacheError,
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::step_utils::StepUtils,
@@ -155,7 +155,7 @@ impl crate::TransactionParserTrait for Openbook {
             };
             let referrer_fee = referrer_fee_native as f64 / quote_divisor;
 
-            dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
+            dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
                 program_id: OPENBOOK_PROGRAM.to_string(),
                 market_pubkey: market_key,
                 base_mint_pubkey: base_mint.to_string(),
