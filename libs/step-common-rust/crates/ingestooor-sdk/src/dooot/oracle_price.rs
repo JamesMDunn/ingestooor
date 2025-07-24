@@ -32,5 +32,5 @@ pub struct OraclePriceEventDooot {
     #[ts(optional)]
     pub mint: Option<String>,
     #[ts(optional)]
-    pub exponent: Option<i32>,
+    pub exponent: Option<u64>,
 }
