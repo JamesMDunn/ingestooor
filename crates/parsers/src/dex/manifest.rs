@@ -43,6 +43,7 @@ pub struct FillLog {
     pub is_maker_global: u8,
     pub _padding: [u8; 14],
 }
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/lib/src/utils.rs#L25
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(transparent)]
 pub struct PodBool(pub u8);
@@ -56,6 +57,7 @@ impl From<bool> for PodBool {
         Self::from_bool(b)
     }
 }
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/state/resting_order.rs#L29
 unsafe impl bytemuck::Zeroable for OrderType {}
 unsafe impl Pod for OrderType {}
 #[derive(Debug, PartialEq, Clone, Copy, IntoPrimitive, TryFromPrimitive, Default)]
@@ -74,6 +76,7 @@ pub enum OrderType {
     // the other side of the book with a small fee (spread).
     Reverse = 4,
 }
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/logs.rs#L92
 #[repr(C)]
 #[derive(Clone, Copy, Zeroable, Pod, Debug)]
 pub struct PlaceOrderLog {
@@ -88,6 +91,7 @@ pub struct PlaceOrderLog {
     pub is_bid: PodBool,
     pub _padding: [u8; 6],
 }
+// https://github.com/CKS-Systems/manifest/blob/main/programs/manifest/src/quantities.rs#L229
 #[derive(Clone, Copy, Default, Zeroable, Pod, Debug)]
 #[repr(C)]
 pub struct QuoteAtomsPerBaseAtom {
@@ -108,11 +112,13 @@ pub struct PlaceOrderLogV2 {
     pub is_bid: PodBool,
     pub _padding: [u8; 6],
 }
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/quantities.rs#L526
 #[derive(Debug, Clone, Copy, Zeroable, Pod)]
 #[repr(transparent)]
 pub struct BaseAtoms {
     inner: u64,
 }
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/quantities.rs#L547
 #[derive(Debug, Clone, Copy, Zeroable, Pod)]
 #[repr(transparent)]
 pub struct QuoteAtoms {
@@ -333,7 +339,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooots);
     }
     #[tokio::test]
     async fn same_decimals() {
@@ -351,7 +356,6 @@ mod tests {
             .unwrap();
 
         assert_eq!(dooots.len(), 2);
-        println!("{:#?}", dooots);
         let dooot = dooots.first().unwrap();
         match dooot {
             Dooot::ClobFillEvent(fill) => {
@@ -405,7 +409,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
-        println!("{:#?}", dooots);
 
         assert_eq!(dooots.len(), 2);
         let dooot = dooots.first().unwrap();
