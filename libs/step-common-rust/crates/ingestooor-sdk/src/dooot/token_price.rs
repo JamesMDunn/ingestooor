@@ -24,5 +24,5 @@ pub struct TokenPriceGlobalDooot {
     #[ts(type = "number")]
     pub price_usd: Decimal,
     #[ts(optional)]
-    pub exponent: Option<u64>,
+    pub exponent: Option<i32>,
 }
