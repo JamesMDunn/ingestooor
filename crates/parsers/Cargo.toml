@@ -45,7 +45,7 @@ thiserror = { workspace = true }
 num-traits = { workspace = true }
 num-derive = { workspace = true }
 arrayref = { workspace = true }
-rand = { workspace = true}
+rand = { workspace = true }
 metrics_cloudwatch = { workspace = true }
 parking_lot = { workspace = true }
 solana-client = { workspace = true }

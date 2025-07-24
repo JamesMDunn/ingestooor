@@ -3,10 +3,11 @@ use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
 
 use chrono::NaiveDateTime;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::{
-    dooot::{ClobFillGlobalDooot, Dooot},
+    dooot::{ClobFillEventDooot, Dooot},
     structs::cache_error::CacheError,
     trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::step_utils::StepUtils,
@@ -122,19 +123,19 @@ impl crate::TransactionParserTrait for Openbook {
 
             let base_mint = market.base_mint;
             let quote_mint = market.quote_mint;
-            let base_decimals = ts_cache.get_mint_decimals(&base_mint.to_string()).await?;
             let quote_decimals = ts_cache.get_mint_decimals(&quote_mint.to_string()).await?;
 
-            let base_divisor = 10u64.pow(base_decimals as u32) as f64;
             let quote_divisor = 10u64.pow(quote_decimals as u32) as f64;
 
-            let size = buy.native_quantity_received as f64 / base_divisor;
+            // Keep the raw native quantity as u64 for base_qty
+            let size = buy.native_quantity_received;
             let native_paid_before_fees = if buy.maker {
                 buy.native_quantity_paid + buy.native_fee_or_rebate
             } else {
                 buy.native_quantity_paid - buy.native_fee_or_rebate
             };
-            let price = native_paid_before_fees as f64 / quote_divisor / size;
+            // atoms-per-atoms price, no decimal adjustment
+            let price = Decimal::from(native_paid_before_fees);
             let taker_fee_native = if buy.maker {
                 sell.native_fee_or_rebate
             } else {
@@ -154,7 +155,7 @@ impl crate::TransactionParserTrait for Openbook {
             };
             let referrer_fee = referrer_fee_native as f64 / quote_divisor;
 
-            dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
+            dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
                 program_id: OPENBOOK_PROGRAM.to_string(),
                 market_pubkey: market_key,
                 base_mint_pubkey: base_mint.to_string(),
