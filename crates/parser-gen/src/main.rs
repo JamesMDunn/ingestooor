@@ -9,6 +9,7 @@ use std::{
 
 use anyhow::Result;
 use clap::{Parser, ValueEnum};
+use heck::{ToShoutySnekCase, ToSnakeCase};
 use quote::quote;
 use serde_json::Value;
 
@@ -247,14 +248,17 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
     let mut dooot_names = vec![];
 
+    let mut dooot_formatted_code = Vec::new();
+
     // Generate code for accounts dooots
     for account in account_data.iter() {
         let account_name = account.0;
         let account_type = type_defs.get(account_name).unwrap();
         let dooot_name = format!("{}{}", program_name, account_name);
         dooot_names.push(dooot_name.clone());
-        let incoming_table = format!("incoming_ps_{}_{}_dooot", program_name, account_name);
-        let queue_name = format!("ps_{}_{}_dooot", program_name, account_name);
+        let incoming_table =
+            format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
+        let queue_name = format!("ps_{}_{}_dooot", program_name, account_name).to_snake_case();
         // for some reason need to parse the account name as an ident for formatter
         let account_name_ident = syn::parse_str::<syn::Ident>(account_name).unwrap();
         let fields = match account_type {
@@ -272,6 +276,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                 }
             })
             .collect::<Vec<_>>();
+
         let dooot = quote! {
             #[derive(
                 Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
@@ -296,7 +301,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
         let syntax_tree = syn::parse2(dooot).unwrap();
         let formatted_code = prettyplease::unparse(&syntax_tree);
-        // todo write the dooots
+        dooot_formatted_code.push(formatted_code);
     }
 
     // Generate code for all non-account types (enums, structs, type aliases)
@@ -319,17 +324,35 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                         quote! { #variant_name_ident }
                     })
                     .collect::<Vec<_>>();
+                // for ex. TunaPositionState::Normal => write!(f, "Normal"),
+                let variant_definitions_to_string = enum_def
+                    .variants
+                    .iter()
+                    .map(|variant_name| {
+                        let variant_name_ident =
+                            syn::parse_str::<syn::Ident>(variant_name).unwrap();
+                        quote! { #variant_name_ident => write!(f, stringify!(#variant_name_ident)), }
+                    })
+                    .collect::<Vec<_>>();
 
                 let enum_def = quote! {
-                    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+                    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
                     pub enum #type_name_ident {
                         #(#variant_definitions),*
+                    }
+
+                    impl Display for #type_name_ident {
+                        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                            match self {
+                                #(#variant_definitions_to_string)*
+                            }
+                        }
                     }
                 };
 
                 let syntax_tree = syn::parse2(enum_def).unwrap();
                 let formatted_code = prettyplease::unparse(&syntax_tree);
-                println!("{}", formatted_code);
+                dooot_formatted_code.push(formatted_code);
             }
             TypeKind::Struct(fields) => {
                 let field_definitions = fields
@@ -345,7 +368,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .collect::<Vec<_>>();
 
                 let struct_def = quote! {
-                    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+                    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
                     pub struct #type_name_ident {
                         #(#field_definitions)*
                     }
@@ -353,7 +376,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
                 let syntax_tree = syn::parse2(struct_def).unwrap();
                 let formatted_code = prettyplease::unparse(&syntax_tree);
-                println!("{}", formatted_code);
+                dooot_formatted_code.push(formatted_code);
             }
             TypeKind::Alias(alias_type) => {
                 let rust_type_str = alias_type.to_dooot_representation();
@@ -365,9 +388,19 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
                 let syntax_tree = syn::parse2(alias_def).unwrap();
                 let formatted_code = prettyplease::unparse(&syntax_tree);
-                println!("{}", formatted_code);
+                dooot_formatted_code.push(formatted_code);
             }
         }
+    }
+
+    // write doots to file
+    if args.run_mode == RunMode::Temp {
+        // insert into parser-gen directory
+        let mut path = env::current_dir()?;
+        path.push("crates/parser-gen/gen-temp/");
+        path.push(format!("{}.rs", program_name.to_lowercase()));
+        let mut file = File::create(&path)?;
+        file.write_all(dooot_formatted_code.join("\n").as_bytes())?;
     }
 
     generate_parser_files(
@@ -432,7 +465,7 @@ fn generate_parser_files(
     let match_arms = account_data
         .iter()
         .map(|(account_name, _account_data)| {
-            let const_name = format!("{}_DISCRIMINATOR", account_name.to_uppercase());
+            let const_name = format!("{}_DISCRIMINATOR", account_name.TO_SHOUTY_SNEK_CASE());
             let const_name_ident = syn::parse_str::<syn::Ident>(&const_name).unwrap();
             // todo we probably need to generate the account type struct
             let account_type_ident = syn::parse_str::<syn::Ident>(account_name).unwrap();
@@ -452,7 +485,7 @@ fn generate_parser_files(
                 .iter()
                 .map(|field| {
                     let field_name = syn::parse_str::<syn::Ident>(&field.name).unwrap();
-                    let field_read = field.field_type.generate_field_read_code();
+                    let field_read = field.field_type.generate_field_read_code(Some(type_defs));
                     quote! { #field_name: #field_read }
                 })
                 .collect::<Vec<_>>();
@@ -565,11 +598,11 @@ fn generate_parser_files(
         }
     };
 
-    let syntax_tree = syn::parse2(parser_def).unwrap();
-    let formatted_code = prettyplease::unparse(&syntax_tree);
+    let parser_syntax_tree = syn::parse2(parser_def).unwrap();
+    let parser_formatted_code = prettyplease::unparse(&parser_syntax_tree);
 
     if args.run_mode == RunMode::Dry {
-        println!("Would have written parser: {}", formatted_code);
+        println!("Would have written parser: {}", parser_formatted_code);
         return Ok(());
     }
 
@@ -585,11 +618,10 @@ fn generate_parser_files(
     };
 
     let parser_type_dir = parsers_path.join(&args.parser_type);
-
     if parser_type_dir.exists() {
         let parser_file_path = parser_type_dir.join(format!("{}.rs", program_name.to_lowercase()));
         let mut parser_file = File::create(&parser_file_path)?;
-        parser_file.write_all(formatted_code.as_bytes())?;
+        parser_file.write_all(parser_formatted_code.as_bytes())?;
 
         let mod_rs_path = parser_type_dir.join("mod.rs");
         if mod_rs_path.exists() {
@@ -614,7 +646,7 @@ fn generate_parser_files(
 
         let parser_file_path = parser_type_dir.join(format!("{}.rs", program_name.to_lowercase()));
         let mut parser_file = File::create(&parser_file_path)?;
-        parser_file.write_all(formatted_code.as_bytes())?;
+        parser_file.write_all(parser_formatted_code.as_bytes())?;
         let mod_rs_path = parser_type_dir.join("mod.rs");
         let module_line = format!("pub mod {};\n", program_name.to_lowercase());
         std::fs::write(&mod_rs_path, module_line)?;

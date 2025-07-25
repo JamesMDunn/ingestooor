@@ -66,6 +66,16 @@ impl<'a> StepAccountReader<'a> {
         Ok(bytes)
     }
 
+    pub fn read_next_bytes_to_string(&mut self, count: usize) -> Result<String> {
+        let bytes = self.read_next_bytes(count)?;
+        Ok(String::from_utf8_lossy(bytes).to_string())
+    }
+
+    pub fn read_next_bool(&mut self) -> Result<bool> {
+        let bytes = self.read_next_bytes(1)?;
+        Ok(bytes[0] != 0)
+    }
+
     /// Reads all bytes from the current index to the end of the data.
     ///
     /// Does not advance the index.
@@ -190,6 +200,15 @@ impl<'a> StepAccountReader<'a> {
         let bytes = self.read_next_bytes(2)?;
         self.advance_unclamped(2);
         Ok(i16::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian i8 from the data and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_i8(&mut self) -> Result<i8> {
+        let bytes = self.read_next_bytes(1)?;
+        self.advance_unclamped(1);
+        Ok(i8::from_le_bytes(bytes.try_into()?))
     }
 
     /// Reads a little-endian f64 from the data and advances the index.

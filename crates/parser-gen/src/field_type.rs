@@ -152,8 +152,52 @@ impl FieldType {
         }
     }
 
+    // Helper function to generate the type token for use in generics
+    pub fn generate_type_token(&self) -> proc_macro2::TokenStream {
+        match self {
+            FieldType::U8 => quote! { u8 },
+            FieldType::U16 => quote! { u16 },
+            FieldType::U32 => quote! { u32 },
+            FieldType::U64 => quote! { u64 },
+            FieldType::U128 => quote! { u128 },
+            FieldType::I8 => quote! { i8 },
+            FieldType::I16 => quote! { i16 },
+            FieldType::I32 => quote! { i32 },
+            FieldType::I64 => quote! { i64 },
+            FieldType::I128 => quote! { i128 },
+            FieldType::F32 => quote! { f32 },
+            FieldType::F64 => quote! { f64 },
+            FieldType::Bool => quote! { bool },
+            FieldType::String => quote! { String },
+            FieldType::Pubkey => quote! { String }, // We convert pubkeys to strings
+            FieldType::Struct(name) => {
+                let struct_ident = syn::parse_str::<syn::Ident>(name).unwrap();
+                quote! { #struct_ident }
+            }
+            FieldType::Enum(name) => {
+                let enum_ident = syn::parse_str::<syn::Ident>(name).unwrap();
+                quote! { #enum_ident }
+            }
+            FieldType::Array(inner_type, size) => {
+                let inner_token = inner_type.generate_type_token();
+                quote! { [#inner_token; #size] }
+            }
+            FieldType::Vec(inner_type) => {
+                let inner_token = inner_type.generate_type_token();
+                quote! { Vec<#inner_token> }
+            }
+            FieldType::Option(inner_type) => {
+                let inner_token = inner_type.generate_type_token();
+                quote! { Option<#inner_token> }
+            }
+        }
+    }
+
     // Helper function to generate field reading code based on field type
-    pub fn generate_field_read_code(&self) -> proc_macro2::TokenStream {
+    pub fn generate_field_read_code(
+        &self,
+        type_defs: Option<&std::collections::HashMap<String, TypeKind>>,
+    ) -> proc_macro2::TokenStream {
         match self {
             FieldType::Pubkey => quote! {
                 reader.read_next_pubkey()?.to_string()
@@ -177,7 +221,7 @@ impl FieldType {
                 reader.read_next_le_u128()?.to_string()
             },
             FieldType::I8 => quote! {
-                reader.read_next_single_byte()? as i8
+                reader.read_next_le_i8()?
             },
             FieldType::I16 => quote! {
                 reader.read_next_le_i16()?
@@ -192,7 +236,7 @@ impl FieldType {
                 reader.read_next_le_i128()?
             },
             FieldType::Bool => quote! {
-                reader.read_next_single_byte()? != 0
+                reader.read_next_bool()?
             },
             FieldType::F32 => quote! {
                 reader.read_next_le_f32()?
@@ -201,29 +245,233 @@ impl FieldType {
                 reader.read_next_le_f64()?
             },
             FieldType::Struct(struct_name) => {
-                let struct_ident = syn::parse_str::<syn::Ident>(struct_name).unwrap();
-                quote! {
-                    reader.read_next_borsh_type::<#struct_ident>()?
+                if let Some(type_defs) = type_defs {
+                    // Check if this "struct" is actually an enum
+                    if let Some(TypeKind::Enum(_)) = type_defs.get(struct_name) {
+                        let enum_ident = syn::parse_str::<syn::Ident>(struct_name).unwrap();
+                        quote! {
+                            reader.read_next_borsh_type::<#enum_ident>()?.to_string()
+                        }
+                    } else if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
+                        let struct_ident = syn::parse_str::<syn::Ident>(struct_name).unwrap();
+                        let field_assignments = fields
+                            .iter()
+                            .map(|field| {
+                                let field_name = syn::parse_str::<syn::Ident>(&field.name).unwrap();
+                                let field_read =
+                                    field.field_type.generate_field_read_code(Some(type_defs));
+                                quote! { #field_name: #field_read }
+                            })
+                            .collect::<Vec<_>>();
+
+                        quote! {
+                            #struct_ident {
+                                #(#field_assignments,)*
+                            }
+                        }
+                    } else {
+                        // Fallback for unknown struct - skip some bytes and create a placeholder
+                        quote! {
+                            {
+                                reader.skip_bytes(std::mem::size_of::<u64>())?;
+                                Default::default()
+                            }
+                        }
+                    }
+                } else {
+                    // No type definitions available - fallback
+                    quote! {
+                        {
+                            reader.skip_bytes(std::mem::size_of::<u64>())?;
+                            Default::default()
+                        }
+                    }
                 }
             }
-            FieldType::Vec(_inner_type) => {
-                quote! {
-                    reader.read_next_borsh_type::<Vec<_>>()?
+            FieldType::Vec(inner_type) => {
+                match inner_type.as_ref() {
+                    FieldType::Struct(struct_name) => {
+                        if let Some(type_defs) = type_defs {
+                            if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
+                                let struct_ident =
+                                    syn::parse_str::<syn::Ident>(struct_name).unwrap();
+                                let field_assignments = fields
+                                    .iter()
+                                    .map(|field| {
+                                        let field_name =
+                                            syn::parse_str::<syn::Ident>(&field.name).unwrap();
+                                        let field_read = field
+                                            .field_type
+                                            .generate_field_read_code(Some(type_defs));
+                                        quote! { #field_name: #field_read }
+                                    })
+                                    .collect::<Vec<_>>();
+
+                                quote! {
+                                    {
+                                        let vec_len = reader.read_next_le_u32()? as usize;
+                                        let mut vec_result = Vec::with_capacity(vec_len);
+                                        for _i in 0..vec_len {
+                                            vec_result.push(#struct_ident {
+                                                #(#field_assignments,)*
+                                            });
+                                        }
+                                        vec_result
+                                    }
+                                }
+                            } else {
+                                quote! {
+                                    {
+                                        let vec_len = reader.read_next_le_u32()? as usize;
+                                        reader.skip_bytes(vec_len * std::mem::size_of::<u64>())?;
+                                        Vec::new()
+                                    }
+                                }
+                            }
+                        } else {
+                            quote! {
+                                {
+                                    let vec_len = reader.read_next_le_u32()? as usize;
+                                    reader.skip_bytes(vec_len * std::mem::size_of::<u64>())?;
+                                    Vec::new()
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        // For primitive or other types, use borsh
+                        let inner_token = inner_type.generate_type_token();
+                        quote! {
+                            reader.read_next_borsh_type::<Vec<#inner_token>>()?
+                        }
+                    }
                 }
             }
-            FieldType::Array(_inner_type, size) => {
-                quote! {
-                    reader.read_next_borsh_type::<[_; #size]>()?
+            FieldType::Array(inner_type, size) => {
+                match inner_type.as_ref() {
+                    FieldType::Struct(struct_name) => {
+                        if let Some(type_defs) = type_defs {
+                            if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
+                                let struct_ident =
+                                    syn::parse_str::<syn::Ident>(struct_name).unwrap();
+                                let field_assignments = fields
+                                    .iter()
+                                    .map(|field| {
+                                        let field_name =
+                                            syn::parse_str::<syn::Ident>(&field.name).unwrap();
+                                        let field_read = field
+                                            .field_type
+                                            .generate_field_read_code(Some(type_defs));
+                                        quote! { #field_name: #field_read }
+                                    })
+                                    .collect::<Vec<_>>();
+
+                                quote! {
+                                    {
+                                        let mut array_result = Vec::new_with_capacity(#size);
+                                        for _i in 0..#size {
+                                            array_result.push(#struct_ident {
+                                                #(#field_assignments,)*
+                                            });
+                                        }
+                                        array_result.try_into()?
+                                    }
+                                }
+                            } else {
+                                quote! {
+                                    {
+                                        reader.skip_bytes((#size as usize) * std::mem::size_of::<u64>())?;
+                                        Default::default()
+                                    }
+                                }
+                            }
+                        } else {
+                            quote! {
+                                {
+                                    reader.skip_bytes((#size as usize) * std::mem::size_of::<u64>())?;
+                                    Default::default()
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        // For primitive arrays, use borsh
+                        let inner_token = inner_type.generate_type_token();
+                        // if inner_token is u8 we can just use string
+                        if inner_token.to_string() == "u8" {
+                            quote! {
+                                reader.read_next_bytes_to_string(#size)?
+                            }
+                        } else {
+                            quote! {
+                                reader.read_next_borsh_type::<[#inner_token; #size]>()?
+                            }
+                        }
+                    }
                 }
             }
-            FieldType::Option(_inner_type) => {
-                quote! {
-                    reader.read_next_borsh_type::<Option<_>>()?
+            FieldType::Option(inner_type) => {
+                match inner_type.as_ref() {
+                    FieldType::Struct(struct_name) => {
+                        if let Some(type_defs) = type_defs {
+                            if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
+                                let struct_ident =
+                                    syn::parse_str::<syn::Ident>(struct_name).unwrap();
+                                let field_assignments = fields
+                                    .iter()
+                                    .map(|field| {
+                                        let field_name =
+                                            syn::parse_str::<syn::Ident>(&field.name).unwrap();
+                                        let field_read = field
+                                            .field_type
+                                            .generate_field_read_code(Some(type_defs));
+                                        quote! { #field_name: #field_read }
+                                    })
+                                    .collect::<Vec<_>>();
+
+                                quote! {
+                                    {
+                                        Some(#struct_ident {
+                                            #(#field_assignments,)*
+                                        })
+                                    }
+                                }
+                            } else {
+                                quote! {
+                                    {
+                                        let is_some = reader.read_next_single_byte()? != 0;
+                                        if is_some {
+                                            reader.skip_bytes(std::mem::size_of::<u64>())?;
+                                        }
+                                        None
+                                    }
+                                }
+                            }
+                        } else {
+                            quote! {
+                                {
+                                    let is_some = reader.read_next_single_byte()? != 0;
+                                    if is_some {
+                                        reader.skip_bytes(std::mem::size_of::<u64>())?;
+                                    }
+                                    None
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        // For primitive options, use borsh
+                        let inner_token = inner_type.generate_type_token();
+                        quote! {
+                            reader.read_next_borsh_type::<Option<#inner_token>>()?
+                        }
+                    }
                 }
             }
-            FieldType::Enum(_) => {
+            FieldType::Enum(enum_name) => {
+                let enum_ident = syn::parse_str::<syn::Ident>(enum_name).unwrap();
                 quote! {
-                    reader.read_next_borsh_type::<_>()?
+                    reader.read_next_borsh_type::<#enum_ident>()?.to_string()
                 }
             }
         }

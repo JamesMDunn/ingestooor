@@ -4640,6 +4640,7 @@ dependencies = [
  "anyhow",
  "clap 3.2.25",
  "dotenv",
+ "heck 0.5.0",
  "prettyplease",
  "proc-macro2",
  "quote",
