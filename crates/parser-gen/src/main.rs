@@ -10,6 +10,7 @@ use std::{
 use anyhow::Result;
 use clap::{Parser, ValueEnum};
 use heck::{ToShoutySnekCase, ToSnakeCase};
+use proc_macro2::Span;
 use quote::quote;
 use serde_json::Value;
 
@@ -331,7 +332,8 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .map(|variant_name| {
                         let variant_name_ident =
                             syn::parse_str::<syn::Ident>(variant_name).unwrap();
-                        quote! { #type_name_ident::#variant_name_ident => write!(f, stringify!(#variant_name_ident)), }
+                        let variant_str = syn::LitStr::new(variant_name, Span::call_site());
+                        quote! { #type_name_ident::#variant_name_ident => write!(f, #variant_str), }
                     })
                     .collect::<Vec<_>>();
 
@@ -459,6 +461,7 @@ fn generate_parser_files(
     let program_id_indent = syn::parse_str::<syn::LitStr>(&program_id_literal).unwrap();
 
     let program_name_ident = syn::parse_str::<syn::Ident>(&program_name).unwrap();
+    let program_name_str = syn::LitStr::new(&program_name, Span::call_site());
     let program_name_gen = format!("{}_gen", program_name.to_lowercase());
     let program_name_gen_ident = syn::parse_str::<syn::Ident>(&program_name_gen).unwrap();
 
@@ -533,7 +536,7 @@ fn generate_parser_files(
         #[async_trait]
         impl TransactionParserTrait for #program_name_ident {
             fn get_name(&self) -> &'static str {
-                stringify!(#program_name_ident)
+                #program_name_str
             }
 
             fn get_filters(&self) -> Vec<TransactionParserFilter> {
