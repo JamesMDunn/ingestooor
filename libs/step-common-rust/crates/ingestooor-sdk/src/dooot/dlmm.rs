@@ -132,4 +132,5 @@ pub struct DlmmUserDooot {
     pub fees_claimed: Vec<Decimal>,
     pub lower_inner_id: i32,
     pub upper_inner_id: i32,
+    pub closed: bool,
 }

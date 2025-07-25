@@ -129,15 +129,24 @@ impl TransactionParserTrait for MeteoraDLMM {
         }
 
         for pos in changed_positions {
-            let Some(pos_data) = pos.get_post()? else {
-                continue;
+            let is_closed = pos.get_pre().is_ok() && pos.get_post()?.is_none();
+
+            let pos_data = if is_closed {
+                match pos.get_pre()? {
+                    Some(data) => data,
+                    None => continue,
+                }
+            } else {
+                match pos.get_post()? {
+                    Some(data) => data,
+                    None => continue,
+                }
             };
 
             let user_pubkey = pos_data.owner.to_string();
 
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data.deref());
 
-            // Now create user position dooot to insert
             let dlmm_position_dooot = Dooot::DlmmUser(DlmmUserDooot {
                 time,
                 lower_part_account_pubkey: lower_pk.to_string(),
@@ -156,6 +165,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 ],
                 lower_inner_id: pos_data.lower_bin_id,
                 upper_inner_id: pos_data.upper_bin_id,
+                closed: is_closed,
             });
 
             dooot.push(dlmm_position_dooot);
@@ -261,6 +271,7 @@ impl StateSource for MeteoraDLMM {
                 ],
                 lower_inner_id: position.lower_bin_id,
                 upper_inner_id: position.upper_bin_id,
+                closed: false,
             });
 
             tx.send(dlmm_position_dooot)?;
