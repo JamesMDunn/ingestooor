@@ -33,3 +33,6 @@ logs
 .env
 target/
 .windsurfrules
+
+# Parser gen
+gen-temp/
