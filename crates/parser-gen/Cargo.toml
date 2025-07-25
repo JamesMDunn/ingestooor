@@ -15,6 +15,7 @@ serde = { workspace = true, features = ["derive"] }
 quote = "1.0.40"
 syn = "2.0.104"
 prettyplease = "0.2.35"
+proc-macro2 = "1.0.95"
 
 [lints]
 workspace = true

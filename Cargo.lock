@@ -4641,6 +4641,7 @@ dependencies = [
  "clap 3.2.25",
  "dotenv",
  "prettyplease",
+ "proc-macro2",
  "quote",
  "serde",
  "serde_json",
