@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
@@ -9,24 +8,15 @@ use ts_rs::TS;
 /// This dooot represents a central limit order book fill.
 /// The topic prefix is `ClobFill`.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[dooot(name = "ClobFillGlobal")]
+#[dooot(name = "ClobFillEvent")]
 #[clickhouse(
-    table = "incoming_clob_fill_global_dooot",
-    queue = "clob_fill_global_dooot",
+    table = "incoming_clob_fill_event_dooot",
+    queue = "clob_fill_event_dooot",
     flush_ms = 5000
 )]
-pub struct ClobFillGlobalDooot {
+pub struct ClobFillEventDooot {
     #[serde(
         serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
         deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
@@ -45,7 +35,7 @@ pub struct ClobFillGlobalDooot {
     #[topic]
     pub maker_pubkey: String,
     pub buy_side: bool,
-    pub base_qty: f64,
+    pub base_qty: u64,
     #[ts(type = "number")]
     pub price: Decimal,
     pub taker_fee: f64,
