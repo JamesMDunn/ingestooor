@@ -331,7 +331,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .map(|variant_name| {
                         let variant_name_ident =
                             syn::parse_str::<syn::Ident>(variant_name).unwrap();
-                        quote! { #variant_name_ident => write!(f, stringify!(#variant_name_ident)), }
+                        quote! { #type_name_ident::#variant_name_ident => write!(f, stringify!(#variant_name_ident)), }
                     })
                     .collect::<Vec<_>>();
 
