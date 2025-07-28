@@ -408,6 +408,8 @@ impl FieldType {
                                         quote! { #field_name: #field_read }
                                     })
                                     .collect::<Vec<_>>();
+                                let error_message =
+                                    format!("Expected exactly {} {} entries", size, struct_name);
 
                                 quote! {
                                     {
@@ -417,7 +419,9 @@ impl FieldType {
                                                 #(#field_assignments,)*
                                             });
                                         }
-                                        array_result.try_into()?
+                                        array_result.try_into().map_err(|_| {
+                                            anyhow::anyhow!(#error_message)
+                                        })?
                                     }
                                 }
                             } else {
@@ -444,6 +448,21 @@ impl FieldType {
                         if inner_token.to_string() == "u8" {
                             quote! {
                                 reader.read_next_bytes_to_string(#size)?
+                            }
+                        } else if inner_token.to_string() == "u128" {
+                            let size_usize = *size as usize;
+                            let error_message = format!("Expected exactly {} u128 entries", size);
+                            quote! {
+                                {
+                                    let mut result = Vec::with_capacity(#size_usize);
+                                    for _ in 0..#size_usize {
+                                        let raw = reader.read_next_le_u128()?;
+                                        result.push(raw.to_string());
+                                    }
+                                    result.try_into().map_err(|_| {
+                                        anyhow::anyhow!(#error_message)
+                                    })?
+                                }
                             }
                         } else {
                             quote! {
@@ -514,7 +533,7 @@ impl FieldType {
             FieldType::Enum(enum_name) => {
                 let enum_ident = syn::parse_str::<syn::Ident>(enum_name).unwrap();
                 quote! {
-                    reader.read_next_borsh_type::<#enum_ident>()?.to_string()
+                    #enum_ident::from(reader.read_next_single_byte()?).to_string()
                 }
             }
         }

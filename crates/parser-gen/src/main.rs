@@ -382,6 +382,18 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     })
                     .collect::<Vec<_>>();
 
+                let variant_from_u8_arms = enum_def
+                    .variants
+                    .iter()
+                    .enumerate()
+                    .map(|(index, variant_name)| {
+                        let variant_name_ident =
+                            syn::parse_str::<syn::Ident>(variant_name).unwrap();
+                        let index = index as u8;
+                        quote! { #index => #type_name_ident::#variant_name_ident, }
+                    })
+                    .collect::<Vec<_>>();
+
                 let enum_def = quote! {
                     #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, TS, Default)]
                     pub enum #type_name_ident {
@@ -393,6 +405,15 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                             match self {
                                 #(#variant_definitions_to_string)*
+                            }
+                        }
+                    }
+
+                    impl From<u8> for #type_name_ident {
+                        fn from(value: u8) -> Self {
+                            match value {
+                                #(#variant_from_u8_arms)*
+                                _ => Self::default(), // fallback to default variant for unknown values
                             }
                         }
                     }
@@ -560,7 +581,7 @@ fn generate_parser_files(
     let discriminator_constants = account_data
         .iter()
         .map(|(account_name, account_data)| {
-            let const_name = format!("{}_DISCRIMINATOR", account_name.to_uppercase());
+            let const_name = format!("{}_DISCRIMINATOR", account_name.TO_SHOUTY_SNEK_CASE());
             let const_name_ident = syn::parse_str::<syn::Ident>(&const_name).unwrap();
             let discriminator_bytes = account_data
                 .discrim
@@ -580,11 +601,6 @@ fn generate_parser_files(
             let dooot_name = format!("{}Dooot", name);
             syn::parse_str::<syn::Ident>(&dooot_name).unwrap()
         })
-        .collect::<Vec<_>>();
-
-    let account_imports = account_data
-        .keys()
-        .map(|name| syn::parse_str::<syn::Ident>(name).unwrap())
         .collect::<Vec<_>>();
 
     let type_imports = type_defs
@@ -658,7 +674,6 @@ fn generate_parser_files(
             dooot::{
                 Dooot, #(#dooot_imports),*,
                 #(#type_imports),*,
-                #(#account_imports),*
             },
             trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
             utils::{step_account_reader::StepAccountReader, step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
