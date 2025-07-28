@@ -248,9 +248,22 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     }
 
     let mut dooot_names = vec![];
-
     let mut dooot_formatted_code = Vec::new();
-
+    let imports = quote! {
+        use chrono::NaiveDateTime;
+        use clickhouse::Row;
+        use evalexpr::Value;
+        use serde::Deserialize;
+        use serde::Serialize;
+        use std::fmt::Display;
+        use step_common_rust::evalexpr::ValueWrapper;
+        use step_ingestooor_clickhouse_derive::ClickhouseDooot;
+        use step_ingestooor_derive::Dooot;
+        use ts_rs::TS;
+    };
+    let syntax_tree = syn::parse2(imports).unwrap();
+    let formatted_code = prettyplease::unparse(&syntax_tree);
+    dooot_formatted_code.push(formatted_code);
     // Generate code for accounts dooots
     for account in account_data.iter() {
         let account_name = account.0;
@@ -280,7 +293,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
         let dooot = quote! {
             #[derive(
-                Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
+                Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, Row,
             )]
             #[dooot(name = #dooot_name)]
             #[clickhouse(
@@ -313,7 +326,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
         }
 
         let type_name_ident = syn::parse_str::<syn::Ident>(type_name).unwrap();
-
+        let type_name_str = syn::LitStr::new(type_name, Span::call_site());
         match type_def {
             TypeKind::Enum(enum_def) => {
                 let variant_definitions = enum_def
@@ -338,8 +351,9 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .collect::<Vec<_>>();
 
                 let enum_def = quote! {
-                    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+                    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, TS, Default)]
                     pub enum #type_name_ident {
+                        #[default]
                         #(#variant_definitions),*
                     }
 
@@ -348,6 +362,12 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                             match self {
                                 #(#variant_definitions_to_string)*
                             }
+                        }
+                    }
+
+                    impl From<#type_name_ident> for ValueWrapper {
+                        fn from(_: #type_name_ident) -> Self {
+                            panic!("ValueWrapper conversion not implemented for {}", #type_name_str)
                         }
                     }
                 };
@@ -370,13 +390,26 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     .collect::<Vec<_>>();
 
                 let struct_def = quote! {
-                    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+                    #[derive(Serialize, Deserialize, Debug, Clone, TS, Default)]
                     pub struct #type_name_ident {
                         #(#field_definitions)*
                     }
                 };
 
                 let syntax_tree = syn::parse2(struct_def).unwrap();
+                let formatted_code = prettyplease::unparse(&syntax_tree);
+                dooot_formatted_code.push(formatted_code);
+
+                // Generate ValueWrapper implementation for the struct
+                let value_wrapper_impl = quote! {
+                    impl From<#type_name_ident> for ValueWrapper {
+                        fn from(_: #type_name_ident) -> Self {
+                            panic!("ValueWrapper conversion not implemented for {}", #type_name_str)
+                        }
+                    }
+                };
+
+                let syntax_tree = syn::parse2(value_wrapper_impl).unwrap();
                 let formatted_code = prettyplease::unparse(&syntax_tree);
                 dooot_formatted_code.push(formatted_code);
             }

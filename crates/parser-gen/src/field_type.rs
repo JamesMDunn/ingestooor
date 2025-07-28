@@ -217,7 +217,13 @@ impl FieldType {
             }
             FieldType::Array(inner_type, size) => {
                 let inner_token = inner_type.generate_type_token();
-                quote! { [#inner_token; #size] }
+                // Maybe? need to convert array to vec for large arrays > 32 cause
+                // Serde doesn't support arrays > 32
+                if *size > 32 {
+                    quote! { Vec<#inner_token> }
+                } else {
+                    quote! { [#inner_token; #size] }
+                }
             }
             FieldType::Vec(inner_type) => {
                 let inner_token = inner_type.generate_type_token();
