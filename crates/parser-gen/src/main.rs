@@ -21,7 +21,8 @@ use field_type::*;
 pub enum RunMode {
     /// Output generated code to stdout only
     Dry,
-    /// Write files to a temporary local directory
+    /// Write files to a temporary local directory in parser-gen/temp
+    /// SQL will always be in this directory on Temp or Live
     Temp,
     /// Write files to actual parser directories and update mod files
     Live,
@@ -268,13 +269,13 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     for account in account_data.iter() {
         let account_name = account.0;
         let account_type = type_defs.get(account_name).unwrap();
-        let dooot_name = format!("{}{}", program_name, account_name);
+        let dooot_name = format!("PS{}{}", program_name, account_name);
+        let doot_struct_name = format!("{}Doot", dooot_name);
         dooot_names.push(dooot_name.clone());
         let incoming_table =
             format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
         let queue_name = format!("ps_{}_{}_dooot", program_name, account_name).to_snake_case();
-        // for some reason need to parse the account name as an ident for formatter
-        let account_name_ident = syn::parse_str::<syn::Ident>(account_name).unwrap();
+        let dooot_name_ident = syn::parse_str::<syn::Ident>(&doot_struct_name).unwrap();
         let fields = match account_type {
             TypeKind::Struct(fields) => fields,
             _ => panic!("Account type is not a struct"),
@@ -301,7 +302,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                 queue = #queue_name,
                 flush_ms = 5000
             )]
-            pub struct #account_name_ident {
+            pub struct #dooot_name_ident {
                  #[serde(
                     serialize_with = "crate::serde::ch_naive_date_time::serialize_ch_naive_date_time",
                     deserialize_with = "crate::serde::ch_naive_date_time::deserialize_ch_naive_date_time"
