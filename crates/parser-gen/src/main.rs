@@ -172,6 +172,13 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
         );
     }
 
+    // need to parse types first to build up the type registry
+    // We need to do this to handle enums and structs that are used in other types
+    // Two-pass parsing approach:
+    // Pass 1: Build type registry with type names and kinds
+    // Pass 2: Parse field types with access to complete type registry
+
+    // Pass 1: Build type registry
     for t in types_arr.as_array().expect("types to be array") {
         let ty_type = t.get("type").expect("type to have a type");
         let parent_name = t
@@ -185,6 +192,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             .expect("idl types type to have a kind")
             .as_str()
             .expect("kind to be a string");
+
         match kind {
             "enum" => {
                 let variants = ty_type
@@ -208,43 +216,66 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                 type_defs.insert(parent_name.to_string(), TypeKind::Enum(ty_def));
             }
             "struct" => {
-                if !type_defs.contains_key(&parent_name) {
-                    type_defs.insert(parent_name.clone(), TypeKind::Struct(vec![]));
-                }
-                let fields = ty_type.get("fields");
-                let Some(fields) = fields else {
-                    // this struct is empty entirely. We already initialized it above.
-                    // I think this case happens for pdas that hold no data
-                    continue;
-                };
-
-                let fields = fields.as_array().expect("fields struct to be array");
-
-                for field in fields {
-                    let child_name = field
-                        .get("name")
-                        .expect("field to have a name")
-                        .as_str()
-                        .unwrap()
-                        .to_string();
-                    let field_type = field.get("type").expect("field to have type");
-
-                    let ty_def = TypeDef::create_type_def(child_name, field_type)?;
-
-                    type_defs
-                        .entry(parent_name.to_string())
-                        .and_modify(|x| match x {
-                            TypeKind::Struct(x) => x.push(ty_def),
-                            _ => (),
-                        });
-                }
+                // Initialize empty struct - fields will be populated in pass 2
+                type_defs.insert(parent_name.clone(), TypeKind::Struct(vec![]));
             }
             "type" => {
                 let alias = ty_type.get("alias").unwrap();
-                let alias_type = parse_field_type_recursive(alias)?;
+                let alias_type = parse_field_type_recursive(alias, None)?;
                 type_defs.insert(parent_name.to_string(), TypeKind::Alias(alias_type));
             }
             _ => panic!("unknown type kind {}", kind),
+        }
+    }
+
+    // Pass 2: Parse struct fields with complete type registry
+    for t in types_arr.as_array().expect("types to be array") {
+        let ty_type = t.get("type").expect("type to have a type");
+        let parent_name = t
+            .get("name")
+            .expect("type to have a name")
+            .as_str()
+            .unwrap()
+            .to_string();
+        let kind = ty_type
+            .get("kind")
+            .expect("idl types type to have a kind")
+            .as_str()
+            .expect("kind to be a string");
+
+        if kind == "struct" {
+            let fields = ty_type.get("fields");
+            let Some(fields) = fields else {
+                // this struct is empty entirely. We already initialized it above.
+                // I think this case happens for pdas that hold no data
+                continue;
+            };
+
+            let fields = fields.as_array().expect("fields struct to be array");
+
+            for field in fields {
+                let child_name = field
+                    .get("name")
+                    .expect("field to have a name")
+                    .as_str()
+                    .unwrap()
+                    .to_string();
+                let field_type = field.get("type").expect("field to have type");
+
+                // Now we can pass the complete type_defs to correctly identify enums vs structs
+                let parsed_type = parse_field_type_recursive(field_type, Some(&type_defs))?;
+                let ty_def = TypeDef {
+                    name: child_name,
+                    field_type: parsed_type,
+                };
+
+                type_defs
+                    .entry(parent_name.to_string())
+                    .and_modify(|x| match x {
+                        TypeKind::Struct(x) => x.push(ty_def),
+                        _ => (),
+                    });
+            }
         }
     }
 
@@ -269,8 +300,8 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     for account in account_data.iter() {
         let account_name = account.0;
         let account_type = type_defs.get(account_name).unwrap();
-        let dooot_name = format!("PS{}{}", program_name, account_name);
-        let doot_struct_name = format!("{}Doot", dooot_name);
+        let dooot_name = format!("Ps{}{}", program_name, account_name);
+        let doot_struct_name = format!("{}Dooot", dooot_name);
         dooot_names.push(dooot_name.clone());
         let incoming_table =
             format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
@@ -546,7 +577,7 @@ fn generate_parser_files(
     let dooot_imports = dooot_names
         .iter()
         .map(|name| {
-            let dooot_name = format!("Ps{}Dooot", name);
+            let dooot_name = format!("{}Dooot", name);
             syn::parse_str::<syn::Ident>(&dooot_name).unwrap()
         })
         .collect::<Vec<_>>();
@@ -555,6 +586,13 @@ fn generate_parser_files(
         .keys()
         .map(|name| syn::parse_str::<syn::Ident>(name).unwrap())
         .collect::<Vec<_>>();
+
+    let type_imports = type_defs
+        .keys()
+        .filter(|name| !account_data.contains_key(*name)) // Exclude accounts, they're imported separately
+        .map(|name| syn::parse_str::<syn::Ident>(name).unwrap())
+        .collect::<Vec<_>>();
+
     let program_id_const = format!("{}_PROGRAM_ID", program_name.to_uppercase());
     let program_id_const_ident = syn::parse_str::<syn::Ident>(&program_id_const).unwrap();
     let program_id_literal = format!("\"{}\"", program_id);
@@ -616,16 +654,16 @@ fn generate_parser_files(
         use async_trait::async_trait;
         use borsh::BorshDeserialize;
         use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
-        use step_ingestooor_idl_gens::#program_name_gen_ident::#program_name_ident::accounts::{
-            #(#account_imports),*
-        };
         use step_ingestooor_sdk::{
             dooot::{
-                Dooot, #(#dooot_imports),*
+                Dooot, #(#dooot_imports),*,
+                #(#type_imports),*,
+                #(#account_imports),*
             },
             trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
             utils::{step_account_reader::StepAccountReader, step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
         };
+
 
         pub const #program_id_const_ident: &str = #program_id_indent;
 

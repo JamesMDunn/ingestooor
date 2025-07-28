@@ -10,7 +10,7 @@ pub enum IdlKind {
     Enum,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum FieldType {
     U128,
     U64,
@@ -31,7 +31,7 @@ pub enum FieldType {
     // Strings will be names of the other types
     Struct(String),
     Enum(String),
-    Array(Box<FieldType>, u64),
+    Array(Box<FieldType>, usize),
     Vec(Box<FieldType>),
     Option(Box<FieldType>),
 }
@@ -44,7 +44,7 @@ pub struct TypeDef {
 
 impl TypeDef {
     pub fn create_type_def(name: String, field_type: &Value) -> Result<Self> {
-        let parsed_type = parse_field_type_recursive(field_type)?;
+        let parsed_type = parse_field_type_recursive(field_type, None)?;
         Ok(Self {
             name,
             field_type: parsed_type,
@@ -353,7 +353,7 @@ impl FieldType {
                                 quote! {
                                     {
                                         let vec_len = reader.read_next_le_u32()? as usize;
-                                        let mut vec_result = Vec::with_capacity(vec_len);
+                                        let mut vec_result: Vec<#struct_ident> = Vec::with_capacity(vec_len);
                                         for _i in 0..vec_len {
                                             vec_result.push(#struct_ident {
                                                 #(#field_assignments,)*
@@ -411,7 +411,7 @@ impl FieldType {
 
                                 quote! {
                                     {
-                                        let mut array_result = Vec::new_with_capacity(#size);
+                                        let mut array_result: Vec<#struct_ident> = Vec::with_capacity(#size as usize);
                                         for _i in 0..#size {
                                             array_result.push(#struct_ident {
                                                 #(#field_assignments,)*
@@ -521,7 +521,10 @@ impl FieldType {
     }
 }
 
-pub fn parse_field_type_recursive(field_type: &Value) -> Result<FieldType> {
+pub fn parse_field_type_recursive(
+    field_type: &Value,
+    type_defs: Option<&HashMap<String, TypeKind>>,
+) -> Result<FieldType> {
     // primitive types. ie "u64", "string", "bool", etc
     if field_type.is_string() {
         let type_str = field_type.as_str().unwrap();
@@ -536,23 +539,36 @@ pub fn parse_field_type_recursive(field_type: &Value) -> Result<FieldType> {
         // array types (including nested arrays)
         if let Some(array) = field_type.get("array") {
             let array = array.as_array().unwrap();
-            let inner_type = parse_field_type_recursive(&array[0])?;
-            let size = array[1].as_u64().unwrap();
+            let inner_type = parse_field_type_recursive(&array[0], type_defs)?;
+            let size = array[1].as_u64().unwrap() as usize;
             return Ok(FieldType::Array(Box::new(inner_type), size));
         }
 
         if let Some(vec_type) = field_type.get("vec") {
-            let inner_type = parse_field_type_recursive(vec_type)?;
+            let inner_type = parse_field_type_recursive(vec_type, type_defs)?;
             return Ok(FieldType::Vec(Box::new(inner_type)));
         }
 
         if let Some(option_type) = field_type.get("option") {
-            let inner_type = parse_field_type_recursive(option_type)?;
+            let inner_type = parse_field_type_recursive(option_type, type_defs)?;
             return Ok(FieldType::Option(Box::new(inner_type)));
         }
 
         if let Some(defined) = field_type.get("defined") {
             let defined_name = defined.get("name").unwrap().as_str().unwrap().to_string();
+
+            // Check if we have type definitions to determine if this is a struct or enum
+            if let Some(type_defs) = type_defs {
+                if let Some(type_kind) = type_defs.get(&defined_name) {
+                    match type_kind {
+                        TypeKind::Struct(_) => return Ok(FieldType::Struct(defined_name)),
+                        TypeKind::Enum(_) => return Ok(FieldType::Enum(defined_name)),
+                        TypeKind::Alias(alias_type) => return Ok(alias_type.clone()),
+                    }
+                }
+            }
+
+            // Default to struct if we can't determine the type
             return Ok(FieldType::Struct(defined_name));
         }
     }
