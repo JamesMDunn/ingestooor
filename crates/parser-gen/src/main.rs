@@ -395,6 +395,18 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
         }
     }
 
+    let sql_incoming_tables =
+        generate_sql_incoming_tables(&account_data, &type_defs, &program_name);
+
+    if args.run_mode == RunMode::Dry {
+        println!(
+            "Would have written dooot: {}",
+            dooot_formatted_code.join("\n")
+        );
+        println!("\nWould have written SQL tables:\n{}", sql_incoming_tables);
+        return Ok(());
+    }
+
     // write doots to file
     if args.run_mode == RunMode::Temp {
         // insert into parser-gen directory
@@ -403,6 +415,20 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
         path.push(format!("{}.rs", program_name.to_lowercase()));
         let mut file = File::create(&path)?;
         file.write_all(dooot_formatted_code.join("\n").as_bytes())?;
+
+        let mut path = env::current_dir()?;
+        path.push("crates/parser-gen/gen-temp/");
+        path.push(format!("{}.sql", program_name.to_lowercase()));
+        let mut file = File::create(&path)?;
+        file.write_all(sql_incoming_tables.as_bytes())?;
+    }
+
+    if args.run_mode == RunMode::Live {
+        let mut path = env::current_dir()?;
+        path.push("crates/parser-gen/gen-temp/");
+        path.push(format!("{}.sql", program_name.to_lowercase()));
+        let mut file = File::create(&path)?;
+        file.write_all(sql_incoming_tables.as_bytes())?;
     }
 
     generate_parser_files(
@@ -415,6 +441,46 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     )?;
 
     Ok(())
+}
+
+fn generate_sql_incoming_tables(
+    account_data: &HashMap<String, AccountData>,
+    type_defs: &HashMap<String, TypeKind>,
+    program_name: &String,
+) -> String {
+    let mut sql_statements = Vec::new();
+
+    for (account_name, _) in account_data {
+        let table_name =
+            format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
+        let account_pubkey_field = format!("{}_pubkey", account_name.to_snake_case());
+
+        let mut columns = vec![
+            "time DateTime64(6, 'UTC')".to_string(),
+            format!("{} String", account_pubkey_field),
+            "program_pubkey String".to_string(),
+        ];
+
+        // Get the account type definition
+        if let Some(TypeKind::Struct(fields)) = type_defs.get(account_name) {
+            for field in fields {
+                let column_type = field
+                    .field_type
+                    .to_incoming_table_representation(Some(type_defs));
+                columns.push(format!("{} {}", field.name, column_type));
+            }
+        }
+
+        let sql = format!(
+            "CREATE TABLE {} (\n    {}\n) ENGINE = Null;",
+            table_name,
+            columns.join(",\n    ")
+        );
+
+        sql_statements.push(sql);
+    }
+
+    sql_statements.join("\n\n")
 }
 
 fn generate_parser_files(

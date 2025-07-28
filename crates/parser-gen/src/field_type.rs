@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use anyhow::Result;
 use quote::quote;
 use serde_json::Value;
@@ -119,7 +121,10 @@ impl FieldType {
         }
     }
     // Incoming tables for clickhouse
-    pub fn to_incoming_table_representation(&self) -> String {
+    pub fn to_incoming_table_representation(
+        &self,
+        type_defs: Option<&HashMap<String, TypeKind>>,
+    ) -> String {
         match self {
             FieldType::U128 => "UInt128".to_string(),
             FieldType::U64 => "UInt64".to_string(),
@@ -136,18 +141,50 @@ impl FieldType {
             FieldType::String => "String".to_string(),
             FieldType::Bool => "Bool".to_string(),
             FieldType::Pubkey => "String".to_string(),
-            FieldType::Struct(name) => name.clone(),
+            FieldType::Struct(name) => {
+                if let Some(type_defs) = type_defs {
+                    if let Some(TypeKind::Struct(fields)) = type_defs.get(name) {
+                        let tuple_fields: Vec<String> = fields
+                            .iter()
+                            .map(|field| {
+                                format!(
+                                    "{} {}",
+                                    field.name,
+                                    field
+                                        .field_type
+                                        .to_incoming_table_representation(Some(type_defs))
+                                )
+                            })
+                            .collect();
+
+                        return format!("Array(Tuple({}))", tuple_fields.join(", "));
+                    }
+                }
+                // Fallback to String if type definition not found
+                "String".to_string()
+            }
             // enums to string for clickhouse
             FieldType::Enum(_) => "LowCardinality(String)".to_string(),
             FieldType::Array(inner, size) => {
                 if let FieldType::U8 = **inner {
                     return format!("FixedString({})", size);
                 }
-                format!("[{}; {}]", inner.to_incoming_table_representation(), size)
+                format!(
+                    "Array({})",
+                    inner.to_incoming_table_representation(type_defs)
+                )
             }
-            FieldType::Vec(inner) => format!("Vec<{}>", inner.to_incoming_table_representation()),
+            FieldType::Vec(inner) => {
+                format!(
+                    "Array({})",
+                    inner.to_incoming_table_representation(type_defs)
+                )
+            }
             FieldType::Option(inner) => {
-                format!("Option<{}>", inner.to_incoming_table_representation())
+                format!(
+                    "Nullable({})",
+                    inner.to_incoming_table_representation(type_defs)
+                )
             }
         }
     }
