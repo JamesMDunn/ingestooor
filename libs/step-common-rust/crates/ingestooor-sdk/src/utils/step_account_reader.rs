@@ -146,7 +146,6 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_u32(&mut self) -> Result<u32> {
         let bytes = self.read_next_bytes(4)?;
-        self.advance_unclamped(4);
         Ok(u32::from_le_bytes(bytes.try_into()?))
     }
 
@@ -155,7 +154,6 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_u16(&mut self) -> Result<u16> {
         let bytes = self.read_next_bytes(2)?;
-        self.advance_unclamped(2);
         Ok(u16::from_le_bytes(bytes.try_into()?))
     }
 
@@ -198,7 +196,6 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_i16(&mut self) -> Result<i16> {
         let bytes = self.read_next_bytes(2)?;
-        self.advance_unclamped(2);
         Ok(i16::from_le_bytes(bytes.try_into()?))
     }
 
@@ -207,7 +204,6 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_i8(&mut self) -> Result<i8> {
         let bytes = self.read_next_bytes(1)?;
-        self.advance_unclamped(1);
         Ok(i8::from_le_bytes(bytes.try_into()?))
     }
 
@@ -216,7 +212,6 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_f64(&mut self) -> Result<f64> {
         let bytes = self.read_next_bytes(8)?;
-        self.advance_unclamped(8);
         Ok(f64::from_le_bytes(bytes.try_into()?))
     }
 
@@ -225,7 +220,6 @@ impl<'a> StepAccountReader<'a> {
     /// Returns an error if the read would go out of bounds.
     pub fn read_next_le_f32(&mut self) -> Result<f32> {
         let bytes = self.read_next_bytes(4)?;
-        self.advance_unclamped(4);
         Ok(f32::from_le_bytes(bytes.try_into()?))
     }
 
