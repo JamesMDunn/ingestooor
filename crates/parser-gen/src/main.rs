@@ -28,6 +28,12 @@ pub enum RunMode {
     Live,
 }
 
+#[derive(Debug, Clone, ValueEnum, PartialEq, Eq)]
+pub enum SqlTarget {
+    Local,
+    Live,
+}
+
 #[derive(Parser, PartialEq, Eq, Debug)]
 pub struct ParserGenArgs {
     #[clap(short)]
@@ -53,6 +59,9 @@ pub struct ParserGenArgs {
     /// Path to parsers directory (relative to workspace root)
     #[clap(long, default_value = "crates/parsers/src/")]
     pub parsers_dir: String,
+    // Target for sql files. Local will not add 'on cluster' to the sql files etc
+    #[clap(short, value_enum, default_value = "local")]
+    pub sql_target: SqlTarget,
 }
 
 impl ParserGenArgs {
@@ -272,7 +281,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
         }
     }
 
-    println!("type defs: {:#?}", type_defs);
+    // println!("type defs: {:#?}", type_defs);
 
     let mut dooot_names = vec![];
     let mut dooot_formatted_code = Vec::new();
@@ -479,7 +488,8 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     let sql_incoming_tables =
         generate_sql_incoming_tables(&account_data, &type_defs, &program_name);
 
-    let sql_time_tables = generate_sql_time_tables(&account_data, &type_defs, &program_name);
+    let sql_time_tables =
+        generate_sql_time_tables(&account_data, &type_defs, &program_name, &args.sql_target);
 
     match args.run_mode {
         RunMode::Temp => {
@@ -561,11 +571,10 @@ fn generate_sql_incoming_tables(
     for (account_name, _) in account_data {
         let table_name =
             format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
-        let account_pubkey_field = format!("{}_pubkey", account_name.to_snake_case());
 
         let mut columns = vec![
             "time DateTime64(6, 'UTC')".to_string(),
-            format!("{} String", account_pubkey_field),
+            "account_pubkey FixedString(32)".to_string(),
             "program_pubkey String".to_string(),
         ];
 
@@ -580,7 +589,7 @@ fn generate_sql_incoming_tables(
         }
 
         let sql = format!(
-            "CREATE TABLE {} (\n    {}\n) ENGINE = Null;",
+            "CREATE TABLE {} (\n    {},\n    closed Bool\n) ENGINE = Null;",
             table_name,
             columns.join(",\n    ")
         );
@@ -595,6 +604,7 @@ fn generate_sql_time_tables(
     account_data: &HashMap<String, AccountData>,
     type_defs: &HashMap<String, TypeKind>,
     program_name: &String,
+    sql_target: &SqlTarget,
 ) -> String {
     let mut sql_statements = Vec::new();
 
@@ -602,19 +612,15 @@ fn generate_sql_time_tables(
         let time_table_name = format!("time_ps_{}_{}", program_name, account_name).to_snake_case();
         let incoming_table_name =
             format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
-        let account_pubkey_field = format!("{}_pubkey", account_name.to_snake_case());
 
         let mut time_columns = vec![
             "time DateTime64(6, 'UTC')".to_string(),
-            format!("{} FixedString(32)", account_pubkey_field),
+            "account_pubkey FixedString(32)".to_string(),
         ];
 
         let mut mv_select_fields = vec![
             "time".to_string(),
-            format!(
-                "base58Decode({}) as {}",
-                account_pubkey_field, account_pubkey_field
-            ),
+            "base58Decode(account_pubkey) as account_pubkey".to_string(),
         ];
 
         if let Some(TypeKind::Struct(fields)) = type_defs.get(account_name) {
@@ -631,24 +637,37 @@ fn generate_sql_time_tables(
             }
         }
 
-        let time_table_sql = format!(
-            r#"CREATE TABLE {} ON CLUSTER "{{cluster}}" (
+        let time_table_sql = if *sql_target == SqlTarget::Live {
+            format!(
+                r#"CREATE TABLE {} ON CLUSTER "{{cluster}}" (
     {}
 ) ENGINE = ReplicatedMergeTree()
 PARTITION BY toYYYYMM(time)
-ORDER BY ({}, time)
+ORDER BY (account_pubkey, time)
 TTL toDateTime(time) + INTERVAL 1 MONTH TO VOLUME 'volume_s3'
 SETTINGS storage_policy = 's3_tiered_policy';"#,
-            time_table_name,
-            time_columns.join(",\n    "),
-            account_pubkey_field
-        );
+                time_table_name,
+                time_columns.join(",\n    "),
+            )
+        } else {
+            format!(
+                r#"CREATE TABLE {} (
+    {},
+    closed Bool
+) ENGINE = MergeTree()
+PARTITION BY toYYYYMM(time)
+ORDER BY (account_pubkey, time);"#,
+                time_table_name,
+                time_columns.join(",\n    "),
+            )
+        };
 
         let mv_name = format!("mv_{}", time_table_name);
         let mv_sql = format!(
             r#"CREATE MATERIALIZED VIEW {} TO {} 
 AS SELECT
-    {}
+    {},
+    closed
 FROM {};"#,
             mv_name,
             time_table_name,
