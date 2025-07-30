@@ -111,8 +111,12 @@ impl TransactionParserTrait for MeteoraDLMM {
                 continue;
             }
 
-            let Some(bin_array) = acct.get_post()? else {
-                continue;
+            let pre_data = acct.get_pre()?;
+            let post_data = acct.get_post()?;
+            let (is_closed, bin_array) = match (pre_data, post_data) {
+                (_, Some(post)) => (false, post),
+                (Some(pre), None) => (true, pre),
+                _ => continue,
             };
 
             let parsed_parts = bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect();
@@ -123,6 +127,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 parts_account_pubkey: acct.pubkey.to_string(),
                 part_index: bin_array.index as i32,
                 parts: parsed_parts,
+                closed: is_closed,
             });
 
             dooot.push(parts_dooot);
@@ -244,6 +249,7 @@ impl StateSource for MeteoraDLMM {
                 parts: bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 parts_account_pubkey: pk.to_string(),
                 pool_pubkey: bin_array.lb_pair.to_string(),
+                closed: false,
             });
 
             tx.send(bin_dooot)?;
