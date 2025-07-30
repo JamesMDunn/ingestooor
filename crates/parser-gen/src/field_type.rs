@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use quote::quote;
 use serde_json::Value;
 
@@ -88,6 +88,7 @@ impl FieldType {
         }
     }
 
+    // to rust dooot representation
     pub fn to_dooot_representation(&self) -> String {
         match self {
             FieldType::U128 => "String".to_string(),
@@ -126,7 +127,8 @@ impl FieldType {
         type_defs: Option<&HashMap<String, TypeKind>>,
     ) -> String {
         match self {
-            FieldType::U128 => "UInt128".to_string(),
+            // we store u128 as string for clickhouse incoming
+            FieldType::U128 => "String".to_string(),
             FieldType::U64 => "UInt64".to_string(),
             FieldType::U32 => "UInt32".to_string(),
             FieldType::U16 => "UInt16".to_string(),
@@ -160,11 +162,10 @@ impl FieldType {
                         return format!("Array(Tuple({}))", tuple_fields.join(", "));
                     }
                 }
-                // Fallback to String if type definition not found
-                "String".to_string()
+                panic!("Type definition not found for {}", name);
             }
             // enums to string for clickhouse
-            FieldType::Enum(_) => "LowCardinality(String)".to_string(),
+            FieldType::Enum(_) => "String".to_string(),
             FieldType::Array(inner, size) => {
                 if let FieldType::U8 = **inner {
                     return format!("FixedString({})", size);
@@ -189,7 +190,111 @@ impl FieldType {
         }
     }
 
-    // Helper function to generate the type token for use in generics
+    // Time tables for clickhouse (similar to incoming but with FixedString for pubkeys)
+    pub fn to_time_table_representation(
+        &self,
+        type_defs: Option<&HashMap<String, TypeKind>>,
+    ) -> String {
+        match self {
+            FieldType::U128 => "UInt128".to_string(),
+            FieldType::U64 => "UInt64".to_string(),
+            FieldType::U32 => "UInt32".to_string(),
+            FieldType::U16 => "UInt16".to_string(),
+            FieldType::U8 => "UInt8".to_string(),
+            FieldType::I128 => "Int128".to_string(),
+            FieldType::I64 => "Int64".to_string(),
+            FieldType::I32 => "Int32".to_string(),
+            FieldType::I16 => "Int16".to_string(),
+            FieldType::I8 => "Int8".to_string(),
+            FieldType::F64 => "Float64".to_string(),
+            FieldType::F32 => "Float32".to_string(),
+            FieldType::String => "String".to_string(),
+            FieldType::Bool => "Bool".to_string(),
+            FieldType::Pubkey => "FixedString(32)".to_string(),
+            FieldType::Struct(name) => {
+                if let Some(type_defs) = type_defs {
+                    if let Some(TypeKind::Struct(fields)) = type_defs.get(name) {
+                        let tuple_fields: Vec<String> = fields
+                            .iter()
+                            .map(|field| {
+                                format!(
+                                    "{} {}",
+                                    field.name,
+                                    field
+                                        .field_type
+                                        .to_time_table_representation(Some(type_defs))
+                                )
+                            })
+                            .collect();
+
+                        return format!("Array(Tuple({}))", tuple_fields.join(", "));
+                    }
+                }
+                // Fallback to String if type definition not found
+                "String".to_string()
+            }
+            // enums to string for clickhouse
+            FieldType::Enum(_) => "LowCardinality(String)".to_string(),
+            FieldType::Array(inner, size) => {
+                if let FieldType::U8 = **inner {
+                    return format!("FixedString({})", size);
+                }
+                format!("Array({})", inner.to_time_table_representation(type_defs))
+            }
+            FieldType::Vec(inner) => {
+                format!("Array({})", inner.to_time_table_representation(type_defs))
+            }
+            FieldType::Option(inner) => {
+                format!(
+                    "Nullable({})",
+                    inner.to_time_table_representation(type_defs)
+                )
+            }
+        }
+    }
+
+    // Generate materialized view field conversion for time tables
+    pub fn to_materialized_view_conversion(&self, field_name: &str) -> String {
+        match self {
+            // Numeric types - direct conversion
+            FieldType::U128
+            | FieldType::U64
+            | FieldType::U32
+            | FieldType::U16
+            | FieldType::U8
+            | FieldType::I128
+            | FieldType::I64
+            | FieldType::I32
+            | FieldType::I16
+            | FieldType::I8
+            | FieldType::F64
+            | FieldType::F32
+            | FieldType::Bool
+            | FieldType::String => field_name.to_string(),
+            FieldType::Pubkey => {
+                format!("base58Decode({}) as {}", field_name, field_name)
+            }
+            FieldType::Enum(_) => field_name.to_string(),
+            // Arrays of bytes - decode from base58 if it's a pubkey-like field?
+            FieldType::Array(inner, size) => {
+                if let FieldType::U8 = **inner {
+                    if *size == 32 {
+                        format!("base58Decode({}) as {}", field_name, field_name)
+                    } else {
+                        // Other byte arrays - direct pass through
+                        field_name.to_string()
+                    }
+                } else {
+                    // Non-byte arrays - direct pass through
+                    field_name.to_string()
+                }
+            }
+            FieldType::Struct(_) | FieldType::Vec(_) | FieldType::Option(_) => {
+                field_name.to_string()
+            }
+        }
+    }
+
     pub fn generate_type_token(&self) -> proc_macro2::TokenStream {
         match self {
             FieldType::U8 => quote! { u8 },
@@ -217,7 +322,7 @@ impl FieldType {
             }
             FieldType::Array(inner_type, size) => {
                 let inner_token = inner_type.generate_type_token();
-                // Maybe? need to convert array to vec for large arrays > 32 cause
+                // Maybe? need to convert arrays to vec for large arrays with size > 32 cause
                 // Serde doesn't support arrays > 32
                 if *size > 32 {
                     quote! { Vec<#inner_token> }
@@ -313,22 +418,10 @@ impl FieldType {
                             }
                         }
                     } else {
-                        // Fallback for unknown struct - skip some bytes and create a placeholder
-                        quote! {
-                            {
-                                reader.skip_bytes(std::mem::size_of::<u64>())?;
-                                Default::default()
-                            }
-                        }
+                        panic!("Unknown struct: {}", struct_name);
                     }
                 } else {
-                    // No type definitions available - fallback
-                    quote! {
-                        {
-                            reader.skip_bytes(std::mem::size_of::<u64>())?;
-                            Default::default()
-                        }
-                    }
+                    panic!("No type definitions available for struct: {}", struct_name);
                 }
             }
             FieldType::Vec(inner_type) => {
@@ -588,7 +681,8 @@ pub fn parse_field_type_recursive(
             }
 
             // Default to struct if we can't determine the type
-            return Ok(FieldType::Struct(defined_name));
+            // return Ok(FieldType::Struct(defined_name));
+            bail!("Unknown field type: {:#?}", field_type);
         }
     }
 

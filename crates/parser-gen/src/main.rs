@@ -40,7 +40,7 @@ pub struct ParserGenArgs {
     // (lending, staking, etc)
     #[clap(long)]
     pub parser_type: String,
-    /// Run mode: dry (stdout), temp (to parser-gen/ temp dir), or live (actual directories)
+    /// Run mode: dry (stdout), temp (to parser-gen/ temp dir), or live (mutate actual directories)
     #[clap(short, value_enum, default_value = "dry")]
     pub run_mode: RunMode,
     /// Path to dooot directory (relative to workspace root)
@@ -130,7 +130,6 @@ fn read_idl(path: PathBuf, args: ParserGenArgs) -> Result<()> {
 }
 
 pub struct AccountData {
-    name: String,
     discrim: Vec<String>,
 }
 
@@ -163,13 +162,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             .map(|x| x.as_u64().expect("discrims to be a number").to_string())
             .collect();
 
-        account_data.insert(
-            name.to_string(),
-            AccountData {
-                name: name.to_string(),
-                discrim,
-            },
-        );
+        account_data.insert(name.to_string(), AccountData { discrim });
     }
 
     // need to parse types first to build up the type registry
@@ -278,6 +271,8 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
             }
         }
     }
+
+    println!("type defs: {:#?}", type_defs);
 
     let mut dooot_names = vec![];
     let mut dooot_formatted_code = Vec::new();
@@ -484,37 +479,36 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     let sql_incoming_tables =
         generate_sql_incoming_tables(&account_data, &type_defs, &program_name);
 
-    if args.run_mode == RunMode::Dry {
-        println!(
-            "Would have written dooot: {}",
-            dooot_formatted_code.join("\n")
-        );
-        println!("\nWould have written SQL tables:\n{}", sql_incoming_tables);
-        return Ok(());
-    }
+    let sql_time_tables = generate_sql_time_tables(&account_data, &type_defs, &program_name);
 
-    // write doots to file
-    if args.run_mode == RunMode::Temp {
-        // insert into parser-gen directory
-        let mut path = env::current_dir()?;
-        path.push("crates/parser-gen/gen-temp/");
-        path.push(format!("{}.rs", program_name.to_lowercase()));
-        let mut file = File::create(&path)?;
-        file.write_all(dooot_formatted_code.join("\n").as_bytes())?;
-
-        let mut path = env::current_dir()?;
-        path.push("crates/parser-gen/gen-temp/");
-        path.push(format!("{}.sql", program_name.to_lowercase()));
-        let mut file = File::create(&path)?;
-        file.write_all(sql_incoming_tables.as_bytes())?;
-    }
-
-    if args.run_mode == RunMode::Live {
-        let mut path = env::current_dir()?;
-        path.push("crates/parser-gen/gen-temp/");
-        path.push(format!("{}.sql", program_name.to_lowercase()));
-        let mut file = File::create(&path)?;
-        file.write_all(sql_incoming_tables.as_bytes())?;
+    match args.run_mode {
+        RunMode::Temp => {
+            write_generated_files(
+                &program_name,
+                &dooot_formatted_code.join("\n"),
+                &sql_incoming_tables,
+                &sql_time_tables,
+                true,
+            )?;
+        }
+        RunMode::Live => {
+            write_generated_files(
+                &program_name,
+                &dooot_formatted_code.join("\n"),
+                &sql_incoming_tables,
+                &sql_time_tables,
+                false,
+            )?;
+        }
+        RunMode::Dry => {
+            println!(
+                "Would have written dooot: {}",
+                dooot_formatted_code.join("\n")
+            );
+            println!("\nWould have written SQL tables:\n{}", sql_incoming_tables);
+            println!("\nWould have written SQL time tables:\n{}", sql_time_tables);
+            return Ok(());
+        }
     }
 
     generate_parser_files(
@@ -525,6 +519,34 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
         &program_id,
         dooot_names,
     )?;
+
+    Ok(())
+}
+
+fn write_generated_files(
+    program_name: &str,
+    dooot_code: &str,
+    sql_incoming_tables: &str,
+    sql_time_tables: &str,
+    include_dooot: bool,
+) -> Result<()> {
+    let base_path = env::current_dir()?.join("crates/parser-gen/gen-temp/");
+
+    std::fs::create_dir_all(&base_path)?;
+
+    if include_dooot {
+        let dooot_path = base_path.join(format!("{}.rs", program_name.to_lowercase()));
+        let mut file = File::create(&dooot_path)?;
+        file.write_all(dooot_code.as_bytes())?;
+    }
+
+    let incoming_sql_path = base_path.join(format!("{}.sql", program_name.to_lowercase()));
+    let mut file = File::create(&incoming_sql_path)?;
+    file.write_all(sql_incoming_tables.as_bytes())?;
+
+    let time_sql_path = base_path.join(format!("time_ps_{}.sql", program_name.to_lowercase()));
+    let mut file = File::create(&time_sql_path)?;
+    file.write_all(sql_time_tables.as_bytes())?;
 
     Ok(())
 }
@@ -569,6 +591,78 @@ fn generate_sql_incoming_tables(
     sql_statements.join("\n\n")
 }
 
+fn generate_sql_time_tables(
+    account_data: &HashMap<String, AccountData>,
+    type_defs: &HashMap<String, TypeKind>,
+    program_name: &String,
+) -> String {
+    let mut sql_statements = Vec::new();
+
+    for (account_name, _) in account_data {
+        let time_table_name = format!("time_ps_{}_{}", program_name, account_name).to_snake_case();
+        let incoming_table_name =
+            format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
+        let account_pubkey_field = format!("{}_pubkey", account_name.to_snake_case());
+
+        let mut time_columns = vec![
+            "time DateTime64(6, 'UTC')".to_string(),
+            format!("{} FixedString(32)", account_pubkey_field),
+        ];
+
+        let mut mv_select_fields = vec![
+            "time".to_string(),
+            format!(
+                "base58Decode({}) as {}",
+                account_pubkey_field, account_pubkey_field
+            ),
+        ];
+
+        if let Some(TypeKind::Struct(fields)) = type_defs.get(account_name) {
+            for field in fields {
+                let time_column_type = field
+                    .field_type
+                    .to_time_table_representation(Some(type_defs));
+                time_columns.push(format!("{} {}", field.name, time_column_type));
+
+                let mv_field = field
+                    .field_type
+                    .to_materialized_view_conversion(&field.name);
+                mv_select_fields.push(mv_field);
+            }
+        }
+
+        let time_table_sql = format!(
+            r#"CREATE TABLE {} ON CLUSTER "{{cluster}}" (
+    {}
+) ENGINE = ReplicatedMergeTree()
+PARTITION BY toYYYYMM(time)
+ORDER BY ({}, time)
+TTL toDateTime(time) + INTERVAL 1 MONTH TO VOLUME 'volume_s3'
+SETTINGS storage_policy = 's3_tiered_policy';"#,
+            time_table_name,
+            time_columns.join(",\n    "),
+            account_pubkey_field
+        );
+
+        let mv_name = format!("mv_{}", time_table_name);
+        let mv_sql = format!(
+            r#"CREATE MATERIALIZED VIEW {} TO {} 
+AS SELECT
+    {}
+FROM {};"#,
+            mv_name,
+            time_table_name,
+            mv_select_fields.join(",\n    "),
+            incoming_table_name
+        );
+
+        sql_statements.push(time_table_sql);
+        sql_statements.push(mv_sql);
+    }
+
+    sql_statements.join("\n\n")
+}
+
 fn generate_parser_files(
     args: ParserGenArgs,
     account_data: &HashMap<String, AccountData>,
@@ -577,7 +671,6 @@ fn generate_parser_files(
     program_id: &String,
     dooot_names: Vec<String>,
 ) -> Result<()> {
-    // generate parser file
     let discriminator_constants = account_data
         .iter()
         .map(|(account_name, account_data)| {
@@ -616,16 +709,12 @@ fn generate_parser_files(
 
     let program_name_ident = syn::parse_str::<syn::Ident>(&program_name).unwrap();
     let program_name_str = syn::LitStr::new(&program_name, Span::call_site());
-    let program_name_gen = format!("{}_gen", program_name.to_lowercase());
-    let program_name_gen_ident = syn::parse_str::<syn::Ident>(&program_name_gen).unwrap();
 
     let match_arms = account_data
         .iter()
         .map(|(account_name, _account_data)| {
             let const_name = format!("{}_DISCRIMINATOR", account_name.TO_SHOUTY_SNEK_CASE());
             let const_name_ident = syn::parse_str::<syn::Ident>(&const_name).unwrap();
-            // todo we probably need to generate the account type struct
-            let account_type_ident = syn::parse_str::<syn::Ident>(account_name).unwrap();
             let dooot_variant = format!("Ps{}{}", program_name, account_name);
             let dooot_variant_ident = syn::parse_str::<syn::Ident>(&dooot_variant).unwrap();
             let dooot_struct = format!("Ps{}{}Dooot", program_name, account_name);
@@ -637,7 +726,6 @@ fn generate_parser_files(
                 _ => panic!("Account type is not a struct"),
             };
 
-            // Generate inline field assignments for dooot building
             let field_assignments = fields
                 .iter()
                 .map(|field| {
@@ -764,7 +852,6 @@ fn generate_parser_files(
 
     let parsers_path = match args.run_mode {
         RunMode::Temp => {
-            // insert into parser-gen directory
             let mut path = env::current_dir()?;
             path.push("crates/parser-gen/gen-temp/");
             path
@@ -808,7 +895,11 @@ fn generate_parser_files(
         std::fs::write(&mod_rs_path, module_line)?;
 
         let lib_rs_path = parsers_path.join("lib.rs");
-        let lib_content = std::fs::read_to_string(&lib_rs_path)?;
+        let lib_content = if lib_rs_path.exists() {
+            std::fs::read_to_string(&lib_rs_path)?
+        } else {
+            String::new()
+        };
         let new_module_line = format!("pub mod {};\n", args.parser_type);
 
         let lines: Vec<&str> = lib_content.lines().collect();
