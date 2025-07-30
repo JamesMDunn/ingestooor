@@ -5,6 +5,7 @@ use itertools::Itertools;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
+use std::collections::HashMap;
 use step_ingestooor_sdk::dooot::ClobUserDooot;
 use step_ingestooor_sdk::{
     dooot::{ClobFillEventDooot, Dooot},
@@ -124,6 +125,15 @@ pub struct BaseAtoms {
 pub struct QuoteAtoms {
     inner: u64,
 }
+const CANCEL_ORDER_LOG_DISCRIMINANT: [u8; 8] = [22, 65, 71, 33, 244, 235, 255, 215];
+
+#[repr(C)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
+pub struct CancelOrderLog {
+    pub market: Pubkey,
+    pub trader: Pubkey,
+    pub order_sequence_number: u64,
+}
 const MANIFEST_PROGRAM: &str = "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms";
 pub struct Manifest;
 
@@ -196,6 +206,7 @@ impl TransactionParserTrait for Manifest {
             })
             .collect::<Result<Vec<&PlaceOrderLog>, _>>()
             .map_err(|e| anyhow::anyhow!("Could not parse place order log: {}", e))?;
+
         let placed_orders_v2 = logs
             .iter()
             .filter_map(|log| {
@@ -211,9 +222,32 @@ impl TransactionParserTrait for Manifest {
             .collect::<Result<Vec<&PlaceOrderLogV2>, _>>()
             .map_err(|e| anyhow::anyhow!("Could not parse place order log v2: {}", e))?;
 
-        if fills.is_empty() && placed_orders.is_empty() && placed_orders_v2.is_empty() {
+        let cancelled_orders = logs
+            .iter()
+            .filter_map(|log| {
+                if log.len() < 8 {
+                    None
+                } else if log[0..8] == CANCEL_ORDER_LOG_DISCRIMINANT {
+                    let cancel_log = bytemuck::try_from_bytes::<CancelOrderLog>(&log[8..]);
+                    Some(cancel_log)
+                } else {
+                    None
+                }
+            })
+            .collect::<Result<Vec<&CancelOrderLog>, _>>()
+            .map_err(|e| anyhow::anyhow!("Could not parse cancelled order log: {}", e))?;
+
+        if fills.is_empty()
+            && placed_orders.is_empty()
+            && placed_orders_v2.is_empty()
+            && cancelled_orders.is_empty()
+        {
             return Ok(());
         }
+
+        // Track filled order information for correlation with cancelled orders
+        // Map of order_id -> (market_pubkey, filled_qty)
+        let mut filled_orders: HashMap<String, (String, u64)> = HashMap::new();
 
         for (market_pubkey, fills) in fills
             .into_iter()
@@ -248,6 +282,22 @@ impl TransactionParserTrait for Manifest {
             for fill in fills {
                 let price = Decimal::from(u64_slice_to_u128(fill.price));
 
+                // Track filled orders for both maker and taker
+                let maker_order_id = fill.maker_sequence_number.to_string();
+                let taker_order_id = fill.taker_sequence_number.to_string();
+
+                // Update maker order fills
+                filled_orders
+                    .entry(maker_order_id)
+                    .and_modify(|(_, qty)| *qty += fill.base_atoms)
+                    .or_insert((market_pubkey.clone(), fill.base_atoms));
+
+                // Update taker order fills
+                filled_orders
+                    .entry(taker_order_id)
+                    .and_modify(|(_, qty)| *qty += fill.base_atoms)
+                    .or_insert((market_pubkey.clone(), fill.base_atoms));
+
                 dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
                     time: txn.get_block_time(),
                     market_pubkey: market_pubkey.clone(),
@@ -272,7 +322,7 @@ impl TransactionParserTrait for Manifest {
                     market: market_pubkey.clone(),
                     account: "".to_string(), // they don't have a specific order acc so left as empty string
                     owner: placed_order.trader.to_string(),
-                    order_id: placed_order.order_index.to_string(),
+                    order_id: placed_order.order_sequence_number.to_string(),
                     is_buy: placed_order.is_bid.0 != 0,
                     price: Decimal::from(placed_order.price.inner[0]),
                     unfilled_qty: placed_order.base_atoms.inner,
@@ -290,7 +340,7 @@ impl TransactionParserTrait for Manifest {
                     market: market_pubkey.clone(),
                     account: "".to_string(), // they don't have a specific order acc so left as empty string
                     owner: placed_order.trader.to_string(),
-                    order_id: placed_order.order_index.to_string(),
+                    order_id: placed_order.order_sequence_number.to_string(),
                     is_buy: placed_order.is_bid.0 != 0,
                     price: Decimal::from(placed_order.price.inner[0]),
                     unfilled_qty: placed_order.base_atoms.inner,
@@ -298,6 +348,88 @@ impl TransactionParserTrait for Manifest {
                     quote_mint: quote_mint_pubkey.clone(),
                     expiry_ts: None,
                     closed: false,
+                };
+                dooot.push(Dooot::ClobUser(clob_dooot));
+            }
+        }
+        // Group cancelled orders by market to process them separately from fills
+        let cancelled_orders_by_market = cancelled_orders
+            .iter()
+            .group_by(|order| order.market.to_string());
+        for (market_pubkey, orders_iter) in cancelled_orders_by_market.into_iter() {
+            // Convert the iterator to a Vec for easier handling
+            let orders_for_market: Vec<&&CancelOrderLog> = orders_iter.collect();
+            if orders_for_market.is_empty() {
+                continue;
+            }
+
+            // Get market data to extract mint info
+            let market_data: Vec<u8> = match txn.get_account_data_after(&market_pubkey)? {
+                Some(data) => data,
+                None => {
+                    log::warn!(
+                        "Market {} for cancelled order has empty post data",
+                        market_pubkey
+                    );
+                    continue;
+                }
+            };
+
+            // Extract base and quote mint from market data
+            let base_mint_pubkey = Pubkey::new_from_array(
+                market_data[16..48]
+                    .try_into()
+                    .map_err(|_| anyhow::anyhow!("base mint not a pubkey"))?,
+            )
+            .to_string();
+
+            let quote_mint_pubkey = Pubkey::new_from_array(
+                market_data[48..80]
+                    .try_into()
+                    .map_err(|_| anyhow::anyhow!("quote mint not a pubkey"))?,
+            )
+            .to_string();
+
+            // Process each cancelled order
+            for &&order in &orders_for_market {
+                // Get order ID
+                let order_id = order.order_sequence_number.to_string();
+
+                // Check if this order was partially filled before cancellation
+                let (filled_qty, partially_filled) = match filled_orders.get(&order_id) {
+                    Some((_, qty)) => (*qty, true),
+                    None => (0, false),
+                };
+
+                // Add a debug log to show correlation
+                if partially_filled {
+                    log::debug!(
+                        "Order {} was partially filled with {} base atoms before cancellation",
+                        &order_id,
+                        filled_qty
+                    );
+                }
+
+                // Create a more informative ClobUserDooot with fill information
+                let clob_dooot = ClobUserDooot {
+                    time: txn.get_block_time(),
+                    program: MANIFEST_PROGRAM.to_string(),
+                    market: market_pubkey.clone(),
+                    account: "".to_string(), // they don't have a specific order acc so left as empty string
+                    owner: order.trader.to_string(),
+                    order_id,
+                    // For cancelled orders where we don't know if it was buy/sell, check filled_orders
+                    // Default to false if we don't know
+                    is_buy: false,
+                    price: Decimal::ZERO, // We don't have price info in cancel logs
+                    // Use the filled quantity from our tracking
+                    unfilled_qty: filled_qty,
+                    base_mint: base_mint_pubkey.clone(),
+                    quote_mint: quote_mint_pubkey.clone(),
+                    expiry_ts: None,
+                    // If the order was partially filled, it's not completely closed
+                    // Only fully unfilled orders that were cancelled are truly closed
+                    closed: !partially_filled,
                 };
                 dooot.push(Dooot::ClobUser(clob_dooot));
             }
@@ -339,6 +471,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
             .await
             .unwrap();
+        assert_eq!(dooots.len(), 8);
     }
     #[tokio::test]
     async fn same_decimals() {
