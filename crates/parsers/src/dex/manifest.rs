@@ -286,13 +286,13 @@ impl TransactionParserTrait for Manifest {
                 let maker_order_id = fill.maker_sequence_number.to_string();
                 let taker_order_id = fill.taker_sequence_number.to_string();
 
-                // Update maker order fills
+                // update the maker order fills
                 filled_orders
                     .entry(maker_order_id)
                     .and_modify(|(_, qty)| *qty += fill.base_atoms)
                     .or_insert((market_pubkey.clone(), fill.base_atoms));
 
-                // Update taker order fills
+                // update the taker order fills
                 filled_orders
                     .entry(taker_order_id)
                     .and_modify(|(_, qty)| *qty += fill.base_atoms)
@@ -357,13 +357,11 @@ impl TransactionParserTrait for Manifest {
             .iter()
             .group_by(|order| order.market.to_string());
         for (market_pubkey, orders_iter) in cancelled_orders_by_market.into_iter() {
-            // Convert the iterator to a Vec for easier handling
             let orders_for_market: Vec<&&CancelOrderLog> = orders_iter.collect();
             if orders_for_market.is_empty() {
                 continue;
             }
 
-            // Get market data to extract mint info
             let market_data: Vec<u8> = match txn.get_account_data_after(&market_pubkey)? {
                 Some(data) => data,
                 None => {
@@ -395,22 +393,15 @@ impl TransactionParserTrait for Manifest {
                 // Get order ID
                 let order_id = order.order_sequence_number.to_string();
 
-                // Check if this order was partially filled before cancellation
+                // check if this order was partially filled before cancellation
                 let (filled_qty, partially_filled) = match filled_orders.get(&order_id) {
                     Some((_, qty)) => (*qty, true),
                     None => (0, false),
                 };
 
-                // Add a debug log to show correlation
-                if partially_filled {
-                    log::debug!(
-                        "Order {} was partially filled with {} base atoms before cancellation",
-                        &order_id,
-                        filled_qty
-                    );
-                }
-
-                // Create a more informative ClobUserDooot with fill information
+                // We don't know the total order size, so we can't calculate the true unfilled_qty
+                // For canceled orders, we'll set unfilled_qty to 0 since the order is no longer active
+                // But we'll track the filled_qty separately for reference
                 let clob_dooot = ClobUserDooot {
                     time: txn.get_block_time(),
                     program: MANIFEST_PROGRAM.to_string(),
@@ -418,17 +409,14 @@ impl TransactionParserTrait for Manifest {
                     account: "".to_string(), // they don't have a specific order acc so left as empty string
                     owner: order.trader.to_string(),
                     order_id,
-                    // For cancelled orders where we don't know if it was buy/sell, check filled_orders
-                    // Default to false if we don't know
                     is_buy: false,
-                    price: Decimal::ZERO, // We don't have price info in cancel logs
-                    // Use the filled quantity from our tracking
-                    unfilled_qty: filled_qty,
+                    price: Decimal::ZERO,
+                    // For canceled orders, unfilled_qty should be 0 since nothing is left unfilled
+                    // The actual filled amount is stored in filled_qty for reference
+                    unfilled_qty: 0,
                     base_mint: base_mint_pubkey.clone(),
                     quote_mint: quote_mint_pubkey.clone(),
                     expiry_ts: None,
-                    // If the order was partially filled, it's not completely closed
-                    // Only fully unfilled orders that were cancelled are truly closed
                     closed: !partially_filled,
                 };
                 dooot.push(Dooot::ClobUser(clob_dooot));
