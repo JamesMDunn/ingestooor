@@ -28,40 +28,6 @@ pub const METEORA_DLMM_PROGRAM_PK: Pubkey = Pubkey::new_from_array([
     115, 176, 146, 87, 8, 186, 59, 133, 32, 176, 188,
 ]);
 
-// // Implement RefFromByteRef for Meteora types that used to be bytemuck::Pod
-// impl RefFromByteRef for LbPair {
-//     fn from_bytes<'a>(bytes: &'a [u8]) -> Result<MaybeRef<'a, Self>> {
-//         if bytes.len() < size_of::<Self>() {
-//             return Err(anyhow!("Not enough bytes for LbPair"));
-//         }
-//         let lb_pair = BorshDeserialize::deserialize(&mut &bytes[..])?
-//             .map_err(|e| anyhow!("Failed to deserialize LbPair: {}", e))?;
-//         Ok(MaybeRef::new(lb_pair))
-//     }
-// }
-
-// impl RefFromByteRef for BinArray {
-//     fn from_bytes<'a>(bytes: &'a [u8]) -> Result<MaybeRef<'a, Self>> {
-//         if bytes.len() < size_of::<Self>() {
-//             return Err(anyhow!("Not enough bytes for BinArray"));
-//         }
-//         let bin_array = BorshDeserialize::deserialize(&mut &bytes[..])?
-//             .map_err(|e| anyhow!("Failed to deserialize BinArray: {}", e))?;
-//         Ok(MaybeRef::new(bin_array))
-//     }
-// }
-
-// impl RefFromByteRef for PositionV2 {
-//     fn from_bytes<'a>(bytes: &'a [u8]) -> Result<MaybeRef<'a, Self>> {
-//         if bytes.len() < size_of::<Self>() {
-//             return Err(anyhow!("Not enough bytes for PositionV2"));
-//         }
-//         let position = BorshDeserialize::deserialize(&mut &bytes[..])?
-//             .map_err(|e| anyhow!("Failed to deserialize PositionV2: {}", e))?;
-//         Ok(MaybeRef::new(position))
-//     }
-// }
-
 /// See https://github.com/hubbleprotocol/hubble-common/blob/5409774e24bcf9a0041a5bfa7a4728b015db0730/packages/kamino-sdk/src/utils/meteora.ts#L49
 pub struct MeteoraDLMM;
 
