@@ -112,7 +112,7 @@ impl TransactionParserTrait for AllDomainsParser {
         &self,
         _decoded_transaction: &impl TransactionLike,
         _dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // let main_domains = decoded_transaction.get_accounts_typed_borsh::<MainDomain>()?;

@@ -33,7 +33,7 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
@@ -135,10 +135,10 @@ impl crate::TransactionParserTrait for XStepStaking {
 
             if supply.is_none() || vault_balance.is_none() {
                 if supply.is_none() {
-                    supply = ts_cache.get_supply(XSTEP_MINT, block_time).await?;
+                    supply = ch_cache.get_supply(XSTEP_MINT, block_time).await?;
                 }
                 if vault_balance.is_none() {
-                    vault_balance = ts_cache
+                    vault_balance = ch_cache
                         .get_token_account_balance(XSTEP_VAULT, block_time)
                         .await?;
                 }
