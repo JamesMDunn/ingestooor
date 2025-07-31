@@ -49,11 +49,20 @@ impl TransactionParserTrait for MeteoraDLMM {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let mut pool_lookup = HashMap::new();
-        let mut positions = HashMap::new();
-        let mut bin_arrays = HashMap::new();
+        let lb_pair_discriminator = LbPair::discriminator().1;
+        let position_discriminator = PositionV2::discriminator().1;
+        let bin_array_discriminator = BinArray::discriminator().1;
+
+        let accounts_len = txn.get_account_keys().len();
+        let mut pool_lookup = HashMap::with_capacity(accounts_len / 8);
+        let mut positions = HashMap::with_capacity(accounts_len / 4);
+        let mut bin_arrays = HashMap::with_capacity(accounts_len / 4);
 
         for account in txn.iter_accounts() {
+            if !account.datum_changed {
+                continue;
+            }
+
             let Some(account_data) = account.post_datum.as_ref() else {
                 continue;
             };
@@ -63,30 +72,25 @@ impl TransactionParserTrait for MeteoraDLMM {
             }
 
             let discriminator = account_data[..8].as_bytes();
+            let pubkey = account.pubkey; // Reuse pubkey
 
-            if discriminator == LbPair::discriminator().1 {
+            if discriminator == lb_pair_discriminator {
                 if let Ok(pool) =
                     <LbPair as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
                 {
-                    if account.datum_changed {
-                        pool_lookup.insert(account.pubkey, (account.clone(), pool));
-                    }
+                    pool_lookup.insert(pubkey, (account.clone(), pool));
                 }
-            } else if discriminator == PositionV2::discriminator().1 {
+            } else if discriminator == position_discriminator {
                 if let Ok(position) =
                     <PositionV2 as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
                 {
-                    if account.datum_changed {
-                        positions.insert(account.pubkey, (account.clone(), position));
-                    }
+                    positions.insert(pubkey, (account.clone(), position));
                 }
-            } else if discriminator == BinArray::discriminator().1 {
+            } else if discriminator == bin_array_discriminator {
                 if let Ok(bin_array) =
                     <BinArray as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
                 {
-                    if account.datum_changed {
-                        bin_arrays.insert(account.pubkey, (account.clone(), bin_array));
-                    }
+                    bin_arrays.insert(pubkey, (account.clone(), bin_array));
                 }
             }
         }
@@ -127,11 +131,12 @@ impl TransactionParserTrait for MeteoraDLMM {
             }
         }
 
-        for (key, (account, _bin_array_ref)) in bin_arrays {
-            let post_data = account
+        for (key, (account_key, _bin_array_ref)) in bin_arrays {
+            let post_data = account_key
                 .post_datum
                 .as_ref()
                 .ok_or_else(|| anyhow!("Missing post data for bin array account {}", key))?;
+
             let bin_array = bytemuck::try_from_bytes::<BinArray>(post_data.as_bytes())
                 .map_err(|e| anyhow!("Failed to parse bin array for {}: {}", key, e))?;
             let parsed_parts = bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect();
@@ -148,7 +153,6 @@ impl TransactionParserTrait for MeteoraDLMM {
         }
 
         for (_key, (account, _position_ref)) in positions {
-            // We need to get the position data from account.post_datum
             let post_data = account
                 .post_datum
                 .as_ref()
