@@ -53,10 +53,9 @@ impl TransactionParserTrait for MeteoraDLMM {
         let position_discriminator = PositionV2::discriminator().1;
         let bin_array_discriminator = BinArray::discriminator().1;
 
-        let accounts_len = txn.get_account_keys().len();
-        let mut pool_lookup = HashMap::with_capacity(accounts_len / 8);
-        let mut positions = HashMap::with_capacity(accounts_len / 4);
-        let mut bin_arrays = HashMap::with_capacity(accounts_len / 4);
+        let mut pool_lookup = HashMap::new();
+        let mut positions = HashMap::new();
+        let mut bin_arrays = HashMap::new();
 
         for account in txn.iter_accounts() {
             if !account.datum_changed {
