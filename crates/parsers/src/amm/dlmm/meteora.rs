@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use zstd::zstd_safe::WriteBuf;
 
 use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
@@ -63,9 +62,9 @@ impl TransactionParserTrait for MeteoraDLMM {
                 continue;
             }
 
-            let discriminator = &account_data[0..8];
+            let discriminator = account_data[..8].as_bytes();
 
-            if discriminator.as_bytes() == LbPair::discriminator().1.as_slice() {
+            if discriminator == LbPair::discriminator().1 {
                 if let Ok(pool) =
                     <LbPair as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
                 {
@@ -73,7 +72,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                         pool_lookup.insert(account.pubkey, (account.clone(), pool));
                     }
                 }
-            } else if discriminator.as_bytes() == PositionV2::discriminator().1.as_slice() {
+            } else if discriminator == PositionV2::discriminator().1 {
                 if let Ok(position) =
                     <PositionV2 as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
                 {
@@ -81,7 +80,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                         positions.insert(account.pubkey, (account.clone(), position));
                     }
                 }
-            } else if discriminator.as_bytes() == BinArray::discriminator().1.as_slice() {
+            } else if discriminator == BinArray::discriminator().1 {
                 if let Ok(bin_array) =
                     <BinArray as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
                 {
