@@ -47,8 +47,14 @@ where
     where
         T: 'a,
     {
-        let b =
-            bytemuck::try_from_bytes::<T>(bytes).map_err(|_| anyhow!("Failed to deserialize"))?;
+        let b = bytemuck::try_from_bytes::<T>(bytes).map_err(|e| {
+            anyhow!(
+                "Failed to deserialize {} from {} bytes: {}",
+                std::any::type_name::<T>(),
+                bytes.len(),
+                e
+            )
+        })?;
         Ok(MaybeRef::new_ref(b))
     }
 }
