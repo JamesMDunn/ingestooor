@@ -131,12 +131,15 @@ impl TransactionParserTrait for MeteoraDLMM {
         }
 
         for (key, (account_key, _bin_array_ref)) in bin_arrays {
-            let post_data = account_key
-                .post_datum
-                .as_ref()
-                .ok_or_else(|| anyhow!("Missing post data for bin array account {}", key))?;
+            let pre_data = account_key.unpack_pre_datum()?;
+            let post_data = account_key.unpack_post_datum()?;
+            let (is_closed, mut bin_array) = match (pre_data, post_data) {
+                (_, Some(post)) => (false, post),
+                (Some(pre), None) => (true, pre),
+                _ => continue,
+            };
 
-            let bin_array = bytemuck::try_from_bytes::<BinArray>(post_data.as_bytes())
+            let bin_array = bytemuck::try_from_bytes::<BinArray>(bin_array.as_mut_slice())
                 .map_err(|e| anyhow!("Failed to parse bin array for {}: {}", key, e))?;
             let parsed_parts = bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect();
 
@@ -146,24 +149,28 @@ impl TransactionParserTrait for MeteoraDLMM {
                 parts_account_pubkey: key.to_string(),
                 part_index: bin_array.index as i32,
                 parts: parsed_parts,
+                closed: is_closed,
             });
 
             dooot.push(parts_dooot);
         }
 
         for (_key, (account, _position_ref)) in positions {
-            let post_data = account
-                .post_datum
-                .as_ref()
-                .ok_or_else(|| anyhow!("Missing post data for position account {}", _key))?;
-            let pos_data = bytemuck::try_from_bytes::<PositionV2>(post_data.as_bytes())
+            let pre_data = account.unpack_pre_datum()?;
+            let post_data = account.unpack_post_datum()?;
+            let (is_closed, mut position_data) = match (pre_data, post_data) {
+                (_, Some(post)) => (false, post),
+                (Some(pre), None) => (true, pre),
+                _ => continue,
+            };
+
+            let pos_data = bytemuck::try_from_bytes::<PositionV2>(position_data.as_mut_slice())
                 .map_err(|e| anyhow!("Failed to parse position for {}: {}", _key, e))?;
 
             let user_pubkey = pos_data.owner.to_string();
 
             let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data);
 
-            // Now create user position dooot to insert
             let dlmm_position_dooot = Dooot::DlmmUser(DlmmUserDooot {
                 time,
                 lower_part_account_pubkey: lower_pk.to_string(),
@@ -182,6 +189,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 ],
                 lower_inner_id: pos_data.lower_bin_id,
                 upper_inner_id: pos_data.upper_bin_id,
+                closed: is_closed,
             });
 
             dooot.push(dlmm_position_dooot);
@@ -260,6 +268,7 @@ impl StateSource for MeteoraDLMM {
                 parts: bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 parts_account_pubkey: pk.to_string(),
                 pool_pubkey: bin_array.lb_pair.to_string(),
+                closed: false,
             });
 
             tx.send(bin_dooot)?;
@@ -287,6 +296,7 @@ impl StateSource for MeteoraDLMM {
                 ],
                 lower_inner_id: position.lower_bin_id,
                 upper_inner_id: position.upper_bin_id,
+                closed: false,
             });
 
             tx.send(dlmm_position_dooot)?;
