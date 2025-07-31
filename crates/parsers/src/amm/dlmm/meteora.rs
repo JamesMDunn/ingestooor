@@ -55,7 +55,6 @@ impl TransactionParserTrait for MeteoraDLMM {
         let mut bin_arrays = HashMap::new();
 
         for account in txn.iter_accounts() {
-            // Skip accounts without post data
             let Some(account_data) = account.post_datum.as_ref() else {
                 continue;
             };
@@ -130,7 +129,6 @@ impl TransactionParserTrait for MeteoraDLMM {
         }
 
         for (key, (account, _bin_array_ref)) in bin_arrays {
-            // Parse bin array from account data
             let post_data = account
                 .post_datum
                 .as_ref()
