@@ -253,8 +253,21 @@ impl FieldType {
         }
     }
 
-    // Generate materialized view field conversion for time tables
-    pub fn to_materialized_view_conversion(&self, field_name: &str) -> String {
+    // Generate materialized view field conversion for time tables (top-level with AS aliases)
+    pub fn to_materialized_view_conversion(
+        &self,
+        field_name: &str,
+        type_defs: Option<&HashMap<String, TypeKind>>,
+    ) -> String {
+        self.to_materialized_view_conversion_depth(field_name, type_defs, 0)
+    }
+
+    fn to_materialized_view_conversion_depth(
+        &self,
+        field_name: &str,
+        type_defs: Option<&HashMap<String, TypeKind>>,
+        depth: usize,
+    ) -> String {
         match self {
             // Numeric types - direct conversion
             FieldType::U128
@@ -272,26 +285,63 @@ impl FieldType {
             | FieldType::Bool
             | FieldType::String => field_name.to_string(),
             FieldType::Pubkey => {
-                format!("base58Decode({}) as {}", field_name, field_name)
+                if depth == 0 {
+                    format!("base58Decode({}) as {}", field_name, field_name)
+                } else {
+                    format!("base58Decode({})", field_name)
+                }
             }
             FieldType::Enum(_) => field_name.to_string(),
-            // Arrays of bytes - decode from base58 if it's a pubkey-like field?
-            FieldType::Array(inner, size) => {
+            FieldType::Array(inner, _size) => {
                 if let FieldType::U8 = **inner {
-                    if *size == 32 {
-                        format!("base58Decode({}) as {}", field_name, field_name)
+                    if depth == 0 {
+                        format!("base64Decode({}) as {}", field_name, field_name)
                     } else {
-                        // Other byte arrays - direct pass through
-                        field_name.to_string()
+                        format!("base64Decode({})", field_name)
                     }
                 } else {
-                    // Non-byte arrays - direct pass through
                     field_name.to_string()
                 }
             }
-            FieldType::Struct(_) | FieldType::Vec(_) | FieldType::Option(_) => {
-                field_name.to_string()
+            FieldType::Struct(struct_name) => {
+                // Handle nested struct conversion
+                if let Some(type_defs) = type_defs {
+                    if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
+                        let field_conversions: Vec<String> = fields
+                            .iter()
+                            .map(|field| {
+                                let nested_field_access = format!("{}.{}", field_name, field.name);
+                                field.field_type.to_materialized_view_conversion_depth(
+                                    &nested_field_access,
+                                    Some(type_defs),
+                                    depth + 1,
+                                )
+                            })
+                            .collect();
+
+                        if field_conversions
+                            .iter()
+                            .any(|conv| conv.contains("Decode(") || conv.contains("tuple("))
+                        {
+                            // If any nested field needs conversion, create tuple constructor
+                            let tuple_expr = format!("tuple({})", field_conversions.join(", "));
+                            if depth == 0 {
+                                format!("{} as {}", tuple_expr, field_name)
+                            } else {
+                                tuple_expr
+                            }
+                        } else {
+                            // No conversions needed, use field as-is
+                            field_name.to_string()
+                        }
+                    } else {
+                        field_name.to_string()
+                    }
+                } else {
+                    field_name.to_string()
+                }
             }
+            FieldType::Vec(_) | FieldType::Option(_) => field_name.to_string(),
         }
     }
 
@@ -535,12 +585,11 @@ impl FieldType {
                         }
                     }
                     _ => {
-                        // For primitive arrays, use borsh
                         let inner_token = inner_type.generate_type_token();
                         // if inner_token is u8 we can just use string
                         if inner_token.to_string() == "u8" {
                             quote! {
-                                reader.read_next_bytes_to_string(#size)?.replace('\0', "")
+                                reader.read_next_bytes_to_base_64(#size)?
                             }
                         } else if inner_token.to_string() == "u128" {
                             let size_usize = *size as usize;

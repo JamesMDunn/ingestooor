@@ -631,7 +631,7 @@ fn generate_sql_time_tables(
 
                 let mv_field = field
                     .field_type
-                    .to_materialized_view_conversion(&field.name);
+                    .to_materialized_view_conversion(&field.name, Some(&type_defs));
                 mv_select_fields.push(mv_field);
             }
         }
