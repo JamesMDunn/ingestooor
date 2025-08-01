@@ -574,8 +574,7 @@ fn generate_sql_incoming_tables(
 
         let mut columns = vec![
             "time DateTime64(6, 'UTC')".to_string(),
-            "account_pubkey FixedString(32)".to_string(),
-            "program_pubkey String".to_string(),
+            "account_pubkey String".to_string(),
         ];
 
         // Get the account type definition

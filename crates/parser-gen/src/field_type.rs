@@ -96,7 +96,7 @@ impl FieldType {
             FieldType::U32 => "u32".to_string(),
             FieldType::U16 => "u16".to_string(),
             FieldType::U8 => "u8".to_string(),
-            FieldType::I128 => "i128".to_string(),
+            FieldType::I128 => "String".to_string(),
             FieldType::I64 => "i64".to_string(),
             FieldType::I32 => "i32".to_string(),
             FieldType::I16 => "i16".to_string(),
@@ -133,7 +133,7 @@ impl FieldType {
             FieldType::U32 => "UInt32".to_string(),
             FieldType::U16 => "UInt16".to_string(),
             FieldType::U8 => "UInt8".to_string(),
-            FieldType::I128 => "Int128".to_string(),
+            FieldType::I128 => "String".to_string(),
             FieldType::I64 => "Int64".to_string(),
             FieldType::I32 => "Int32".to_string(),
             FieldType::I16 => "Int16".to_string(),
@@ -159,16 +159,16 @@ impl FieldType {
                             })
                             .collect();
 
-                        return format!("Array(Tuple({}))", tuple_fields.join(", "));
+                        return format!("Tuple({})", tuple_fields.join(", "));
                     }
                 }
                 panic!("Type definition not found for {}", name);
             }
             // enums to string for clickhouse
             FieldType::Enum(_) => "String".to_string(),
-            FieldType::Array(inner, size) => {
+            FieldType::Array(inner, _size) => {
                 if let FieldType::U8 = **inner {
-                    return format!("FixedString({})", size);
+                    return "String".to_string();
                 }
                 format!(
                     "Array({})",
@@ -227,7 +227,7 @@ impl FieldType {
                             })
                             .collect();
 
-                        return format!("Array(Tuple({}))", tuple_fields.join(", "));
+                        return format!("Tuple({})", tuple_fields.join(", "));
                     }
                 }
                 // Fallback to String if type definition not found
@@ -351,7 +351,7 @@ impl FieldType {
                 reader.read_next_pubkey()?.to_string()
             },
             FieldType::String => quote! {
-                reader.read_next_borsh_type::<String>()?
+                reader.read_next_borsh_type::<String>()?.replace('\0', "")
             },
             FieldType::U8 => quote! {
                 reader.read_next_single_byte()?
@@ -381,7 +381,7 @@ impl FieldType {
                 reader.read_next_le_i64()?
             },
             FieldType::I128 => quote! {
-                reader.read_next_le_i128()?
+                reader.read_next_le_i128()?.to_string()
             },
             FieldType::Bool => quote! {
                 reader.read_next_bool()?
@@ -540,7 +540,7 @@ impl FieldType {
                         // if inner_token is u8 we can just use string
                         if inner_token.to_string() == "u8" {
                             quote! {
-                                reader.read_next_bytes_to_string(#size)?
+                                reader.read_next_bytes_to_string(#size)?.replace('\0', "")
                             }
                         } else if inner_token.to_string() == "u128" {
                             let size_usize = *size as usize;
