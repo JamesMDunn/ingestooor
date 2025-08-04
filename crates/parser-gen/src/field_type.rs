@@ -292,17 +292,45 @@ impl FieldType {
                 }
             }
             FieldType::Enum(_) => field_name.to_string(),
-            FieldType::Array(inner, _size) => {
-                if let FieldType::U8 = **inner {
+            FieldType::Array(inner, _size) => match inner.as_ref() {
+                FieldType::U8 => {
                     if depth == 0 {
                         format!("base64Decode({}) as {}", field_name, field_name)
                     } else {
                         format!("base64Decode({})", field_name)
                     }
-                } else {
-                    field_name.to_string()
                 }
-            }
+                FieldType::Struct(struct_name) => {
+                    if let Some(type_defs) = type_defs {
+                        if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
+                            let conversions: Vec<String> = fields
+                                .iter()
+                                .map(|f| {
+                                    let inner_expr = format!("x.{}", f.name);
+                                    f.field_type.to_materialized_view_conversion_depth(
+                                        &inner_expr,
+                                        Some(type_defs),
+                                        depth + 2,
+                                    )
+                                })
+                                .collect();
+
+                            let map_lambda = format!("x -> tuple({})", conversions.join(", "));
+                            let array_map = format!("arrayMap({}, {})", map_lambda, field_name);
+                            if depth == 0 {
+                                format!("{} as {}", array_map, field_name)
+                            } else {
+                                array_map
+                            }
+                        } else {
+                            field_name.to_string()
+                        }
+                    } else {
+                        field_name.to_string()
+                    }
+                }
+                _ => field_name.to_string(),
+            },
             FieldType::Struct(struct_name) => {
                 // Handle nested struct conversion
                 if let Some(type_defs) = type_defs {
