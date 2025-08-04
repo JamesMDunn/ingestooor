@@ -311,10 +311,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
-<<<<<<< HEAD
-=======
         TransactionParser::from(JLP),
         TransactionParser::from(Nx),
->>>>>>> main
     ]
 }
