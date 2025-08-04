@@ -17,12 +17,14 @@ use crate::amm::raydium_v5::RaydiumV5;
 use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
+use crate::managed::lulo::Lulo;
 
 use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
 use crate::lending::hubble::parser::HubbleLend;
 use crate::lending::kamino::KaminoLend;
 use crate::lending::marginfi::Marginfi;
+use crate::lending::nx::Nx;
 use crate::lending::solend::parser::Solend;
 use crate::mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 use crate::misc::tr_referrals::TeamRaccoonsReferrals;
@@ -64,6 +66,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(TokenTransfer),
             StateSourcingParser::from(MeteoraDLMM),
             StateSourcingParser::from(SaberPools),
+            StateSourcingParser::from(Lulo),
             StateSourcingParser::from(AtrixAmmV1),
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
@@ -80,6 +83,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
             StateSourcingParser::from(JLP),
+            StateSourcingParser::from(Nx),
         ]
     }
 
@@ -123,6 +127,7 @@ pub enum StateSourcingParser {
     RaydiumCLMM,
     MeteoraDLMM,
     SaberPools,
+    Lulo,
     AtrixAmmV1,
     RaydiumAmmV4,
     Solend,
@@ -139,6 +144,7 @@ pub enum StateSourcingParser {
     PumpFunAMM,
     JupiterLimitOrderV2,
     JLP,
+    Nx,
 }
 pub struct AccountProviderAccount {
     pub pubkey: Pubkey,

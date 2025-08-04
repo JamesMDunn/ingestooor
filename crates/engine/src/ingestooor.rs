@@ -24,12 +24,18 @@ use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
     ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
     DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
-    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, MintInfoDooot,
-    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
-    OraclePriceEventDooot, RepeatingOrderUserDooot, RewardOptionUserDooot, SlotStatsGlobalDooot,
-    SolBalanceUserDooot, SolTransferEventDooot, SubscriptionPurchaseEventDooot,
-    SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot, TokenMissingOwnerGlobalDooot,
-    TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot, YieldBearingGlobalDooot,
+    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot,
+    MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
+    OraclePriceEventDooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot,
+    PsDefiTunaMarketDooot, PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
+    PsNxLendFragmetricPoolDooot, PsNxLendFragmetricUserDooot, PsNxLendLendingAccountDooot,
+    PsNxLendLendingPoolDooot, PsNxLendPositionDooot, PsNxLendSolayerPoolDooot,
+    PsNxLendVSolPoolDooot, PsNxLendVSolPositionDooot, PsNxLeverageJupiterAccountDooot,
+    PsNxLeverageMarginAccountDooot, PsNxLeverageMarginPoolDooot, RepeatingOrderUserDooot,
+    RewardOptionUserDooot, SlotStatsGlobalDooot, SolBalanceUserDooot, SolTransferEventDooot,
+    SubscriptionPurchaseEventDooot, SubscriptionUserDooot, SwapEventDooot, TokenBalanceUserDooot,
+    TokenMissingOwnerGlobalDooot, TokenPriceGlobalDooot, TokenTransferEventDooot, VaultInfoDooot,
+    YieldBearingGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
@@ -566,6 +572,8 @@ impl Ingestooor {
         let sol_balance_task = ch_data_writer.make_inserter_task::<SolBalanceUserDooot>()?;
         let liquidity_change_event_task =
             ch_data_writer.make_inserter_task::<LiquidityChangeEventDooot>()?;
+        let managed_account_task =
+            ch_data_writer.make_inserter_task::<ManagedAccountUserDooot>()?;
         let lp_info_gstate_task = ch_data_writer.make_inserter_task::<LPInfoDooot>()?;
         let dlmm_bin_array_task = ch_data_writer.make_inserter_task::<DlmmGlobalDooot>()?;
         let lp_user_dlmm_position_task = ch_data_writer.make_inserter_task::<DlmmUserDooot>()?;
@@ -582,6 +590,36 @@ impl Ingestooor {
         let subs_purchase_task =
             ch_data_writer.make_inserter_task::<SubscriptionPurchaseEventDooot>()?;
         let yield_brearing_task = ch_data_writer.make_inserter_task::<YieldBearingGlobalDooot>()?;
+        let defituna_fusion_pool_global_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaFusionPoolDooot>()?;
+        let defituna_lending_position_user_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaLendingPositionDooot>()?;
+        let defituna_market_task = ch_data_writer.make_inserter_task::<PsDefiTunaMarketDooot>()?;
+        let defituna_tuna_position_user_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaTunaPositionDooot>()?;
+        let defituna_vault_global_task =
+            ch_data_writer.make_inserter_task::<PsDefiTunaVaultDooot>()?;
+        let nx_lend_position_task = ch_data_writer.make_inserter_task::<PsNxLendPositionDooot>()?;
+        let nx_leverage_margin_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLeverageMarginPoolDooot>()?;
+        let nx_lend_vsol_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendVSolPoolDooot>()?;
+        let nx_leverage_margin_account_task =
+            ch_data_writer.make_inserter_task::<PsNxLeverageMarginAccountDooot>()?;
+        let nx_lend_solayer_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendSolayerPoolDooot>()?;
+        let nx_leverage_jupiter_account_task =
+            ch_data_writer.make_inserter_task::<PsNxLeverageJupiterAccountDooot>()?;
+        let nx_lend_lending_account_task =
+            ch_data_writer.make_inserter_task::<PsNxLendLendingAccountDooot>()?;
+        let nx_lend_lending_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendLendingPoolDooot>()?;
+        let nx_lend_vsol_position_task =
+            ch_data_writer.make_inserter_task::<PsNxLendVSolPositionDooot>()?;
+        let nx_lend_fragmetric_pool_task =
+            ch_data_writer.make_inserter_task::<PsNxLendFragmetricPoolDooot>()?;
+        let nx_lend_fragmetric_user_task =
+            ch_data_writer.make_inserter_task::<PsNxLendFragmetricUserDooot>()?;
 
         tokio::select! {
             _ = native_stake_event_task => {
@@ -641,6 +679,9 @@ impl Ingestooor {
             _ = global_clmm_state_task => {
                 log::info!("Global clmm state task finished");
             }
+            _ = managed_account_task => {
+                log::info!("Managed account task finished");
+            }
             _ = user_clmm_state_task => {
                 log::info!("User clmm state task finished");
             }
@@ -692,8 +733,55 @@ impl Ingestooor {
             _ = yield_brearing_task => {
                 log::info!("Yield bearing task finished");
             }
-        };
-
+            _ = defituna_fusion_pool_global_task => {
+                log::info!("DefiTuna fusion pool global task finished");
+            }
+            _ = defituna_lending_position_user_task => {
+                log::info!("DefiTuna lending position user task finished");
+            }
+            _ = defituna_market_task => {
+                log::info!("DefiTuna market task finished");
+            }
+            _ = defituna_tuna_position_user_task => {
+                log::info!("DefiTuna tuna position user task finished");
+            }
+            _ = defituna_vault_global_task => {
+                log::info!("DefiTuna vault global task finished");
+            }
+            _ = nx_lend_position_task => {
+                log::info!("Nx Lend Position task finished");
+            }
+            _ = nx_leverage_margin_pool_task => {
+                log::info!("Nx Leverage Margin Pool task finished");
+            }
+            _ = nx_lend_vsol_pool_task => {
+                log::info!("Nx Lend VSol Pool task finished");
+            }
+            _ = nx_leverage_margin_account_task => {
+                log::info!("Nx Leverage Margin Account task finished");
+            }
+            _ = nx_lend_solayer_pool_task => {
+                log::info!("Nx Lend Solayer Pool task finished");
+            }
+            _ = nx_leverage_jupiter_account_task => {
+                log::info!("Nx Leverage Jupiter Account task finished");
+            }
+            _ = nx_lend_lending_account_task => {
+                log::info!("Nx Lend Lending Account task finished");
+            }
+            _ = nx_lend_lending_pool_task => {
+                log::info!("Nx Lend Lending Pool task finished");
+            }
+            _ = nx_lend_vsol_position_task => {
+                log::info!("Nx Lend VSol Position task finished");
+            }
+            _ = nx_lend_fragmetric_pool_task => {
+                log::info!("Nx Lend Fragmetric Pool task finished");
+            }
+            _ = nx_lend_fragmetric_user_task => {
+                log::info!("Nx Lend Fragmetric User task finished");
+            }
+        }
         Ok(())
     }
 

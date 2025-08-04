@@ -3,6 +3,8 @@ pub mod dex;
 pub mod domains;
 pub mod farms;
 pub mod lending;
+pub mod managed;
+pub mod margin;
 pub mod mint_metadata;
 pub mod misc;
 pub mod oracles;
@@ -53,7 +55,10 @@ pub use farms::meteora_farms::MeteoraFarms;
 pub use farms::raydium_v3::RaydiumFarmsV3;
 pub use farms::raydium_v5::RaydiumFarmsV5;
 pub use farms::raydium_v6::RaydiumFarmsV6;
+pub use lending::nx::Nx;
 pub use lending::solend::parser::Solend;
+pub use managed::lulo::Lulo;
+pub use margin::defi_tuna::DefiTuna;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
 pub use oracles::pyth::PythReader;
 pub use repeating_order::JupiterDCA;
@@ -108,6 +113,7 @@ pub enum TransactionParser {
     JupV6,
     PhoenixV1,
     SolTransfer,
+    Lulo,
     Manifest,
     PythReader,
     XStepStaking,
@@ -137,6 +143,7 @@ pub enum TransactionParser {
     RaydiumCLMM,
     SaberPools,
     AtrixAmmV1,
+    DefiTuna,
     Saros,
     Solend,
     RaydiumFarmsV3,
@@ -154,6 +161,7 @@ pub enum TransactionParser {
     PumpFunAMM,
     JupiterLimitOrderV2,
     JLP,
+    Nx,
 }
 
 impl Clone for TransactionParser {
@@ -169,10 +177,12 @@ impl Clone for TransactionParser {
             TransactionParser::JupV6(_) => TransactionParser::JupV6(JupV6 {}),
             TransactionParser::PhoenixV1(_) => TransactionParser::PhoenixV1(PhoenixV1 {}),
             TransactionParser::PythReader(_) => TransactionParser::PythReader(PythReader {}),
+            TransactionParser::DefiTuna(_) => TransactionParser::DefiTuna(DefiTuna {}),
             TransactionParser::SolTransfer(_) => TransactionParser::SolTransfer(SolTransfer {}),
             TransactionParser::AllDomainsParser(_) => {
                 TransactionParser::AllDomainsParser(AllDomainsParser {})
             }
+            TransactionParser::Lulo(_) => TransactionParser::Lulo(Lulo {}),
             TransactionParser::Manifest(_) => TransactionParser::Manifest(Manifest {}),
             TransactionParser::XStepStaking(_) => TransactionParser::XStepStaking(XStepStaking {}),
             TransactionParser::SolayerAvs(_) => TransactionParser::SolayerAvs(SolayerAvs {}),
@@ -242,6 +252,7 @@ impl Clone for TransactionParser {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
             TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
+            TransactionParser::Nx(_) => TransactionParser::Nx(Nx {}),
         }
     }
 }
@@ -254,6 +265,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(TokenTransfer),
         TransactionParser::from(PhoenixV1),
         TransactionParser::from(SolTransfer),
+        TransactionParser::from(Lulo),
         // TransactionParser::from(AllDomainsParser),
         TransactionParser::from(PythReader),
         TransactionParser::from(Manifest),
@@ -271,6 +283,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
         TransactionParser::from(MarinadeFinance),
+        TransactionParser::from(DefiTuna),
         TransactionParser::from(KaminoVaults),
         TransactionParser::from(OpenbookV2),
         TransactionParser::from(Marginfi),
@@ -282,7 +295,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(HubbleLend),
         TransactionParser::from(MeteoraDLMM),
         TransactionParser::from(SaberPools),
-        TransactionParser::from(Saros),
+        // TransactionParser::from(Saros),
         TransactionParser::from(Solend),
         TransactionParser::from(RaydiumFarmsV3),
         TransactionParser::from(RaydiumFarmsV5),
@@ -298,5 +311,10 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(StepSubscriptions),
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
+<<<<<<< HEAD
+=======
+        TransactionParser::from(JLP),
+        TransactionParser::from(Nx),
+>>>>>>> main
     ]
 }
