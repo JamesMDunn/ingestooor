@@ -3,7 +3,7 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDateTime};
-use num_traits::{FromPrimitive, Zero};
+use num_traits::Zero;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
@@ -29,14 +29,7 @@ const SELLING_SIGNER: &str = "j1oAbxxiDUWvoHxEDhWE7THLjEkDQW2cSHYn2vttxTF";
 const ORDER_ACCOUNT_DISC: &[u8] = &[0x86, 0xad, 0xdf, 0xb9, 0x4d, 0x56, 0x1c, 0x33];
 const DISC_LEN: usize = 8;
 
-const CLICKHOUSE_PRECISION: u32 = 18;
 const CLICKHOUSE_SCALE: u32 = 9;
-const MAX_INTEGER_DIGITS: usize = (CLICKHOUSE_PRECISION - CLICKHOUSE_SCALE) as usize;
-
-pub struct DecimalsAndOrders {
-    mint_decimals: HashMap<Pubkey, u8>,
-    orders: HashMap<Pubkey, (Vec<u8>, Pubkey)>,
-}
 
 impl JupiterLimitOrderV2 {
     fn safe_decimal_from_u128(value: u128) -> Decimal {
@@ -115,34 +108,29 @@ impl JupiterLimitOrderV2 {
             expiry_ts,
         })
     }
-    fn compute_price(info: &OrderInfo, txn: &impl TransactionLike) -> Result<Decimal> {
+    fn compute_price(info: &OrderInfo, is_buy: bool) -> Result<(Decimal, u64)> {
         let making = Self::safe_decimal_from_u128(info.making_amount as u128);
         let taking = Self::safe_decimal_from_u128(info.taking_amount as u128);
 
-        let base_dec = txn.get_token_decimals(&info.input_mint)? as u32;
-        let quote_dec = txn.get_token_decimals(&info.output_mint)? as u32;
-
         if taking.is_zero() {
-            return Ok(Decimal::zero());
+            return Ok((Decimal::zero(), 0_u64));
         }
 
-        let exp = quote_dec as i64 - base_dec as i64;
-        let scale = if exp >= 0 {
-            Decimal::from_i128(10i128.pow(exp as u32)).expect("Decimal overflow")
+        // atoms-per-atoms price, no decimal adjustment
+        let mut price = making.checked_div(taking).unwrap_or(Decimal::zero());
+        price = price.round_dp(CLICKHOUSE_SCALE);
+
+        let unfilled_qty = if is_buy {
+            info.making_amount
         } else {
-            Decimal::new(1, (-exp) as u32)
+            info.taking_amount
         };
 
-        //left it like this rather than converting cuz the base mint and the quote mint's place is
-        // not changing even tho the txn changes to sell/buy
-        let mut price = making
-            .checked_div(taking)
-            .and_then(|v| v.checked_mul(scale))
-            .unwrap_or(Decimal::zero());
-        price = price.round_dp(CLICKHOUSE_SCALE);
-        Ok(price)
+        Ok((price, unfilled_qty))
     }
-    fn collect_mints_and_orders<A: AccountProvider>(acct_provider: A) -> Result<DecimalsAndOrders> {
+    fn collect_mints_and_orders<A: AccountProvider>(
+        acct_provider: A,
+    ) -> Result<HashMap<Pubkey, (Vec<u8>, Pubkey)>> {
         let order_disc = ORDER_ACCOUNT_DISC;
         let token_pid = Pubkey::from_str(TOKEN_PROGRAM_ID)?;
         let token22_pid = Pubkey::from_str(TOKEN_2022_PROGRAM_ID)?;
@@ -185,10 +173,7 @@ impl JupiterLimitOrderV2 {
                 }
             }
         }
-        Ok(DecimalsAndOrders {
-            mint_decimals: mint_map,
-            orders: order_map,
-        })
+        Ok(order_map)
     }
 }
 
@@ -254,20 +239,16 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 //they don't have specific order id in V1 and the only txn they have cancelOrder, so that im passing acct pk as unique_id
             };
             let prog = acct.post_owner_program.unwrap_or(JUPITER_LO_V2).to_string();
-            let (price, unfilled_qty) = match acct.post_owner_program {
-                None => (Decimal::zero(), Decimal::zero()),
+
+            let (price, unfilled_qty, closed) = match acct.post_owner_program {
+                None => (Decimal::zero(), 0_u64, true),
                 Some(_) => {
-                    let price = Self::compute_price(&info, txn)?;
+                    let (price, unfilled_qty) = Self::compute_price(&info, is_buy)?;
                     if price.is_zero() {
                         continue; // means taking is zero
                     }
-                    let rem = if is_buy {
-                        info.making_amount
-                    } else {
-                        info.taking_amount
-                    };
-                    let unfilled_qty = Decimal::from(rem as i128);
-                    (price, unfilled_qty)
+                    let closed = false;
+                    (price, unfilled_qty, closed)
                 }
             };
 
@@ -284,6 +265,7 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
                 base_mint: info.input_mint,
                 quote_mint: info.output_mint,
                 expiry_ts: info.expiry_ts,
+                closed,
             }));
         }
         Ok(())
@@ -307,10 +289,8 @@ impl StateSource for JupiterLimitOrderV2 {
                 return Ok(());
             }
         };
-        let mint_map = dos.mint_decimals;
-        let order_map = dos.orders;
 
-        for (order_pubkey, (data_vec, owner)) in order_map {
+        for (order_pubkey, (data_vec, owner)) in dos {
             if &data_vec[..DISC_LEN] != ORDER_ACCOUNT_DISC {
                 continue;
             }
@@ -331,46 +311,6 @@ impl StateSource for JupiterLimitOrderV2 {
                 }
             };
 
-            // input mint validation
-            let input_pk = match Pubkey::from_str(&info.input_mint) {
-                Ok(pk) => pk,
-                Err(e) => {
-                    log::warn!("Invalid input_mint {}: {:?}", info.input_mint, e);
-                    continue;
-                }
-            };
-            let in_decimals = match mint_map.get(&input_pk) {
-                Some(&d) => d,
-                None => {
-                    log::warn!(
-                        "Missing decimals for input_mint {}: skipping order {}",
-                        info.input_mint,
-                        order_pubkey
-                    );
-                    continue;
-                }
-            };
-
-            // output mint validation
-            let output_pk = match Pubkey::from_str(&info.output_mint) {
-                Ok(pk) => pk,
-                Err(e) => {
-                    log::warn!("Invalid output_mint {}: {:?}", info.output_mint, e);
-                    continue;
-                }
-            };
-            let out_decimals = match mint_map.get(&output_pk) {
-                Some(&d) => d,
-                None => {
-                    log::warn!(
-                        "Missing decimals for output_mint {}: skipping order {}",
-                        info.output_mint,
-                        order_pubkey
-                    );
-                    continue;
-                }
-            };
-
             if info.taking_amount == 0 {
                 continue;
             }
@@ -381,31 +321,13 @@ impl StateSource for JupiterLimitOrderV2 {
                 continue;
             }
 
-            let exp = out_decimals as i64 - in_decimals as i64;
-            let scale_factor = if exp >= 0 {
-                Decimal::from_i128(10i128.pow(exp as u32)).expect("scale overflow")
-            } else {
-                Decimal::new(1, (-exp) as u32)
-            };
-
+            // atoms-per-atoms
             let price = making
                 .checked_div(taking)
-                .and_then(|v| v.checked_mul(scale_factor))
                 .unwrap_or(Decimal::zero())
                 .round_dp(CLICKHOUSE_SCALE);
 
-            // Skip if price integer part exceeds ClickHouse Decimal(18,6) limits
-            let int_part_str = price.trunc().abs().to_string();
-            if int_part_str.len() > MAX_INTEGER_DIGITS {
-                log::warn!(
-                    "Price {} too large for Decimal(18,9), skipping order {}",
-                    price,
-                    order_pubkey
-                );
-                continue;
-            }
-
-            let unfilled_qty = Decimal::from(info.making_amount as i128);
+            let unfilled_qty = info.making_amount as u64;
 
             let clob_user_dooot = Dooot::ClobUser(ClobUserDooot {
                 time,
@@ -420,6 +342,7 @@ impl StateSource for JupiterLimitOrderV2 {
                 base_mint: info.input_mint,
                 quote_mint: info.output_mint,
                 expiry_ts: info.expiry_ts,
+                closed: false,
             });
             if let Err(e) = tx.send(clob_user_dooot) {
                 log::warn!("Failed to send dooot for {}: {:?}", order_pubkey, e);
@@ -463,7 +386,7 @@ mod tests {
                 "HtNEe9CzqmJqQPS1FksRkLuPiYzBUhRVfR66dznNeysN"
             );
             assert_eq!(clob.price, Decimal::from_str("0").unwrap());
-            assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
+            assert_eq!(clob.unfilled_qty, 0);
             assert_eq!(
                 clob.base_mint,
                 "DNvXa6zFwwuKaqrpxFxtLB5cXmWNT88bH752JdDtFBEV"
@@ -490,12 +413,11 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
-
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "9665897764384212524");
             assert_eq!(clob.price, Decimal::from_str("1.091703917").unwrap());
-            assert_eq!(clob.unfilled_qty, Decimal::from_str("45883320").unwrap());
+            assert_eq!(clob.unfilled_qty, 45883320);
             assert_eq!(
                 clob.base_mint,
                 "So11111111111111111111111111111111111111112"
@@ -521,16 +443,12 @@ mod tests {
             .invoke(&f_json, &mut dooot, &cache, &step_utils)
             .await
             .unwrap();
-
         assert_eq!(dooot.len(), 1);
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(!clob.is_buy);
             assert_eq!(clob.order_id, "17145284959675887166");
-            assert_eq!(clob.price, Decimal::from_str("146.509818342").unwrap());
-            assert_eq!(
-                clob.unfilled_qty,
-                Decimal::from_str("107490169425").unwrap()
-            );
+            assert_eq!(clob.price, Decimal::from_str("0.146509818").unwrap());
+            assert_eq!(clob.unfilled_qty, 107490169425_u64);
             assert_eq!(
                 clob.base_mint,
                 "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
@@ -557,12 +475,11 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
-
         if let Dooot::ClobUser(clob) = &dooot[0] {
             assert!(clob.is_buy);
             assert_eq!(clob.order_id, "16616626560520775950");
-            assert_eq!(clob.price, Decimal::from_str("0").unwrap());
-            assert_eq!(clob.unfilled_qty, Decimal::from_str("0").unwrap());
+            assert_eq!(clob.price, Decimal::from(0));
+            assert_eq!(clob.unfilled_qty, 0);
             assert_eq!(
                 clob.base_mint,
                 "71Jvq4Epe2FCJ7JFSF7jLXdNk1Wy4Bhqd9iL6bEFELvg"
