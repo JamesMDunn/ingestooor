@@ -363,6 +363,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
         let type_name_ident = syn::parse_str::<syn::Ident>(type_name).unwrap();
         let type_name_str = syn::LitStr::new(type_name, Span::call_site());
+
         match type_def {
             TypeKind::Enum(enum_def) => {
                 let variant_definitions = enum_def
@@ -522,13 +523,18 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
     }
 
     generate_parser_files(
-        args,
+        &args,
         &account_data,
         &type_defs,
         &program_name,
         &program_id,
-        dooot_names,
+        &dooot_names,
     )?;
+
+    // Update Dooot enum in Live mode
+    if args.run_mode == RunMode::Live {
+        update_dooot_enum(&dooot_names, &program_name, &args)?;
+    }
 
     Ok(())
 }
@@ -682,12 +688,12 @@ FROM {};"#,
 }
 
 fn generate_parser_files(
-    args: ParserGenArgs,
+    args: &ParserGenArgs,
     account_data: &HashMap<String, AccountData>,
     type_defs: &HashMap<String, TypeKind>,
     program_name: &String,
     program_id: &String,
-    dooot_names: Vec<String>,
+    dooot_names: &Vec<String>,
 ) -> Result<()> {
     let discriminator_constants = account_data
         .iter()
@@ -1003,6 +1009,216 @@ fn generate_parser_files(
     println!(
         "Parser generated successfully for {} in {}",
         program_name, args.parser_type
+    );
+
+    Ok(())
+}
+
+fn update_dooot_enum(
+    dooot_names: &[String],
+    program_name: &str,
+    args: &ParserGenArgs,
+) -> Result<()> {
+    let dooot_mod_path = args.get_dooot_path()?.join("mod.rs");
+
+    if !dooot_mod_path.exists() {
+        return Err(anyhow::anyhow!(
+            "Dooot mod.rs file not found at {:?}",
+            dooot_mod_path
+        ));
+    }
+
+    let content = std::fs::read_to_string(&dooot_mod_path)?;
+    let lines: Vec<&str> = content.lines().collect();
+
+    // Find the end of the Dooot enum (closing brace)
+    let mut enum_end_line = None;
+    let mut in_dooot_enum = false;
+
+    for (i, line) in lines.iter().enumerate() {
+        if line.contains("pub enum Dooot") {
+            in_dooot_enum = true;
+        } else if in_dooot_enum && line.trim() == "}" {
+            enum_end_line = Some(i);
+            break;
+        }
+    }
+
+    let enum_end_line =
+        enum_end_line.ok_or_else(|| anyhow::anyhow!("Could not find end of Dooot enum"))?;
+
+    // Find the ToSql impl match block - look for the match statement inside ToSql impl
+    let mut tosql_match_end = None;
+    let mut in_tosql_impl = false;
+    let mut in_match_block = false;
+    let mut brace_depth = 0;
+
+    for (i, line) in lines.iter().enumerate() {
+        if line.contains("impl ToSql for Dooot") {
+            in_tosql_impl = true;
+        } else if in_tosql_impl && line.trim().starts_with("match self") {
+            in_match_block = true;
+            // Count the opening brace of the match
+            if line.contains('{') {
+                brace_depth = 1;
+            }
+        } else if in_match_block {
+            // Count braces to find the end of the match block
+            for ch in line.chars() {
+                match ch {
+                    '{' => brace_depth += 1,
+                    '}' => {
+                        brace_depth -= 1;
+                        if brace_depth == 0 {
+                            tosql_match_end = Some(i);
+                            in_match_block = false;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !in_match_block {
+                break;
+            }
+        }
+    }
+
+    let tosql_match_end = tosql_match_end
+        .ok_or_else(|| anyhow::anyhow!("Could not find end of ToSql match block"))?;
+
+    // Find the to_sql_checked impl match block end - look for the second match block
+    let mut tosql_checked_match_end = None;
+    let mut in_tosql_checked_impl = false;
+    let mut in_match_block = false;
+    let mut brace_depth = 0;
+
+    for (i, line) in lines.iter().enumerate().skip(tosql_match_end + 1) {
+        if line.contains("fn to_sql_checked") {
+            in_tosql_checked_impl = true;
+        } else if in_tosql_checked_impl && line.trim().starts_with("match self") {
+            in_match_block = true;
+            // Count the opening brace of the match
+            if line.contains('{') {
+                brace_depth = 1;
+            }
+        } else if in_match_block {
+            // Count braces to find the end of the match block
+            for ch in line.chars() {
+                match ch {
+                    '{' => brace_depth += 1,
+                    '}' => {
+                        brace_depth -= 1;
+                        if brace_depth == 0 {
+                            tosql_checked_match_end = Some(i);
+                            in_match_block = false;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !in_match_block {
+                break;
+            }
+        }
+    }
+
+    let tosql_checked_match_end = tosql_checked_match_end
+        .ok_or_else(|| anyhow::anyhow!("Could not find end of to_sql_checked match block"))?;
+
+    let mut new_variants = Vec::new();
+    let mut new_match_arms = Vec::new();
+    let mut new_checked_match_arms = Vec::new();
+
+    for dooot_name in dooot_names {
+        let account_name = dooot_name
+            .strip_prefix(&format!("Ps{}", program_name))
+            .and_then(|s| s.strip_suffix("Dooot"))
+            .unwrap_or(dooot_name);
+
+        let variant_name = format!("Ps{}{}", program_name, account_name);
+        let variant_line = format!("    {}({}),", variant_name, dooot_name);
+
+        let variant_exists = lines
+            .iter()
+            .any(|line| line.contains(&format!("{}(", variant_name)));
+
+        if !variant_exists {
+            new_variants.push(variant_line);
+
+            // Create corresponding ToSql match arm following the existing pattern
+            let match_arm = format!("            Dooot::{}(_s) => {{", variant_name);
+            let error_msg = format!(
+                "                Err(\"{}{} cannot write to postgres\".into())",
+                program_name, account_name
+            );
+            let match_arm_close = "            }".to_string();
+
+            new_match_arms.push(match_arm);
+            new_match_arms.push(error_msg);
+            new_match_arms.push(match_arm_close);
+
+            // Create corresponding ToSqlChecked match arm following the existing pattern
+            let checked_match_arm = format!("            Dooot::{}(_s) => {{", variant_name);
+            let checked_error_msg = format!(
+                "                Err(\"{}{} cannot write to postgres\".into())",
+                program_name, account_name
+            );
+            let checked_match_arm_close = "            }".to_string();
+
+            new_checked_match_arms.push(checked_match_arm);
+            new_checked_match_arms.push(checked_error_msg);
+            new_checked_match_arms.push(checked_match_arm_close);
+        }
+    }
+
+    if new_variants.is_empty() {
+        println!(
+            "All Dooot variants already exist for {}, no updates needed",
+            program_name
+        );
+        return Ok(());
+    }
+
+    // Build new content
+    let mut new_lines = Vec::new();
+
+    // Add lines up to enum end
+    new_lines.extend_from_slice(&lines[..enum_end_line]);
+
+    // Add new variants
+    for variant in &new_variants {
+        new_lines.push(variant.as_str());
+    }
+
+    // Add enum closing brace and lines up to ToSql match end
+    new_lines.extend_from_slice(&lines[enum_end_line..tosql_match_end]);
+
+    // Add new match arms
+    for match_arm in &new_match_arms {
+        new_lines.push(match_arm.as_str());
+    }
+
+    // Add remaining lines up to ToSqlChecked match end
+    new_lines.extend_from_slice(&lines[tosql_match_end..tosql_checked_match_end]);
+
+    // Add new checked match arms
+    for match_arm in &new_checked_match_arms {
+        new_lines.push(match_arm.as_str());
+    }
+
+    // Add remaining lines
+    new_lines.extend_from_slice(&lines[tosql_checked_match_end..]);
+
+    // Write back to file
+    let new_content = new_lines.join("\n");
+    std::fs::write(&dooot_mod_path, new_content)?;
+
+    println!(
+        "Updated Dooot enum with {} new variants for {}",
+        new_variants.len(),
+        program_name
     );
 
     Ok(())
