@@ -22,10 +22,10 @@ use solana_transaction_status::{
 };
 use step_ingestooor_sdk::dooot::{
     AccountInfoDooot, ClaimableBalanceUserDooot, ClmmGlobalDooot, ClmmTickGlobalDooot,
-    ClmmUserDooot, ClobFillGlobalDooot, ClobGlobalDooot, ClobUserDooot, DlmmGlobalDooot,
-    DlmmUserDooot, DoootTrait, FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot,
-    LendingGlobalDooot, LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot,
-    MintInfoDooot, MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
+    ClmmUserDooot, ClobFillEventDooot, ClobUserDooot, DlmmGlobalDooot, DlmmUserDooot, DoootTrait,
+    FarmGlobalDooot, FarmInfoDooot, FarmUserDooot, LPInfoDooot, LendingGlobalDooot,
+    LendingUserDooot, LiquidityChangeEventDooot, ManagedAccountUserDooot, MintInfoDooot,
+    MintSupplyGlobalDooot, MintUnderlyingsGlobalDooot, NativeStakeEventDooot,
     OraclePriceEventDooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot,
     PsDefiTunaMarketDooot, PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
     PsNxLendFragmetricPoolDooot, PsNxLendFragmetricUserDooot, PsNxLendLendingAccountDooot,
@@ -143,23 +143,23 @@ impl Ingestooor {
                 //wait for either trigger
                 tokio::select! {
                     _ = term_signal.recv() => {
-                        log::info!("received SIGTERM");
+                        info!("received SIGTERM");
                     }
                     _ = int_signal.recv() => {
-                        log::info!("received SIGINT");
+                        info!("received SIGINT");
                     }
                 }
 
-                log::info!("stopping incoming parsing...");
+                info!("stopping incoming parsing...");
                 term_signal_incoming_setter.store(true, std::sync::atomic::Ordering::Relaxed);
-                log::info!(
+                info!(
                     "waiting {SCHEMAS_EXTRA_SECS_AFTER_STOP} seconds to allow dooots to write..."
                 );
                 tokio::time::sleep(std::time::Duration::from_secs(
                     SCHEMAS_EXTRA_SECS_AFTER_STOP,
                 ))
                 .await;
-                log::info!("stopping dooot writing...");
+                info!("stopping dooot writing...");
                 //for whatever reason, this wont stop our dooot consumer task
                 //leaving here to display intent
                 term_signal_dooot_setter.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -263,7 +263,7 @@ impl Ingestooor {
             .take_while(|(.., term_signal)| {
                 let is_term = term_signal.load(std::sync::atomic::Ordering::Relaxed);
                 if is_term {
-                    log::info!("received term signal, stopping message consumer");
+                    info!("received term signal, stopping message consumer");
                 }
                 future::ready(!is_term)
             })
@@ -374,7 +374,7 @@ impl Ingestooor {
         &self,
         mut dooot_receiver: Receiver<(Acker, Vec<Dooot>)>,
     ) -> Result<()> {
-        log::debug!("creating dooot writer");
+        debug!("creating dooot writer");
         if self.prefetch > 16000 {
             log::warn!(
                 "Opening dooot channel... This might fail/hang if prefetch is too high, which it seems to be (current: {})",
@@ -382,7 +382,7 @@ impl Ingestooor {
             );
         }
         let send_channel = self.rabbit.create_channel().await?;
-        log::debug!("Dooot channel opened");
+        debug!("Dooot channel opened");
         //enable transactions
         let dooot_exchange_name = self.queue_info.dooot_queue_name.clone();
 
@@ -390,14 +390,14 @@ impl Ingestooor {
 
         // Will be emptied on every loop, so use up to capacity
         let recv_without_realloc = recv_buffer.capacity();
-        log::debug!("Starting dooot writer loop");
+        debug!("Starting dooot writer loop");
         loop {
-            log::debug!("waiting for dooot vectors");
+            debug!("waiting for dooot vectors");
             dooot_receiver
                 .recv_many(&mut recv_buffer, recv_without_realloc)
                 .await;
 
-            log::debug!("received {} dooot vectors", recv_buffer.len());
+            debug!("received {} dooot vectors", recv_buffer.len());
 
             //per docs, if 0 is recieved, this means the sender has been dropped
             if recv_buffer.is_empty() {
@@ -411,7 +411,7 @@ impl Ingestooor {
 
                 for (dooot_name, dooot) in dooot.into_iter() {
                     let dooot = dooot.collect::<Vec<_>>();
-                    log::debug!(
+                    debug!(
                         "sending dooot {dooot_name} message with {} dooots to {dooot_exchange_name}",
                         dooot.len(),
                     );
@@ -436,7 +436,7 @@ impl Ingestooor {
                     if let Err(e) = send_result {
                         log::error!("failed to send dooot message, nacking: {e:#?}");
                         delivery
-                            .nack(lapin::options::BasicNackOptions::default())
+                            .nack(BasicNackOptions::default())
                             .await
                             .expect("failed to nack message");
                         break 'outer;
@@ -444,12 +444,12 @@ impl Ingestooor {
                 }
                 log::trace!("acked message after sending dooot message");
                 delivery
-                    .ack(lapin::options::BasicAckOptions::default())
+                    .ack(BasicAckOptions::default())
                     .await
                     .expect("failed to ack message");
             }
         }
-        log::info!("dooot rabbit writer has ended");
+        info!("dooot rabbit writer has ended");
         Ok(())
     }
 
@@ -469,13 +469,13 @@ impl Ingestooor {
             .take_while(|_| {
                 let is_term = self.term_signal_dooot.load(std::sync::atomic::Ordering::Relaxed);
                 if is_term {
-                    log::info!("received term signal, stopping dooot consumer");
+                    info!("received term signal, stopping dooot consumer");
                 }
                 future::ready(!is_term)
             })
             // .chunks(500) //todo make this configurable
             .for_each_concurrent(None, move |delivery| async move {
-                log::debug!("received dooot message");
+                debug!("received dooot message");
                 // let delivery: Result<Vec<Delivery>, lapin::Error> = delivery.into_iter().collect();
                 let delivery = delivery.expect("failed to receive dooot message");
                 let dooot_strings = delivery.data.split(|a| *a == b'\n');
@@ -485,7 +485,7 @@ impl Ingestooor {
                     .collect::<Result<Vec<Dooot>, _>>();
                 match message {
                     Ok(dooots) => {
-                        log::debug!("received dooots of length: {:#?}", dooots.len());
+                        debug!("received dooots of length: {:#?}", dooots.len());
                         if dooots.is_empty() { //could be filtered out by proc_name requirement, we dont write everything to tsdb
                             delivery
                                 .ack(BasicAckOptions::default())
@@ -523,13 +523,13 @@ impl Ingestooor {
             })
             .into_future();
         read_task.await;
-        log::info!("dooot consumer has ended");
+        info!("dooot consumer has ended");
         Ok(())
     }
 
     async fn create_clickhouse_doooot_consumer(&self) -> Result<()> {
         let Some(ch_client) = &self.ch_client else {
-            log::info!("No clickhouse client found, not writing to clickhouse");
+            info!("No clickhouse client found, not writing to clickhouse");
             return Ok(());
         };
         let ch_data_writer = CHDataWriter::new(
@@ -552,15 +552,14 @@ impl Ingestooor {
         let mint_underlyings_task =
             ch_data_writer.make_inserter_task::<MintUnderlyingsGlobalDooot>()?;
         let swap_task = ch_data_writer.make_inserter_task::<SwapEventDooot>()?;
-        let clob_fill_task = ch_data_writer.make_inserter_task::<ClobFillGlobalDooot>()?;
         let slot_stats_task = ch_data_writer.make_inserter_task::<SlotStatsGlobalDooot>()?;
         let token_missing_owner_task =
             ch_data_writer.make_inserter_task::<TokenMissingOwnerGlobalDooot>()?;
         let mint_metadata_task = ch_data_writer.make_inserter_task::<MintInfoDooot>()?;
         let account_metadata_task = ch_data_writer.make_inserter_task::<AccountInfoDooot>()?;
         // No NftActivity task
-        let order_book_gstate_task = ch_data_writer.make_inserter_task::<ClobGlobalDooot>()?;
-        let open_order_ustate_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
+        let clob_fill_event_task = ch_data_writer.make_inserter_task::<ClobFillEventDooot>()?;
+        let clob_user_task = ch_data_writer.make_inserter_task::<ClobUserDooot>()?;
         let lending_gstate_task = ch_data_writer.make_inserter_task::<LendingGlobalDooot>()?;
         let lending_ustate_task = ch_data_writer.make_inserter_task::<LendingUserDooot>()?;
         let repeating_order_user_task =
@@ -629,13 +628,12 @@ impl Ingestooor {
         tasks.push(supply_change_task);
         tasks.push(mint_underlyings_task);
         tasks.push(swap_task);
-        tasks.push(clob_fill_task);
+        tasks.push(clob_fill_event_task);
         tasks.push(slot_stats_task);
         tasks.push(token_missing_owner_task);
         tasks.push(mint_metadata_task);
         tasks.push(account_metadata_task);
-        tasks.push(order_book_gstate_task);
-        tasks.push(open_order_ustate_task);
+        tasks.push(clob_user_task);
         tasks.push(lending_gstate_task);
         tasks.push(lending_ustate_task);
         tasks.push(repeating_order_user_task);

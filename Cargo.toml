@@ -14,7 +14,7 @@ clippy.unwrap_used = "deny"
 
 
 # update this if there are Dooot changes!
-version = "0.5.0"
+version = "0.5.1"
 
 
 authors = ["Dana <dana@step.finance>", "Quellen <quellen@step.finance>"]
@@ -101,7 +101,6 @@ step-common-rust = { path = "./libs/step-common-rust/crates/step-common-rust" }
 ### SOLANA DEPS. PLEASE KEEP THEM UNDER THIS COMMENT. WE USE THIS SECTION TO COPY-PASTE TO step-common-rust dir
 # agave
 solana-client = "=2.2.16"
-solana-program = "=2.2.16"
 solana-transaction-status = "=2.2.16"
 solana-account-decoder = "=2.2.16"
 solana-ledger = "=2.2.16"
