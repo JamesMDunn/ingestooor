@@ -1,4 +1,4 @@
-use std::{collections::HashMap, ops::Deref, str::FromStr};
+use std::collections::HashMap;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -49,41 +49,65 @@ impl TransactionParserTrait for MeteoraDLMM {
         _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
-        let (pools, positions, bin_arrays) =
-            txn.get_accounts_typed_3::<LbPair, PositionV2, BinArray>()?;
-        let pool_lookup = pools
-            .into_iter()
-            .map(|p| Ok((Pubkey::from_str(p.pubkey)?, p)))
-            .collect::<Result<HashMap<_, _>>>()?;
+        let lb_pair_discriminator = LbPair::discriminator().1;
+        let position_discriminator = PositionV2::discriminator().1;
+        let bin_array_discriminator = BinArray::discriminator().1;
 
-        let changed_pools = pool_lookup.iter().filter_map(|(key, pool)| {
-            if pool.post_bytes_exist() {
-                Some(key)
-            } else {
-                None
+        let mut pool_lookup = HashMap::new();
+        let mut positions = HashMap::new();
+        let mut bin_arrays = HashMap::new();
+
+        for account in txn.iter_accounts() {
+            if !account.datum_changed {
+                continue;
             }
-        });
 
-        let changed_positions = positions
-            .into_iter()
-            .filter(|p| p.is_changed && p.post_bytes_exist());
+            let Some(account_data) = account.post_datum.as_ref() else {
+                continue;
+            };
+
+            if account_data.len() < 8 {
+                continue;
+            }
+
+            let discriminator = account_data[..8].as_bytes();
+            let pubkey = account.pubkey; // Reuse pubkey
+
+            if discriminator == lb_pair_discriminator {
+                if let Ok(pool) =
+                    <LbPair as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
+                {
+                    pool_lookup.insert(pubkey, (account.clone(), pool));
+                }
+            } else if discriminator == position_discriminator {
+                if let Ok(position) =
+                    <PositionV2 as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
+                {
+                    positions.insert(pubkey, (account.clone(), position));
+                }
+            } else if discriminator == bin_array_discriminator {
+                if let Ok(bin_array) =
+                    <BinArray as RefFromByteRef>::from_bytes(account_data[8..].as_bytes())
+                {
+                    bin_arrays.insert(pubkey, (account.clone(), bin_array));
+                }
+            }
+        }
+
         let time = txn.get_block_time();
 
-        for pool_key in changed_pools {
+        for pool_key in pool_lookup.keys() {
             let entry = pool_lookup
                 .get(pool_key)
                 .ok_or_else(|| anyhow!("UNREACHABLE - should find pool in lookup"))?;
-
-            let Some(pool) = entry.get_post()? else {
-                continue;
-            };
+            let pool = &entry.1;
 
             let token_x = pool.token_x_mint.to_string();
             let token_y = pool.token_y_mint.to_string();
             let vault_x = pool.reserve_x.to_string();
             let vault_y = pool.reserve_y.to_string();
 
-            if entry.was_created {
+            if entry.0.was_created {
                 let info_dooot = Dooot::LPInfo(LPInfoDooot {
                     time,
                     curve_type: CurveType::DynamicLiquidity,
@@ -106,21 +130,20 @@ impl TransactionParserTrait for MeteoraDLMM {
             }
         }
 
-        for acct in bin_arrays {
-            if !acct.is_changed {
-                continue;
-            }
+        for (key, (account_key, _bin_array_ref)) in bin_arrays {
+            let post_data = account_key
+                .post_datum
+                .as_ref()
+                .ok_or_else(|| anyhow!("Missing post data for bin array account {}", key))?;
 
-            let Some(bin_array) = acct.get_post()? else {
-                continue;
-            };
-
+            let bin_array = bytemuck::try_from_bytes::<BinArray>(post_data.as_bytes())
+                .map_err(|e| anyhow!("Failed to parse bin array for {}: {}", key, e))?;
             let parsed_parts = bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect();
 
             let parts_dooot = Dooot::DlmmGlobal(DlmmGlobalDooot {
                 time,
                 pool_pubkey: bin_array.lb_pair.to_string(),
-                parts_account_pubkey: acct.pubkey.to_string(),
+                parts_account_pubkey: key.to_string(),
                 part_index: bin_array.index as i32,
                 parts: parsed_parts,
             });
@@ -128,14 +151,17 @@ impl TransactionParserTrait for MeteoraDLMM {
             dooot.push(parts_dooot);
         }
 
-        for pos in changed_positions {
-            let Some(pos_data) = pos.get_post()? else {
-                continue;
-            };
+        for (_key, (account, _position_ref)) in positions {
+            let post_data = account
+                .post_datum
+                .as_ref()
+                .ok_or_else(|| anyhow!("Missing post data for position account {}", _key))?;
+            let pos_data = bytemuck::try_from_bytes::<PositionV2>(post_data.as_bytes())
+                .map_err(|e| anyhow!("Failed to parse position for {}: {}", _key, e))?;
 
             let user_pubkey = pos_data.owner.to_string();
 
-            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data.deref());
+            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(pos_data);
 
             // Now create user position dooot to insert
             let dlmm_position_dooot = Dooot::DlmmUser(DlmmUserDooot {
@@ -242,7 +268,7 @@ impl StateSource for MeteoraDLMM {
         for position in positions {
             let position = PositionV2::from_bytes(&position).map_err(|e| anyhow!(e))?;
 
-            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(position.deref());
+            let (lower_pk, upper_pk) = Self::derive_lower_and_upper_pubkeys(&position);
 
             let dlmm_position_dooot = Dooot::DlmmUser(DlmmUserDooot {
                 time: blocktime,
@@ -390,11 +416,14 @@ impl MeteoraDLMM {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::str::FromStr;
 
-    use solana_sdk::pubkey::Pubkey;
-
     use super::{MeteoraDLMM, METEORA_DLMM_PROGRAM};
+    use crate::TransactionParserTrait;
+    use solana_sdk::pubkey::Pubkey;
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
 
     #[test]
     fn check_math_overflows() {
@@ -430,5 +459,20 @@ mod tests {
 
         assert_eq!(lower_pubkey, "A7gbKm6RrhgYqjosSjk2xhL8pRyapSKbKYZc6887jVkj");
         assert_eq!(upper_pubkey, "CPsd3qWfeds4DZ4VUsxebqtgyVi7MPr2BPkPaHBucKGh");
+    }
+
+    #[tokio::test]
+    async fn failing_dlq() {
+        let file = fs::read_to_string("./tests/meteora_amm/meteora_failing.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = MeteoraDLMM {};
+        let (step_utils, cache) = init_test_extras_bare().await;
+        let mut dooots = vec![];
+
+        parser
+            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
     }
 }
