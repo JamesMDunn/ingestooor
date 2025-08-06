@@ -769,6 +769,47 @@ fn generate_parser_files(
         })
         .collect::<Vec<_>>();
 
+    let state_match_arms = account_data
+        .iter()
+        .map(|(account_name, _account_data)| {
+            let const_name = format!("{}_DISCRIMINATOR", account_name.TO_SHOUTY_SNEK_CASE());
+            let const_name_ident = syn::parse_str::<syn::Ident>(&const_name).unwrap();
+            let dooot_variant = format!("Ps{}{}", program_name, account_name);
+            let dooot_variant_ident = syn::parse_str::<syn::Ident>(&dooot_variant).unwrap();
+            let dooot_struct = format!("Ps{}{}Dooot", program_name, account_name);
+            let dooot_struct_ident = syn::parse_str::<syn::Ident>(&dooot_struct).unwrap();
+
+            let account_type = type_defs.get(account_name).unwrap();
+            let fields = match account_type {
+                TypeKind::Struct(fields) => fields,
+                _ => panic!("Account type is not a struct"),
+            };
+
+            let field_assignments = fields
+                .iter()
+                .map(|field| {
+                    let field_name = syn::parse_str::<syn::Ident>(&field.name).unwrap();
+                    let field_read = field.field_type.generate_field_read_code(Some(type_defs));
+                    quote! { #field_name: #field_read }
+                })
+                .collect::<Vec<_>>();
+
+            quote! {
+                #const_name_ident => {
+                    let mut reader = StepAccountReader::new(&data);
+
+                    let dooot = Dooot::#dooot_variant_ident(#dooot_struct_ident {
+                        time,
+                        account_pubkey: acc.pubkey.to_string(),
+                        #(#field_assignments,)*
+                        closed: false,
+                    });
+                    tx.send(dooot)?;
+                }
+            }
+        })
+        .collect::<Vec<_>>();
+
     let parser_def = quote! {
         use std::str::FromStr;
         use crate::{state_source::StateSource, TransactionParserFilter, TransactionParserTrait};
@@ -844,17 +885,32 @@ fn generate_parser_files(
 
         impl StateSource for #program_name_ident {
             fn get_name(&self) -> &'static str {
-                #program_name_ident
+                #program_name_str
             }
 
-            async fn get_state(
+            fn get_state(
                 &self,
                 _config: Option<String>,
                 acct_provider: impl crate::state_source::AccountProvider,
                 tx: std::sync::mpsc::SyncSender<Dooot>,
                 _ts_cache: &impl TimeSeriesCacheLike,
             ) -> Result<()> {
-                // TODO: Implement state source logic
+                let block_time = acct_provider.get_block_time();
+                let time = convert_blocktime_to_micros(block_time, Some(0), None)?;
+                let p_acc_iter = acct_provider.program_accounts(Pubkey::from_str(#program_id_const_ident)?, None);
+
+                for acc in p_acc_iter {
+                    let data = acc.account.data();
+                    let Some(disc) = data.get(..8) else {
+                        continue;
+                    };
+
+                    match disc {
+                        #(#state_match_arms)*
+                        _ => continue,
+                    }
+                }
+
                 Ok(())
             }
         }

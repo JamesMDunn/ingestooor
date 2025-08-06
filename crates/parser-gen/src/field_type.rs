@@ -302,75 +302,54 @@ impl FieldType {
                 }
             }
             FieldType::Enum(_) => field_name.to_string(),
-            FieldType::Array(inner, _size) => match inner.as_ref() {
-                FieldType::U8 => {
-                    if depth == 0 {
-                        format!("base64Decode({}) as {}", field_name, field_name)
-                    } else {
-                        format!("base64Decode({})", field_name)
-                    }
-                }
-                FieldType::Struct(struct_name) => {
-                    if let Some(type_defs) = type_defs {
-                        if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
-                            let conversions: Vec<String> = fields
-                                .iter()
-                                .map(|f| {
-                                    let inner_expr = format!("x.{}", f.name);
-                                    f.field_type.to_materialized_view_conversion_depth(
-                                        &inner_expr,
-                                        Some(type_defs),
-                                        depth + 2,
-                                    )
-                                })
-                                .collect();
+            FieldType::Array(inner, _size) => {
+                self.process_collection_conversion(inner, field_name, type_defs, depth)
+            }
+            FieldType::Vec(inner) => {
+                self.process_collection_conversion(inner, field_name, type_defs, depth)
+            }
+            FieldType::Option(_) => field_name.to_string(),
+            _ => field_name.to_string(),
+        }
+    }
 
-                            let map_lambda = format!("x -> tuple({})", conversions.join(", "));
-                            let array_map = format!("arrayMap({}, {})", map_lambda, field_name);
-                            if depth == 0 {
-                                format!("{} as {}", array_map, field_name)
-                            } else {
-                                array_map
-                            }
-                        } else {
-                            field_name.to_string()
-                        }
-                    } else {
-                        field_name.to_string()
-                    }
+    // Helper function to handle both Array and Vec conversion logic
+    fn process_collection_conversion(
+        &self,
+        inner: &Box<FieldType>,
+        field_name: &str,
+        type_defs: Option<&HashMap<String, TypeKind>>,
+        depth: usize,
+    ) -> String {
+        match inner.as_ref() {
+            FieldType::U8 => {
+                if depth == 0 {
+                    format!("base64Decode({}) as {}", field_name, field_name)
+                } else {
+                    format!("base64Decode({})", field_name)
                 }
-                _ => field_name.to_string(),
-            },
+            }
             FieldType::Struct(struct_name) => {
-                // Handle nested struct conversion
                 if let Some(type_defs) = type_defs {
                     if let Some(TypeKind::Struct(fields)) = type_defs.get(struct_name) {
-                        let field_conversions: Vec<String> = fields
+                        let conversions: Vec<String> = fields
                             .iter()
-                            .map(|field| {
-                                let nested_field_access = format!("{}.{}", field_name, field.name);
-                                field.field_type.to_materialized_view_conversion_depth(
-                                    &nested_field_access,
+                            .map(|f| {
+                                let inner_expr = format!("x.{}", f.name);
+                                f.field_type.to_materialized_view_conversion_depth(
+                                    &inner_expr,
                                     Some(type_defs),
-                                    depth + 1,
+                                    depth + 2,
                                 )
                             })
                             .collect();
 
-                        if field_conversions
-                            .iter()
-                            .any(|conv| conv.contains("Decode(") || conv.contains("tuple("))
-                        {
-                            // If any nested field needs conversion, create tuple constructor
-                            let tuple_expr = format!("tuple({})", field_conversions.join(", "));
-                            if depth == 0 {
-                                format!("{} as {}", tuple_expr, field_name)
-                            } else {
-                                tuple_expr
-                            }
+                        let map_lambda = format!("x -> tuple({})", conversions.join(", "));
+                        let array_map = format!("arrayMap({}, {})", map_lambda, field_name);
+                        if depth == 0 {
+                            format!("{} as {}", array_map, field_name)
                         } else {
-                            // No conversions needed, use field as-is
-                            field_name.to_string()
+                            array_map
                         }
                     } else {
                         field_name.to_string()
@@ -379,7 +358,7 @@ impl FieldType {
                     field_name.to_string()
                 }
             }
-            FieldType::Vec(_) | FieldType::Option(_) => field_name.to_string(),
+            _ => field_name.to_string(),
         }
     }
 
@@ -642,7 +621,7 @@ impl FieldType {
                             }
                         } else {
                             quote! {
-                                reader.read_next_borsh_type::<[#inner_token; #size]>()?
+                                reader.read_next_borsh_type::<Vec<#inner_token>>()?
                             }
                         }
                     }
