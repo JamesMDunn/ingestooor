@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Context, Result};
+use base64::{prelude::BASE64_STANDARD, Engine};
 use borsh::BorshDeserialize;
 use bytemuck::Pod;
 use solana_sdk::pubkey::Pubkey;
@@ -293,6 +294,11 @@ impl<'a> StepAccountReader<'a> {
 
         self.advance_unclamped(len_before - len_after);
         Ok(value)
+    }
+
+    pub fn read_next_bytes_to_base_64(&mut self, count: usize) -> Result<String> {
+        let bytes = self.read_next_bytes(count)?;
+        Ok(BASE64_STANDARD.encode(bytes))
     }
 }
 

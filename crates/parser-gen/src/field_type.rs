@@ -109,11 +109,21 @@ impl FieldType {
             FieldType::Struct(name) => name.clone(),
             // enums to string for clickhouse
             FieldType::Enum(_) => "String".to_string(),
-            FieldType::Array(inner, size) => {
+            FieldType::Array(inner, _size) => {
                 if let FieldType::U8 = **inner {
                     return "String".to_string();
                 }
-                format!("[{}; {}]", inner.to_dooot_representation(), size)
+                // ClickHouse Array(...) types expect dynamic arrays with length prefixes in binary format:
+                // [length][element1][element2]...[elementN]
+                //
+                // But Rust's fixed arrays [T; N] serialize as raw consecutive elements without length prefixes:
+                // [element1][element2]...[elementN]
+                //
+                // This causes ClickHouse to misinterpret the first few bytes of element1 as the array length,
+                // leading to massive "bytes expected" errors (e.g., 268MB when it reads random data as length).
+                //
+                // Solution: Use Vec<T> which serializes with proper length prefixes that ClickHouse expects.
+                format!("Vec<{}>", inner.to_dooot_representation())
             }
             //TODO we need to handle vec type sizes. The size of the vec is unknown when we find it here.
             // Its known in the definition of the type, but not here.
@@ -579,8 +589,6 @@ impl FieldType {
                                         quote! { #field_name: #field_read }
                                     })
                                     .collect::<Vec<_>>();
-                                let error_message =
-                                    format!("Expected exactly {} {} entries", size, struct_name);
 
                                 quote! {
                                     {
@@ -590,9 +598,7 @@ impl FieldType {
                                                 #(#field_assignments,)*
                                             });
                                         }
-                                        array_result.try_into().map_err(|_| {
-                                            anyhow::anyhow!(#error_message)
-                                        })?
+                                        array_result
                                     }
                                 }
                             } else {
