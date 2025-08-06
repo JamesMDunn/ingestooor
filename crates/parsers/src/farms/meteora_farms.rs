@@ -298,7 +298,7 @@ mod tests {
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // user account is closed so rewards should be 0
-            let current_time = 1752726417 as u64;
+            let current_time = 1752726417_u64;
             let rewards = calculate_pending_rewards(global, user, current_time);
             println!("{:?}", rewards);
         };
