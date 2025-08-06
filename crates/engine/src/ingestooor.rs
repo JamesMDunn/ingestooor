@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::parser_manager::ParserManager;
 use anyhow::{Context, Result};
-use futures_util::{Future, FutureExt, StreamExt};
+use futures_util::{stream::FuturesUnordered, Future, FutureExt, StreamExt};
 use itertools::Itertools;
 use lapin::message::Delivery;
 use lapin::{
@@ -541,7 +541,7 @@ impl Ingestooor {
             self.term_signal_ch.clone(),
         );
 
-        // Grossness
+        // When creating a new dooot, add the inserter task here, and add it to the tasks collection below
         let native_stake_event_task =
             ch_data_writer.make_inserter_task::<NativeStakeEventDooot>()?;
         let sol_transfer_task = ch_data_writer.make_inserter_task::<SolTransferEventDooot>()?;
@@ -620,162 +620,68 @@ impl Ingestooor {
         let nx_lend_fragmetric_user_task =
             ch_data_writer.make_inserter_task::<PsNxLendFragmetricUserDooot>()?;
 
-        tokio::select! {
-            _ = native_stake_event_task => {
-                info!("Native stake event task finished");
-            }
-            _ = sol_transfer_task => {
-                info!("Sol transfer task finished");
-            }
-            _ = spl_transfer_task => {
-                info!("Spl transfer task finished");
-            }
-            _ = spl_token_balance_task => {
-                info!("Spl token balance task finished");
-            }
-            _ = supply_change_task => {
-                info!("Supply change task finished");
-            }
-            _ = mint_underlyings_task => {
-                info!("Mint underlyings task finished");
-            }
-            _ = swap_task => {
-                info!("Swap task finished");
-            }
-            _ = slot_stats_task => {
-                info!("Slot stats task finished");
-            }
-            _ = token_missing_owner_task => {
-                info!("Token missing owner task finished");
-            }
-            _ = mint_metadata_task => {
-                info!("Mint metadata task finished");
-            }
-            _ = account_metadata_task => {
-                info!("Account metadata task finished");
-            }
-            _ = clob_fill_event_task => {
-                info!("Clob fill task finished");
-            }
-            _ = clob_user_task => {
-                info!("Clob User task finished");
-            }
-            _ = lending_gstate_task => {
-                info!("Lending gstate task finished");
-            }
-            _ = lending_ustate_task => {
-                info!("Lending ustate task finished");
-            }
-            _ = repeating_order_user_task => {
-                info!("Repeating order user task finished");
-            }
-            _ = wallet_claimable_balance_task => {
-                info!("Wallet claimable balance task finished");
-            }
-            _ = global_clmm_state_task => {
-                info!("Global clmm state task finished");
-            }
-            _ = managed_account_task => {
-                info!("Managed account task finished");
-            }
-            _ = user_clmm_state_task => {
-                info!("User clmm state task finished");
-            }
-            _ = sol_balance_task => {
-                info!("Sol balance task finished");
-            }
-            _ = liquidity_change_event_task => {
-                info!("Liquidity change event task finished");
-            }
-            _ = lp_info_gstate_task => {
-                info!("Lp info gstate task finished");
-            }
-            _ = dlmm_bin_array_task => {
-                info!("Dlmm bin array task finished");
-            }
-            _ = lp_user_dlmm_position_task => {
-                info!("Lp user dlmm position task finished");
-            }
-            _ = farm_info_task => {
-                info!("Farm info task finished");
-            }
-            _ = gfarm_state_task => {
-                info!("GFarm state task finished");
-            }
-            _ = ufarm_state_task => {
-                info!("UFarm state task finished");
-            }
-            _ = oracle_price_task => {
-                info!("Oracle price task finished");
-            }
-            _ = token_price_task => {
-                info!("Token price task finished");
-            }
-            _ = reward_option_user_task => {
-                info!("Reward option user task finished");
-            }
-            _ = vault_info_task => {
-                info!("Vault info task finished");
-            }
-            _ = clmm_tick_task => {
-                info!("Clmm tick task finished");
-            }
-             _ = subs_user_task => {
-                info!("Subscription user task finished");
-            }
-            _ = subs_purchase_task => {
-                info!("Subscription purchase task finished");
-            }
-            _ = yield_brearing_task => {
-                info!("Yield bearing task finished");
-            }
-            _ = defituna_fusion_pool_global_task => {
-                info!("DefiTuna fusion pool global task finished");
-            }
-            _ = defituna_lending_position_user_task => {
-                info!("DefiTuna lending position user task finished");
-            }
-            _ = defituna_market_task => {
-                info!("DefiTuna market task finished");
-            }
-            _ = defituna_tuna_position_user_task => {
-                info!("DefiTuna tuna position user task finished");
-            }
-            _ = defituna_vault_global_task => {
-                info!("DefiTuna vault global task finished");
-            }
-            _ = nx_lend_position_task => {
-                log::info!("Nx Lend Position task finished");
-            }
-            _ = nx_leverage_margin_pool_task => {
-                log::info!("Nx Leverage Margin Pool task finished");
-            }
-            _ = nx_lend_vsol_pool_task => {
-                log::info!("Nx Lend VSol Pool task finished");
-            }
-            _ = nx_leverage_margin_account_task => {
-                log::info!("Nx Leverage Margin Account task finished");
-            }
-            _ = nx_lend_solayer_pool_task => {
-                log::info!("Nx Lend Solayer Pool task finished");
-            }
-            _ = nx_leverage_jupiter_account_task => {
-                log::info!("Nx Leverage Jupiter Account task finished");
-            }
-            _ = nx_lend_lending_account_task => {
-                log::info!("Nx Lend Lending Account task finished");
-            }
-            _ = nx_lend_lending_pool_task => {
-                log::info!("Nx Lend Lending Pool task finished");
-            }
-            _ = nx_lend_vsol_position_task => {
-                log::info!("Nx Lend VSol Position task finished");
-            }
-            _ = nx_lend_fragmetric_pool_task => {
-                log::info!("Nx Lend Fragmetric Pool task finished");
-            }
-            _ = nx_lend_fragmetric_user_task => {
-                log::info!("Nx Lend Fragmetric User task finished");
+        let mut tasks = FuturesUnordered::new();
+        tasks.push(native_stake_event_task);
+        tasks.push(sol_transfer_task);
+        tasks.push(spl_transfer_task);
+        tasks.push(spl_token_balance_task);
+        tasks.push(supply_change_task);
+        tasks.push(mint_underlyings_task);
+        tasks.push(swap_task);
+        tasks.push(clob_fill_event_task);
+        tasks.push(slot_stats_task);
+        tasks.push(token_missing_owner_task);
+        tasks.push(mint_metadata_task);
+        tasks.push(account_metadata_task);
+        tasks.push(clob_user_task);
+        tasks.push(lending_gstate_task);
+        tasks.push(lending_ustate_task);
+        tasks.push(repeating_order_user_task);
+        tasks.push(wallet_claimable_balance_task);
+        tasks.push(global_clmm_state_task);
+        tasks.push(managed_account_task);
+        tasks.push(user_clmm_state_task);
+        tasks.push(sol_balance_task);
+        tasks.push(liquidity_change_event_task);
+        tasks.push(lp_info_gstate_task);
+        tasks.push(dlmm_bin_array_task);
+        tasks.push(lp_user_dlmm_position_task);
+        tasks.push(farm_info_task);
+        tasks.push(gfarm_state_task);
+        tasks.push(ufarm_state_task);
+        tasks.push(oracle_price_task);
+        tasks.push(token_price_task);
+        tasks.push(reward_option_user_task);
+        tasks.push(vault_info_task);
+        tasks.push(clmm_tick_task);
+        tasks.push(subs_user_task);
+        tasks.push(subs_purchase_task);
+        tasks.push(yield_brearing_task);
+        tasks.push(defituna_fusion_pool_global_task);
+        tasks.push(defituna_lending_position_user_task);
+        tasks.push(defituna_market_task);
+        tasks.push(defituna_tuna_position_user_task);
+        tasks.push(defituna_vault_global_task);
+        tasks.push(nx_lend_position_task);
+        tasks.push(nx_leverage_margin_pool_task);
+        tasks.push(nx_lend_vsol_pool_task);
+        tasks.push(nx_leverage_margin_account_task);
+        tasks.push(nx_lend_solayer_pool_task);
+        tasks.push(nx_leverage_jupiter_account_task);
+        tasks.push(nx_lend_lending_account_task);
+        tasks.push(nx_lend_lending_pool_task);
+        tasks.push(nx_lend_vsol_position_task);
+        tasks.push(nx_lend_fragmetric_pool_task);
+        tasks.push(nx_lend_fragmetric_user_task);
+
+        while let Some(result) = tasks.next().await {
+            match result {
+                Ok(_) => {
+                    log::info!("An inserter task finished... exiting");
+                }
+                Err(e) => {
+                    log::error!("Task failed: {:?}", e);
+                }
             }
         }
         Ok(())
