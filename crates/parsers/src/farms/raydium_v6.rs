@@ -295,7 +295,7 @@ mod tests {
             .unwrap();
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
-            let current_time = 1752277466 as u64;
+            let current_time = 1752277466_u64;
             let total_reward = calculate_pending_rewards(global, user, current_time);
 
             println!("total_reward: {:?}", total_reward);

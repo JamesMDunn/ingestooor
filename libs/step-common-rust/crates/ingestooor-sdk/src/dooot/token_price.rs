@@ -33,4 +33,5 @@ pub struct TokenPriceGlobalDooot {
     pub mint: String,
     #[ts(type = "number")]
     pub price_usd: Decimal,
+    pub deleted: bool,
 }

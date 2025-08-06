@@ -368,7 +368,7 @@ mod tests {
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // user account is closed so rewards should be 0
-            let current_slot = 351998820 as u64;
+            let current_slot = 351998820_u64;
             let total_reward = calculate_pending_rewards(global, user, current_slot);
 
             assert_eq!(total_reward, 0);
@@ -391,7 +391,7 @@ mod tests {
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // at this slot time total rewards for this user should be 57 RAY atoms
-            let current_slot = 351995999 as u64;
+            let current_slot = 351995999_u64;
             let total_reward = calculate_pending_rewards(global, user, current_slot);
 
             assert_eq!(total_reward, 57);
@@ -423,9 +423,8 @@ mod tests {
         let reward_owed = qty_staked * total_reward_per_atom / 1_000_000_000;
 
         // NOTE: For Raydium V3, 'reward_atoms_per_atom_complete' is a *total* not a "per atom" value.
-        let total_reward = reward_owed - reward_atoms_per_atom_complete;
 
-        total_reward
+        reward_owed - reward_atoms_per_atom_complete
     }
 }
 
