@@ -98,7 +98,6 @@ pub struct FeeInfo {
     pub fee_y_pending: u64,
 }
 
-// Custom PositionV2 struct that supports dynamic size deserialization
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct PositionV2 {
@@ -760,7 +759,6 @@ impl MeteoraDLMM {
             reader.advance_unclamped(144);
         }
 
-        // Read 16 × u64 bitmap
         let mut bin_array_bitmap = [0u64; 16];
         for i in &mut bin_array_bitmap {
             *i = reader.read_next_le_u64()?;
