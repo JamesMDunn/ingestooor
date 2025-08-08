@@ -35,7 +35,7 @@ impl crate::TransactionParserTrait for StakePool {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         //hold onto the accounts for later use
@@ -128,7 +128,7 @@ impl StateSource for StakePool {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let program_ids: Vec<String> = vec![
             SANCTUM_SINGLE_VALIDATOR_STAKE_POOL_PROGRAM.into(),

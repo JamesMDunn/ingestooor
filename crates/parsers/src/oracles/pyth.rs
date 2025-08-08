@@ -31,7 +31,7 @@ impl TransactionParserTrait for PythReader {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
+        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -80,6 +80,7 @@ impl TransactionParserTrait for PythReader {
                 feed_account_pubkey: acct.pubkey.to_string(),
                 feed_id: post_price_data.feed_id,
                 mint: None,
+                exponent: Some(post_price_data.exponent),
             });
 
             dooot.push(oracle_price_dooot);

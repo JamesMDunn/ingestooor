@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod account_info;
 pub mod clmm;
-pub mod clob_fill;
+pub mod clob;
 pub mod defi_tuna;
 pub mod dlmm;
 pub mod farms;
@@ -17,9 +17,7 @@ pub mod mint_underlyings;
 pub mod native_stake;
 pub mod nft_activity;
 pub mod nx;
-pub mod open_order;
 pub mod oracle_price;
-pub mod order_book;
 pub mod repeating_order;
 pub mod reward_options;
 pub mod slot_stats;
@@ -38,7 +36,7 @@ pub use account_info::*;
 #[doc(inline)]
 pub use clmm::*;
 #[doc(inline)]
-pub use clob_fill::*;
+pub use clob::*;
 #[doc(inline)]
 pub use defi_tuna::*;
 #[doc(inline)]
@@ -62,11 +60,7 @@ pub use nft_activity::*;
 #[doc(inline)]
 pub use nx::*;
 #[doc(inline)]
-pub use open_order::*;
-#[doc(inline)]
 pub use oracle_price::*;
-#[doc(inline)]
-pub use order_book::*;
 #[doc(inline)]
 pub use repeating_order::*;
 #[doc(inline)]
@@ -122,7 +116,7 @@ pub enum Dooot {
     ClmmGlobal(ClmmGlobalDooot),
     ClmmUser(ClmmUserDooot),
     ClmmTickGlobal(ClmmTickGlobalDooot),
-    ClobFillGlobal(ClobFillGlobalDooot),
+    ClobFillEvent(ClobFillEventDooot),
     OraclePriceEvent(OraclePriceEventDooot),
     DlmmGlobal(DlmmGlobalDooot),
     DlmmUser(DlmmUserDooot),
@@ -140,7 +134,6 @@ pub enum Dooot {
     NativeStakeEvent(NativeStakeEventDooot),
     NftEvent(NftEventDooot),
     ClobUser(ClobUserDooot),
-    ClobOrderBookGlobal(ClobGlobalDooot),
     SlotStats(SlotStatsGlobalDooot),
     SolBalanceUser(SolBalanceUserDooot),
     SolTransferEvent(SolTransferEventDooot),
@@ -197,7 +190,7 @@ impl ToSql for Dooot {
             Dooot::MintSupplyGlobal(s) => s.to_sql(ty, out),
             Dooot::MintUnderlyingsGlobal(s) => s.to_sql(ty, out),
             Dooot::SwapEvent(s) => s.to_sql(ty, out),
-            Dooot::ClobFillGlobal(s) => s.to_sql(ty, out),
+            Dooot::ClobFillEvent(_s) => Err("ClobFillEventDooot cannot write to database".into()),
             Dooot::SlotStats(s) => s.to_sql(ty, out),
             Dooot::TokenMissingOwner(s) => s.to_sql(ty, out),
             Dooot::MintInfo(s) => s.to_sql(ty, out),
@@ -206,8 +199,7 @@ impl ToSql for Dooot {
                 Err("OraclePriceEventDooot cannot write to the database".into())
             }
             Dooot::NftEvent(_s) => Err("NftActivityDooot cannot write to the database".into()),
-            Dooot::ClobOrderBookGlobal(s) => s.to_sql(ty, out),
-            Dooot::ClobUser(s) => s.to_sql(ty, out),
+            Dooot::ClobUser(_s) => Err("ClobUserDooot cannot write to postgres".into()),
             Dooot::RepeatingOrderUser(_s) => {
                 Err("RepeatingOrderUserDooot cannot write to postgres".into())
             }
@@ -318,7 +310,7 @@ impl ToSql for Dooot {
             Dooot::MintSupplyGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::MintUnderlyingsGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::SwapEvent(s) => s.to_sql_checked(ty, out),
-            Dooot::ClobFillGlobal(s) => s.to_sql_checked(ty, out),
+            Dooot::ClobFillEvent(_s) => Err("ClobFillEventDooot cannot write to database".into()),
             Dooot::SlotStats(s) => s.to_sql_checked(ty, out),
             Dooot::TokenMissingOwner(s) => s.to_sql_checked(ty, out),
             Dooot::MintInfo(s) => s.to_sql_checked(ty, out),
@@ -327,8 +319,7 @@ impl ToSql for Dooot {
                 Err("OraclePriceEventDooot cannot write to the database".into())
             }
             Dooot::NftEvent(_s) => Err("NftActivityDooot cannot write to the database".into()),
-            Dooot::ClobOrderBookGlobal(s) => s.to_sql_checked(ty, out),
-            Dooot::ClobUser(s) => s.to_sql_checked(ty, out),
+            Dooot::ClobUser(_s) => Err("ClobUserDooot cannot write to the database".into()),
             Dooot::LendingGlobal(s) => s.to_sql_checked(ty, out),
             Dooot::LendingUser(s) => s.to_sql_checked(ty, out),
             Dooot::RepeatingOrderUser(_s) => {
