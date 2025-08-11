@@ -7,9 +7,7 @@ use borsh::BorshDeserialize;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, FarmInfoDooot, FarmUserDooot},
-    trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
@@ -34,7 +32,6 @@ impl crate::TransactionParserTrait for JupiterStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accounts = decoded_transaction
@@ -94,7 +91,6 @@ impl StateSource for JupiterStaking {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let program_accounts =
@@ -139,19 +135,16 @@ mod tests {
     use super::*;
     use crate::TransactionParserTrait;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     #[tokio::test]
     async fn stake() {
-        let cache = SimpleMemCache::new(None).await;
-
         let txn_json = fs::read_to_string("tests/jupiter_staking/stake.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
         let mut dooot = vec![];
         let parser = JupiterStaking;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);

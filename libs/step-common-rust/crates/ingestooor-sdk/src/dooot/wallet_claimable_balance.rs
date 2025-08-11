@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
@@ -7,22 +6,9 @@ use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[postgres(name = "type_time_wallet_claimable_balance")]
-#[dooot(
-    name = "ClaimableBalanceUser",
-    proc = "indexer.fn_insert_time_wallet_claimable_balance"
-)]
+#[dooot(name = "ClaimableBalanceUser")]
 #[clickhouse(
     table = "incoming_claimable_balance_user_dooot",
     queue = "claimable_balance_user_dooot",

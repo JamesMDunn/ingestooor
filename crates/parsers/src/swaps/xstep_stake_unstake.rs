@@ -3,7 +3,6 @@ use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::constants::{STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID};
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, TokenParsedInstruction,
@@ -31,7 +30,6 @@ impl TransactionParserTrait for StepStakingSwap {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
         _utils: &step_ingestooor_sdk::utils::step_utils::StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
@@ -134,8 +132,6 @@ impl TransactionParserTrait for StepStakingSwap {
 
 #[cfg(test)]
 mod test {
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
-
     use super::*;
     use rust_decimal::Decimal;
     use std::fs;
@@ -144,8 +140,6 @@ mod test {
 
     #[tokio::test]
     async fn parser_invoke_a() {
-        let cache = SimpleMemCache::new(None).await;
-
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
 
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -153,7 +147,7 @@ mod test {
         let mut dooot = vec![];
         let parser = StepStakingSwap;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &Default::default())
+            .invoke(&decoded_txn, &mut dooot, &Default::default())
             .await
             .unwrap();
 

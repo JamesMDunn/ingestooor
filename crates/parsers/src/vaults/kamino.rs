@@ -17,7 +17,7 @@ use step_ingestooor_idl_gens::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot, VaultInfoDooot, VaultInfoUnderlyingMintVault},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         step_utils::StepUtils,
         util_fns::{convert_blocktime_to_micros, unpack_mint_any_size},
@@ -46,7 +46,6 @@ impl TransactionParserTrait for KaminoVaults {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -349,7 +348,6 @@ impl StateSource for KaminoVaults {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = acct_provider.get_block_time();
         let time = convert_blocktime_to_micros(blocktime, Some(0), None)?;
@@ -411,12 +409,12 @@ mod tests {
         let json = serde_json::from_str(&txn_file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
 
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let kamino_vaults = KaminoVaults;
         let mut dooot = vec![];
         kamino_vaults
-            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .invoke(&txn, &mut dooot, &step_utils)
             .await
             .unwrap();
     }
@@ -427,12 +425,12 @@ mod tests {
         let json = serde_json::from_str(&txn_file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
 
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let kamino_vaults = KaminoVaults;
         let mut dooot = vec![];
         kamino_vaults
-            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .invoke(&txn, &mut dooot, &step_utils)
             .await
             .unwrap();
     }
@@ -443,12 +441,12 @@ mod tests {
         let json = serde_json::from_str(&txn_file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
 
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let kamino_vaults = KaminoVaults;
         let mut dooot = vec![];
         kamino_vaults
-            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .invoke(&txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 

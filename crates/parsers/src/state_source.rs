@@ -1,13 +1,6 @@
 use std::hash::Hash;
 use std::sync::mpsc::SyncSender;
 
-use anyhow::Result;
-use enum_dispatch::enum_dispatch;
-use solana_sdk::account::{AccountSharedData, ReadableAccount};
-use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
-
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
@@ -18,6 +11,11 @@ use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 use crate::managed::lulo::Lulo;
+use anyhow::Result;
+use enum_dispatch::enum_dispatch;
+use solana_sdk::account::{AccountSharedData, ReadableAccount};
+use solana_sdk::pubkey::Pubkey;
+use step_ingestooor_sdk::dooot::Dooot;
 
 use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
@@ -102,7 +100,6 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;

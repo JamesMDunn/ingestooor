@@ -137,7 +137,6 @@ impl TransactionParserTrait for TokenTransfer {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Parse transaction and generate Dooots
@@ -240,7 +239,6 @@ impl TransactionParserTrait for MyNewParser {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Parse transaction and generate MyNewDooot

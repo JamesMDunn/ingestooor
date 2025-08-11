@@ -16,7 +16,7 @@ use solana_sdk::account::ReadableAccount;
 use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintInfoDooot, MintSupplyGlobalDooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -53,7 +53,6 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -329,7 +328,6 @@ impl StateSource for MetaplexTokenMetadata {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let block_time = acct_provider.get_block_time();
         let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None)?;

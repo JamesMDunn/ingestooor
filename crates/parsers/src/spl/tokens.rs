@@ -1,7 +1,6 @@
 use anyhow::{anyhow, Context, Result};
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::option_serializer::OptionSerializer;
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::token_metadata::{
     get_metadata_extension_data_from_tlv, MetadataExtensionData,
 };
@@ -53,7 +52,6 @@ impl TransactionParserTrait for TokenTransfer {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -534,7 +532,6 @@ impl StateSource for TokenTransfer {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
@@ -677,16 +674,13 @@ mod tests {
     use serde_json::Value;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        utils::step_utils::StepUtils,
+        decoded_transaction::DecodedTransaction, utils::step_utils::StepUtils,
     };
 
     use super::*;
     use crate::TokenTransfer;
     #[tokio::test]
     async fn update_field() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/spl/update-field.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -697,7 +691,7 @@ mod tests {
         let parser = TokenTransfer;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -709,8 +703,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_withdraw_confidential_transfer() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/spl/withdraw-conf.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -721,15 +713,13 @@ mod tests {
         let parser = TokenTransfer;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
     }
 
     #[tokio::test]
     async fn test_confidential_transfer() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/spl/confidentialTransfer.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -740,7 +730,7 @@ mod tests {
         let parser = TokenTransfer;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
     }

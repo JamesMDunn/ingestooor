@@ -37,7 +37,6 @@ pub fn derive_dooot(input: TokenStream) -> TokenStream {
 
     //get the dooot and proc name
     let mut dooot_name: Option<LitStr> = None;
-    let mut proc_name: Option<LitStr> = None;
     let mut include_dooot_as_topic = false;
     for attr in input.attrs {
         if attr.path().is_ident("dooot") {
@@ -46,11 +45,6 @@ pub fn derive_dooot(input: TokenStream) -> TokenStream {
                     let value = meta.value()?;
                     let s: LitStr = value.parse().expect("cannot parse name");
                     dooot_name = Some(s);
-                    Ok(())
-                } else if meta.path.is_ident("proc") {
-                    let value = meta.value()?;
-                    let s: LitStr = value.parse().expect("cannot parse proc");
-                    proc_name = Some(s);
                     Ok(())
                 } else if meta.path.is_ident("topic") {
                     include_dooot_as_topic = true;
@@ -63,7 +57,6 @@ pub fn derive_dooot(input: TokenStream) -> TokenStream {
         }
     }
     let dooot_name = dooot_name.expect("dooot name not found");
-    let proc_name_expr = proc_name.map_or(quote! { None }, |proc_name| quote! { Some(#proc_name) });
 
     //get all the fields of the struct
     let fields = match input.data {
@@ -134,9 +127,6 @@ pub fn derive_dooot(input: TokenStream) -> TokenStream {
 
     let expanded = quote! {
         impl super::DoootTrait for #name {
-            fn get_proc_name(&self) -> Option<&'static str> {
-               #proc_name_expr
-            }
             fn get_dooot_name(&self) -> &'static str {
                 #dooot_name
             }
