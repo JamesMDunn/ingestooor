@@ -79,6 +79,7 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(JLP),
             StateSourcingParser::from(StepSubscriptions),
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
@@ -101,7 +102,7 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
+        ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
@@ -142,8 +143,8 @@ pub enum StateSourcingParser {
     KaminoFarms,
     StepSubscriptions,
     PumpFunAMM,
-    JupiterLimitOrderV2,
     JLP,
+    JupiterLimitOrderV2,
     Nx,
 }
 pub struct AccountProviderAccount {
