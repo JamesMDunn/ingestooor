@@ -2,11 +2,11 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use bytemuck::{Pod, Zeroable};
 use itertools::Itertools;
-use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::{
-    dooot::{ClobFillGlobalDooot, Dooot},
+    dooot::{ClobFillEventDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
@@ -116,8 +116,6 @@ impl TransactionParserTrait for Manifest {
 
             //yoink the fields we need from the market data
             //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/market.rs#L70
-            let base_mint_decimals = market_data[9];
-            let quote_mint_decimals = market_data[10];
 
             let base_mint_pubkey = Pubkey::new_from_array(
                 market_data[16..48]
@@ -137,17 +135,10 @@ impl TransactionParserTrait for Manifest {
             for fill in fills {
                 //price is atoms to atoms so need to move decimal appropriately
                 //this might be backwards
-                let price = u64_slice_to_u128(fill.price)
-                    .to_f64()
-                    .ok_or(anyhow::anyhow!("Could not convert price to f64"))?;
-                let dec_diff = quote_mint_decimals as i16 - base_mint_decimals as i16;
-                let price = if dec_diff > 0 {
-                    price / 10u64.pow(dec_diff as u32) as f64
-                } else {
-                    price * 10u64.pow(dec_diff.unsigned_abs() as u32) as f64
-                } / 10u64.pow(18u32) as f64;
+                //atoms-per-atoms price, no decimal adjustment
+                let price = Decimal::from(u64_slice_to_u128(fill.price));
 
-                dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
+                dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
                     time: txn.get_block_time(),
                     market_pubkey: market_pubkey.clone(),
                     base_mint_pubkey: base_mint_pubkey.clone(),
@@ -160,7 +151,7 @@ impl TransactionParserTrait for Manifest {
                     program_id: MANIFEST_PROGRAM.to_string(),
                     buy_side: fill.taker_is_buy == 1,
                     referrer_pubkey: None,
-                    base_qty: fill.base_atoms as f64 / 10u64.pow(base_mint_decimals as u32) as f64,
+                    base_qty: fill.base_atoms,
                     price,
                 }));
             }
@@ -206,7 +197,7 @@ mod tests {
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.first().unwrap();
         match dooot {
-            Dooot::ClobFillGlobal(fill) => {
+            Dooot::ClobFillEvent(fill) => {
                 assert_eq!(
                     fill.program_id,
                     "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"
@@ -232,8 +223,8 @@ mod tests {
                     "CDY3cxDRUrcJp8DNhPS8X6CR3FGDjrErYv1PcgsEeNMV"
                 );
                 assert!(fill.buy_side);
-                assert_eq!(fill.base_qty, 3.0);
-                assert_eq!(fill.price, 0.010248081);
+                assert_eq!(fill.base_qty, 3000000);
+                assert_eq!(fill.price, Decimal::from(10248081000000000u128));
                 assert_eq!(fill.taker_fee, 0.0);
                 assert_eq!(fill.maker_fee, 0.0);
                 assert_eq!(fill.referrer_pubkey, None);
@@ -261,7 +252,7 @@ mod tests {
         assert_eq!(dooots.len(), 1);
         let dooot = dooots.first().unwrap();
         match dooot {
-            Dooot::ClobFillGlobal(fill) => {
+            Dooot::ClobFillEvent(fill) => {
                 assert_eq!(
                     fill.program_id,
                     "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms"
@@ -287,8 +278,8 @@ mod tests {
                     "CVxGkSTTkmKCf1RvSw1S72HYe6P8SnWrdiSufoT65gBz"
                 );
                 assert!(fill.buy_side);
-                assert_eq!(fill.base_qty, 0.004472347);
-                assert_eq!(fill.price, 223.59622000000002);
+                assert_eq!(fill.base_qty, 4472347);
+                assert_eq!(fill.price, Decimal::from(223596220000000000u128));
                 assert_eq!(fill.taker_fee, 0.0);
                 assert_eq!(fill.maker_fee, 0.0);
                 assert_eq!(fill.referrer_pubkey, None);

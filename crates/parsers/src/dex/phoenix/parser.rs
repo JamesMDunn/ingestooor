@@ -3,12 +3,14 @@ use std::ops::{Div, Mul};
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 
 use crate::dex::phoenix::events::PhoenixMarketEvent;
 use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
-    dooot::{ClobFillGlobalDooot, Dooot},
+    dooot::{ClobFillEventDooot, Dooot},
     trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
@@ -57,24 +59,29 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     .base_lot_size
                     .checked_mul(fill_event.base_lots_filled)
                     .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
-                let base_units = base_atoms as f64 / base_decimals_divisor as f64;
+                // Store the raw base_atoms as u64 for base_qty
+                let base_units_f64 = base_atoms as f64 / base_decimals_divisor as f64;
 
-                let quote_decimals_divisor = 10u64.pow(market.header.quote_params.decimals);
+                let _quote_decimals_divisor = 10u64.pow(market.header.quote_params.decimals);
                 let price_atoms = market
                     .header
                     .tick_size_in_quote_atoms_per_base_unit
                     .checked_mul(fill_event.price_in_ticks)
                     .ok_or_else(|| anyhow!("Overflow {}", txn.get_signature()))?;
-                let price_units = (price_atoms as f64)
-                    .div(quote_decimals_divisor as f64)
-                    .div(market.header.raw_base_units_per_base_unit as f64);
-                let fee_units = base_units
-                    .mul(price_units)
+                // atoms-per-atoms price, no decimal adjustment
+                let price = Decimal::from(price_atoms);
+
+                // still need fee calculation as float for now
+                let price_f64 = price
+                    .to_f64()
+                    .ok_or_else(|| anyhow!("Failed to convert Decimal price to f64"))?;
+                let fee_units = base_units_f64
+                    .mul(price_f64)
                     .mul(market.taker_fee_bps as f64)
                     .div(10000.0);
                 let buy_side = fill_event.order_sequence_number.to_le_bytes()[0] == 1;
 
-                dooot.push(Dooot::ClobFillGlobal(ClobFillGlobalDooot {
+                dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
                     time: txn.get_block_time(),
                     program_id: PHOENIX_V1_PROGRAM.to_string(),
                     market_pubkey: group.market.clone(),
@@ -83,8 +90,8 @@ impl crate::TransactionParserTrait for PhoenixV1 {
                     taker_pubkey: group.signer.clone(),
                     maker_pubkey: fill_event.maker_id.to_string(),
                     buy_side,
-                    base_qty: base_units,
-                    price: price_units,
+                    base_qty: base_atoms,
+                    price,
                     taker_fee: fee_units,
                     maker_fee: 0.0,
                     referrer_pubkey: None,
