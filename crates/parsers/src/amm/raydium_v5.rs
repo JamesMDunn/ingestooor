@@ -11,7 +11,6 @@ use step_ingestooor_sdk::{
         MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
     trait_defs::{
-        cache::TimeSeriesCacheLike,
         transaction::{TransactionLike, TxAccountInfoStage},
     },
     utils::{

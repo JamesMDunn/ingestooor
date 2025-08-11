@@ -13,7 +13,6 @@ use step_ingestooor_sdk::{
         MintUnderlyingsGlobalDooot, SwapEventDooot,
     },
     trait_defs::{
-        cache::TimeSeriesCacheLike,
         transaction::{TransactionLike, TransferDirection},
     },
     utils::{

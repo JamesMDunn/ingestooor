@@ -10,7 +10,6 @@ use anyhow::Result;
 use async_trait::async_trait;
 use borsh::{BorshDeserialize, BorshSerialize};
 use step_ingestooor_sdk::dooot::{FarmInfoUnderlyingMintVault, FarmPerUnitType, FarmUserDooot};
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID};
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{

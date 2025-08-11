@@ -11,8 +11,7 @@ use log::warn;
 use solana_transaction_status::option_serializer::OptionSerializer;
 use step_ingestooor_sdk::{
     dooot::{ClobFillEventDooot, Dooot},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 

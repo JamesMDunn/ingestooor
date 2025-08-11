@@ -21,7 +21,6 @@ use step_ingestooor_sdk::dooot::{
     ClmmGlobalDooot, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
     LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, SwapEventDooot,
 };
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{

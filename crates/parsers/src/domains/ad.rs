@@ -5,7 +5,7 @@ use solana_sdk::{pubkey, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::Dooot,
     trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+        discriminatable::Discriminatable, transaction::TransactionLike,
     },
     utils::step_utils::StepUtils,
 };

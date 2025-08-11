@@ -5,8 +5,7 @@ use log::debug;
 use solana_account_decoder::parse_stake::{parse_stake, StakeAccountType};
 use step_ingestooor_sdk::{
     dooot::{Dooot, NativeStakeEventDooot, NativeStakeEventType},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::trait_defs::transaction::TransactionLike,
     utils::{constants::STAKE_PROGRAM_ID, stake_ixs::*, step_utils::StepUtils},
 };
 

@@ -13,7 +13,7 @@ use step_ingestooor_sdk::{
         Dooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot, PsDefiTunaMarketDooot,
         PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
     },
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::{transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 

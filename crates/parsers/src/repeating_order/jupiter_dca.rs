@@ -9,7 +9,7 @@ use step_ingestooor_idl_gens::jup_dca_gen::jup_dca::{self, accounts::Dca};
 use step_ingestooor_sdk::{
     dooot::{Dooot, RepeatingOrderUserDooot},
     trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+        discriminatable::Discriminatable, transaction::TransactionLike,
     },
     utils::step_utils::StepUtils,
 };

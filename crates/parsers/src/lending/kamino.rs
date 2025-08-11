@@ -15,7 +15,6 @@ use step_ingestooor_sdk::{
         Dooot,
     },
     trait_defs::{
-        cache::TimeSeriesCacheLike,
         discriminatable::Discriminatable,
         transaction::{AccountDatumIterItem, TransactionLike},
     },

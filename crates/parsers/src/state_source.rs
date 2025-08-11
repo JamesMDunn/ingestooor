@@ -6,8 +6,6 @@ use enum_dispatch::enum_dispatch;
 use solana_sdk::account::{AccountSharedData, ReadableAccount};
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
-
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;

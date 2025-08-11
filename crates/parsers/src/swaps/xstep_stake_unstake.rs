@@ -3,7 +3,6 @@ use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::constants::{STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID};
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, TokenParsedInstruction,

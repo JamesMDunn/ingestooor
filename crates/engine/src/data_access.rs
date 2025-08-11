@@ -19,7 +19,7 @@ use lapin::{
     types::{AMQPValue, FieldTable},
 };
 use serde::{de::DeserializeOwned, Serialize};
-use step_ingestooor_sdk::dooot::{ClickhouseDoootTrait, DoootTrait};
+use step_ingestooor_sdk::dooot::ClickhouseDoootTrait;
 use tokio::time::timeout;
 use tokio_postgres::NoTls;
 

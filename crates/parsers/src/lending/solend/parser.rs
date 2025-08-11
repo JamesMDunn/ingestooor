@@ -12,7 +12,7 @@ use std::{
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, LendingGlobalDooot, LendingUserDooot, MintUnderlyingsGlobalDooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::{transaction::TransactionLike},
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,

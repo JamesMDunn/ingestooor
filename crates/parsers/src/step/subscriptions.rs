@@ -7,7 +7,7 @@ use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::{
     dooot::{Dooot, SubscriptionUserDooot},
     trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+        discriminatable::Discriminatable, transaction::TransactionLike,
     },
     utils::step_utils::StepUtils,
 };

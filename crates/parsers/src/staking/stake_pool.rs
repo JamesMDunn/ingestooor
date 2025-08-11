@@ -5,8 +5,7 @@ use async_trait::async_trait;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 

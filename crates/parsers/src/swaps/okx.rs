@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapEventDooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::{transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 

@@ -12,7 +12,6 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapEventDooot},
     trait_defs::{
-        cache::TimeSeriesCacheLike,
         transaction::{FlattenedIxWithIndex, TransactionLike},
     },
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},

@@ -19,7 +19,7 @@ use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot};
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
-    trait_defs::cache::TimeSeriesCacheLike, trait_defs::transaction::TransactionLike,
+    trait_defs::trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
 

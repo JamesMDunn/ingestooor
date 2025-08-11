@@ -21,7 +21,7 @@ use step_ingestooor_sdk::{
         Dooot,
     },
     trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
+        discriminatable::Discriminatable, transaction::TransactionLike,
     },
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };

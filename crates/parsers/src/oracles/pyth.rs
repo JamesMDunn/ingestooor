@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use rust_decimal::{Decimal, MathematicalOps};
 use step_ingestooor_sdk::{
     dooot::{Dooot, OraclePriceEventDooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::{transaction::TransactionLike},
     utils::{step_account_reader::StepAccountReader, step_utils::StepUtils},
 };
 

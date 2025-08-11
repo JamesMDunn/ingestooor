@@ -10,7 +10,6 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::drift_gen::drift::accounts::{InsuranceFundStake, SpotMarket};
 use step_ingestooor_sdk::dooot::{Dooot, FarmGlobalDooot, FarmPerUnitType};
 use step_ingestooor_sdk::dooot::{FarmInfoDooot, FarmUserDooot};
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::AccountDatumIterItem;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;

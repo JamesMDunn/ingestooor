@@ -16,7 +16,7 @@ use step_ingestooor_sdk::{
         MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
     trait_defs::{
-        cache::TimeSeriesCacheLike, pod_types::RefFromByteRef, transaction::TransactionLike,
+        pod_types::RefFromByteRef, transaction::TransactionLike,
     },
     utils::{
         step_utils::StepUtils,

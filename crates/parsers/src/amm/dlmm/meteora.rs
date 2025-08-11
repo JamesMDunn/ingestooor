@@ -15,7 +15,7 @@ use step_ingestooor_sdk::{
         CurveType, DLMMPart, DlmmGlobalDooot, DlmmUserDooot, Dooot, LPInfoDooot,
         LPInfoUnderlyingMintVault,
     },
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::{transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 

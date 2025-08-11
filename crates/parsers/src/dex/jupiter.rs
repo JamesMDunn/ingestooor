@@ -16,8 +16,7 @@ use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{ClobUserDooot, Dooot},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
 

@@ -7,8 +7,7 @@ use solana_sdk::pubkey::Pubkey;
 
 use step_ingestooor_sdk::{
     dooot::{ClobFillEventDooot, Dooot},
-    trait_defs::cache::TimeSeriesCacheLike,
-    trait_defs::transaction::TransactionLike,
+    trait_defs::trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
 

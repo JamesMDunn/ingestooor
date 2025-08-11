@@ -1,7 +1,6 @@
 use anyhow::{anyhow, Context, Result};
 use solana_sdk::pubkey::Pubkey;
 use solana_transaction_status::option_serializer::OptionSerializer;
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::token_metadata::{
     get_metadata_extension_data_from_tlv, MetadataExtensionData,
 };
