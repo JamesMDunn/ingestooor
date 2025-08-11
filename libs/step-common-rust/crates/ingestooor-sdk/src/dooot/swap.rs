@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
@@ -11,16 +10,7 @@ use ts_rs::TS;
 /// is used to track the parent swap.
 /// The topic prefix is `Swap`.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "SwapEvent")]
 #[clickhouse(
@@ -81,7 +71,7 @@ pub struct SwapEventDooot {
     pub tx_sig: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
 pub struct SwapFees {
     pub mint: String,
     #[ts(type = "number")]
