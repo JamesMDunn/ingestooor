@@ -1,25 +1,23 @@
-use std::{ops::Deref, str::FromStr};
+use std::str::FromStr;
 
 use crate::{
-    amm::dlmm::meteora::MeteoraDLMM, state_source::StateSource, TransactionParserFilter,
-    TransactionParserTrait,
+    amm::dlmm::meteora::{BinArray, MeteoraDLMM, PositionV2},
+    state_source::StateSource,
+    TransactionParserFilter, TransactionParserTrait,
 };
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use borsh::BorshDeserialize;
 use rust_decimal::{prelude::ToPrimitive, Decimal};
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::{
     kamino_vaults_gen::{self, kamino_vaults::accounts::WhirlpoolStrategy},
-    meteora_dlmm_gen,
     orca_whirlies_gen::{self},
     raydium_clmm_gen,
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot, VaultInfoDooot, VaultInfoUnderlyingMintVault},
-    trait_defs::{
-        cache::TimeSeriesCacheLike, pod_types::RefFromByteRef, transaction::TransactionLike,
-    },
+    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
     utils::{
         step_utils::StepUtils,
         util_fns::{convert_blocktime_to_micros, unpack_mint_any_size},
@@ -174,10 +172,7 @@ impl TransactionParserTrait for KaminoVaults {
                         continue;
                     };
 
-                    let lower_bin_array =
-                        meteora_dlmm_gen::meteora_dlmm::accounts::BinArray::from_bytes(
-                            &lower_bin_array_data[8..],
-                        )
+                    let lower_bin_array = BinArray::deserialize(&mut &lower_bin_array_data[8..])
                         .map_err(|e| anyhow!(e))?;
 
                     let Some(upper_bin_array_data) =
@@ -190,17 +185,15 @@ impl TransactionParserTrait for KaminoVaults {
                         continue;
                     };
 
-                    let upper_bin_array =
-                        meteora_dlmm_gen::meteora_dlmm::accounts::BinArray::from_bytes(
-                            &upper_bin_array_data[8..],
-                        )
+                    let upper_bin_array = BinArray::deserialize(&mut &upper_bin_array_data[8..])
                         .map_err(|e| anyhow!(e))?;
 
-                    let bin_arrays = vec![lower_bin_array.deref(), upper_bin_array.deref()];
+                    let bin_arrays = [&lower_bin_array, &upper_bin_array];
 
-                    let (token_a, token_b) =
-                        MeteoraDLMM::get_token_holdings_for_position(&bin_arrays, position);
-
+                    let (token_a, token_b) = MeteoraDLMM::get_token_holdings_for_position(
+                        bin_arrays.as_slice(),
+                        position,
+                    );
                     total_a += token_a;
                     total_b += token_b;
                 }
@@ -285,7 +278,7 @@ impl TransactionParserTrait for KaminoVaults {
 
 #[derive(Debug)]
 pub enum KaminoUnderlyingPlatformInfo<'a> {
-    MeteoraInfo(&'a meteora_dlmm_gen::meteora_dlmm::accounts::PositionV2),
+    MeteoraInfo(&'a PositionV2),
     OrcaInfo(
         Box<(
             orca_whirlies_gen::orca_whirlies::accounts::Whirlpool,
@@ -306,11 +299,14 @@ impl<'a> KaminoUnderlyingPlatformInfo<'a> {
         position_bytes: &'a [u8],
     ) -> Result<Self> {
         // let meteora_pool = meteora_dlmm_gen::LbPair::try_from_slice(pool_bytes);
-        let meteora_position = bytemuck::try_from_bytes::<
-            meteora_dlmm_gen::meteora_dlmm::accounts::PositionV2,
-        >(position_bytes);
+        let meteora_position = MeteoraDLMM::position_v2_reader(position_bytes)
+            .context("Failed to deserialize meteora position");
         if let Ok(meteora_position) = meteora_position {
-            return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(meteora_position));
+            // Allocate a new PositionV2 in a Box with the same lifetime as position_bytes
+            let position_copy = Box::new(meteora_position);
+            // Leak the Box to get a static reference (not generally recommended)
+            let position_ref: &'a PositionV2 = Box::leak(position_copy);
+            return Ok(KaminoUnderlyingPlatformInfo::MeteoraInfo(position_ref));
         }
 
         let orca_pool =

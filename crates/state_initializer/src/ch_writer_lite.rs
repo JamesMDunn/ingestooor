@@ -106,7 +106,18 @@ define_ch_writer_lite! {
     (PsDefiTunaLendingPosition, PsDefiTunaLendingPositionDooot, i_defituna_lending_position_user),
     (PsDefiTunaMarket, PsDefiTunaMarketDooot, i_defituna_market),
     (PsDefiTunaTunaPosition, PsDefiTunaTunaPositionDooot, i_defituna_tuna_position_user),
-    (PsDefiTunaVault, PsDefiTunaVaultDooot, i_defituna_vault_global)
+    (PsDefiTunaVault, PsDefiTunaVaultDooot, i_defituna_vault_global),
+    (PsNxLendPosition, PsNxLendPositionDooot, i_nx_lend_position),
+    (PsNxLeverageMarginPool, PsNxLeverageMarginPoolDooot, i_nx_leverage_margin_pool),
+    (PsNxLendVSolPool, PsNxLendVSolPoolDooot, i_nx_lend_vsol_pool),
+    (PsNxLendVSolPosition, PsNxLendVSolPositionDooot, i_nx_lend_vsol_position),
+    (PsNxLendLendingPool, PsNxLendLendingPoolDooot, i_nx_lend_lending_pool),
+    (PsNxLendLendingAccount, PsNxLendLendingAccountDooot, i_nx_lend_lending_account),
+    (PsNxLeverageMarginAccount, PsNxLeverageMarginAccountDooot, i_nx_leverage_margin_account),
+    (PsNxLeverageJupiterAccount, PsNxLeverageJupiterAccountDooot, i_nx_leverage_jupiter_account),
+    (PsNxLendSolayerPool, PsNxLendSolayerPoolDooot, i_nx_lend_solayer_pool),
+    (PsNxLendFragmetricPool, PsNxLendFragmetricPoolDooot, i_nx_lend_fragmetric_pool),
+    (PsNxLendFragmetricUser, PsNxLendFragmetricUserDooot, i_nx_lend_fragmetric_user)
 }
 
 pub struct CHWriterLite {

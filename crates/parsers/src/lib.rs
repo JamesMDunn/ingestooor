@@ -32,7 +32,6 @@ pub use lending::kamino::KaminoLend;
 pub use lending::marginfi::Marginfi;
 pub use staking::flash::FlashTrade;
 pub use staking::fragmetric_restake::FragmetricRestake;
-pub use staking::raydium::RaydiumStaking;
 pub use staking::stake_pool::StakePool;
 
 use step_ingestooor_sdk::dooot::Dooot;
@@ -50,9 +49,13 @@ pub use amm::raydium_v5::RaydiumV5;
 pub use amm::raydium_v6::RaydiumV6;
 pub use amm::saros::Saros;
 pub use domains::ad::AllDomainsParser;
-pub use farms::drift::Drift;
+pub use farms::drift::DriftFarms;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
+pub use farms::raydium_v3::RaydiumFarmsV3;
+pub use farms::raydium_v5::RaydiumFarmsV5;
+pub use farms::raydium_v6::RaydiumFarmsV6;
+pub use lending::nx::Nx;
 pub use lending::solend::parser::Solend;
 pub use managed::lulo::Lulo;
 pub use margin::defi_tuna::DefiTuna;
@@ -143,8 +146,10 @@ pub enum TransactionParser {
     DefiTuna,
     Saros,
     Solend,
-    RaydiumStaking,
-    Drift,
+    RaydiumFarmsV3,
+    RaydiumFarmsV5,
+    RaydiumFarmsV6,
+    DriftFarms,
     OkxSwap,
     RewardOptions,
     JupiterDCA,
@@ -156,6 +161,7 @@ pub enum TransactionParser {
     PumpFunAMM,
     JupiterLimitOrderV2,
     JLP,
+    Nx,
 }
 
 impl Clone for TransactionParser {
@@ -217,10 +223,16 @@ impl Clone for TransactionParser {
             TransactionParser::HubbleLend(_) => TransactionParser::HubbleLend(HubbleLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
             TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
-            TransactionParser::RaydiumStaking(_) => {
-                TransactionParser::RaydiumStaking(RaydiumStaking {})
+            TransactionParser::RaydiumFarmsV3(_) => {
+                TransactionParser::RaydiumFarmsV3(RaydiumFarmsV3 {})
             }
-            TransactionParser::Drift(_) => TransactionParser::Drift(Drift {}),
+            TransactionParser::RaydiumFarmsV5(_) => {
+                TransactionParser::RaydiumFarmsV5(RaydiumFarmsV5 {})
+            }
+            TransactionParser::RaydiumFarmsV6(_) => {
+                TransactionParser::RaydiumFarmsV6(RaydiumFarmsV6 {})
+            }
+            TransactionParser::DriftFarms(_) => TransactionParser::DriftFarms(DriftFarms {}),
             TransactionParser::OkxSwap(_) => TransactionParser::OkxSwap(OkxSwap {}),
             TransactionParser::RewardOptions(_) => {
                 TransactionParser::RewardOptions(RewardOptions {})
@@ -240,6 +252,7 @@ impl Clone for TransactionParser {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
             TransactionParser::JLP(_) => TransactionParser::JLP(JLP {}),
+            TransactionParser::Nx(_) => TransactionParser::Nx(Nx {}),
         }
     }
 }
@@ -265,7 +278,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(RaydiumV5),
         TransactionParser::from(RaydiumV6),
         TransactionParser::from(MeteoraVaults),
-        // TransactionParser::from(MeteoraFarms),
+        TransactionParser::from(MeteoraFarms),
         TransactionParser::from(MetaplexTokenMetadata),
         TransactionParser::from(JupV6),
         TransactionParser::from(StepStakingSwap),
@@ -284,8 +297,10 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(SaberPools),
         // TransactionParser::from(Saros),
         TransactionParser::from(Solend),
-        // TransactionParser::from(RaydiumStaking),
-        TransactionParser::from(Drift),
+        TransactionParser::from(RaydiumFarmsV3),
+        TransactionParser::from(RaydiumFarmsV5),
+        TransactionParser::from(RaydiumFarmsV6),
+        // TransactionParser::from(DriftFarms),
         TransactionParser::from(OkxSwap),
         TransactionParser::from(RewardOptions),
         TransactionParser::from(JupiterDCA),
@@ -297,5 +312,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(PumpFunAMM),
         TransactionParser::from(JupiterLimitOrderV2),
         TransactionParser::from(JLP),
+        TransactionParser::from(Nx),
     ]
 }
