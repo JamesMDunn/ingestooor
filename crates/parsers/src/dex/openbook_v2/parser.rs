@@ -5,8 +5,7 @@ use async_trait::async_trait;
 
 use step_ingestooor_idl_gens::openbook_v2_gen::openbook_v2::accounts::{Market, OpenOrdersAccount};
 use step_ingestooor_sdk::{
-    dooot::Dooot, trait_defs::trait_defs::transaction::TransactionLike,
-    utils::step_utils::StepUtils,
+    dooot::Dooot, trait_defs::transaction::TransactionLike, utils::step_utils::StepUtils,
 };
 
 use crate::{

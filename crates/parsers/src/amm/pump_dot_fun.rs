@@ -12,9 +12,7 @@ use step_ingestooor_sdk::{
         CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingsGlobalDooot, SwapEventDooot,
     },
-    trait_defs::{
-        transaction::{TransactionLike, TransferDirection},
-    },
+    trait_defs::transaction::{TransactionLike, TransferDirection},
     utils::{
         step_account_reader::StepAccountReader,
         step_utils::StepUtils,

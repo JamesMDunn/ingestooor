@@ -16,7 +16,7 @@ use solana_sdk::account::ReadableAccount;
 use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintInfoDooot, MintSupplyGlobalDooot},
-    trait_defs::{transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,

@@ -18,10 +18,7 @@ use step_ingestooor_idl_gens::jupiter_perp_gen::jup_perps::accounts::{Custody, P
 use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot};
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
-use step_ingestooor_sdk::{
-    trait_defs::trait_defs::transaction::TransactionLike,
-    utils::step_utils::StepUtils,
-};
+use step_ingestooor_sdk::{trait_defs::transaction::TransactionLike, utils::step_utils::StepUtils};
 
 pub struct JLP;
 const JLP_MINT: &str = "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4";

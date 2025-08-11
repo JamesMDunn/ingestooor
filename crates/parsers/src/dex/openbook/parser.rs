@@ -4,10 +4,7 @@ use borsh::{BorshDeserialize, BorshSerialize};
 
 use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::{
-    trait_defs::{transaction::TransactionLike},
-    utils::step_utils::StepUtils,
-};
+use step_ingestooor_sdk::{trait_defs::transaction::TransactionLike, utils::step_utils::StepUtils};
 
 pub struct Openbook;
 

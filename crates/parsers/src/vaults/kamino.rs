@@ -17,7 +17,7 @@ use step_ingestooor_idl_gens::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot, VaultInfoDooot, VaultInfoUnderlyingMintVault},
-    trait_defs::{transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         step_utils::StepUtils,
         util_fns::{convert_blocktime_to_micros, unpack_mint_any_size},

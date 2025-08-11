@@ -5,11 +5,10 @@ use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey;
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::dooot::{
-    ClaimableBalanceUserDooot, ManagedAccountUserDooot, MintUnderlyingsGlobalDooot,
+    ClaimableBalanceUserDooot, Dooot, ManagedAccountUserDooot, MintUnderlyingsGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
-use step_ingestooor_sdk::{dooot::Dooot, trait_defs::cache::TimeSeriesCacheLike};
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};

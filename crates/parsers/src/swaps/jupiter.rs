@@ -11,9 +11,7 @@ use step_ingestooor_idl_gens::jup_v6_gen::jup_v6::{
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapEventDooot},
-    trait_defs::{
-        transaction::{FlattenedIxWithIndex, TransactionLike},
-    },
+    trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 

@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
-    trait_defs::{transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
 

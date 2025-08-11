@@ -25,7 +25,7 @@ use step_ingestooor_sdk::{
         CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, MintUnderlyingsGlobalDooot,
         SwapEventDooot, SwapFees,
     },
-    trait_defs::{transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,

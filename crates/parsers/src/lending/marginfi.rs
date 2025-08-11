@@ -16,7 +16,7 @@ use step_ingestooor_idl_gens::marginfi_gen::marginfi::{
 };
 use step_ingestooor_sdk::{
     dooot::{lending::LendingGlobalDooot, Dooot, LendingUserDooot},
-    trait_defs::trait_defs::transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 

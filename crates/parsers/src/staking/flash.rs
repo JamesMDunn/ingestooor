@@ -13,7 +13,7 @@ use std::sync::mpsc::SyncSender;
 use step_ingestooor_idl_gens::flash_trade_gen::flash_trade::accounts::Pool;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
-    trait_defs::trait_defs::transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 

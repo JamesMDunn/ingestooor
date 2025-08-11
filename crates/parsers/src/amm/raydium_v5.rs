@@ -10,9 +10,7 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingsGlobalDooot, SwapEventDooot, SwapFees,
     },
-    trait_defs::{
-        transaction::{TransactionLike, TxAccountInfoStage},
-    },
+    trait_defs::transaction::{TransactionLike, TxAccountInfoStage},
     utils::{
         step_utils::StepUtils,
         util_fns::{

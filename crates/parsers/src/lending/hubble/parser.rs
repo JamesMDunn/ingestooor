@@ -20,9 +20,7 @@ use step_ingestooor_sdk::{
         lending::{LendingGlobalDooot, LendingUserDooot},
         Dooot,
     },
-    trait_defs::{
-        discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 

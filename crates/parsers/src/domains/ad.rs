@@ -4,9 +4,7 @@ use borsh::BorshDeserialize;
 use solana_sdk::{pubkey, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::Dooot,
-    trait_defs::{
-        discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 

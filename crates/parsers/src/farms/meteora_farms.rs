@@ -10,7 +10,7 @@ use step_ingestooor_sdk::{
         Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmPerUnitType,
         FarmUserDooot,
     },
-    trait_defs::{transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 

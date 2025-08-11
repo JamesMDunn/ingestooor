@@ -6,9 +6,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::{
     dooot::{Dooot, SubscriptionUserDooot},
-    trait_defs::{
-        discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 

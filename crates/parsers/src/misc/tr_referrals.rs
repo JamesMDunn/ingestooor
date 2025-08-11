@@ -21,7 +21,7 @@ use step_ingestooor_idl_gens::tr_referrals_gen::tr_referrals::{
 };
 use step_ingestooor_sdk::{
     dooot::{AccountInfoDooot, Dooot},
-    trait_defs::{transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::TOKEN_PROGRAM_ID,
         step_utils::StepUtils,

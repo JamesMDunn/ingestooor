@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SolTransferEventDooot},
-    trait_defs::trait_defs::transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::SYSTEM_PROGRAM_ID, step_utils::StepUtils,
         sys_ixs::SystemProgramParsedInstruction, util_fns::get_program_id_of_ix,

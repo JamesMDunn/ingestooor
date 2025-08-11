@@ -4,7 +4,7 @@ use log::debug;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
-    trait_defs::trait_defs::transaction::TransactionLike,
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{
             STEP_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, XSTEP_MINT, XSTEP_PROGRAM_ID,

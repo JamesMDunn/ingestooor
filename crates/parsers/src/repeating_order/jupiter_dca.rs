@@ -8,9 +8,7 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::jup_dca_gen::jup_dca::{self, accounts::Dca};
 use step_ingestooor_sdk::{
     dooot::{Dooot, RepeatingOrderUserDooot},
-    trait_defs::{
-        discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 

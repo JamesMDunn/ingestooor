@@ -11,7 +11,7 @@ use step_ingestooor_idl_gens::reward_options::reward_options::{
 };
 use step_ingestooor_sdk::{
     dooot::{Dooot, RewardOptionUserDooot},
-    trait_defs::{transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 
