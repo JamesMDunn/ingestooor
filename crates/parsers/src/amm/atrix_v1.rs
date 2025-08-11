@@ -15,7 +15,6 @@ use step_ingestooor_sdk::{
         Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, LiquidityChangeEventDooot,
         MintUnderlyingsGlobalDooot,
     },
-    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
@@ -41,7 +40,6 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -91,9 +89,7 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             let pool_mint = post_pool_acc.lp_mint.to_string();
             let token_a = post_pool_acc.coin_mint.to_string();
             let token_b = post_pool_acc.pc_mint.to_string();
-            let lp_mint_data = ts_cache
-                .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
-                .await?;
+            let lp_mint_data = decoded_transaction.get_token_supply(&pool_mint);
 
             if !was_created && acct.datum_changed {
                 let Some(pre_datum) = acct.unpack_pre_datum()? else {
@@ -160,7 +156,6 @@ impl StateSource for AtrixAmmV1 {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let atrix_pk = ATRIX_AMM_V1_PROGRAM.parse::<Pubkey>()?;

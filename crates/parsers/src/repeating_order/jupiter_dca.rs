@@ -8,9 +8,7 @@ use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::jup_dca_gen::jup_dca::{self, accounts::Dca};
 use step_ingestooor_sdk::{
     dooot::{Dooot, RepeatingOrderUserDooot},
-    trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 
@@ -40,7 +38,6 @@ impl crate::TransactionParserTrait for JupiterDCA {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Find accounts created or modified by this transaction
@@ -182,7 +179,6 @@ impl StateSource for JupiterDCA {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         // Get all Dcas using their discriminator
         let accts = acct_provider
@@ -229,16 +225,11 @@ mod tests {
 
     use crate::TransactionParserTrait;
     use serde_json::Value;
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, dooot::Dooot,
-        structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::{decoded_transaction::DecodedTransaction, dooot::Dooot};
 
     use super::*;
 
     async fn run_test_case(file_name: &str) -> Vec<Dooot> {
-        let cache = SimpleMemCache::new(None).await;
-
         // Load test transaction json
         let message_json =
             fs::read_to_string(format!("./tests/jupiter/{}.json", file_name)).unwrap();
@@ -248,7 +239,7 @@ mod tests {
         let mut dooots = vec![];
         let parser = JupiterDCA;
         parser
-            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
 

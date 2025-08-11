@@ -1,4 +1,4 @@
-use std::future::{self, IntoFuture};
+use std::future::{self};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
@@ -47,8 +47,7 @@ use step_ingestooor_sdk::{
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc::Receiver;
 
-use crate::data_access::{CHDataWriter, PGDataWriter};
-use crate::hybrid_cache_manager::CacheInstance;
+use crate::data_access::CHDataWriter;
 use crate::rabbit_factory::UserRabbitQueueInfo;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
@@ -57,9 +56,7 @@ const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 
 pub struct Ingestooor {
     rabbit: lapin::Connection,
-    cache_manager: CacheInstance,
     queue_info: UserRabbitQueueInfo,
-    data_writer: Option<PGDataWriter>,
     ch_client: Option<clickhouse::Client>,
     ch_period_bias_pct: f64,
     ch_max_flush_ms: u64,
@@ -75,9 +72,7 @@ impl Ingestooor {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         rabbit: lapin::Connection,
-        cache_manager: CacheInstance,
         queue_info: UserRabbitQueueInfo,
-        data_writer: Option<PGDataWriter>,
         ch_client: Option<clickhouse::Client>,
         ch_period_bias_pct: f64,
         ch_max_flush_ms: u64,
@@ -90,9 +85,7 @@ impl Ingestooor {
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
-            cache_manager,
             queue_info,
-            data_writer,
             ch_client,
             ch_period_bias_pct,
             ch_max_flush_ms,
@@ -107,7 +100,7 @@ impl Ingestooor {
         Ok(ingestooor)
     }
 
-    pub async fn run(&self, consume_parse: bool, write_pg: bool, write_ch: bool) -> Result<()> {
+    pub async fn run(&self, consume_parse: bool, write_ch: bool) -> Result<()> {
         debug!("running ingestooor with prefetch {}", self.prefetch);
 
         //these are futures that are actively waited on
@@ -179,15 +172,6 @@ impl Ingestooor {
             futures.push(Box::pin(consumer_task));
             futures.push(Box::pin(dooot_writer_task));
         }
-        if write_pg {
-            if self.data_writer.is_some() {
-                let db_writer_task = self.create_dooot_consumer();
-                info!("created db writer task");
-                futures.push(Box::pin(db_writer_task));
-            } else {
-                info!("no db writer task created as no PG_HOST is defined");
-            }
-        }
 
         if write_ch {
             let ch_writer_task = self.create_clickhouse_doooot_consumer();
@@ -255,7 +239,6 @@ impl Ingestooor {
                     a,
                     dooot_sender.clone(),
                     parser_manager.clone(), //create another reference to the parser manager
-                    self.cache_manager.clone(),
                     self.step_utils.clone(),
                     self.term_signal_incoming.clone(),
                 )
@@ -270,14 +253,7 @@ impl Ingestooor {
             //for each message, spawn a new task to process it
             .for_each_concurrent(
                 None,
-                |(
-                    delivery,
-                    dooot_sender,
-                    parser_manager,
-                    cache_manager,
-                    step_utils,
-                    ..,
-                )| async move {
+                |(delivery, dooot_sender, parser_manager, step_utils, ..)| async move {
                     //a message was received
 
                     // multithreading this doesn't really do much
@@ -288,14 +264,8 @@ impl Ingestooor {
                     // ParserManager and Cache reference above to be in an Arc instead of an Rc.
 
                     // tokio::spawn(async move {
-                    Self::process_delivery(
-                        delivery,
-                        dooot_sender,
-                        parser_manager,
-                        cache_manager,
-                        step_utils,
-                    )
-                    .await;
+                    Self::process_delivery(delivery, dooot_sender, parser_manager, step_utils)
+                        .await;
                     // }).await
                     //     .map_err(anyhow::Error::from)
                     //     .expect("failed to join process_delivery task");
@@ -313,7 +283,6 @@ impl Ingestooor {
         delivery: lapin::Result<Delivery>,
         dooot_sender: tokio::sync::mpsc::Sender<(Acker, Vec<Dooot>)>,
         parser_manager: Rc<ParserManager>,
-        cache_manager: CacheInstance,
         step_utils: Rc<StepUtils>,
     ) {
         match delivery {
@@ -321,13 +290,8 @@ impl Ingestooor {
                 let message = serde_json::from_slice(delivery.data.as_slice());
                 match message {
                     Ok(message) => {
-                        let dooot = Self::parser_entrypoint(
-                            &parser_manager,
-                            message,
-                            cache_manager,
-                            &step_utils,
-                        )
-                        .await;
+                        let dooot =
+                            Self::parser_entrypoint(&parser_manager, message, &step_utils).await;
                         match dooot {
                             Ok(dooot) => {
                                 if !dooot.is_empty() {
@@ -450,80 +414,6 @@ impl Ingestooor {
             }
         }
         info!("dooot rabbit writer has ended");
-        Ok(())
-    }
-
-    async fn create_dooot_consumer(&self) -> Result<()> {
-        let consumer = self
-            .create_consumer(
-                "dooot".to_string(),
-                self.queue_info.dooot_queue_name.clone(),
-            )
-            .await?;
-        let data_writer = self.data_writer.as_ref().context("no data writer")?;
-
-        //note this is somehow blocked on an active rabbit connection, thus the closing of the
-        //connection in the rabbit_closer in the main method is what breaks out of here
-        //I'm not clear on why the take_while works against the incoming queue but not the dooot queue
-        let read_task = consumer
-            .take_while(|_| {
-                let is_term = self.term_signal_dooot.load(std::sync::atomic::Ordering::Relaxed);
-                if is_term {
-                    info!("received term signal, stopping dooot consumer");
-                }
-                future::ready(!is_term)
-            })
-            // .chunks(500) //todo make this configurable
-            .for_each_concurrent(None, move |delivery| async move {
-                debug!("received dooot message");
-                // let delivery: Result<Vec<Delivery>, lapin::Error> = delivery.into_iter().collect();
-                let delivery = delivery.expect("failed to receive dooot message");
-                let dooot_strings = delivery.data.split(|a| *a == b'\n');
-                let message = dooot_strings
-                    .map(serde_json::from_slice)
-                    .filter_ok(|d: &Dooot|d.get_proc_name().is_some())
-                    .collect::<Result<Vec<Dooot>, _>>();
-                match message {
-                    Ok(dooots) => {
-                        debug!("received dooots of length: {:#?}", dooots.len());
-                        if dooots.is_empty() { //could be filtered out by proc_name requirement, we dont write everything to tsdb
-                            delivery
-                                .ack(BasicAckOptions::default())
-                                .await
-                                .expect("failed to ack message");
-                        } else {
-                            let result = data_writer.write_many(&dooots).await;
-                            match result {
-                                Ok(_) => {
-                                    log::trace!("acked message after writing dooots");
-                                    delivery
-                                        .ack(BasicAckOptions::default())
-                                    .await
-                                    .expect("failed to ack message");
-                                }
-                                Err(e) => {
-                                    log::error!("failed to write dooots; nacking messages: {e}");
-                                    delivery
-                                        .nack(BasicNackOptions::default())
-                                        .await
-                                    .expect("failed to nack message");
-                                }
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        let msg_string = String::from_utf8(delivery.data.clone()).unwrap_or_else(|_|"cant parse".to_string());
-                        log::error!("failed to deserialize dooot message: {e:#?}. Msg value is {msg_string}");
-                        delivery
-                            .nack(BasicNackOptions::default())
-                            .await
-                            .expect("failed to nack message");
-                    }
-                }
-            })
-            .into_future();
-        read_task.await;
-        info!("dooot consumer has ended");
         Ok(())
     }
 
@@ -690,7 +580,6 @@ impl Ingestooor {
     async fn parser_entrypoint(
         parser_manager: &ParserManager,
         message: Message,
-        cache_manager: CacheInstance,
         step_utils: &StepUtils,
     ) -> Result<Vec<Dooot>> {
         // Initialize return value
@@ -743,10 +632,9 @@ impl Ingestooor {
                 );
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
                     let parser_name = parser.get_name();
-                    let cache = cache_manager.as_ref();
 
                     let parser_result = parser
-                        .invoke(&decoded_transaction, &mut dooot, cache, step_utils)
+                        .invoke(&decoded_transaction, &mut dooot, step_utils)
                         .await;
                     match parser_result {
                         Ok(_) => {
