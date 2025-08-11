@@ -30,7 +30,6 @@ impl TransactionParserTrait for OkxSwap {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let tree = decoded_transaction.get_ix_tree()?;
@@ -118,13 +117,10 @@ mod tests {
     use super::*;
     use serde_json::Value;
     use std::{fs, rc::Rc};
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
     async fn test_okx_swap_1() {
-        let cache = SimpleMemCache::new(None).await;
         let step_utils = Rc::new(StepUtils::new(None));
 
         // Load test transaction
@@ -135,7 +131,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OkxSwap;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -177,7 +173,6 @@ mod tests {
 
     #[tokio::test]
     async fn test_okx_swap_2() {
-        let cache = SimpleMemCache::new(None).await;
         let step_utils = Rc::new(StepUtils::new(None));
 
         // Load test transaction
@@ -188,7 +183,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OkxSwap;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -230,7 +225,6 @@ mod tests {
 
     #[tokio::test]
     async fn test_okx_swap_3() {
-        let cache = SimpleMemCache::new(None).await;
         let step_utils = Rc::new(StepUtils::new(None));
 
         // Load test transaction
@@ -241,7 +235,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OkxSwap;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 

@@ -61,7 +61,6 @@ impl TransactionParserTrait for MeteoraAMM {
         &self,
         txn: &impl TransactionLike,
         doots: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -194,14 +193,7 @@ impl TransactionParserTrait for MeteoraAMM {
             let vault_b_amount = vault_b.ui_token_amount.amount.parse::<u64>()?;
 
             // At least one of the vaults has changed, get lp_supply and emit a new MintUnderlying
-            let Some(lp_supply) = ts_cache
-                .get_post_lp_mint_supply_with_cache(txn, &pool.lp_mint)
-                .await
-                .ok()
-                .flatten()
-            else {
-                // TODO: Figure out why there's a race condition with the dooot queue providing supplies,
-                // but then other parsers are not hitting it.
+            let Some(lp_supply) = txn.get_token_supply(&pool.lp_mint) else {
                 continue;
             };
 
@@ -435,7 +427,6 @@ impl StateSource for MeteoraAMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         #[derive(Debug)]
         struct MeteoraAMMPoolInfoPK {
@@ -697,12 +688,9 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = MeteoraAMM {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
-        parser
-            .invoke(&txn, &mut vec![], &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut vec![], &step_utils).await.unwrap();
     }
 
     #[tokio::test]
@@ -710,13 +698,10 @@ mod tests {
         let file = fs::read_to_string("./tests/meteora_amm/meteora_swap_neg.json").unwrap();
         let txn = serde_json::from_str::<DecodedTransaction>(&file).unwrap();
         let parser = MeteoraAMM {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooots = vec![];
 
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
 
         let dooot = dooots.pop().unwrap();
 

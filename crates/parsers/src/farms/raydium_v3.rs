@@ -38,7 +38,6 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -197,7 +196,6 @@ impl StateSource for RaydiumFarmsV3 {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_FARM_PROGRAM_ID_V3.parse::<Pubkey>()?;
@@ -358,13 +356,10 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = RaydiumFarmsV3 {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let mut dooots = vec![];
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // user account is closed so rewards should be 0
@@ -381,13 +376,10 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = RaydiumFarmsV3 {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let mut dooots = vec![];
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // at this slot time total rewards for this user should be 57 RAY atoms

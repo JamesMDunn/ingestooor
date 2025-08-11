@@ -67,7 +67,6 @@ impl TransactionParserTrait for Nx {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -369,7 +368,6 @@ impl StateSource for Nx {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let lending_iter =
@@ -681,7 +679,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_deposit_sol() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/frag.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -689,15 +687,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 4);
     }
     #[tokio::test]
     async fn leverage_ssol() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/leverage_ssol.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -705,15 +700,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 4);
     }
     #[tokio::test]
     async fn lend_deposit_sol() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/lend_deposit_sol.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -721,15 +713,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 2);
     }
     #[tokio::test]
     async fn test_leverage_add() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/leverage_add.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -737,15 +726,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 4);
     }
     #[tokio::test]
     async fn test_leverage_withdraw1() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/leverage_withdraw1.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -753,15 +739,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 3);
     }
     #[tokio::test]
     async fn test_leverage_withdraw2() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/leverage_withdraw2.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -769,15 +752,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 4);
     }
     #[tokio::test]
     async fn test_withdraw_lend() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/withdraw_lend.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -785,15 +765,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 3);
     }
     #[tokio::test]
     async fn test_bune() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/nx/bune.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -801,10 +778,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = Nx;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
         assert_eq!(dooot.len(), 2);
     }
 }

@@ -41,7 +41,6 @@ impl TransactionParserTrait for MeteoraFarms {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -149,7 +148,6 @@ impl StateSource for MeteoraFarms {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let program_accounts =
@@ -266,17 +264,14 @@ mod tests {
 
     #[tokio::test]
     async fn test_meteora_farms() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let file_json = fs::read_to_string("tests/meteora_farms/stake.json").unwrap();
         let value = serde_json::from_str(&file_json).unwrap();
 
         let tx = DecodedTransaction::from_rabbit_message_json(value).unwrap();
 
         let mut dooots = vec![];
-        MeteoraFarms
-            .invoke(&tx, &mut dooots, &cache, &utils)
-            .await
-            .unwrap();
+        MeteoraFarms.invoke(&tx, &mut dooots, &utils).await.unwrap();
 
         println!("{:?}", dooots);
         assert_eq!(dooots.len(), 2);
@@ -284,17 +279,14 @@ mod tests {
 
     #[tokio::test]
     async fn test_withdraw_partial() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let file_json = fs::read_to_string("tests/meteora_farms/withdraw_partial.json").unwrap();
         let value = serde_json::from_str(&file_json).unwrap();
 
         let tx = DecodedTransaction::from_rabbit_message_json(value).unwrap();
 
         let mut dooots = vec![];
-        MeteoraFarms
-            .invoke(&tx, &mut dooots, &cache, &utils)
-            .await
-            .unwrap();
+        MeteoraFarms.invoke(&tx, &mut dooots, &utils).await.unwrap();
 
         if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             // user account is closed so rewards should be 0

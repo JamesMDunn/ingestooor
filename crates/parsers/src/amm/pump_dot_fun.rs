@@ -60,7 +60,6 @@ impl TransactionParserTrait for PumpFunAMM {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -369,7 +368,6 @@ impl StateSource for PumpFunAMM {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let pool_iter = acct_provider.program_accounts(
@@ -475,12 +473,9 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = PumpFunAMM {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let mut dooots = vec![];
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
     }
 }

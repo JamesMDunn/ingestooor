@@ -89,7 +89,6 @@ impl TransactionParserTrait for Saros {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -148,9 +147,7 @@ impl TransactionParserTrait for Saros {
                 });
                 dooot.push(lp_info);
             }
-            let supply_after = ts_cache
-                .get_post_lp_mint_supply_with_cache(decoded_transaction, &pool_mint)
-                .await?;
+            let supply_after = decoded_transaction.get_token_supply(&pool_mint);
 
             let vault_a_pre = decoded_transaction
                 .get_pre_token_account_balance(&token_a.to_string())?
@@ -369,7 +366,6 @@ impl StateSource for Saros {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
@@ -567,7 +563,6 @@ impl StateSource for Saros {
 
 #[cfg(test)]
 mod tests {
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     use super::*;
     use rust_decimal::Decimal;
@@ -577,7 +572,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_swap_test() {
-        let cache = SimpleMemCache::new(None).await;
         let txn_json = fs::read_to_string("tests/saros/txn_saros_4yXrAHKr9GP4VdQbdLxkAAGiqu98hjFkq1anDF3GqEUkRXCDryo9uyWMHKamSz1s57B4GLtEiQz1rgMa1EVMhAa9.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
 
@@ -585,7 +579,7 @@ mod tests {
         let parser = Saros;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &Default::default())
+            .invoke(&decoded_txn, &mut dooot, &Default::default())
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);
@@ -662,8 +656,6 @@ mod tests {
     }
     #[tokio::test]
     async fn invoke_failed_test() {
-        let cache = SimpleMemCache::new(None).await;
-
         let txn_json = fs::read_to_string("tests/saros/saros_failed.json").unwrap();
 
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
@@ -672,7 +664,7 @@ mod tests {
         let parser = Saros;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &Default::default())
+            .invoke(&decoded_txn, &mut dooot, &Default::default())
             .await
             .unwrap();
         println!("dooot {:#?}", dooot);

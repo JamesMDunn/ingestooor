@@ -236,7 +236,6 @@ impl TransactionParserTrait for MeteoraDLMM {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let mut pool_lookup = HashMap::new();
@@ -370,7 +369,6 @@ impl StateSource for MeteoraDLMM {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
@@ -880,13 +878,10 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = MeteoraDLMM {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooots = vec![];
 
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
     }
 
     #[tokio::test]
@@ -895,13 +890,10 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = MeteoraDLMM {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooots = vec![];
 
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
 
         let DlmmUser(dlmm_user) = &dooots[2] else {
             panic!("Expected a clmm user dooot");
@@ -921,13 +913,10 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = MeteoraDLMM {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooots = vec![];
 
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
         let DlmmUser(dlmm_user) = &dooots[0] else {
             panic!("Expected a clmm user dooot");
         };
@@ -946,12 +935,9 @@ mod tests {
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let parser = MeteoraDLMM {};
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooots = vec![];
-        parser
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
         println!("{:#?}", dooots);
         assert_eq!(dooots.len(), 2);
     }

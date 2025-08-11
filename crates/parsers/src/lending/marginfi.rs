@@ -43,7 +43,6 @@ impl TransactionParserTrait for Marginfi {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -277,7 +276,6 @@ impl StateSource for Marginfi {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let bt = acct_provider.get_block_time();
         let blocktime = convert_blocktime_to_micros(bt, Some(0), None)?;
@@ -426,7 +424,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_deserialization() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -434,15 +432,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Marginfi;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
     }
 
     #[tokio::test]
     async fn test_deserialization_2() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_2.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -450,15 +445,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Marginfi;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
     }
 
     #[tokio::test]
     async fn test_deserialization_3() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_3.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -466,15 +458,12 @@ mod tests {
         let mut dooot = vec![];
         let parser = Marginfi;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
     }
 
     #[tokio::test]
     async fn test_deserialization_4() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_4.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
@@ -482,9 +471,6 @@ mod tests {
         let mut dooot = vec![];
         let parser = Marginfi;
 
-        parser
-            .invoke(&decoded, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
     }
 }

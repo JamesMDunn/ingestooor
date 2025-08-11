@@ -46,7 +46,6 @@ impl TransactionParserTrait for RewardOptions {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let block_time = txn.get_block_time();
@@ -172,12 +171,12 @@ mod tests {
         let json = serde_json::from_str(&txn_file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
 
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let reward_options = RewardOptions;
         let mut dooots = vec![];
         reward_options
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .invoke(&txn, &mut dooots, &step_utils)
             .await
             .context("Failed to invoke reward options")?;
 

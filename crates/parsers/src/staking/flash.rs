@@ -39,7 +39,6 @@ impl TransactionParserTrait for FlashTrade {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let accounts = txn
@@ -99,7 +98,6 @@ impl StateSource for FlashTrade {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let timestamp = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let accts = acct_provider.program_accounts(
@@ -136,9 +134,7 @@ impl StateSource for FlashTrade {
 
 #[cfg(test)]
 mod tests {
-    use step_ingestooor_sdk::{
-        structs::simple_mem_cache::SimpleMemCache, utils::test_utils::init_test_extras_bare,
-    };
+    use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
 
     use super::*;
     use std::{fs, rc::Rc};
@@ -147,7 +143,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_test() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/flash/txn_flash_staking_2AcSvRG5D681hE61gcnsHXNeXVj1i5m8pqeauoyaVmRN13P1GRWMQ68SXn4xZfPrRnr46qSJFZWcxH6J4UCoTZ31.json";
         let message_json = fs::read_to_string(path).unwrap();
         let decoded_txn: DecodedTransaction = serde_json::from_str(&message_json).unwrap();
@@ -155,7 +150,7 @@ mod tests {
         let mut dooot = vec![];
         let parser: FlashTrade = FlashTrade;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -194,11 +189,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: FlashTrade = FlashTrade;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -210,11 +205,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: FlashTrade = FlashTrade;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);

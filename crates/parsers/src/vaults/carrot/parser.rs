@@ -36,7 +36,6 @@ impl TransactionParserTrait for CarrotVault {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -183,12 +182,12 @@ mod tests {
         let json = serde_json::from_str(&txn_file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
 
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let carrot_vault = CarrotVault;
         let mut dooot = vec![];
         carrot_vault
-            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .invoke(&txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -201,12 +200,12 @@ mod tests {
         let json = serde_json::from_str(&txn_file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
 
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let carrot_vault = CarrotVault;
         let mut dooot = vec![];
         carrot_vault
-            .invoke(&txn, &mut dooot, &cache, &step_utils)
+            .invoke(&txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 

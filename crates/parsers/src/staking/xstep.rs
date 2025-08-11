@@ -33,7 +33,6 @@ impl crate::TransactionParserTrait for XStepStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // Check for transfers to/from ANYxx
@@ -43,7 +42,6 @@ impl crate::TransactionParserTrait for XStepStaking {
         // Otherwise we'd get the same ratio values over and over again for unrelated txns
         let mut supply: Option<u64> = None;
         let mut vault_balance: Option<u64> = None;
-        let block_time = decoded_transaction.get_block_time();
         for ix in decoded_transaction.get_flattened_ixs() {
             let Some(parsed_ix) = get_parsed_variant(ix.instruction) else {
                 continue;
@@ -135,12 +133,13 @@ impl crate::TransactionParserTrait for XStepStaking {
 
             if supply.is_none() || vault_balance.is_none() {
                 if supply.is_none() {
-                    supply = ts_cache.get_supply(XSTEP_MINT, block_time).await?;
+                    supply = decoded_transaction.get_token_supply(XSTEP_MINT);
                 }
                 if vault_balance.is_none() {
-                    vault_balance = ts_cache
-                        .get_token_account_balance(XSTEP_VAULT, block_time)
-                        .await?;
+                    vault_balance = decoded_transaction
+                        .get_post_token_account_balance(XSTEP_VAULT)
+                        .ok()
+                        .flatten();
                 }
             }
         }
@@ -177,19 +176,16 @@ mod tests {
     use super::*;
     use crate::TransactionParserTrait;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     #[tokio::test]
     async fn check_ratio_values() {
-        let cache = SimpleMemCache::new(None).await;
-
         let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
         let mut dooot = vec![];
         let parser = XStepStaking;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
