@@ -56,7 +56,6 @@ impl TypeDef {
 pub enum TypeKind {
     Struct(Vec<TypeDef>),
     Enum(EnumDef),
-    // kind is 'type'
     Alias(FieldType),
 }
 
