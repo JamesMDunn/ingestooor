@@ -87,7 +87,9 @@ impl TransactionParserTrait for RaydiumFarmsV6 {
                             .get_token_account_balance(
                                 &farm.lp_vault.to_string(),
                                 TxAccountInfoStage::Post,
-                            )?
+                            )
+                            .ok()
+                            .flatten()
                             .unwrap_or(0);
 
                         let global_farm_dooot = FarmGlobalDooot {
