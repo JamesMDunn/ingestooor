@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 use std::{
     collections::HashMap,
     env,
@@ -271,9 +272,11 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
                     field_type: parsed_type,
                 };
 
-                type_defs
-                    .entry(parent_name.to_string())
-                    .and_modify(|x| if let TypeKind::Struct(x) = x { x.push(ty_def) });
+                type_defs.entry(parent_name.to_string()).and_modify(|x| {
+                    if let TypeKind::Struct(x) = x {
+                        x.push(ty_def)
+                    }
+                });
             }
         }
     }
@@ -690,7 +693,7 @@ fn generate_parser_files(
     type_defs: &HashMap<String, TypeKind>,
     program_name: &String,
     program_id: &String,
-    dooot_names: &Vec<String>,
+    dooot_names: &[String],
 ) -> Result<()> {
     let discriminator_constants = account_data
         .iter()

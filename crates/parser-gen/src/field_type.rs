@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 use std::collections::HashMap;
 
 use anyhow::{bail, Result};
@@ -315,12 +316,12 @@ impl FieldType {
     // Helper function to handle both Array and Vec conversion logic
     fn process_collection_conversion(
         &self,
-        inner: &Box<FieldType>,
+        inner: &FieldType,
         field_name: &str,
         type_defs: Option<&HashMap<String, TypeKind>>,
         depth: usize,
     ) -> String {
-        match inner.as_ref() {
+        match inner {
             FieldType::U8 => {
                 if depth == 0 {
                     format!("base64Decode({}) as {}", field_name, field_name)

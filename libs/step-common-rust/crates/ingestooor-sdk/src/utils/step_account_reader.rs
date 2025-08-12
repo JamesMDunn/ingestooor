@@ -85,7 +85,7 @@ impl<'a> StepAccountReader<'a> {
 
     pub fn read_next_bool(&mut self) -> Result<bool> {
         let bytes = self.read_next_bytes(1)?;
-        Ok(bytes[0] != 0)
+        Ok(bytes[0] == 1)
     }
 
     /// Reads all bytes from the current index to the end of the data.
