@@ -15,7 +15,6 @@ use step_ingestooor_sdk::{
         Dooot,
     },
     trait_defs::{
-        cache::TimeSeriesCacheLike,
         discriminatable::Discriminatable,
         transaction::{AccountDatumIterItem, TransactionLike},
     },
@@ -42,7 +41,6 @@ impl TransactionParserTrait for KaminoLend {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accounts = get_accounts_data(txn)?;
@@ -362,7 +360,6 @@ impl StateSource for KaminoLend {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
@@ -508,12 +505,9 @@ mod tests {
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
         let kamino = KaminoLend;
         let mut dooots = vec![];
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
-        kamino
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        kamino.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
     }
 
     /// Helper function to set up and run a Kamino test with a given JSON file
@@ -524,12 +518,9 @@ mod tests {
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let kamino = KaminoLend;
         let mut dooots = vec![];
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
-        kamino
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        kamino.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
 
         dooots
     }
@@ -545,12 +536,9 @@ mod tests {
             .expect("Unable to parse json");
         let kamino = KaminoLend;
         let mut dooots = vec![];
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
-        kamino
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
-            .await
-            .unwrap();
+        kamino.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
 
         dooots
     }

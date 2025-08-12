@@ -24,7 +24,6 @@ use step_ingestooor_sdk::dooot::{
     ClmmGlobalDooot, ClmmTick, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
     LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, SwapEventDooot,
 };
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
@@ -383,7 +382,6 @@ impl TransactionParserTrait for OrcaWhirlies {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -1121,7 +1119,6 @@ impl StateSource for OrcaWhirlies {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
             .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;
@@ -1230,8 +1227,6 @@ impl StateSource for OrcaWhirlies {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
-
     use super::*;
     use rust_decimal::Decimal;
     use serde_json::Value;
@@ -1240,22 +1235,17 @@ mod tests {
 
     #[tokio::test]
     async fn new_tick_arrays() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn =
             DecodedTransaction::load_rabbit_message_from_file("./tests/orca/new_tick_arrays.json")
                 .unwrap();
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
-        parser
-            .invoke(&txn, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooot, &utils).await.unwrap();
     }
 
     #[tokio::test]
     async fn one_standalone_swap_and_two_2_hop_swaps() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/orca/sol_orca_swap_tx.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -1263,7 +1253,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -1509,8 +1499,6 @@ mod tests {
     }
     #[tokio::test]
     async fn add_liquidity_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/orca/orca_add_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -1518,7 +1506,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -1615,8 +1603,6 @@ mod tests {
 
     #[tokio::test]
     async fn remove_liquidity_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/orca/orca_remove_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -1624,7 +1610,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -1656,8 +1642,6 @@ mod tests {
     }
     #[tokio::test]
     async fn initialize_pool_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         // Load test txn json
         let message_json = fs::read_to_string("./tests/orca/orca_initialize_pool_v2.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -1666,7 +1650,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         let Dooot::LPInfo(lp_info) = &dooot[7] else {
@@ -1699,8 +1683,6 @@ mod tests {
 
     #[tokio::test]
     async fn swap_v2_parser() {
-        let cache = SimpleMemCache::new(None).await;
-
         // Load test txn json
         let message_json = fs::read_to_string("./tests/orca/orca_swap_v2.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -1709,7 +1691,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 

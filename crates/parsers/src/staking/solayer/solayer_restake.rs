@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use step_ingestooor_idl_gens::solayer_restake_gen::solayer_restake::accounts::RestakingPool;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot, SwapEventDooot};
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::{TransactionLike, TransferDirection};
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::{
@@ -45,7 +44,6 @@ impl TransactionParserTrait for SolayerRestake {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let accts = txn
@@ -265,10 +263,10 @@ mod tests {
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_restake = SolayerRestake;
         let mut dooots = vec![];
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         solayer_restake
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .invoke(&txn, &mut dooots, &step_utils)
             .await
             .unwrap();
 
@@ -282,10 +280,10 @@ mod tests {
         let txn: DecodedTransaction = serde_json::from_str(&file).expect("Unable to parse json");
         let solayer_restake = SolayerRestake;
         let mut dooots = vec![];
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         solayer_restake
-            .invoke(&txn, &mut dooots, &cache, &step_utils)
+            .invoke(&txn, &mut dooots, &step_utils)
             .await
             .unwrap();
 

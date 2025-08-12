@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use serde::Deserialize;
 use serde::Serialize;
 use step_common_rust::evalexpr::ValueWrapper;
@@ -7,7 +6,7 @@ use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS, clickhouse::Row)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, TS, clickhouse::Row)]
 pub struct ClmmTick {
     /// u128
     #[ts(type = "number")]
@@ -30,16 +29,7 @@ impl From<ClmmTick> for ValueWrapper {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "ClmmTickGlobal")]
 #[clickhouse(
@@ -62,16 +52,7 @@ pub struct ClmmTickGlobalDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "ClmmGlobal")]
 #[clickhouse(
@@ -98,16 +79,7 @@ pub struct ClmmGlobalDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "ClmmUser")]
 #[clickhouse(

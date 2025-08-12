@@ -1115,6 +1115,16 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
 
         None
     }
+
+    fn get_token_supply(&self, mint: &str) -> Option<u64> {
+        let data = self.get_account_data_after(mint).ok()??;
+
+        data.get(36..44)
+            .map(|b| b.try_into())
+            .transpose()
+            .ok()?
+            .map(u64::from_le_bytes)
+    }
 }
 
 impl FlattenedIxWithIndex<'_> {

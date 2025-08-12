@@ -1,12 +1,11 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
 pub struct VaultInfoUnderlyingMintVault {
     pub mint: String,
     pub vault: String,
@@ -19,16 +18,7 @@ impl From<VaultInfoUnderlyingMintVault> for ValueWrapper {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "VaultInfo")]
 #[clickhouse(
