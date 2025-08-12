@@ -1538,8 +1538,6 @@ mod tests {
 
     #[tokio::test]
     async fn remove_partial_liquidity_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json =
             fs::read_to_string("./tests/orca/orca_clmm_remove_part_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -1548,7 +1546,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -1571,8 +1569,6 @@ mod tests {
 
     #[tokio::test]
     async fn remove_all_liquidity_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/orca/orca_clmm_close_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -1580,7 +1576,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
