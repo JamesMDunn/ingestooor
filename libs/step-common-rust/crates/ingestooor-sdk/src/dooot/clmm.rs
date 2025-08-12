@@ -108,4 +108,5 @@ pub struct ClmmUserDooot {
     /// u128
     #[ts(type = "number")]
     pub liquidity_shares: String,
+    pub closed: bool,
 }
