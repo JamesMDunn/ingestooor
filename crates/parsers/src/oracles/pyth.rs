@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use rust_decimal::{Decimal, MathematicalOps};
 use step_ingestooor_sdk::{
     dooot::{Dooot, OraclePriceEventDooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{step_account_reader::StepAccountReader, step_utils::StepUtils},
 };
 
@@ -31,7 +31,6 @@ impl TransactionParserTrait for PythReader {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();

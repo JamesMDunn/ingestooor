@@ -4,9 +4,7 @@ use borsh::BorshDeserialize;
 use solana_sdk::{pubkey, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::Dooot,
-    trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::step_utils::StepUtils,
 };
 
@@ -112,7 +110,6 @@ impl TransactionParserTrait for AllDomainsParser {
         &self,
         _decoded_transaction: &impl TransactionLike,
         _dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         // let main_domains = decoded_transaction.get_accounts_typed_borsh::<MainDomain>()?;

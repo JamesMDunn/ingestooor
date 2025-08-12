@@ -252,51 +252,6 @@ pub async fn assert_amqp_topology(
         AMQPValue::LongString(dooot_dlq_name.clone().into()),
     );
 
-    log::info!("Declaring dooot queue: {dooot_queue_name}");
-    declaration_channel
-        .queue_declare(dooot_queue_name, *queue_options, incoming_dooot_queue_args)
-        .await?;
-
-    log::info!("Binding dooot queue: {dooot_queue_name} to dooot.* on exchange {dooot_queue_name}");
-    declaration_channel
-        .queue_bind(
-            dooot_queue_name,
-            dooot_queue_name.as_ref(),
-            "#",
-            QueueBindOptions::default(),
-            FieldTable::default(),
-        )
-        .await?;
-
-    // Declare Dooot DL Exchange (DLX)
-    log::info!("Declaring Dooot DLX: {dooot_dlq_name}");
-    declaration_channel
-        .exchange_declare(
-            dooot_dlq_name,
-            ExchangeKind::Topic,
-            *dooot_dlx_options,
-            FieldTable::default(),
-        )
-        .await?;
-
-    // Declare DLQ
-    log::info!("Declaring DLQ: {dooot_dlq_name}");
-    declaration_channel
-        .queue_declare(dooot_dlq_name, *queue_options, FieldTable::default())
-        .await?;
-
-    // Bind DLX -> DLQ (Queue)
-    log::info!("Binding DLX -> DLQ (Queue): {dooot_dlq_name} -> {dooot_dlq_name}");
-    declaration_channel
-        .queue_bind(
-            dooot_dlq_name,
-            dooot_dlq_name,
-            "#",
-            QueueBindOptions::default(),
-            FieldTable::default(),
-        )
-        .await?;
-
     // Declare CH Exchange
     log::info!("Declaring CH Exchange: {ch_exchange_name}");
     declaration_channel

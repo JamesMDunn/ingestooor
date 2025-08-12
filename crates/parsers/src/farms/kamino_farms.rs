@@ -9,7 +9,7 @@ use step_ingestooor_sdk::{
         Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmPerUnitType,
         FarmUserDooot,
     },
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
@@ -38,7 +38,6 @@ impl TransactionParserTrait for KaminoFarms {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -172,7 +171,6 @@ impl StateSource for KaminoFarms {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let program_accounts =
@@ -296,13 +294,10 @@ impl StateSource for KaminoFarms {
 mod tests {
     use super::*;
     use std::{fs, rc::Rc};
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
     async fn invoke_test() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/kamino/farm_deposit.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -312,7 +307,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = KaminoFarms;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);

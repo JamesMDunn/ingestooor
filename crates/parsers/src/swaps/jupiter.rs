@@ -11,10 +11,7 @@ use step_ingestooor_idl_gens::jup_v6_gen::jup_v6::{
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapEventDooot},
-    trait_defs::{
-        cache::TimeSeriesCacheLike,
-        transaction::{FlattenedIxWithIndex, TransactionLike},
-    },
+    trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
 };
 
@@ -38,7 +35,6 @@ impl TransactionParserTrait for JupV6 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let grouped_instructions =
@@ -348,15 +344,12 @@ mod tests {
     use serde_json::Value;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
     use step_ingestooor_sdk::utils::test_utils::init_test_extras_bare;
 
     use super::*;
 
     #[tokio::test]
     async fn parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         // Load test txn json
         let message_json = fs::read_to_string("./tests/jupiter/missing_ata.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -365,7 +358,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = JupV6;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -416,7 +409,7 @@ mod tests {
 
     #[tokio::test]
     async fn missing_ata_2() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn_s = fs::read_to_string("./tests/jupiter/missing_ata2.json").unwrap();
         let txn =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&txn_s).unwrap())
@@ -424,9 +417,6 @@ mod tests {
 
         let parser = JupV6;
         let mut dooot = vec![];
-        parser
-            .invoke(&txn, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooot, &utils).await.unwrap();
     }
 }

@@ -21,7 +21,7 @@ use step_ingestooor_idl_gens::tr_referrals_gen::tr_referrals::{
 };
 use step_ingestooor_sdk::{
     dooot::{AccountInfoDooot, Dooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::TOKEN_PROGRAM_ID,
         step_utils::StepUtils,
@@ -49,7 +49,6 @@ impl TransactionParserTrait for TeamRaccoonsReferrals {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -163,7 +162,6 @@ impl StateSource for TeamRaccoonsReferrals {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         info!("begin get state for team raccoons referrals");
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
@@ -332,15 +330,12 @@ mod tests {
     use serde_json::Value;
     use std::{fs, rc::Rc};
     use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-        utils::step_utils::StepUtils,
+        decoded_transaction::DecodedTransaction, utils::step_utils::StepUtils,
     };
 
     use super::*;
     #[tokio::test]
     async fn failing_dlq_txn() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/team_racoon_reff/failing.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -351,7 +346,7 @@ mod tests {
         let parser = TeamRaccoonsReferrals;
 
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         println!("dooot: {:#?}", dooot);

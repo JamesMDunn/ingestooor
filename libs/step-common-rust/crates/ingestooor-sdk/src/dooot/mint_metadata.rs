@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
@@ -8,19 +7,9 @@ use ts_rs::TS;
 /// This dooot represents mint metadata being created or updated.
 /// The topic prefix is `MintMetadata`.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[postgres(name = "type_lookup_mint_metadata")]
-#[dooot(name = "MintInfo", proc = "indexer.fn_update_mint_metadata")]
+#[dooot(name = "MintInfo")]
 #[clickhouse(
     table = "incoming_mint_info_dooot",
     queue = "mint_info_dooot",

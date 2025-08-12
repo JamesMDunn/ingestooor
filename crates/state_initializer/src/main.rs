@@ -220,29 +220,6 @@ pub struct Args {
     #[clap(short, long)]
     data: Option<String>,
 
-    /// The postgress hostname
-    #[clap(long, env)]
-    pub pg_host: Option<String>,
-
-    /// The postgres port
-    #[clap(long, env)]
-    pub pg_port: Option<u16>,
-
-    /// The postgres username
-    #[clap(long, env)]
-    pub pg_user: Option<String>,
-
-    /// The postgres password
-    #[clap(long, env)]
-    pub pg_password: Option<String>,
-
-    /// The postgres database
-    #[clap(long, env)]
-    pub pg_database: Option<String>,
-
-    #[clap(long, env)]
-    pub pg_url: Option<String>,
-
     #[clap(subcommand)]
     pub target: StateTarget,
 
@@ -296,30 +273,11 @@ async fn main() -> anyhow::Result<()> {
         .with_user(args.clickhouse_user)
         .with_password(args.clickhouse_password);
 
-    // setup postgres for caching
-    let ts_cache = if args.pg_host.is_some() {
-        let mut config = deadpool_postgres::Config::new();
-        config.host.clone_from(&args.pg_host);
-        config.port = args.pg_port;
-        config.user.clone_from(&args.pg_user);
-        config.password.clone_from(&args.pg_password);
-        config.dbname.clone_from(&args.pg_database);
-        config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: 1,
-            ..Default::default()
-        });
-        Some(config)
-    } else {
-        None
-    };
-
     let parser_name = args.parser;
     let precursor_data = args.data;
 
     match args.target {
-        StateTarget::DB(db) => {
-            init_database(ch_client, db, parser_name, precursor_data, ts_cache).await
-        }
+        StateTarget::DB(db) => init_database(ch_client, db, parser_name, precursor_data).await,
     }
 }
 
@@ -328,15 +286,8 @@ async fn init_database(
     db: DBTarget,
     parser_name: String,
     precursor_data: Option<String>,
-    pg_config: Option<deadpool_postgres::Config>,
 ) -> anyhow::Result<()> {
     log::info!("PG deadlock retries: {}", db.pg_deadlock_retries);
-    let ts_cache = TSCache::Manager(
-        TsCacheManager::new(Some(CacheClientTypes::TSDB(
-            pg_config.expect("No pg config provided"),
-        )))
-        .await,
-    );
 
     // Find the parser matching this name
     log::info!("setting up parser");
@@ -381,7 +332,7 @@ async fn init_database(
 
         log::info!("getting state data stream from parser");
         parser
-            .get_state(precursor_data, acct_provider, tx, &ts_cache)
+            .get_state(precursor_data, acct_provider, tx)
             .expect("Failed to get state data stream");
     });
 

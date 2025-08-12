@@ -13,7 +13,7 @@ use step_ingestooor_sdk::{
         Dooot, PsDefiTunaFusionPoolDooot, PsDefiTunaLendingPositionDooot, PsDefiTunaMarketDooot,
         PsDefiTunaTunaPositionDooot, PsDefiTunaVaultDooot,
     },
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
@@ -43,7 +43,6 @@ impl TransactionParserTrait for DefiTuna {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -223,7 +222,6 @@ impl StateSource for DefiTuna {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let block_time = acct_provider.get_block_time();
         let time = convert_blocktime_to_micros(block_time, Some(0), None)?;
@@ -407,13 +405,10 @@ mod tests {
         let file = fs::read_to_string("./tests/defituna/deposit_lend.json").unwrap();
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let parser = DefiTuna {};
-        parser
-            .invoke(&txn, &mut vec![], &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut vec![], &step_utils).await.unwrap();
     }
 
     #[tokio::test]
@@ -421,12 +416,9 @@ mod tests {
         let file = fs::read_to_string("./tests/defituna/claim_pos_rewards.json").unwrap();
         let json = serde_json::from_str(&file).unwrap();
         let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
 
         let parser = DefiTuna {};
-        parser
-            .invoke(&txn, &mut vec![], &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut vec![], &step_utils).await.unwrap();
     }
 }
