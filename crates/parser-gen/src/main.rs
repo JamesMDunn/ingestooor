@@ -273,10 +273,7 @@ fn parse_idl(idl: Value, args: ParserGenArgs) -> Result<()> {
 
                 type_defs
                     .entry(parent_name.to_string())
-                    .and_modify(|x| match x {
-                        TypeKind::Struct(x) => x.push(ty_def),
-                        _ => (),
-                    });
+                    .and_modify(|x| if let TypeKind::Struct(x) = x { x.push(ty_def) });
             }
         }
     }
@@ -574,7 +571,7 @@ fn generate_sql_incoming_tables(
 ) -> String {
     let mut sql_statements = Vec::new();
 
-    for (account_name, _) in account_data {
+    for account_name in account_data.keys() {
         let table_name =
             format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
 
@@ -613,7 +610,7 @@ fn generate_sql_time_tables(
 ) -> String {
     let mut sql_statements = Vec::new();
 
-    for (account_name, _) in account_data {
+    for account_name in account_data.keys() {
         let time_table_name = format!("time_ps_{}_{}", program_name, account_name).to_snake_case();
         let incoming_table_name =
             format!("incoming_ps_{}_{}_dooot", program_name, account_name).to_snake_case();
@@ -637,7 +634,7 @@ fn generate_sql_time_tables(
 
                 let mv_field = field
                     .field_type
-                    .to_materialized_view_conversion(&field.name, Some(&type_defs));
+                    .to_materialized_view_conversion(&field.name, Some(type_defs));
                 mv_select_fields.push(mv_field);
             }
         }
@@ -731,8 +728,8 @@ fn generate_parser_files(
     let program_id_literal = format!("\"{}\"", program_id);
     let program_id_indent = syn::parse_str::<syn::LitStr>(&program_id_literal).unwrap();
 
-    let program_name_ident = syn::parse_str::<syn::Ident>(&program_name).unwrap();
-    let program_name_str = syn::LitStr::new(&program_name, Span::call_site());
+    let program_name_ident = syn::parse_str::<syn::Ident>(program_name).unwrap();
+    let program_name_str = syn::LitStr::new(program_name, Span::call_site());
 
     let match_arms = account_data
         .iter()

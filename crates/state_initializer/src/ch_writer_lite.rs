@@ -69,7 +69,7 @@ define_ch_writer_lite! {
     (ClmmGlobal, ClmmGlobalDooot, i_clmm_global),
     (ClmmUser, ClmmUserDooot, i_clmm_user),
     (ClmmTickGlobal, ClmmTickGlobalDooot, i_clmm_tick_global),
-    (ClobFillGlobal, ClobFillGlobalDooot, i_clob_fill_global),
+    (ClobFillEvent, ClobFillEventDooot, i_clob_fill_event),
     (OraclePriceEvent, OraclePriceEventDooot, i_oracle_price_event),
     (DlmmGlobal, DlmmGlobalDooot, i_dlmm_global),
     (DlmmUser, DlmmUserDooot, i_dlmm_user),
@@ -86,7 +86,6 @@ define_ch_writer_lite! {
     (NativeStakeEvent, NativeStakeEventDooot, i_native_stake_event),
     (NftEvent, NftEventDooot, i_nft_event),
     (ClobUser, ClobUserDooot, i_clob_user),
-    (ClobOrderBookGlobal, ClobGlobalDooot, i_clob_global),
     (SlotStats, SlotStatsGlobalDooot, i_slot_stats),
     (SolBalanceUser, SolBalanceUserDooot, i_sol_balance_user),
     (SolTransferEvent, SolTransferEventDooot, i_sol_transfer_event),
@@ -97,6 +96,7 @@ define_ch_writer_lite! {
     (TokenMissingOwner, TokenMissingOwnerGlobalDooot, i_token_missing_owner),
     (ClaimableBalanceUser, ClaimableBalanceUserDooot, i_claimable_balance_user),
     (TokenPriceGlobal, TokenPriceGlobalDooot, i_token_price_global),
+    (ManagedAccountUser, ManagedAccountUserDooot, i_managed_account_user),
     (RewardOptionUser, RewardOptionUserDooot, i_reward_option_user),
     (VaultInfo, VaultInfoDooot, i_vault_info),
     (YieldBearingGlobal, YieldBearingGlobalDooot, i_yield_bearing_global),
@@ -106,7 +106,18 @@ define_ch_writer_lite! {
     (PsDefiTunaLendingPosition, PsDefiTunaLendingPositionDooot, i_defituna_lending_position_user),
     (PsDefiTunaMarket, PsDefiTunaMarketDooot, i_defituna_market),
     (PsDefiTunaTunaPosition, PsDefiTunaTunaPositionDooot, i_defituna_tuna_position_user),
-    (PsDefiTunaVault, PsDefiTunaVaultDooot, i_defituna_vault_global)
+    (PsDefiTunaVault, PsDefiTunaVaultDooot, i_defituna_vault_global),
+    (PsNxLendPosition, PsNxLendPositionDooot, i_nx_lend_position),
+    (PsNxLeverageMarginPool, PsNxLeverageMarginPoolDooot, i_nx_leverage_margin_pool),
+    (PsNxLendVSolPool, PsNxLendVSolPoolDooot, i_nx_lend_vsol_pool),
+    (PsNxLendVSolPosition, PsNxLendVSolPositionDooot, i_nx_lend_vsol_position),
+    (PsNxLendLendingPool, PsNxLendLendingPoolDooot, i_nx_lend_lending_pool),
+    (PsNxLendLendingAccount, PsNxLendLendingAccountDooot, i_nx_lend_lending_account),
+    (PsNxLeverageMarginAccount, PsNxLeverageMarginAccountDooot, i_nx_leverage_margin_account),
+    (PsNxLeverageJupiterAccount, PsNxLeverageJupiterAccountDooot, i_nx_leverage_jupiter_account),
+    (PsNxLendSolayerPool, PsNxLendSolayerPoolDooot, i_nx_lend_solayer_pool),
+    (PsNxLendFragmetricPool, PsNxLendFragmetricPoolDooot, i_nx_lend_fragmetric_pool),
+    (PsNxLendFragmetricUser, PsNxLendFragmetricUserDooot, i_nx_lend_fragmetric_user)
 }
 
 pub struct CHWriterLite {

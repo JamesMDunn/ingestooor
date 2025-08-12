@@ -12,16 +12,15 @@ use mpl_token_metadata::{
 };
 use reqwest::{Client, Url};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
 use solana_sdk::account::ReadableAccount;
 use spl_token::solana_program::pubkey::Pubkey;
 use step_ingestooor_sdk::{
     dooot::{Dooot, MintInfoDooot, MintSupplyGlobalDooot},
-    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
+        token_metadata::{trim_padding_bytes, TokenJSONMetadata},
         util_fns::{
             check_token_account_type, convert_blocktime_to_micros, get_spl_version_from_program_id,
             unpack_mint_any_size, TokenAccountType,
@@ -36,39 +35,6 @@ pub struct MetaplexTokenMetadata;
 const MPL_TOKEN_METADATA_PROGRAM: &str = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
 const TOKEN_2022_METADATA_PROGRAM: &str = "META4s4fSmpkTbZoUsgC1oBnWB31vQcmnN8giPw51Zu";
 const METADATA_FETCH_TIMEOUT_MS: u64 = 15000;
-
-/// All fields are optional here since anyone can upload anything as metadata,
-/// and it may or may not conform to the standard.
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-pub struct MetaplexJSONMetadata {
-    pub name: Option<String>,
-    pub symbol: Option<String>,
-    pub description: Option<String>,
-    pub image: Option<String>,
-}
-
-impl MetaplexJSONMetadata {
-    pub fn as_trimmed(self) -> Self {
-        MetaplexJSONMetadata {
-            name: self
-                .name
-                .as_ref()
-                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
-            symbol: self
-                .symbol
-                .as_ref()
-                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
-            description: self
-                .description
-                .as_ref()
-                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
-            image: self
-                .image
-                .as_ref()
-                .map(|s| MetaplexTokenMetadata::trim_padding_bytes(s)),
-        }
-    }
-}
 
 #[async_trait]
 impl TransactionParserTrait for MetaplexTokenMetadata {
@@ -87,7 +53,6 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -125,12 +90,12 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
             };
 
             let mint = metadata_account.mint.to_string();
-            let on_chain_name_trimmed = Self::trim_padding_bytes(&metadata_account.name);
+            let on_chain_name_trimmed = trim_padding_bytes(&metadata_account.name);
             let on_chain_name = Self::none_if_empty(Some(on_chain_name_trimmed));
-            let on_chain_symbol_trimmed = Self::trim_padding_bytes(&metadata_account.symbol);
+            let on_chain_symbol_trimmed = trim_padding_bytes(&metadata_account.symbol);
             let on_chain_symbol = Self::none_if_empty(Some(on_chain_symbol_trimmed));
             let token_standard = metadata_account.token_standard.map(|s| s as i16);
-            let uri = Self::trim_padding_bytes(&metadata_account.uri);
+            let uri = trim_padding_bytes(&metadata_account.uri);
 
             let fetch_result = Self::fetch_json_metadata(&uri, http_client, step_utils).await;
             let fetch_success = fetch_result.is_some();
@@ -198,11 +163,6 @@ impl MetaplexTokenMetadata {
     }
 
     #[inline]
-    pub fn trim_padding_bytes(string: &str) -> String {
-        string.replace('\0', "")
-    }
-
-    #[inline]
     pub fn none_if_empty(string: Option<String>) -> Option<String> {
         match string {
             Some(s) if s.trim().is_empty() => None,
@@ -222,7 +182,7 @@ impl MetaplexTokenMetadata {
         uri: &String,
         client: &Client,
         step_utils: &StepUtils,
-    ) -> Option<MetaplexJSONMetadata> {
+    ) -> Option<TokenJSONMetadata> {
         let transformed_uri = step_utils.transform_ipfs_url(uri);
         // Use the transformed URI if it exists, else use the original URI
         let uri_to_use = transformed_uri.as_ref().unwrap_or(uri);
@@ -262,7 +222,7 @@ impl MetaplexTokenMetadata {
             }
         };
 
-        match resp.json::<MetaplexJSONMetadata>().await {
+        match resp.json::<TokenJSONMetadata>().await {
             Ok(metadata) => Some(metadata),
             Err(e) => {
                 // log::error!(
@@ -368,7 +328,6 @@ impl StateSource for MetaplexTokenMetadata {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let block_time = acct_provider.get_block_time();
         let converted_bt_time = convert_blocktime_to_micros(block_time, Some(0), None)?;

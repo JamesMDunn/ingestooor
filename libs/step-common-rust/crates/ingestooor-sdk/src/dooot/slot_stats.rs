@@ -1,4 +1,3 @@
-use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
@@ -8,16 +7,7 @@ use ts_rs::TS;
 /// The topic prefix is `SlotStats`.
 /// The dooot is exposed as a general topic `SlotStats` and has no other field level topics.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "SlotStatsGlobal", topic)]
 #[clickhouse(

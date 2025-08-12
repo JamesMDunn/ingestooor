@@ -25,7 +25,7 @@ use step_ingestooor_sdk::{
         CurveType, Dooot, LPInfoDooot, LPInfoUnderlyingMintVault, MintUnderlyingsGlobalDooot,
         SwapEventDooot, SwapFees,
     },
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -118,7 +118,6 @@ impl crate::TransactionParserTrait for RaydiumAmmV4 {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -608,7 +607,6 @@ impl StateSource for RaydiumAmmV4 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let blocktime = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let raydium_pk = RAYDIUM_AMM_V4_PROGRAM.parse::<Pubkey>()?;
@@ -763,16 +761,12 @@ mod tests {
 
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
-
     use crate::TransactionParserTrait;
 
     use super::*;
 
     #[tokio::test]
     async fn raydium_swaps() {
-        let cache = SimpleMemCache::new(None).await;
-
         let txn_json = fs::read("./tests/raydium/swap.json").unwrap();
         let txn = serde_json::from_slice::<DecodedTransaction>(&txn_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
@@ -780,10 +774,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = RaydiumAmmV4;
 
-        parser
-            .invoke(&txn, &mut dooot, &cache, &step_utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooot, &step_utils).await.unwrap();
 
         assert_eq!(dooot.len(), 3);
     }

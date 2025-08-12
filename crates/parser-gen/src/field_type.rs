@@ -604,7 +604,7 @@ impl FieldType {
                                 reader.read_next_bytes_to_base_64(#size)?
                             }
                         } else if inner_token.to_string() == "u128" {
-                            let size_usize = *size as usize;
+                            let size_usize = { *size };
                             let error_message = format!("Expected exactly {} u128 entries", size);
                             quote! {
                                 {
