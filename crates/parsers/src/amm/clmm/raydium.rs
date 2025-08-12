@@ -224,19 +224,18 @@ impl TransactionParserTrait for RaydiumCLMM {
     ) -> anyhow::Result<()> {
         let time = txn.get_block_time();
 
-        for acct in txn
-            .iter_accounts()
-            .filter(|a| a.datum_changed && a.post_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
-        {
-            let data = match acct.unpack_post_datum()? {
-                Some(d) => d,
-                None => {
-                    log::warn!(
-                        "RAYDIUM CLMM: Missing post datum (could be closed) for account {}",
-                        acct.pubkey
-                    );
-                    continue;
-                }
+        for acct in txn.iter_accounts().filter(|a| {
+            a.datum_changed
+                && (a.post_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID)
+                    || a.pre_owner_program == Some(RAYDIUM_CLMM_PROGRAM_ID))
+        }) {
+            let pre_data = acct.unpack_pre_datum()?.map(|d| (d.is_empty(), d));
+            let post_data = acct.unpack_post_datum()?.map(|d| (d.is_empty(), d));
+
+            let (closed, data) = match (pre_data, post_data) {
+                (_, Some((false, post))) => (false, post),
+                (Some((false, pre)), None | Some((true, _))) => (true, pre),
+                _ => continue,
             };
 
             if data.starts_with(RAYDIUM_CLMM_PERSONAL_POSITION_DISC) {
@@ -257,7 +256,12 @@ impl TransactionParserTrait for RaydiumCLMM {
                         position_mint: Some(position_mint),
                         upper_price: upper_price.to_string(),
                         lower_price: lower_price.to_string(),
-                        liquidity_shares: personal_position_state.liquidity.to_string(),
+                        liquidity_shares: if closed {
+                            "0".to_string()
+                        } else {
+                            personal_position_state.liquidity.to_string()
+                        },
+                        closed,
                     });
                     dooot.push(user_dooot);
                 } else {
@@ -541,6 +545,7 @@ impl StateSource for RaydiumCLMM {
                         upper_price: upper_price.to_string(),
                         lower_price: lower_price.to_string(),
                         liquidity_shares: personal_position.liquidity.to_string(),
+                        closed: false,
                     });
                     tx.send(user_dooot)?;
                 } else {
@@ -578,6 +583,7 @@ impl StateSource for RaydiumCLMM {
                     upper_price: upper_price.to_string(),
                     lower_price: lower_price.to_string(),
                     liquidity_shares: personal_position.liquidity.to_string(),
+                    closed: false,
                 });
                 tx.send(user_dooot)?;
             }
@@ -612,6 +618,7 @@ mod tests {
             .await
             .unwrap();
     }
+
     #[tokio::test]
     async fn invoke_increase_liq() {
         let txn_json = fs::read_to_string("tests/raydium/txn_increase_liquidity_3z7WC7PfXcCLaQP3eLMSLZjd5WmpkGcWVnrK6UDXr7AGgkH36zmaxV5Dp97UFwY4zV8rzAwv8TDZP9pMSiHZFGuv.json").unwrap();
@@ -671,6 +678,7 @@ mod tests {
         assert_eq!(clmm_user.lower_price, lower_price);
         assert_eq!(clmm_user.liquidity_shares, liquidity_shares);
     }
+
     #[tokio::test]
     async fn invoke_decrease_liq() {
         let txn_json = fs::read_to_string("tests/raydium/txn_decrease_liquidity_3oZutjeSzMMUZpJ7YsPC8Dyfjr4JjEcuHABDpZgijbwAHZ7SboEDzDKphv1wwmWfRt4atJDLqmdrg1TTFKodcQ8y.json").unwrap();
@@ -712,6 +720,27 @@ mod tests {
         assert_eq!(*actual_mints, *expected_mints);
         assert_eq!(*actual_amounts, *expected_amounts);
     }
+
+    #[tokio::test]
+    async fn invoke_remove_liquidity() {
+        let cache = SimpleMemCache::new(None).await;
+        let txn_json = fs::read_to_string("tests/raydium/txn_remove_liquidity.json").unwrap();
+        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooots = vec![];
+        let parser = RaydiumCLMM;
+        parser
+            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
+            .await
+            .unwrap();
+        // expected ClmmUser dooot with liquidity shares 0
+        let Dooot::ClmmUser(clmm_user) = &dooots[0] else {
+            panic!("Expected a clmm user dooot");
+        };
+        assert_eq!(clmm_user.liquidity_shares, "0");
+    }
+
     #[tokio::test]
     async fn invoke_swap() {
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_nMno3Sw1M9NPvcwCPc7aawnQr1A9DY9heHB1fotbTEWRgToePawcR3NLtdWGJyoCABraBW4dXU6KuJquDxzSZb3.json").unwrap();
@@ -764,6 +793,7 @@ mod tests {
         );
         assert_eq!(*actual_market_pubkey, expected_market_pubkey);
     }
+
     #[tokio::test]
     async fn invoke_swap_v2() {
         let txn_json = fs::read_to_string("tests/raydium/txn_raydium_swap_v2_4nycrrYq3T5QyzBmdBCaR8DhSGTCsqATiRKjdA7x5wBrNV9RZuwbiNnckQTvDp1LHPA9VZRJ9UbtwsrwDG92mTS3.json").unwrap();
