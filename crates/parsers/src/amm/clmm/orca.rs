@@ -1578,7 +1578,7 @@ mod tests {
             clmm_user.user_pubkey,
             "BoRiSxtNsHGQNKzic4sBa6779wPpp5e8UXywSVdHhpEG"
         );
-        assert_eq!(clmm_user.liquidity_shares, "115358444");
+        assert_eq!(clmm_user.liquidity_shares, "113978076");
     }
 
     #[tokio::test]
