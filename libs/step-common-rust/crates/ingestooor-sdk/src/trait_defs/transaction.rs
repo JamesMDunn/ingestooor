@@ -1083,6 +1083,7 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
             .and_then(|opt| opt.as_ref())
     }
     fn get_position_nft_owner(&self, position_mint: &str) -> Option<&String> {
+        // First check post_balances
         if let OptionSerializer::Some(post_balances) = self.get_post_token_balances() {
             if let Some(balance) = post_balances
                 .iter()
@@ -1096,6 +1097,22 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 }
             }
         }
+
+        // If nothing found in post_balances, try pre_balances
+        if let OptionSerializer::Some(pre_balances) = self.get_pre_token_balances() {
+            if let Some(balance) = pre_balances
+                .iter()
+                .find(|balance| balance.mint == position_mint)
+            {
+                if balance.ui_token_amount.amount == "0" {
+                    return None;
+                }
+                if let OptionSerializer::Some(owner) = &balance.owner {
+                    return Some(owner);
+                }
+            }
+        }
+
         None
     }
 }
