@@ -302,34 +302,61 @@ struct WrappedInserter<T: Row + Serialize> {
 impl<T: Row + Serialize> WrappedInserter<T> {
     #[allow(clippy::unwrap_used)]
     /// Commit the inserter and flush the messages if the inserter has written any rows
+    /// Retries up to 5 times with exponential backoff on failure
     async fn commit_and_flush(&mut self) {
-        match self.inserter.commit().await {
-            Ok(qtys) => {
-                if qtys == Quantities::ZERO {
-                    // No rows written, nothing to commit/ack
-                    return;
-                }
+        const MAX_RETRIES: u32 = 5;
+        let mut retry_count = 0;
 
-                log::debug!("Acking {} messages", self.amqp_messages.len());
-                for delivery in self.amqp_messages.drain(..) {
-                    delivery
-                        .ack(BasicAckOptions::default())
-                        .await
-                        .unwrap_or_else(|_| panic!("Could not ack in {}", self.consumer_tag));
+        loop {
+            match self.inserter.commit().await {
+                Ok(qtys) => {
+                    if qtys == Quantities::ZERO {
+                        // No rows written, nothing to commit/ack
+                        return;
+                    }
+
+                    log::debug!("Acking {} messages", self.amqp_messages.len());
+                    for delivery in self.amqp_messages.drain(..) {
+                        delivery
+                            .ack(BasicAckOptions::default())
+                            .await
+                            .unwrap_or_else(|_| panic!("Could not ack in {}", self.consumer_tag));
+                    }
+                    return; // Success, exit the retry loop
                 }
-            }
-            Err(e) => {
-                log::error!(
-                    "error committing dooots for {}: {:?}. Nacking {} messages",
-                    self.consumer_tag,
-                    e,
-                    self.amqp_messages.len()
-                );
-                for delivery in self.amqp_messages.drain(..) {
-                    delivery
-                        .nack(BasicNackOptions::default())
-                        .await
-                        .unwrap_or_else(|_| panic!("Could not nack in {}", self.consumer_tag));
+                Err(e) => {
+                    retry_count += 1;
+
+                    if retry_count > MAX_RETRIES {
+                        log::error!(
+                            "Failed to commit dooots for {} after {} retries: {:?}. Nacking {} messages",
+                            self.consumer_tag,
+                            MAX_RETRIES,
+                            e,
+                            self.amqp_messages.len()
+                        );
+                        for delivery in self.amqp_messages.drain(..) {
+                            delivery
+                                .nack(BasicNackOptions::default())
+                                .await
+                                .unwrap_or_else(|_| {
+                                    panic!("Could not nack in {}", self.consumer_tag)
+                                });
+                        }
+                        return;
+                    }
+
+                    let delay_ms = 2_u64.pow(retry_count - 1) * 100; // Exponential backoff: 100ms, 200ms, 400ms, 800ms, 1600ms
+                    log::warn!(
+                        "Commit failed for {} (attempt {}/{}): {:?}. Retrying in {}ms...",
+                        self.consumer_tag,
+                        retry_count,
+                        MAX_RETRIES,
+                        e,
+                        delay_ms
+                    );
+
+                    tokio::time::sleep(tokio::time::Duration::from_millis(delay_ms)).await;
                 }
             }
         }
