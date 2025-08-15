@@ -102,6 +102,10 @@ pub struct ClickhouseParams {
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
     env_logger::init();
+    // From https://github.com/rustls/rustls/issues/1938#issuecomment-2099920256
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("Failed to install rustls crypto provider");
 
     // setup metrics
     let recorder = PrometheusBuilder::new().build_recorder();

@@ -5968,6 +5968,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df51b5869f3a441595eac5e8ff14d486ff285f7b8c0df8770e49c3b56351f0f0"
 dependencies = [
  "aws-lc-rs",
+ "log",
  "once_cell",
  "ring 0.17.14",
  "rustls-pki-types",
@@ -10192,6 +10193,7 @@ dependencies = [
  "regex",
  "reqwest 0.12.15",
  "rust_decimal",
+ "rustls 0.23.26",
  "serde",
  "serde_json",
  "solana-transaction-status",

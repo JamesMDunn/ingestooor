@@ -68,6 +68,7 @@ clickhouse = { workspace = true }
 metrics-exporter-prometheus = { workspace = true }
 metrics = { workspace = true }
 axum = { workspace = true }
+rustls = { workspace = true }
 
 # solana-client = { workspace = true }
 # solana-sdk = { workspace = true }
