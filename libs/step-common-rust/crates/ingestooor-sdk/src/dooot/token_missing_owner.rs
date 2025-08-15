@@ -14,7 +14,7 @@ use ts_rs::TS;
 #[clickhouse(
     table = "incoming_token_missing_owner_global_dooot",
     queue = "token_missing_owner_global_dooot",
-    flush_ms = 5000
+    flush_ms = 15000
 )]
 pub struct TokenMissingOwnerGlobalDooot {
     #[serde(
