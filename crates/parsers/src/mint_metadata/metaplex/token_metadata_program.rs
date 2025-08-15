@@ -5,7 +5,6 @@ use async_trait::async_trait;
 
 use borsh::{maybestd::io::Error as BorshError, BorshDeserialize};
 use itertools::Itertools;
-use metrics_cloudwatch::metrics;
 use mpl_token_metadata::{
     accounts::Metadata,
     types::{Collection, CollectionDetails, Data, Key, ProgrammableConfig, TokenStandard, Uses},
@@ -188,7 +187,8 @@ impl MetaplexTokenMetadata {
         let uri_to_use = transformed_uri.as_ref().unwrap_or(uri);
 
         let Ok(parsed_uri) = Url::parse(uri_to_use) else {
-            metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => "InvalidUri", "ErrorType" => "ParseError");
+            let counter = metrics::counter!("MetaplexMetadataFetchError", "Domain" => "InvalidUri", "ErrorType" => "ParseError");
+            counter.increment(1);
             return None;
         };
         let base_uri = format!("{}://{}", parsed_uri.scheme(), parsed_uri.host_str()?);
@@ -217,7 +217,8 @@ impl MetaplexTokenMetadata {
                 } else {
                     "OtherError"
                 };
-                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
+                let counter = metrics::counter!("MetaplexMetadataFetchError", "Domain" => base_uri, "ErrorType" => error_type);
+                counter.increment(1);
                 return None;
             }
         };
@@ -239,7 +240,8 @@ impl MetaplexTokenMetadata {
                 } else {
                     "OtherError"
                 };
-                metrics::counter!("MetaplexMetadataFetchError", 1, "Domain" => base_uri, "ErrorType" => error_type);
+                let counter = metrics::counter!("MetaplexMetadataFetchError", "Domain" => base_uri, "ErrorType" => error_type);
+                counter.increment(1);
                 None
             }
         }
