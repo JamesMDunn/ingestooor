@@ -188,6 +188,8 @@ pub enum TokenParsedInstruction {
     TokenPause(TokenPauseIx),
     #[serde(alias = "updateMultiplier")]
     TokenUpdateMultiplier(TokenUpdateMultiplierIx),
+    #[serde(alias = "initializeConfidentialTransferFeeConfig")]
+    TokenInitializeConfidentialTransferFeeConfig(TokenInitializeConfidentialTransferFeeConfigIx),
 }
 
 pub fn get_parsed_token_program_instruction(
@@ -1391,5 +1393,22 @@ impl HasAuthority for TokenUpdateMultiplierIx {
             .as_ref()
             .or(self.multisig_authority.as_ref())
             .ok_or_else(|| anyhow!("Cannot find authority in TokenUpdateMultiplierIx instruction!"))
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenInitializeConfidentialTransferFeeConfigIx {
+    pub mint: String,
+    pub authority: Option<String>,
+    pub withdraw_withheld_authority_elgamal_pubkey: Option<String>,
+}
+
+impl HasAuthority for TokenInitializeConfidentialTransferFeeConfigIx {
+    fn get_authority(&self) -> Result<&String> {
+        self.authority
+            .as_ref()
+            .or(self.authority.as_ref())
+            .ok_or_else(|| anyhow!("Cannot find authority in TokenInitializeConfidentialTransferFeeConfigIx instruction!"))
     }
 }
