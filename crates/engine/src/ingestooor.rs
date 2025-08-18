@@ -16,7 +16,6 @@ use lapin::{
     Consumer,
 };
 use log::{debug, info};
-use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
@@ -640,12 +639,18 @@ impl Ingestooor {
                         Ok(_) => {
                             //metrics for each dooot generated
                             for s in dooot.iter() {
-                                metrics::increment_counter!("Generated", "Dooot" => s.get_dooot_name());
-                                metrics::increment_counter!("InvokeSuccess", "Parser" => parser_name);
+                                let counter =
+                                    metrics::counter!("Generated", "Dooot" => s.get_dooot_name());
+                                counter.increment(1);
+                                let counter =
+                                    metrics::counter!("InvokeSuccess", "Parser" => parser_name);
+                                counter.increment(1);
                             }
                         }
                         Err(e) => {
-                            metrics::increment_counter!("InvokeFailure", "Parser" => parser_name);
+                            let counter =
+                                metrics::counter!("InvokeFailure", "Parser" => parser_name);
+                            counter.increment(1);
                             log::error!(
                                 "parser {} failed on tx: {} with error: {:#?}",
                                 parser_name,
