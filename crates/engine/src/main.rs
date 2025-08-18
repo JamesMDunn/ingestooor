@@ -5,8 +5,11 @@ use std::{
 
 use anyhow::Result;
 use clap::Parser;
-use step_ingestooor_sdk::utils::step_utils::StepUtils;
+use metrics_exporter_prometheus::PrometheusBuilder;
+use step_ingestooor_engine::axum::run_server::run_axum_server;
+use step_ingestooor_sdk::utils::{r#async::run_future_on_new_thread, step_utils::StepUtils};
 
+mod axum;
 mod ch_cache_manager;
 mod ch_cache_sql;
 mod data_access;
@@ -99,11 +102,20 @@ pub struct ClickhouseParams {
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
     env_logger::init();
+    // From https://github.com/rustls/rustls/issues/1938#issuecomment-2099920256
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("Failed to install rustls crypto provider");
 
-    //setup metrics
-    if let Err(e) = step_common_rust::init_metrics("Ingestooor").await {
-        log::error!("Error initializing metrics: {}", e);
-    }
+    // setup metrics
+    let recorder = PrometheusBuilder::new().build_recorder();
+    let prometheus_handle = recorder.handle();
+
+    metrics::set_global_recorder(Box::new(recorder)).unwrap_or_else(|e| {
+        panic!("Error setting global recorder: {:?}", e);
+    });
+
+    run_future_on_new_thread(run_axum_server(prometheus_handle));
 
     let args = IngestooorArgs::parse();
 
