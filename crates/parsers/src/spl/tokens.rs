@@ -734,4 +734,22 @@ mod tests {
             .await
             .unwrap();
     }
+
+    #[tokio::test]
+    async fn init_confidential_fee_config() {
+        let message_json =
+            fs::read_to_string("./tests/spl/init-confidential-fee-config.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
+            .await
+            .unwrap();
+    }
 }
