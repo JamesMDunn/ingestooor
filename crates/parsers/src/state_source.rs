@@ -81,7 +81,6 @@ impl StateSourceParserManager {
             StateSourcingParser::from(StepSubscriptions),
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
-            StateSourcingParser::from(JLP),
             StateSourcingParser::from(Nx),
         ]
     }

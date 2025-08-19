@@ -26,6 +26,7 @@ pub struct DlmmGlobalDooot {
     pub parts_account_pubkey: String,
     pub part_index: i32,
     pub parts: Vec<DLMMPart>,
+    pub closed: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
@@ -113,4 +114,5 @@ pub struct DlmmUserDooot {
     pub fees_claimed: Vec<Decimal>,
     pub lower_inner_id: i32,
     pub upper_inner_id: i32,
+    pub closed: bool,
 }

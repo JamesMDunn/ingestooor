@@ -247,11 +247,17 @@ impl TransactionParserTrait for MeteoraDLMM {
                 continue;
             }
 
-            let Ok(account_data) = account
-                .unpack_post_datum()?
-                .context("Failed to unpack post datum")
-            else {
-                continue;
+            let pre = account
+                .unpack_pre_datum()
+                .context("Failed to unpack pre datum")?;
+            let post = account
+                .unpack_post_datum()
+                .context("Failed to unpack post datum")?;
+
+            let (is_closed, account_data) = match (pre, post) {
+                (_, Some(post)) => (false, post),
+                (Some(pre), None) => (true, pre),
+                _ => continue,
             };
 
             if account_data.len() < 8 {
@@ -267,11 +273,11 @@ impl TransactionParserTrait for MeteoraDLMM {
                 }
             } else if discriminator == POSITION_V2_DISCRIMINATOR {
                 if let Ok(position) = Self::position_v2_reader(&account_data[8..]) {
-                    positions.insert(pubkey, position);
+                    positions.insert(pubkey, (position, is_closed));
                 }
             } else if discriminator == BIN_ARRAY_DISCRIMINATOR {
                 if let Ok(bin_array) = Self::bin_array_reader(&account_data[8..]) {
-                    bin_arrays.insert(pubkey, bin_array);
+                    bin_arrays.insert(pubkey, (bin_array, is_closed));
                 }
             }
         }
@@ -313,7 +319,7 @@ impl TransactionParserTrait for MeteoraDLMM {
             }
         }
 
-        for (key, bin_array_ref) in bin_arrays {
+        for (key, (bin_array_ref, is_closed)) in bin_arrays {
             let parsed_parts = bin_array_ref
                 .bins
                 .iter()
@@ -325,11 +331,12 @@ impl TransactionParserTrait for MeteoraDLMM {
                 parts_account_pubkey: key.to_string(),
                 part_index: bin_array_ref.index as i32,
                 parts: parsed_parts,
+                closed: is_closed,
             });
             dooot.push(parts_dooot);
         }
 
-        for (key, position_ref) in positions {
+        for (key, (position_ref, is_closed)) in positions {
             let position = position_ref;
             let user_pubkey = position.owner.to_string();
 
@@ -354,6 +361,7 @@ impl TransactionParserTrait for MeteoraDLMM {
                 ],
                 lower_inner_id: position.lower_bin_id,
                 upper_inner_id: position.upper_bin_id,
+                closed: is_closed,
             });
 
             dooot.push(dlmm_position_dooot);
@@ -432,6 +440,7 @@ impl StateSource for MeteoraDLMM {
                 parts: bin_array.bins.iter().map(Self::bin_to_dlmm_part).collect(),
                 parts_account_pubkey: pk.to_string(),
                 pool_pubkey: bin_array.lb_pair.to_string(),
+                closed: false,
             });
 
             tx.send(bin_dooot)?;
@@ -457,6 +466,7 @@ impl StateSource for MeteoraDLMM {
                 ],
                 lower_inner_id: position.lower_bin_id,
                 upper_inner_id: position.upper_bin_id,
+                closed: false,
             });
 
             tx.send(dlmm_position_dooot)?;
@@ -938,7 +948,6 @@ mod tests {
         let (step_utils, _) = init_test_extras_bare().await;
         let mut dooots = vec![];
         parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
-        println!("{:#?}", dooots);
-        assert_eq!(dooots.len(), 2);
+        assert_eq!(dooots.len(), 3);
     }
 }
