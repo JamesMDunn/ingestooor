@@ -135,19 +135,16 @@ mod tests {
     use super::*;
     use crate::TransactionParserTrait;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     #[tokio::test]
     async fn stake() {
-        let cache = SimpleMemCache::new(None).await;
-
         let txn_json = fs::read_to_string("tests/jupiter_staking/stake.json").unwrap();
         let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
         let mut dooot = vec![];
         let parser = JupiterStaking;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);
