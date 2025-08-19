@@ -1,4 +1,4 @@
-use std::future::{self, IntoFuture};
+use std::future::{self};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::parser_manager::ParserManager;
 use anyhow::{Context, Result};
-use futures_util::{Future, FutureExt, StreamExt};
+use futures_util::{stream::FuturesUnordered, Future, FutureExt, StreamExt};
 use itertools::Itertools;
 use lapin::message::Delivery;
 use lapin::{
@@ -16,7 +16,6 @@ use lapin::{
     Consumer,
 };
 use log::{debug, info};
-use metrics_cloudwatch::metrics;
 use solana_transaction_status::{
     EncodedConfirmedTransactionWithStatusMeta, EncodedTransactionWithStatusMeta,
 };
@@ -47,8 +46,7 @@ use step_ingestooor_sdk::{
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc::Receiver;
 
-use crate::data_access::{CHDataWriter, PGDataWriter};
-use crate::hybrid_cache_manager::CacheInstance;
+use crate::data_access::CHDataWriter;
 use crate::rabbit_factory::UserRabbitQueueInfo;
 use indexer_rabbitmq::geyser::{Message, TransactionNotify};
 use step_ingestooor_parsers::TransactionParserTrait;
@@ -57,9 +55,7 @@ const SCHEMAS_EXTRA_SECS_AFTER_STOP: u64 = 5;
 
 pub struct Ingestooor {
     rabbit: lapin::Connection,
-    cache_manager: CacheInstance,
     queue_info: UserRabbitQueueInfo,
-    data_writer: Option<PGDataWriter>,
     ch_client: Option<clickhouse::Client>,
     ch_period_bias_pct: f64,
     ch_max_flush_ms: u64,
@@ -75,9 +71,7 @@ impl Ingestooor {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         rabbit: lapin::Connection,
-        cache_manager: CacheInstance,
         queue_info: UserRabbitQueueInfo,
-        data_writer: Option<PGDataWriter>,
         ch_client: Option<clickhouse::Client>,
         ch_period_bias_pct: f64,
         ch_max_flush_ms: u64,
@@ -90,9 +84,7 @@ impl Ingestooor {
     ) -> Result<Ingestooor> {
         let ingestooor = Ingestooor {
             rabbit,
-            cache_manager,
             queue_info,
-            data_writer,
             ch_client,
             ch_period_bias_pct,
             ch_max_flush_ms,
@@ -107,7 +99,7 @@ impl Ingestooor {
         Ok(ingestooor)
     }
 
-    pub async fn run(&self, consume_parse: bool, write_pg: bool, write_ch: bool) -> Result<()> {
+    pub async fn run(&self, consume_parse: bool, write_ch: bool) -> Result<()> {
         debug!("running ingestooor with prefetch {}", self.prefetch);
 
         //these are futures that are actively waited on
@@ -179,15 +171,6 @@ impl Ingestooor {
             futures.push(Box::pin(consumer_task));
             futures.push(Box::pin(dooot_writer_task));
         }
-        if write_pg {
-            if self.data_writer.is_some() {
-                let db_writer_task = self.create_dooot_consumer();
-                info!("created db writer task");
-                futures.push(Box::pin(db_writer_task));
-            } else {
-                info!("no db writer task created as no PG_HOST is defined");
-            }
-        }
 
         if write_ch {
             let ch_writer_task = self.create_clickhouse_doooot_consumer();
@@ -255,7 +238,6 @@ impl Ingestooor {
                     a,
                     dooot_sender.clone(),
                     parser_manager.clone(), //create another reference to the parser manager
-                    self.cache_manager.clone(),
                     self.step_utils.clone(),
                     self.term_signal_incoming.clone(),
                 )
@@ -270,14 +252,7 @@ impl Ingestooor {
             //for each message, spawn a new task to process it
             .for_each_concurrent(
                 None,
-                |(
-                    delivery,
-                    dooot_sender,
-                    parser_manager,
-                    cache_manager,
-                    step_utils,
-                    ..,
-                )| async move {
+                |(delivery, dooot_sender, parser_manager, step_utils, ..)| async move {
                     //a message was received
 
                     // multithreading this doesn't really do much
@@ -288,14 +263,8 @@ impl Ingestooor {
                     // ParserManager and Cache reference above to be in an Arc instead of an Rc.
 
                     // tokio::spawn(async move {
-                    Self::process_delivery(
-                        delivery,
-                        dooot_sender,
-                        parser_manager,
-                        cache_manager,
-                        step_utils,
-                    )
-                    .await;
+                    Self::process_delivery(delivery, dooot_sender, parser_manager, step_utils)
+                        .await;
                     // }).await
                     //     .map_err(anyhow::Error::from)
                     //     .expect("failed to join process_delivery task");
@@ -313,7 +282,6 @@ impl Ingestooor {
         delivery: lapin::Result<Delivery>,
         dooot_sender: tokio::sync::mpsc::Sender<(Acker, Vec<Dooot>)>,
         parser_manager: Rc<ParserManager>,
-        cache_manager: CacheInstance,
         step_utils: Rc<StepUtils>,
     ) {
         match delivery {
@@ -321,13 +289,8 @@ impl Ingestooor {
                 let message = serde_json::from_slice(delivery.data.as_slice());
                 match message {
                     Ok(message) => {
-                        let dooot = Self::parser_entrypoint(
-                            &parser_manager,
-                            message,
-                            cache_manager,
-                            &step_utils,
-                        )
-                        .await;
+                        let dooot =
+                            Self::parser_entrypoint(&parser_manager, message, &step_utils).await;
                         match dooot {
                             Ok(dooot) => {
                                 if !dooot.is_empty() {
@@ -453,80 +416,6 @@ impl Ingestooor {
         Ok(())
     }
 
-    async fn create_dooot_consumer(&self) -> Result<()> {
-        let consumer = self
-            .create_consumer(
-                "dooot".to_string(),
-                self.queue_info.dooot_queue_name.clone(),
-            )
-            .await?;
-        let data_writer = self.data_writer.as_ref().context("no data writer")?;
-
-        //note this is somehow blocked on an active rabbit connection, thus the closing of the
-        //connection in the rabbit_closer in the main method is what breaks out of here
-        //I'm not clear on why the take_while works against the incoming queue but not the dooot queue
-        let read_task = consumer
-            .take_while(|_| {
-                let is_term = self.term_signal_dooot.load(std::sync::atomic::Ordering::Relaxed);
-                if is_term {
-                    info!("received term signal, stopping dooot consumer");
-                }
-                future::ready(!is_term)
-            })
-            // .chunks(500) //todo make this configurable
-            .for_each_concurrent(None, move |delivery| async move {
-                debug!("received dooot message");
-                // let delivery: Result<Vec<Delivery>, lapin::Error> = delivery.into_iter().collect();
-                let delivery = delivery.expect("failed to receive dooot message");
-                let dooot_strings = delivery.data.split(|a| *a == b'\n');
-                let message = dooot_strings
-                    .map(serde_json::from_slice)
-                    .filter_ok(|d: &Dooot|d.get_proc_name().is_some())
-                    .collect::<Result<Vec<Dooot>, _>>();
-                match message {
-                    Ok(dooots) => {
-                        debug!("received dooots of length: {:#?}", dooots.len());
-                        if dooots.is_empty() { //could be filtered out by proc_name requirement, we dont write everything to tsdb
-                            delivery
-                                .ack(BasicAckOptions::default())
-                                .await
-                                .expect("failed to ack message");
-                        } else {
-                            let result = data_writer.write_many(&dooots).await;
-                            match result {
-                                Ok(_) => {
-                                    log::trace!("acked message after writing dooots");
-                                    delivery
-                                        .ack(BasicAckOptions::default())
-                                    .await
-                                    .expect("failed to ack message");
-                                }
-                                Err(e) => {
-                                    log::error!("failed to write dooots; nacking messages: {e}");
-                                    delivery
-                                        .nack(BasicNackOptions::default())
-                                        .await
-                                    .expect("failed to nack message");
-                                }
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        let msg_string = String::from_utf8(delivery.data.clone()).unwrap_or_else(|_|"cant parse".to_string());
-                        log::error!("failed to deserialize dooot message: {e:#?}. Msg value is {msg_string}");
-                        delivery
-                            .nack(BasicNackOptions::default())
-                            .await
-                            .expect("failed to nack message");
-                    }
-                }
-            })
-            .into_future();
-        read_task.await;
-        info!("dooot consumer has ended");
-        Ok(())
-    }
-
     async fn create_clickhouse_doooot_consumer(&self) -> Result<()> {
         let Some(ch_client) = &self.ch_client else {
             info!("No clickhouse client found, not writing to clickhouse");
@@ -541,7 +430,7 @@ impl Ingestooor {
             self.term_signal_ch.clone(),
         );
 
-        // Grossness
+        // When creating a new dooot, add the inserter task here, and add it to the tasks collection below
         let native_stake_event_task =
             ch_data_writer.make_inserter_task::<NativeStakeEventDooot>()?;
         let sol_transfer_task = ch_data_writer.make_inserter_task::<SolTransferEventDooot>()?;
@@ -620,162 +509,68 @@ impl Ingestooor {
         let nx_lend_fragmetric_user_task =
             ch_data_writer.make_inserter_task::<PsNxLendFragmetricUserDooot>()?;
 
-        tokio::select! {
-            _ = native_stake_event_task => {
-                info!("Native stake event task finished");
-            }
-            _ = sol_transfer_task => {
-                info!("Sol transfer task finished");
-            }
-            _ = spl_transfer_task => {
-                info!("Spl transfer task finished");
-            }
-            _ = spl_token_balance_task => {
-                info!("Spl token balance task finished");
-            }
-            _ = supply_change_task => {
-                info!("Supply change task finished");
-            }
-            _ = mint_underlyings_task => {
-                info!("Mint underlyings task finished");
-            }
-            _ = swap_task => {
-                info!("Swap task finished");
-            }
-            _ = slot_stats_task => {
-                info!("Slot stats task finished");
-            }
-            _ = token_missing_owner_task => {
-                info!("Token missing owner task finished");
-            }
-            _ = mint_metadata_task => {
-                info!("Mint metadata task finished");
-            }
-            _ = account_metadata_task => {
-                info!("Account metadata task finished");
-            }
-            _ = clob_fill_event_task => {
-                info!("Clob fill task finished");
-            }
-            _ = clob_user_task => {
-                info!("Clob User task finished");
-            }
-            _ = lending_gstate_task => {
-                info!("Lending gstate task finished");
-            }
-            _ = lending_ustate_task => {
-                info!("Lending ustate task finished");
-            }
-            _ = repeating_order_user_task => {
-                info!("Repeating order user task finished");
-            }
-            _ = wallet_claimable_balance_task => {
-                info!("Wallet claimable balance task finished");
-            }
-            _ = global_clmm_state_task => {
-                info!("Global clmm state task finished");
-            }
-            _ = managed_account_task => {
-                info!("Managed account task finished");
-            }
-            _ = user_clmm_state_task => {
-                info!("User clmm state task finished");
-            }
-            _ = sol_balance_task => {
-                info!("Sol balance task finished");
-            }
-            _ = liquidity_change_event_task => {
-                info!("Liquidity change event task finished");
-            }
-            _ = lp_info_gstate_task => {
-                info!("Lp info gstate task finished");
-            }
-            _ = dlmm_bin_array_task => {
-                info!("Dlmm bin array task finished");
-            }
-            _ = lp_user_dlmm_position_task => {
-                info!("Lp user dlmm position task finished");
-            }
-            _ = farm_info_task => {
-                info!("Farm info task finished");
-            }
-            _ = gfarm_state_task => {
-                info!("GFarm state task finished");
-            }
-            _ = ufarm_state_task => {
-                info!("UFarm state task finished");
-            }
-            _ = oracle_price_task => {
-                info!("Oracle price task finished");
-            }
-            _ = token_price_task => {
-                info!("Token price task finished");
-            }
-            _ = reward_option_user_task => {
-                info!("Reward option user task finished");
-            }
-            _ = vault_info_task => {
-                info!("Vault info task finished");
-            }
-            _ = clmm_tick_task => {
-                info!("Clmm tick task finished");
-            }
-             _ = subs_user_task => {
-                info!("Subscription user task finished");
-            }
-            _ = subs_purchase_task => {
-                info!("Subscription purchase task finished");
-            }
-            _ = yield_brearing_task => {
-                info!("Yield bearing task finished");
-            }
-            _ = defituna_fusion_pool_global_task => {
-                info!("DefiTuna fusion pool global task finished");
-            }
-            _ = defituna_lending_position_user_task => {
-                info!("DefiTuna lending position user task finished");
-            }
-            _ = defituna_market_task => {
-                info!("DefiTuna market task finished");
-            }
-            _ = defituna_tuna_position_user_task => {
-                info!("DefiTuna tuna position user task finished");
-            }
-            _ = defituna_vault_global_task => {
-                info!("DefiTuna vault global task finished");
-            }
-            _ = nx_lend_position_task => {
-                log::info!("Nx Lend Position task finished");
-            }
-            _ = nx_leverage_margin_pool_task => {
-                log::info!("Nx Leverage Margin Pool task finished");
-            }
-            _ = nx_lend_vsol_pool_task => {
-                log::info!("Nx Lend VSol Pool task finished");
-            }
-            _ = nx_leverage_margin_account_task => {
-                log::info!("Nx Leverage Margin Account task finished");
-            }
-            _ = nx_lend_solayer_pool_task => {
-                log::info!("Nx Lend Solayer Pool task finished");
-            }
-            _ = nx_leverage_jupiter_account_task => {
-                log::info!("Nx Leverage Jupiter Account task finished");
-            }
-            _ = nx_lend_lending_account_task => {
-                log::info!("Nx Lend Lending Account task finished");
-            }
-            _ = nx_lend_lending_pool_task => {
-                log::info!("Nx Lend Lending Pool task finished");
-            }
-            _ = nx_lend_vsol_position_task => {
-                log::info!("Nx Lend VSol Position task finished");
-            }
-            _ = nx_lend_fragmetric_pool_task => {
-                log::info!("Nx Lend Fragmetric Pool task finished");
-            }
-            _ = nx_lend_fragmetric_user_task => {
-                log::info!("Nx Lend Fragmetric User task finished");
+        let mut tasks = FuturesUnordered::new();
+        tasks.push(native_stake_event_task);
+        tasks.push(sol_transfer_task);
+        tasks.push(spl_transfer_task);
+        tasks.push(spl_token_balance_task);
+        tasks.push(supply_change_task);
+        tasks.push(mint_underlyings_task);
+        tasks.push(swap_task);
+        tasks.push(clob_fill_event_task);
+        tasks.push(slot_stats_task);
+        tasks.push(token_missing_owner_task);
+        tasks.push(mint_metadata_task);
+        tasks.push(account_metadata_task);
+        tasks.push(clob_user_task);
+        tasks.push(lending_gstate_task);
+        tasks.push(lending_ustate_task);
+        tasks.push(repeating_order_user_task);
+        tasks.push(wallet_claimable_balance_task);
+        tasks.push(global_clmm_state_task);
+        tasks.push(managed_account_task);
+        tasks.push(user_clmm_state_task);
+        tasks.push(sol_balance_task);
+        tasks.push(liquidity_change_event_task);
+        tasks.push(lp_info_gstate_task);
+        tasks.push(dlmm_bin_array_task);
+        tasks.push(lp_user_dlmm_position_task);
+        tasks.push(farm_info_task);
+        tasks.push(gfarm_state_task);
+        tasks.push(ufarm_state_task);
+        tasks.push(oracle_price_task);
+        tasks.push(token_price_task);
+        tasks.push(reward_option_user_task);
+        tasks.push(vault_info_task);
+        tasks.push(clmm_tick_task);
+        tasks.push(subs_user_task);
+        tasks.push(subs_purchase_task);
+        tasks.push(yield_brearing_task);
+        tasks.push(defituna_fusion_pool_global_task);
+        tasks.push(defituna_lending_position_user_task);
+        tasks.push(defituna_market_task);
+        tasks.push(defituna_tuna_position_user_task);
+        tasks.push(defituna_vault_global_task);
+        tasks.push(nx_lend_position_task);
+        tasks.push(nx_leverage_margin_pool_task);
+        tasks.push(nx_lend_vsol_pool_task);
+        tasks.push(nx_leverage_margin_account_task);
+        tasks.push(nx_lend_solayer_pool_task);
+        tasks.push(nx_leverage_jupiter_account_task);
+        tasks.push(nx_lend_lending_account_task);
+        tasks.push(nx_lend_lending_pool_task);
+        tasks.push(nx_lend_vsol_position_task);
+        tasks.push(nx_lend_fragmetric_pool_task);
+        tasks.push(nx_lend_fragmetric_user_task);
+
+        while let Some(result) = tasks.next().await {
+            match result {
+                Ok(_) => {
+                    log::info!("An inserter task finished... exiting");
+                }
+                Err(e) => {
+                    log::error!("Task failed: {:?}", e);
+                }
             }
         }
         Ok(())
@@ -784,7 +579,6 @@ impl Ingestooor {
     async fn parser_entrypoint(
         parser_manager: &ParserManager,
         message: Message,
-        cache_manager: CacheInstance,
         step_utils: &StepUtils,
     ) -> Result<Vec<Dooot>> {
         // Initialize return value
@@ -837,21 +631,26 @@ impl Ingestooor {
                 );
                 for parser in parser_manager.get_parsers_for_transaction(&decoded_transaction) {
                     let parser_name = parser.get_name();
-                    let cache = cache_manager.as_ref();
 
                     let parser_result = parser
-                        .invoke(&decoded_transaction, &mut dooot, cache, step_utils)
+                        .invoke(&decoded_transaction, &mut dooot, step_utils)
                         .await;
                     match parser_result {
                         Ok(_) => {
                             //metrics for each dooot generated
                             for s in dooot.iter() {
-                                metrics::increment_counter!("Generated", "Dooot" => s.get_dooot_name());
-                                metrics::increment_counter!("InvokeSuccess", "Parser" => parser_name);
+                                let counter =
+                                    metrics::counter!("Generated", "Dooot" => s.get_dooot_name());
+                                counter.increment(1);
+                                let counter =
+                                    metrics::counter!("InvokeSuccess", "Parser" => parser_name);
+                                counter.increment(1);
                             }
                         }
                         Err(e) => {
-                            metrics::increment_counter!("InvokeFailure", "Parser" => parser_name);
+                            let counter =
+                                metrics::counter!("InvokeFailure", "Parser" => parser_name);
+                            counter.increment(1);
                             log::error!(
                                 "parser {} failed on tx: {} with error: {:#?}",
                                 parser_name,

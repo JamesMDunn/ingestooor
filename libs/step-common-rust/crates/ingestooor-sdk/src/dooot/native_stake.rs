@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
@@ -9,22 +8,9 @@ use strum_macros::Display;
 use ts_rs::TS;
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[postgres(name = "type_time_native_stake_event")]
-#[dooot(
-    name = "NativeStakeEvent",
-    proc = "indexer.fn_insert_time_native_stake_event"
-)]
+#[dooot(name = "NativeStakeEvent")]
 #[clickhouse(
     table = "incoming_native_stake_event_dooot",
     queue = "native_stake_event_dooot",
@@ -67,13 +53,11 @@ pub struct NativeStakeEventDooot {
     Display,
     Debug,
     Clone,
-    ToSql,
     Default,
     TS,
     PartialEq,
     Eq,
 )]
-#[postgres(name = "type_native_stake_event_type")]
 pub enum NativeStakeEventType {
     #[default]
     Delegate,

@@ -3,8 +3,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
-use clickhouse::Client;
-use deadpool_postgres::{tokio_postgres::types::ToSql, Config};
+use deadpool_postgres::tokio_postgres::types::ToSql;
 use serde::{de::DeserializeOwned, Serialize};
 use std::future::Future;
 use step_ingestooor_sdk::{
@@ -17,7 +16,7 @@ use step_ingestooor_sdk::{
 
 use crate::{ch_cache_manager::ChCacheManager, ts_cache_manager::TsCacheManager};
 
-pub type CacheInstance = Arc<HybridCacheManager>;
+// pub type CacheInstance = Arc<HybridCacheManager>;
 
 pub struct HybridCacheManager {
     pub ts_cache: Arc<TsCacheManager>,
@@ -146,19 +145,19 @@ impl TimeSeriesCacheLike for HybridCacheManager {
 }
 
 impl HybridCacheManager {
-    pub async fn new_manager(ts_cache: Option<Config>, ch_cache: Option<Client>) -> Self {
-        let ch_cache = ChCacheManager::new(Some(CacheClientTypes::CH(
-            ch_cache.expect("No ch cache provided"),
-        )))
-        .await;
+    //     pub async fn new_manager(ts_cache: Option<Config>, ch_cache: Option<Client>) -> Self {
+    //         let ch_cache = ChCacheManager::new(Some(CacheClientTypes::CH(
+    //             ch_cache.expect("No ch cache provided"),
+    //         )))
+    //         .await;
 
-        let ts_cache = TsCacheManager::new(Some(CacheClientTypes::TSDB(
-            ts_cache.expect("No ts cache provided"),
-        )))
-        .await;
-        Self {
-            ts_cache: Arc::new(ts_cache),
-            ch_cache: Arc::new(ch_cache),
-        }
-    }
+    //         let ts_cache = TsCacheManager::new(Some(CacheClientTypes::TSDB(
+    //             ts_cache.expect("No ts cache provided"),
+    //         )))
+    //         .await;
+    //         Self {
+    //             ts_cache: Arc::new(ts_cache),
+    //             ch_cache: Arc::new(ch_cache),
+    //         }
+    //     }
 }

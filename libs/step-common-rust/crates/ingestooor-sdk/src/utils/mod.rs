@@ -1,3 +1,4 @@
+pub mod r#async;
 pub mod constants;
 pub mod simple_stack;
 pub mod spl_ixs;

@@ -9,7 +9,6 @@ use std::collections::{HashMap, HashSet};
 use step_ingestooor_sdk::dooot::ClobUserDooot;
 use step_ingestooor_sdk::{
     dooot::{ClobFillEventDooot, Dooot},
-    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
@@ -156,7 +155,6 @@ impl TransactionParserTrait for Manifest {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<step_ingestooor_sdk::dooot::Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         //can only fill if ix disc is 4 (swap) or 6 (batch update)
@@ -434,8 +432,6 @@ fn u64_slice_to_u128(a: [u64; 2]) -> u128 {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
-
     use super::*;
     use serde_json::Value;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
@@ -459,8 +455,6 @@ mod tests {
     }
     #[tokio::test]
     async fn same_decimals() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/manifest/same-decimals.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -468,7 +462,7 @@ mod tests {
         let mut dooots = vec![];
         let parser = Manifest;
         parser
-            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
         println!("dooots: {:#?}", dooots);
@@ -514,8 +508,6 @@ mod tests {
 
     #[tokio::test]
     async fn diff_decimals() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/manifest/diff-decimals.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -523,7 +515,7 @@ mod tests {
         let mut dooots = vec![];
         let parser = Manifest;
         parser
-            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
         println!("dooots: {:#?}", dooots);

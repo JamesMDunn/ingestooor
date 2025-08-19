@@ -12,7 +12,7 @@ use std::{
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, LendingGlobalDooot, LendingUserDooot, MintUnderlyingsGlobalDooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    trait_defs::transaction::TransactionLike,
     utils::{
         constants::{TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID},
         step_utils::StepUtils,
@@ -49,7 +49,6 @@ impl TransactionParserTrait for Solend {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -476,7 +475,6 @@ impl StateSource for Solend {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ch_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let solend_protocol_pubkey = Pubkey::from_str(SOLEND_PROTOCOL_ID)?;
         let solend_main_pool_vault_pk =
@@ -683,13 +681,10 @@ impl StateSource for Solend {
 mod tests {
     use super::*;
     use std::{fs, rc::Rc};
-    use step_ingestooor_sdk::{
-        decoded_transaction::DecodedTransaction, structs::simple_mem_cache::SimpleMemCache,
-    };
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
     async fn invoke_test() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/solend/solend.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -699,14 +694,13 @@ mod tests {
         let mut dooot = vec![];
         let parser = Solend;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
     }
 
     #[tokio::test]
     async fn invoke_deposit() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/solend/deposit.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -716,7 +710,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = Solend;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 3);
@@ -730,7 +724,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_borrow() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/solend/borrow.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -740,7 +733,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = Solend;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 3);
@@ -753,7 +746,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_repay() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/solend/repay_all.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -763,7 +755,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = Solend;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -779,7 +771,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_withdraw() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/solend/withdraw_all.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -789,7 +780,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = Solend;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -804,7 +795,6 @@ mod tests {
 
     #[tokio::test]
     async fn invoke_deposit_with_new_obligation_acc() {
-        let cache = SimpleMemCache::new(None).await;
         let path = "./tests/solend/deposit_with_new_obligation_acc.json";
         let message_json = fs::read_to_string(path).unwrap();
         let json_val: serde_json::Value = serde_json::from_str(&message_json).unwrap();
@@ -814,7 +804,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = Solend;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 

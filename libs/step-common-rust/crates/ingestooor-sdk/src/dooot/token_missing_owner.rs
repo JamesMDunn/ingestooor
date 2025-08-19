@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
 use step_ingestooor_derive::Dooot;
@@ -9,26 +8,13 @@ use ts_rs::TS;
 //it's not published to topics
 #[doc(hidden)]
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[postgres(name = "type_wallet_incoming_token_without_owner")]
-#[dooot(
-    name = "TokenMissingOwner",
-    proc = "indexer.fn_insert_wallet_incoming_token_without_owner"
-)]
+#[dooot(name = "TokenMissingOwner")]
 #[clickhouse(
     table = "incoming_token_missing_owner_global_dooot",
     queue = "token_missing_owner_global_dooot",
-    flush_ms = 5000
+    flush_ms = 15000
 )]
 pub struct TokenMissingOwnerGlobalDooot {
     #[serde(
