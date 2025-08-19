@@ -6,7 +6,6 @@ use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use std::sync::mpsc::SyncSender;
 use step_ingestooor_sdk::dooot::SolBalanceUserDooot;
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{dooot::Dooot, trait_defs::transaction::TransactionLike};
@@ -25,7 +24,6 @@ impl TransactionParserTrait for SolBalance {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let account_keys = decoded_transaction.get_account_keys();
@@ -58,7 +56,6 @@ impl StateSource for SolBalance {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = acct_provider.get_block_time();
         let time_stamp = convert_blocktime_to_micros(time, Some(0), None)?;
@@ -89,12 +86,9 @@ mod tests {
     use super::*;
     use serde_json::Value;
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
 
     #[tokio::test]
     async fn parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/sol_balance/sol_balance.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -102,7 +96,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = SolBalance;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 

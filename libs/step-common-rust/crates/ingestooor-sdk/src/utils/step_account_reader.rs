@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Context, Result};
+use base64::{prelude::BASE64_STANDARD, Engine};
 use borsh::BorshDeserialize;
 use bytemuck::Pod;
 use solana_sdk::pubkey::Pubkey;
@@ -75,6 +76,16 @@ impl<'a> StepAccountReader<'a> {
         let bytes = self.read_bytes(count)?;
         self.advance_unclamped(count);
         Ok(bytes)
+    }
+
+    pub fn read_next_bytes_to_string(&mut self, count: usize) -> Result<String> {
+        let bytes = self.read_next_bytes(count)?;
+        Ok(String::from_utf8_lossy(bytes).to_string())
+    }
+
+    pub fn read_next_bool(&mut self) -> Result<bool> {
+        let bytes = self.read_next_bytes(1)?;
+        Ok(bytes[0] == 1)
     }
 
     /// Reads all bytes from the current index to the end of the data.
@@ -165,6 +176,23 @@ impl<'a> StepAccountReader<'a> {
         Ok(value)
     }
 
+    /// Reads a little-endian u16 from the data.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    #[inline]
+    pub fn read_le_u16(&self) -> Result<u16> {
+        let bytes = self.read_bytes(2)?;
+        Ok(u16::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian u16 from the data by reading the next 2 bytes and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_u16(&mut self) -> Result<u16> {
+        let bytes = self.read_next_bytes(2)?;
+        Ok(u16::from_le_bytes(bytes.try_into()?))
+    }
+
     /// Reads a little-endian i64 from the data.
     ///
     /// Returns an error if the read would go out of bounds.
@@ -203,23 +231,36 @@ impl<'a> StepAccountReader<'a> {
         Ok(value)
     }
 
-    /// Reads a little-endian u16 from the data.
+    /// Reads a little-endian i16 from the data and advances the index.
     ///
     /// Returns an error if the read would go out of bounds.
-    #[inline]
-    pub fn read_le_u16(&self) -> Result<u16> {
-        let bytes = self.read_bytes(2)?;
-        Ok(u16::from_le_bytes(bytes.try_into()?))
+    pub fn read_next_le_i16(&mut self) -> Result<i16> {
+        let bytes = self.read_next_bytes(2)?;
+        Ok(i16::from_le_bytes(bytes.try_into()?))
     }
 
-    /// Reads a little-endian u16 from the data and advances the index.
+    /// Reads a little-endian i8 from the data and advances the index.
     ///
     /// Returns an error if the read would go out of bounds.
-    #[inline]
-    pub fn read_next_le_u16(&mut self) -> Result<u16> {
-        let value = self.read_le_u16()?;
-        self.advance_unclamped(2);
-        Ok(value)
+    pub fn read_next_le_i8(&mut self) -> Result<i8> {
+        let bytes = self.read_next_bytes(1)?;
+        Ok(i8::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian f64 from the data and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_f64(&mut self) -> Result<f64> {
+        let bytes = self.read_next_bytes(8)?;
+        Ok(f64::from_le_bytes(bytes.try_into()?))
+    }
+
+    /// Reads a little-endian f32 from the data and advances the index.
+    ///
+    /// Returns an error if the read would go out of bounds.
+    pub fn read_next_le_f32(&mut self) -> Result<f32> {
+        let bytes = self.read_next_bytes(4)?;
+        Ok(f32::from_le_bytes(bytes.try_into()?))
     }
 
     /// Reads a single byte from the data.
@@ -300,6 +341,11 @@ impl<'a> StepAccountReader<'a> {
 
         self.advance_unclamped(len_before - len_after);
         Ok(value)
+    }
+
+    pub fn read_next_bytes_to_base_64(&mut self, count: usize) -> Result<String> {
+        let bytes = self.read_next_bytes(count)?;
+        Ok(BASE64_STANDARD.encode(bytes))
     }
 }
 
