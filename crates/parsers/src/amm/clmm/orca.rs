@@ -10,7 +10,6 @@ use primitive_types::U256;
 use rust_decimal::Decimal;
 use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey::Pubkey;
-use solana_transaction_status::option_serializer::OptionSerializer;
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use std::array;
 use std::collections::HashMap;
@@ -25,7 +24,6 @@ use step_ingestooor_sdk::dooot::{
     ClmmGlobalDooot, ClmmTick, ClmmTickGlobalDooot, ClmmUserDooot, CurveType, Dooot, LPInfoDooot,
     LPInfoUnderlyingMintVault, LiquidityChangeEventDooot, SwapEventDooot,
 };
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::spl_ixs::{
     get_parsed_token_program_instruction, HasAuthority, TokenParsedInstruction,
@@ -384,7 +382,6 @@ impl TransactionParserTrait for OrcaWhirlies {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -995,11 +992,18 @@ impl TransactionParserTrait for OrcaWhirlies {
         }
 
         let acct_iter = decoded_transaction.iter_accounts().filter(|acc| {
-            acc.post_owner_program == Some(ORCA_WHIRLPOOL_PROGRAM) && acc.datum_changed
+            acc.datum_changed
+                && (acc.post_owner_program == Some(ORCA_WHIRLPOOL_PROGRAM)
+                    || acc.pre_owner_program == Some(ORCA_WHIRLPOOL_PROGRAM))
         });
         for acc in acct_iter {
-            let Some(data) = acc.unpack_post_datum()? else {
-                continue;
+            let pre_data = acc.unpack_pre_datum()?.map(|d| (d.is_empty(), d));
+            let post_data = acc.unpack_post_datum()?.map(|d| (d.is_empty(), d));
+
+            let (closed, data) = match (pre_data, post_data) {
+                (_, Some((false, post))) => (false, post),
+                (Some((false, pre)), None | Some((true, _))) => (true, pre),
+                _ => continue,
             };
 
             let disc = &data[..8];
@@ -1042,35 +1046,31 @@ impl TransactionParserTrait for OrcaWhirlies {
                 POSITION_DISC => {
                     let position = Position::try_from_slice(&data[8..])?;
 
-                    if let OptionSerializer::Some(post_balances) =
-                        decoded_transaction.get_post_token_balances()
+                    let upper_price_sqrt =
+                        Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
+                    let lower_price_sqrt =
+                        Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
+
+                    let position_mint = position.position_mint.to_string();
+
+                    if let Some(nft_owner) =
+                        decoded_transaction.get_position_nft_owner(&position_mint)
                     {
-                        if let Some(balance) = post_balances
-                            .iter()
-                            .find(|balance| balance.mint == position.position_mint.to_string())
-                        {
-                            if balance.ui_token_amount.amount == "0" {
-                                continue;
-                            }
-                            if let OptionSerializer::Some(owner) = &balance.owner {
-                                let upper_price_sqrt =
-                                    Self::tick_index_to_sqrt_price_x64(position.tick_upper_index);
-                                let lower_price_sqrt =
-                                    Self::tick_index_to_sqrt_price_x64(position.tick_lower_index);
-
-                                let user_clmm_state = Dooot::ClmmUser(ClmmUserDooot {
-                                    time: decoded_transaction.get_block_time(),
-                                    pool_pubkey: position.whirlpool.to_string(),
-                                    user_pubkey: owner.to_string(),
-                                    position_mint: Some(position.position_mint.to_string()),
-                                    upper_price: upper_price_sqrt.to_string(),
-                                    lower_price: lower_price_sqrt.to_string(),
-                                    liquidity_shares: position.liquidity.to_string(),
-                                });
-
-                                dooot.push(user_clmm_state);
-                            }
-                        }
+                        let user_dooot = Dooot::ClmmUser(ClmmUserDooot {
+                            time: decoded_transaction.get_block_time(),
+                            pool_pubkey: position.whirlpool.to_string(),
+                            user_pubkey: nft_owner.to_string(),
+                            position_mint: Some(position_mint),
+                            upper_price: upper_price_sqrt.to_string(),
+                            lower_price: lower_price_sqrt.to_string(),
+                            liquidity_shares: if closed {
+                                0.to_string()
+                            } else {
+                                position.liquidity.to_string()
+                            },
+                            closed,
+                        });
+                        dooot.push(user_dooot);
                     }
                 }
                 TICK_ARRAY_DISC => {
@@ -1119,7 +1119,6 @@ impl StateSource for OrcaWhirlies {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)
             .map_err(|e| anyhow!("Failed to convert blocktime: {}", e))?;
@@ -1210,6 +1209,7 @@ impl StateSource for OrcaWhirlies {
                         upper_price: upper_price_sqrt.to_string(),
                         lower_price: lower_price_sqrt.to_string(),
                         liquidity_shares: position.liquidity.to_string(),
+                        closed: false,
                     });
                     tx.send(user_clmm_state)?;
                 }
@@ -1227,8 +1227,6 @@ impl StateSource for OrcaWhirlies {
 mod tests {
     use std::{fs, rc::Rc};
 
-    use step_ingestooor_sdk::structs::simple_mem_cache::SimpleMemCache;
-
     use super::*;
     use rust_decimal::Decimal;
     use serde_json::Value;
@@ -1237,22 +1235,17 @@ mod tests {
 
     #[tokio::test]
     async fn new_tick_arrays() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let txn =
             DecodedTransaction::load_rabbit_message_from_file("./tests/orca/new_tick_arrays.json")
                 .unwrap();
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
-        parser
-            .invoke(&txn, &mut dooot, &cache, &utils)
-            .await
-            .unwrap();
+        parser.invoke(&txn, &mut dooot, &utils).await.unwrap();
     }
 
     #[tokio::test]
     async fn one_standalone_swap_and_two_2_hop_swaps() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/orca/sol_orca_swap_tx.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -1260,7 +1253,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -1506,8 +1499,6 @@ mod tests {
     }
     #[tokio::test]
     async fn add_liquidity_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/orca/orca_add_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -1515,7 +1506,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -1544,11 +1535,70 @@ mod tests {
         assert_eq!(*actual_amount_1, expected_amount_1);
         assert_eq!(*actual_amount_2, expected_amount_2);
     }
+
     #[tokio::test]
+    async fn remove_partial_liquidity_parser_invoke() {
+        let message_json =
+            fs::read_to_string("./tests/orca/orca_clmm_remove_part_liq.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
+            .await
+            .unwrap();
 
+        let user_dooot = dooot
+            .iter()
+            .find(|dooot| matches!(dooot, Dooot::ClmmUser(_)));
+
+        let Dooot::ClmmUser(clmm_user) = (match user_dooot {
+            Some(dooot) => dooot,
+            None => panic!("Expected a clmm user dooot but none was found"),
+        }) else {
+            panic!("Expected a clmm user dooot");
+        };
+        assert_eq!(
+            clmm_user.user_pubkey,
+            "BoRiSxtNsHGQNKzic4sBa6779wPpp5e8UXywSVdHhpEG"
+        );
+        assert_eq!(clmm_user.liquidity_shares, "113978076");
+    }
+
+    #[tokio::test]
+    async fn remove_all_liquidity_parser_invoke() {
+        let message_json = fs::read_to_string("./tests/orca/orca_clmm_close_liq.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooot = vec![];
+        let parser = OrcaWhirlies;
+        parser
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
+            .await
+            .unwrap();
+
+        let user_dooot = dooot
+            .iter()
+            .find(|dooot| matches!(dooot, Dooot::ClmmUser(_)));
+
+        let Dooot::ClmmUser(clmm_user) = (match user_dooot {
+            Some(dooot) => dooot,
+            None => panic!("Expected a clmm user dooot but none was found"),
+        }) else {
+            panic!("Expected a clmm user dooot");
+        };
+        assert_eq!(
+            clmm_user.user_pubkey,
+            "BoRiSxtNsHGQNKzic4sBa6779wPpp5e8UXywSVdHhpEG"
+        );
+        assert_eq!(clmm_user.liquidity_shares, "0");
+    }
+
+    #[tokio::test]
     async fn remove_liquidity_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/orca/orca_remove_liq.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -1556,7 +1606,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 
@@ -1588,8 +1638,6 @@ mod tests {
     }
     #[tokio::test]
     async fn initialize_pool_parser_invoke() {
-        let cache = SimpleMemCache::new(None).await;
-
         // Load test txn json
         let message_json = fs::read_to_string("./tests/orca/orca_initialize_pool_v2.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -1598,7 +1646,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
         let Dooot::LPInfo(lp_info) = &dooot[7] else {
@@ -1631,8 +1679,6 @@ mod tests {
 
     #[tokio::test]
     async fn swap_v2_parser() {
-        let cache = SimpleMemCache::new(None).await;
-
         // Load test txn json
         let message_json = fs::read_to_string("./tests/orca/orca_swap_v2.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -1641,7 +1687,7 @@ mod tests {
         let mut dooot = vec![];
         let parser = OrcaWhirlies;
         parser
-            .invoke(&decoded_txn, &mut dooot, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
 

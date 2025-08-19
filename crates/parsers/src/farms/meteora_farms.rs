@@ -6,8 +6,11 @@ use borsh::BorshDeserialize;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_idl_gens::meteora_farms_gen;
 use step_ingestooor_sdk::{
-    dooot::{Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmUserDooot},
-    trait_defs::{cache::TimeSeriesCacheLike, transaction::TransactionLike},
+    dooot::{
+        Dooot, FarmGlobalDooot, FarmInfoDooot, FarmInfoUnderlyingMintVault, FarmPerUnitType,
+        FarmUserDooot,
+    },
+    trait_defs::transaction::TransactionLike,
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
@@ -38,7 +41,6 @@ impl TransactionParserTrait for MeteoraFarms {
         &self,
         txn: &impl TransactionLike,
         dooots: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -66,17 +68,15 @@ impl TransactionParserTrait for MeteoraFarms {
                     let was_created = acct.pre_datum.is_none();
                     if was_created {
                         let farm_info = Dooot::FarmInfo(FarmInfoDooot {
-                            deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                                mint: farm.staking_mint.to_string(),
-                                vault: farm.staking_vault.to_string(),
-                            }],
+                            deposit_token_mint: farm.staking_mint.to_string(),
+                            deposit_token_vault: farm.staking_vault.to_string(),
                             reward_token_vaults: vec![
                                 FarmInfoUnderlyingMintVault {
-                                    mint: farm.reward_a_vault.to_string(),
+                                    mint: farm.reward_a_mint.to_string(),
                                     vault: farm.reward_a_vault.to_string(),
                                 },
                                 FarmInfoUnderlyingMintVault {
-                                    mint: farm.reward_b_vault.to_string(),
+                                    mint: farm.reward_b_mint.to_string(),
                                     vault: farm.reward_b_vault.to_string(),
                                 },
                             ],
@@ -87,21 +87,19 @@ impl TransactionParserTrait for MeteoraFarms {
                         dooots.push(farm_info);
                     }
 
-                    let reward_a_per_token_stored = farm.reward_a_per_token_stored;
-                    let reward_b_per_token_stored = farm.reward_b_per_token_stored;
-
-                    let reward_a_rate = farm.reward_a_rate;
-                    let reward_b_rate = farm.reward_b_rate;
-
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
                         farm_pubkey: acct.pubkey.to_string(),
-                        last_updated_slot: None,
-                        reward_rates: vec![reward_a_rate.into(), reward_b_rate.into()],
-                        reward_tokens_per_token_stored: vec![
-                            reward_a_per_token_stored.to_string(),
-                            reward_b_per_token_stored.to_string(),
+                        per_unit_type: FarmPerUnitType::PerSecond,
+                        last_updated: farm.last_update_time,
+                        reward_end: vec![farm.reward_duration_end, farm.reward_duration_end],
+                        reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
+                        reward_atoms_per_atom_stored: vec![
+                            farm.reward_a_per_token_stored.to_string(),
+                            farm.reward_b_per_token_stored.to_string(),
                         ],
+                        total_qty_staked: farm.total_staked,
+                        closed: false,
                     });
 
                     dooots.push(global_state);
@@ -113,18 +111,19 @@ impl TransactionParserTrait for MeteoraFarms {
 
                     let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,
-                        last_updated_slot: None,
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
-                        reward_tokens_pending: vec![
-                            user.reward_a_per_token_pending.into(),
-                            user.reward_b_per_token_pending.into(),
+                        position_pubkey: acct.pubkey.to_string(),
+                        reward_atoms_pending: vec![
+                            user.reward_a_per_token_pending,
+                            user.reward_b_per_token_pending,
                         ],
-                        reward_tokens_complete: vec![
-                            user.reward_a_per_token_complete.into(),
-                            user.reward_b_per_token_complete.into(),
+                        reward_atoms_per_atom_complete: vec![
+                            user.reward_a_per_token_complete.to_string(),
+                            user.reward_b_per_token_complete.to_string(),
                         ],
-                        token_deposits: vec![user.balance_staked.into()],
+                        qty_staked: user.balance_staked,
+                        closed: false,
                     });
 
                     dooots.push(user_state);
@@ -149,7 +148,6 @@ impl StateSource for MeteoraFarms {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let program_accounts =
@@ -174,17 +172,15 @@ impl StateSource for MeteoraFarms {
                     )?;
 
                     let farm_info = Dooot::FarmInfo(FarmInfoDooot {
-                        deposit_token_vaults: vec![FarmInfoUnderlyingMintVault {
-                            mint: farm.staking_mint.to_string(),
-                            vault: farm.staking_vault.to_string(),
-                        }],
+                        deposit_token_mint: farm.staking_mint.to_string(),
+                        deposit_token_vault: farm.staking_vault.to_string(),
                         reward_token_vaults: vec![
                             FarmInfoUnderlyingMintVault {
-                                mint: farm.reward_a_vault.to_string(),
+                                mint: farm.reward_a_mint.to_string(),
                                 vault: farm.reward_a_vault.to_string(),
                             },
                             FarmInfoUnderlyingMintVault {
-                                mint: farm.reward_b_vault.to_string(),
+                                mint: farm.reward_b_mint.to_string(),
                                 vault: farm.reward_b_vault.to_string(),
                             },
                         ],
@@ -196,13 +192,17 @@ impl StateSource for MeteoraFarms {
 
                     let global_state = Dooot::FarmGlobal(FarmGlobalDooot {
                         time,
-                        farm_pubkey: pk.to_string(),
-                        last_updated_slot: None,
-                        reward_rates: vec![farm.reward_a_rate.into(), farm.reward_b_rate.into()],
-                        reward_tokens_per_token_stored: vec![
+                        farm_pubkey: acct.pubkey.to_string(),
+                        per_unit_type: FarmPerUnitType::PerSecond,
+                        last_updated: farm.last_update_time,
+                        reward_end: vec![farm.reward_duration_end, farm.reward_duration_end],
+                        reward_rates: vec![farm.reward_a_rate, farm.reward_b_rate],
+                        reward_atoms_per_atom_stored: vec![
                             farm.reward_a_per_token_stored.to_string(),
                             farm.reward_b_per_token_stored.to_string(),
                         ],
+                        total_qty_staked: farm.total_staked,
+                        closed: false,
                     });
 
                     gstate_dooots.push(global_state);
@@ -215,18 +215,19 @@ impl StateSource for MeteoraFarms {
 
                     let user_state = Dooot::FarmUser(FarmUserDooot {
                         time,
-                        last_updated_slot: None,
                         farm_pubkey: user.pool.to_string(),
                         user_pubkey: user.owner.to_string(),
-                        reward_tokens_pending: vec![
-                            user.reward_a_per_token_pending.into(),
-                            user.reward_b_per_token_pending.into(),
+                        position_pubkey: acct.pubkey.to_string(),
+                        reward_atoms_pending: vec![
+                            user.reward_a_per_token_pending,
+                            user.reward_b_per_token_pending,
                         ],
-                        reward_tokens_complete: vec![
-                            user.reward_a_per_token_complete.into(),
-                            user.reward_b_per_token_complete.into(),
+                        reward_atoms_per_atom_complete: vec![
+                            user.reward_a_per_token_complete.to_string(),
+                            user.reward_b_per_token_complete.to_string(),
                         ],
-                        token_deposits: vec![user.balance_staked.into()],
+                        qty_staked: user.balance_staked,
+                        closed: false,
                     });
 
                     user_dooots.push(user_state);
@@ -259,21 +260,82 @@ mod tests {
 
     use crate::{MeteoraFarms, TransactionParserTrait};
 
+    use super::*;
+
     #[tokio::test]
     async fn test_meteora_farms() {
-        let (utils, cache) = init_test_extras_bare().await;
+        let (utils, _) = init_test_extras_bare().await;
         let file_json = fs::read_to_string("tests/meteora_farms/stake.json").unwrap();
         let value = serde_json::from_str(&file_json).unwrap();
 
         let tx = DecodedTransaction::from_rabbit_message_json(value).unwrap();
 
         let mut dooots = vec![];
-        MeteoraFarms
-            .invoke(&tx, &mut dooots, &cache, &utils)
-            .await
-            .unwrap();
+        MeteoraFarms.invoke(&tx, &mut dooots, &utils).await.unwrap();
 
         println!("{:?}", dooots);
         assert_eq!(dooots.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn test_withdraw_partial() {
+        let (utils, _) = init_test_extras_bare().await;
+        let file_json = fs::read_to_string("tests/meteora_farms/withdraw_partial.json").unwrap();
+        let value = serde_json::from_str(&file_json).unwrap();
+
+        let tx = DecodedTransaction::from_rabbit_message_json(value).unwrap();
+
+        let mut dooots = vec![];
+        MeteoraFarms.invoke(&tx, &mut dooots, &utils).await.unwrap();
+
+        if let (Dooot::FarmGlobal(global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
+            // user account is closed so rewards should be 0
+            let current_time = 1752726417_u64;
+            let rewards = calculate_pending_rewards(global, user, current_time);
+            println!("{:?}", rewards);
+        };
+
+        println!("{:?}", dooots);
+        assert_eq!(dooots.len(), 2);
+    }
+
+    fn calculate_pending_rewards(
+        global: &FarmGlobalDooot,
+        user: &FarmUserDooot,
+        current_time: u64,
+    ) -> Vec<u128> {
+        let mut rewards: Vec<u128> = vec![];
+
+        for (i, reward_rate) in global.reward_rates.iter().enumerate() {
+            let last_updated = global.last_updated;
+            let last_applicable = if current_time > global.reward_end[i] {
+                global.reward_end[i]
+            } else {
+                current_time
+            };
+            let reward_atoms_per_atom_elapsed = ((last_applicable - last_updated) * reward_rate)
+                as u128
+                / global.total_qty_staked as u128;
+
+            let reward_atoms_per_atom_stored = global.reward_atoms_per_atom_stored[i]
+                .parse::<u128>()
+                .unwrap();
+
+            let total_reward_per_atom =
+                reward_atoms_per_atom_stored + reward_atoms_per_atom_elapsed;
+
+            let reward_atoms_per_atom_complete = user.reward_atoms_per_atom_complete[i]
+                .parse::<u128>()
+                .unwrap();
+            let reward_owed = user.qty_staked as u128
+                * (total_reward_per_atom - reward_atoms_per_atom_complete)
+                / 1_000_000_000;
+
+            let reward_atoms = reward_owed + user.reward_atoms_pending[i] as u128;
+
+            rewards.push(reward_atoms);
+        }
+
+        rewards
     }
 }

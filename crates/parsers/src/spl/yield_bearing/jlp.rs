@@ -18,10 +18,7 @@ use step_ingestooor_idl_gens::jupiter_perp_gen::jup_perps::accounts::{Custody, P
 use step_ingestooor_sdk::dooot::yield_bearing::YieldBearingGlobalDooot;
 use step_ingestooor_sdk::dooot::{Dooot, MintUnderlyingsGlobalDooot};
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
-use step_ingestooor_sdk::{
-    trait_defs::cache::TimeSeriesCacheLike, trait_defs::transaction::TransactionLike,
-    utils::step_utils::StepUtils,
-};
+use step_ingestooor_sdk::{trait_defs::transaction::TransactionLike, utils::step_utils::StepUtils};
 
 pub struct JLP;
 const JLP_MINT: &str = "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4";
@@ -140,7 +137,6 @@ impl TransactionParserTrait for JLP {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> anyhow::Result<()> {
         let account_keys = txn.get_account_keys();
@@ -228,7 +224,6 @@ impl StateSource for JLP {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> anyhow::Result<()> {
         let timestamp = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let mut wanted: HashSet<Pubkey> = Token::custodies()
@@ -306,11 +301,11 @@ mod tests {
             serde_json::from_str(&message_json).unwrap(),
         )
         .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JLP = JLP;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -324,11 +319,11 @@ mod tests {
             serde_json::from_str(&message_json).unwrap(),
         )
         .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JLP = JLP;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 0); // if pool acc didnt change or the 5 custody acc doesnt exist, that means we'll getting 0 dooot.
@@ -341,11 +336,11 @@ mod tests {
             serde_json::from_str(&message_json).unwrap(),
         )
         .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JLP = JLP;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);
@@ -359,11 +354,11 @@ mod tests {
             serde_json::from_str(&message_json).unwrap(),
         )
         .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JLP = JLP;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         println!("{:#?}", dooot);

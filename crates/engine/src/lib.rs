@@ -1,3 +1,4 @@
+pub mod axum;
 pub mod ch_cache_manager;
 pub mod ch_cache_sql;
 pub mod data_access;

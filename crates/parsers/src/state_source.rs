@@ -1,13 +1,6 @@
 use std::hash::Hash;
 use std::sync::mpsc::SyncSender;
 
-use anyhow::Result;
-use enum_dispatch::enum_dispatch;
-use solana_sdk::account::{AccountSharedData, ReadableAccount};
-use solana_sdk::pubkey::Pubkey;
-use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::trait_defs::cache::TimeSeriesCacheLike;
-
 use crate::amm::clmm::orca::OrcaWhirlies;
 use crate::amm::clmm::raydium::RaydiumCLMM;
 use crate::amm::dlmm::meteora::MeteoraDLMM;
@@ -18,6 +11,11 @@ use crate::amm::raydium_v6::RaydiumV6;
 use crate::amm::saber::SaberPools;
 use crate::amm::saros::Saros;
 use crate::managed::lulo::Lulo;
+use anyhow::Result;
+use enum_dispatch::enum_dispatch;
+use solana_sdk::account::{AccountSharedData, ReadableAccount};
+use solana_sdk::pubkey::Pubkey;
+use step_ingestooor_sdk::dooot::Dooot;
 
 use crate::dex::jupiter::JupiterLimitOrderV2;
 use crate::dex::openbook_v2::parser::OpenbookV2;
@@ -33,11 +31,13 @@ use crate::spl::tokens::TokenTransfer;
 use crate::spl::yield_bearing::jlp::JLP;
 use crate::staking::flash::FlashTrade;
 use crate::staking::fragmetric_restake::FragmetricRestake;
-use crate::staking::raydium::RaydiumStaking;
 use crate::staking::stake_pool::StakePool;
 use crate::step::subscriptions::StepSubscriptions;
 use crate::system::sol_balance::SolBalance;
-use crate::{AtrixAmmV1, Drift, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults};
+use crate::{
+    AtrixAmmV1, DriftFarms, KaminoFarms, MeteoraAMM, MeteoraFarms, MeteoraVaults, RaydiumFarmsV3,
+    RaydiumFarmsV5, RaydiumFarmsV6,
+};
 
 pub struct StateSourceParserManager;
 
@@ -69,8 +69,10 @@ impl StateSourceParserManager {
             StateSourcingParser::from(RaydiumAmmV4),
             StateSourcingParser::from(Saros),
             StateSourcingParser::from(Solend),
-            StateSourcingParser::from(RaydiumStaking),
-            StateSourcingParser::from(Drift),
+            StateSourcingParser::from(RaydiumFarmsV3),
+            StateSourcingParser::from(RaydiumFarmsV5),
+            StateSourcingParser::from(RaydiumFarmsV6),
+            StateSourcingParser::from(DriftFarms),
             StateSourcingParser::from(JupiterDCA),
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
@@ -97,7 +99,6 @@ pub trait StateSource {
         config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: SyncSender<Dooot>,
-        ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()>;
 
     fn get_name(&self) -> &'static str;
@@ -128,8 +129,10 @@ pub enum StateSourcingParser {
     RaydiumAmmV4,
     Solend,
     Saros,
-    RaydiumStaking,
-    Drift,
+    RaydiumFarmsV3,
+    RaydiumFarmsV5,
+    RaydiumFarmsV6,
+    DriftFarms,
     JupiterDCA,
     FlashTrade,
     FragmetricRestake,

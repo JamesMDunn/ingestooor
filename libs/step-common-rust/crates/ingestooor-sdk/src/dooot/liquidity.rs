@@ -1,6 +1,4 @@
-use bytes::BufMut;
 use chrono::NaiveDateTime;
-use postgres_types::{to_sql_checked, ToSql};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_common_rust::evalexpr::ValueWrapper;
@@ -9,16 +7,7 @@ use step_ingestooor_derive::Dooot;
 use ts_rs::TS;
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "LiquidityChangeEvent")]
 #[clickhouse(
@@ -41,19 +30,9 @@ pub struct LiquidityChangeEventDooot {
 }
 
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[postgres(name = "type_liquidity_pool_info")]
-#[dooot(name = "LPInfo", proc = "indexer.fn_insert_lookup_liquidity_pool_info")]
+#[dooot(name = "LPInfo")]
 #[clickhouse(
     table = "incoming_lookup_lp_info_dooot",
     queue = "lookup_lp_info_dooot",
@@ -75,8 +54,7 @@ pub struct LPInfoDooot {
     pub curve_type: CurveType,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, ToSql, Default, TS)]
-#[postgres(name = "type_underlying_mint_vault_text")]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
 pub struct LPInfoUnderlyingMintVault {
     pub mint: String,
     pub vault: String,
@@ -102,37 +80,6 @@ pub enum CurveType {
     #[default]
     Unknown,
     DynamicLiquidity,
-}
-
-impl ToSql for CurveType {
-    fn to_sql(
-        &self,
-        ty: &postgres_types::Type,
-        out: &mut bytes::BytesMut,
-    ) -> Result<postgres_types::IsNull, Box<dyn std::error::Error + Sync + Send>>
-    where
-        Self: Sized,
-    {
-        match ty {
-            &postgres_types::Type::INT2 => {
-                out.put_u16(self.clone() as u16);
-
-                Ok(postgres_types::IsNull::No)
-            }
-            _ => Err(Box::from(
-                "Cannot parse CurveType into anything other than smallint",
-            )),
-        }
-    }
-
-    fn accepts(ty: &postgres_types::Type) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(ty, &postgres_types::Type::INT2)
-    }
-
-    to_sql_checked!();
 }
 
 //for expressing curve type in an expression
