@@ -77,10 +77,10 @@ impl StateSourceParserManager {
             StateSourcingParser::from(FlashTrade),
             StateSourcingParser::from(FragmetricRestake),
             StateSourcingParser::from(KaminoFarms),
+            StateSourcingParser::from(JLP),
             StateSourcingParser::from(StepSubscriptions),
             StateSourcingParser::from(PumpFunAMM),
             StateSourcingParser::from(JupiterLimitOrderV2),
-            StateSourcingParser::from(JLP),
             StateSourcingParser::from(Nx),
         ]
     }
@@ -139,8 +139,8 @@ pub enum StateSourcingParser {
     KaminoFarms,
     StepSubscriptions,
     PumpFunAMM,
-    JupiterLimitOrderV2,
     JLP,
+    JupiterLimitOrderV2,
     Nx,
 }
 pub struct AccountProviderAccount {
