@@ -438,8 +438,6 @@ mod tests {
 
     #[tokio::test]
     async fn market_info() {
-        let cache = SimpleMemCache::new(None).await;
-
         let message_json = fs::read_to_string("./tests/manifest/market_info.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -447,10 +445,9 @@ mod tests {
         let mut dooots = vec![];
         let parser = Manifest;
         parser
-            .invoke(&decoded_txn, &mut dooots, &cache, &step_utils)
+            .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
-        println!("dooots: {:#?}", dooots);
         assert_eq!(dooots.len(), 16);
     }
     #[tokio::test]
@@ -465,7 +462,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
-        println!("dooots: {:#?}", dooots);
         assert_eq!(dooots.len(), 2);
         let dooot = dooots.first().unwrap();
         match dooot {
@@ -518,7 +514,6 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
-        println!("dooots: {:#?}", dooots);
         assert_eq!(dooots.len(), 2);
         let dooot = dooots.first().unwrap();
         match dooot {
