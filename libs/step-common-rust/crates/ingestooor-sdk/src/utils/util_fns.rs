@@ -142,12 +142,10 @@ pub fn check_token_account_type(pid: &str, data: &[u8]) -> Option<TokenAccountTy
         } else if data.len() > 165 {
             // 0 is Uninitialized, 1 is Mint, 2 is Account
             let descrim = data[165];
-            if descrim == 1 {
-                return Some(TokenAccountType::TokenT22MintWithExtensions);
-            } else if descrim == 2 && data.len() > 165 {
-                return Some(TokenAccountType::TokenT22TokenAccountWithExtensions);
-            } else {
-                return None;
+            match descrim {
+                1 => return Some(TokenAccountType::TokenT22MintWithExtensions),
+                2 => return Some(TokenAccountType::TokenT22TokenAccount),
+                _ => return None,
             }
         } else if data.len() == 165 {
             return Some(TokenAccountType::TokenT22TokenAccount);
