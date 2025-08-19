@@ -7,9 +7,7 @@ use borsh::BorshDeserialize;
 use solana_sdk::{account::ReadableAccount, pubkey::Pubkey};
 use step_ingestooor_sdk::{
     dooot::{Dooot, FarmInfoDooot, FarmUserDooot},
-    trait_defs::{
-        cache::TimeSeriesCacheLike, discriminatable::Discriminatable, transaction::TransactionLike,
-    },
+    trait_defs::{discriminatable::Discriminatable, transaction::TransactionLike},
     utils::{step_utils::StepUtils, util_fns::convert_blocktime_to_micros},
 };
 
@@ -34,7 +32,6 @@ impl crate::TransactionParserTrait for JupiterStaking {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let accounts = decoded_transaction
@@ -94,7 +91,6 @@ impl StateSource for JupiterStaking {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
         let program_accounts =

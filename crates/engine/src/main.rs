@@ -5,11 +5,11 @@ use std::{
 
 use anyhow::Result;
 use clap::Parser;
-use data_access::PGDataWriter;
-use hybrid_cache_manager::HybridCacheManager;
-use log::info;
-use step_ingestooor_sdk::utils::step_utils::StepUtils;
+use metrics_exporter_prometheus::PrometheusBuilder;
+use step_ingestooor_engine::axum::run_server::run_axum_server;
+use step_ingestooor_sdk::utils::{r#async::run_future_on_new_thread, step_utils::StepUtils};
 
+mod axum;
 mod ch_cache_manager;
 mod ch_cache_sql;
 mod data_access;
@@ -25,8 +25,6 @@ mod ts_cache_sql;
 pub struct IngestooorArgs {
     #[clap(flatten)]
     pub amqp_params: AMQPParams,
-    #[clap(flatten)]
-    pub postgres_params: PostgresParams,
 
     #[clap(long, env, parse(try_from_str), default_value = "true")]
     pub enable_parsing: bool,
@@ -77,41 +75,6 @@ pub struct AMQPParams {
 }
 
 #[derive(Parser, PartialEq, Eq, Debug)]
-pub struct PostgresParams {
-    /// The postgres hostname
-    #[clap(long, env)]
-    pub pg_host: Option<String>,
-
-    /// The postgres port
-    #[clap(long, env)]
-    pub pg_port: Option<u16>,
-
-    /// The postgres username
-    #[clap(long, env)]
-    pub pg_user: Option<String>,
-
-    /// The postgres password
-    #[clap(long, env)]
-    pub pg_password: Option<String>,
-
-    /// The postgres database
-    #[clap(long, env)]
-    pub pg_database: Option<String>,
-
-    /// The postgres data_writer pool size
-    #[clap(long, env)]
-    pub pg_pool_size: Option<usize>,
-
-    // The cache pool size
-    #[clap(long, env, default_value = "3")]
-    pub pg_cache_pool_size: usize,
-
-    /// The postgres port
-    #[clap(long, env, default_value = "5")]
-    pub pg_deadlock_retries: u8,
-}
-
-#[derive(Parser, PartialEq, Eq, Debug)]
 pub struct ClickhouseParams {
     #[clap(long, env)]
     pub clickhouse_url: String,
@@ -139,11 +102,20 @@ pub struct ClickhouseParams {
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
     env_logger::init();
+    // From https://github.com/rustls/rustls/issues/1938#issuecomment-2099920256
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("Failed to install rustls crypto provider");
 
-    //setup metrics
-    if let Err(e) = step_common_rust::init_metrics("Ingestooor").await {
-        log::error!("Error initializing metrics: {}", e);
-    }
+    // setup metrics
+    let recorder = PrometheusBuilder::new().build_recorder();
+    let prometheus_handle = recorder.handle();
+
+    metrics::set_global_recorder(Box::new(recorder)).unwrap_or_else(|e| {
+        panic!("Error setting global recorder: {:?}", e);
+    });
+
+    run_future_on_new_thread(run_axum_server(prometheus_handle));
 
     let args = IngestooorArgs::parse();
 
@@ -165,46 +137,6 @@ async fn main() -> Result<()> {
     // setup step utils
     let step_utils = Rc::new(StepUtils::new(args.ipfs_url));
 
-    //setup postgres for writing
-    let pg_params = args.postgres_params;
-    let data_writer = if pg_params.pg_host.is_some() {
-        info!("Setting up postgres connection");
-        let mut config = deadpool_postgres::Config::new();
-        config.host.clone_from(&pg_params.pg_host);
-        config.port = pg_params.pg_port;
-        config.user.clone_from(&pg_params.pg_user);
-        config.password.clone_from(&pg_params.pg_password);
-        config.dbname.clone_from(&pg_params.pg_database);
-        let max_pool_size = pg_params.pg_pool_size.unwrap_or(5);
-        config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: max_pool_size,
-            ..Default::default()
-        });
-        info!("PG deadlock retries: {}", pg_params.pg_deadlock_retries);
-        info!("PG pool size: {}", max_pool_size);
-        let data_writer = PGDataWriter::new(config, pg_params.pg_deadlock_retries).await?;
-        Some(data_writer)
-    } else {
-        None
-    };
-
-    // setup postgres for caching
-    let cache_pg_client = if pg_params.pg_host.is_some() {
-        let mut config = deadpool_postgres::Config::new();
-        config.host.clone_from(&pg_params.pg_host);
-        config.port = pg_params.pg_port;
-        config.user.clone_from(&pg_params.pg_user);
-        config.password.clone_from(&pg_params.pg_password);
-        config.dbname.clone_from(&pg_params.pg_database);
-        config.pool = Some(deadpool_postgres::PoolConfig {
-            max_size: pg_params.pg_cache_pool_size,
-            ..Default::default()
-        });
-        Some(config)
-    } else {
-        None
-    };
-
     // Setup clickhouse, don't connect if clickhouse_writes is false;
     let clickhouse_client = if args.enable_clickhouse_writes {
         let clickhouse_params = &args.clickhouse_params;
@@ -220,9 +152,6 @@ async fn main() -> Result<()> {
         None
     };
 
-    let cache_manager =
-        Arc::new(HybridCacheManager::new_manager(cache_pg_client, clickhouse_client.clone()).await);
-
     let term_signal_incoming = Arc::new(AtomicBool::new(false));
     let term_signal_dooot = Arc::new(AtomicBool::new(false));
     let term_signal_clickhouse = Arc::new(AtomicBool::new(false));
@@ -233,9 +162,7 @@ async fn main() -> Result<()> {
     //start our tasks to do work
     let ingestooor = ingestooor::Ingestooor::new(
         rabbit_connection,
-        cache_manager,
         queue_info,
-        data_writer,
         clickhouse_client,
         ch_period_bias_pct,
         ch_max_flush_ms,
@@ -254,11 +181,7 @@ async fn main() -> Result<()> {
         args.enable_clickhouse_writes
     );
 
-    let fut_ingestooor = ingestooor.run(
-        args.enable_parsing,
-        args.enable_pg_writes,
-        args.enable_clickhouse_writes,
-    );
+    let fut_ingestooor = ingestooor.run(args.enable_parsing, args.enable_clickhouse_writes);
 
     //run the ingestooor!
     fut_ingestooor.await?;

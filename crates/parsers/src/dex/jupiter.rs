@@ -16,7 +16,6 @@ use step_ingestooor_sdk::utils::step_account_reader::StepAccountReader;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
 use step_ingestooor_sdk::{
     dooot::{ClobUserDooot, Dooot},
-    trait_defs::cache::TimeSeriesCacheLike,
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
@@ -205,7 +204,6 @@ impl TransactionParserTrait for JupiterLimitOrderV2 {
         &self,
         txn: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = txn.get_block_time();
@@ -278,7 +276,6 @@ impl StateSource for JupiterLimitOrderV2 {
         _config: Option<String>,
         acct_provider: impl AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let time = convert_blocktime_to_micros(acct_provider.get_block_time(), Some(0), None)?;
 
@@ -370,11 +367,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -405,11 +402,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -436,11 +433,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -467,11 +464,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 1);
@@ -498,11 +495,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: JupiterLimitOrderV2 = JupiterLimitOrderV2;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
     }
