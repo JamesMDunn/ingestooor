@@ -367,7 +367,7 @@ impl TransactionParserTrait for Manifest {
                     time: txn.get_block_time(),
                     program: MANIFEST_PROGRAM.to_string(),
                     market: market_pk.to_string().clone(),
-                    account: "".to_string(), // they don't have a specific order acc so left as empty string
+                    account: "".to_string(), // they don't have a specific order acc on the program logs, where we got the data so left as empty string
                     owner: placed_order.trader.to_string(),
                     order_id: placed_order.order_sequence_number.to_string(),
                     is_buy: placed_order.is_bid.0 != 0,
