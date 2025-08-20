@@ -69,10 +69,6 @@ impl TransactionParserTrait for TokenTransfer {
                 return None;
             }
 
-            if !a.datum_changed {
-                return None;
-            }
-
             Some(a)
         });
 
@@ -96,6 +92,10 @@ impl TransactionParserTrait for TokenTransfer {
                 }
                 _ => continue,
             };
+
+            if !acct.datum_changed && !closed {
+                continue;
+            }
 
             match acct_type {
                 TokenAccountType::TokenKegMint
