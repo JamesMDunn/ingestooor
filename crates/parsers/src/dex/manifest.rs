@@ -2,23 +2,31 @@ use crate::{TransactionParserFilter, TransactionParserTrait};
 use async_trait::async_trait;
 use bytemuck::{Pod, Zeroable};
 use itertools::Itertools;
+use num_enum::{IntoPrimitive, TryFromPrimitive};
 use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
-
+use std::collections::{HashMap, HashSet};
+use step_ingestooor_sdk::dooot::ClobUserDooot;
 use step_ingestooor_sdk::{
     dooot::{ClobFillEventDooot, Dooot},
     trait_defs::transaction::TransactionLike,
     utils::step_utils::StepUtils,
 };
-
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/logs.rs#L174
-const FILL_LOG_DISCRIMINANT: [u8; 8] = [58, 230, 242, 3, 75, 113, 4, 169];
+const BASE_OFFSET: usize = 16;
+const QUOTE_OFFSET: usize = 48;
+const PK_END: usize = 80;
+const FILL_LOG_DISCRIMINANT: &[u8] = &[0x3A, 0xE6, 0xF2, 0x03, 0x4B, 0x71, 0x04, 0xA9];
+const PLACE_ORDER_LOG_DISCRIMINANT: &[u8] = &[0x9D, 0x76, 0xF7, 0xD5, 0x2F, 0x13, 0xA4, 0x78];
+const PLACE_ORDER_LOG_V2_DISCRIMINANT: &[u8] = &[0xBD, 0x61, 0x9F, 0xEB, 0x88, 0x05, 0x01, 0x8D];
+const CANCEL_ORDER_LOG_DISCRIMINANT: &[u8] = &[0x16, 0x41, 0x47, 0x21, 0xF4, 0xEB, 0xFF, 0xD7];
+
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/constants.rs#22
 pub const MARKET_FIXED_DISCRIMINANT: u64 = 4859840929024028656;
 
 //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/logs.rs#L67
 #[repr(C)]
-#[derive(Clone, Copy, Zeroable, Pod)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
 pub struct FillLog {
     pub market: Pubkey,
     pub maker: Pubkey,
@@ -39,9 +47,96 @@ pub struct FillLog {
     pub is_maker_global: u8,
     pub _padding: [u8; 14],
 }
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/lib/src/utils.rs#L25
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(transparent)]
+pub struct PodBool(pub u8);
+impl PodBool {
+    pub const fn from_bool(b: bool) -> Self {
+        Self(if b { 1 } else { 0 })
+    }
+}
+impl From<bool> for PodBool {
+    fn from(b: bool) -> Self {
+        Self::from_bool(b)
+    }
+}
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/state/resting_order.rs#L29
+unsafe impl bytemuck::Zeroable for OrderType {}
+unsafe impl Pod for OrderType {}
+#[derive(Debug, PartialEq, Clone, Copy, IntoPrimitive, TryFromPrimitive, Default)]
+#[repr(u8)]
+pub enum OrderType {
+    // Normal limit order.
+    #[default]
+    Limit = 0,
+    // Does not rest. Take only.
+    ImmediateOrCancel = 1,
+    // Fails if would cross the orderbook.
+    PostOnly = 2,
+    // Global orders are post only but use funds from the global account.
+    Global = 3,
+    // Reverse orders behave like an AMM. When filled, they place an order on
+    // the other side of the book with a small fee (spread).
+    Reverse = 4,
+}
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/logs.rs#L92
+#[repr(C)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
+pub struct PlaceOrderLog {
+    pub market: Pubkey,
+    pub trader: Pubkey,
+    pub price: QuoteAtomsPerBaseAtom,
+    pub base_atoms: BaseAtoms,
+    pub order_sequence_number: u64,
+    pub order_index: u32,
+    pub last_valid_slot: u32,
+    pub order_type: OrderType,
+    pub is_bid: PodBool,
+    pub _padding: [u8; 6],
+}
+// https://github.com/CKS-Systems/manifest/blob/main/programs/manifest/src/quantities.rs#L229
+#[derive(Clone, Copy, Default, Zeroable, Pod, Debug)]
+#[repr(C)]
+pub struct QuoteAtomsPerBaseAtom {
+    pub(crate) inner: [u64; 2],
+}
+#[repr(C)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
+pub struct PlaceOrderLogV2 {
+    pub market: Pubkey,
+    pub trader: Pubkey,
+    pub payer: Pubkey,
+    pub price: QuoteAtomsPerBaseAtom,
+    pub base_atoms: BaseAtoms,
+    pub order_sequence_number: u64,
+    pub order_index: u32,
+    pub last_valid_slot: u32,
+    pub order_type: OrderType,
+    pub is_bid: PodBool,
+    pub _padding: [u8; 6],
+}
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/quantities.rs#L526
+#[derive(Debug, Clone, Copy, Zeroable, Pod)]
+#[repr(transparent)]
+pub struct BaseAtoms {
+    inner: u64,
+}
+// https://github.com/CKS-Systems/manifest/blob/f42c5e8393cf41d3e1ed47d67ea0fb120fa4b108/programs/manifest/src/quantities.rs#L547
+#[derive(Debug, Clone, Copy, Zeroable, Pod)]
+#[repr(transparent)]
+pub struct QuoteAtoms {
+    inner: u64,
+}
 
+#[repr(C)]
+#[derive(Clone, Copy, Zeroable, Pod, Debug)]
+pub struct CancelOrderLog {
+    pub market: Pubkey,
+    pub trader: Pubkey,
+    pub order_sequence_number: u64,
+}
 const MANIFEST_PROGRAM: &str = "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms";
-
 pub struct Manifest;
 
 #[async_trait]
@@ -74,6 +169,7 @@ impl TransactionParserTrait for Manifest {
                     false
                 }
             });
+
         if !any_ixs_that_fill {
             return Ok(());
         }
@@ -82,12 +178,12 @@ impl TransactionParserTrait for Manifest {
         //get all the logs
         let logs = txn.get_program_events_from_logs(MANIFEST_PROGRAM);
         //grab fills from the logs
-        let fills = logs
+        let fill_orders = logs
             .iter()
             .filter_map(|log| {
                 if log.len() < 8 {
                     None
-                } else if log[0..8] == FILL_LOG_DISCRIMINANT {
+                } else if log[0..8] == *FILL_LOG_DISCRIMINANT {
                     let fill_log = bytemuck::try_from_bytes::<FillLog>(&log[8..]);
                     Some(fill_log)
                 } else {
@@ -96,51 +192,120 @@ impl TransactionParserTrait for Manifest {
             })
             .collect::<Result<Vec<&FillLog>, _>>()
             .map_err(|e| anyhow::anyhow!("Could not parse fill log: {}", e))?;
-        if fills.is_empty() {
+        let placed_orders = logs
+            .iter()
+            .filter_map(|log| {
+                if log.len() < 8 {
+                    None
+                } else if log[..8] == *PLACE_ORDER_LOG_DISCRIMINANT {
+                    let placed_order = bytemuck::try_from_bytes::<PlaceOrderLog>(&log[8..]);
+                    Some(placed_order)
+                } else {
+                    None
+                }
+            })
+            .collect::<Result<Vec<&PlaceOrderLog>, _>>()
+            .map_err(|e| anyhow::anyhow!("Could not parse place order log: {}", e))?;
+
+        let placed_orders_v2 = logs
+            .iter()
+            .filter_map(|log| {
+                if log.len() < 8 {
+                    None
+                } else if log[..8] == *PLACE_ORDER_LOG_V2_DISCRIMINANT {
+                    let placed_order = bytemuck::try_from_bytes::<PlaceOrderLogV2>(&log[8..]);
+                    Some(placed_order)
+                } else {
+                    None
+                }
+            })
+            .collect::<Result<Vec<&PlaceOrderLogV2>, _>>()
+            .map_err(|e| anyhow::anyhow!("Could not parse place order log v2: {}", e))?;
+
+        let cancelled_orders = logs
+            .iter()
+            .filter_map(|log| {
+                if log.len() < 8 {
+                    None
+                } else if log[0..8] == *CANCEL_ORDER_LOG_DISCRIMINANT {
+                    let cancel_log = bytemuck::try_from_bytes::<CancelOrderLog>(&log[8..]);
+                    Some(cancel_log)
+                } else {
+                    None
+                }
+            })
+            .collect::<Result<Vec<&CancelOrderLog>, _>>()
+            .map_err(|e| anyhow::anyhow!("Could not parse cancelled order log: {}", e))?;
+
+        if fill_orders.is_empty()
+            && placed_orders.is_empty()
+            && placed_orders_v2.is_empty()
+            && cancelled_orders.is_empty()
+        {
             return Ok(());
         }
+        let mut market_set: HashSet<String> = HashSet::new();
+        for f in &fill_orders {
+            market_set.insert(f.market.to_string());
+        }
+        for p in &placed_orders {
+            market_set.insert(p.market.to_string());
+        }
+        for p in &placed_orders_v2 {
+            market_set.insert(p.market.to_string());
+        }
+        for c in &cancelled_orders {
+            market_set.insert(c.market.to_string());
+        }
+        let mut market_mints: HashMap<String, (String, String)> = HashMap::new();
 
-        for (market_pubkey, fills) in fills
-            .into_iter()
-            .into_group_map_by(|a| a.market.to_string())
-        {
-            //decompress and decode the market data
-            let market_data: Vec<u8> =
-                txn.get_account_data_after(&market_pubkey)?
-                    .ok_or(anyhow::anyhow!(
-                        "Market {} for fill has empty post data",
-                        market_pubkey
-                    ))?;
+        for market_pubkey in &market_set {
+            let market_data: Vec<u8> = txn
+                .get_account_data_after(market_pubkey)?
+                .ok_or_else(|| anyhow::anyhow!("Market {} post data empty", market_pubkey))?;
 
-            //yoink the fields we need from the market data
-            //https://github.com/CKS-Systems/manifest/blob/918d0aa3da6df95f300be987986b3f4542138417/programs/manifest/src/state/market.rs#L70
+            if market_data.len() < PK_END {
+                log::error!(
+                    "Market {} data too short ({} bytes)",
+                    market_pubkey,
+                    market_data.len()
+                );
+                continue;
+            }
 
-            let base_mint_pubkey = Pubkey::new_from_array(
-                market_data[16..48]
+            let base_mint = Pubkey::new_from_array(
+                market_data[BASE_OFFSET..BASE_OFFSET + 32]
                     .try_into()
-                    //not possible, but maintaining good form (no unwraps)
                     .map_err(|_| anyhow::anyhow!("base mint not a pubkey"))?,
             )
             .to_string();
-            let quote_mint_pubkey = Pubkey::new_from_array(
-                market_data[48..80]
+
+            let quote_mint = Pubkey::new_from_array(
+                market_data[QUOTE_OFFSET..QUOTE_OFFSET + 32]
                     .try_into()
-                    //not possible, but maintaining good form (no unwraps)
                     .map_err(|_| anyhow::anyhow!("quote mint not a pubkey"))?,
             )
             .to_string();
 
-            for fill in fills {
-                //price is atoms to atoms so need to move decimal appropriately
-                //this might be backwards
-                //atoms-per-atoms price, no decimal adjustment
+            market_mints.insert(market_pubkey.clone(), (base_mint, quote_mint));
+        }
+
+        for (market_pk, group) in fill_orders
+            .into_iter()
+            .into_group_map_by(|l| l.market.to_string())
+        {
+            let Some((base_mint, quote_mint)) = market_mints.get(&market_pk) else {
+                log::warn!("No mint cache for market {}; skipping fills", market_pk);
+                continue;
+            };
+            for fill in group {
                 let price = Decimal::from(u64_slice_to_u128(fill.price));
 
                 dooot.push(Dooot::ClobFillEvent(ClobFillEventDooot {
                     time: txn.get_block_time(),
-                    market_pubkey: market_pubkey.clone(),
-                    base_mint_pubkey: base_mint_pubkey.clone(),
-                    quote_mint_pubkey: quote_mint_pubkey.clone(),
+                    market_pubkey: market_pk.to_string().clone(),
+                    base_mint_pubkey: base_mint.clone(),
+                    quote_mint_pubkey: quote_mint.clone(),
                     maker_pubkey: fill.maker.to_string(),
                     taker_pubkey: fill.taker.to_string(),
                     referral_fee: 0.0,
@@ -154,6 +319,102 @@ impl TransactionParserTrait for Manifest {
                 }));
             }
         }
+        for (market_pk, group) in placed_orders
+            .clone()
+            .into_iter()
+            .into_group_map_by(|l| l.market.to_string())
+        {
+            let Some((base_mint, quote_mint)) = market_mints.get(&market_pk) else {
+                log::warn!(
+                    "No mint cache for market {}; skipping placed_orders",
+                    market_pk
+                );
+                continue;
+            };
+            for placed_order in group {
+                let clob_dooot = ClobUserDooot {
+                    time: txn.get_block_time(),
+                    program: MANIFEST_PROGRAM.to_string(),
+                    market: market_pk.to_string().clone(),
+                    account: "".to_string(), // they don't have a specific order acc so left as empty string
+                    owner: placed_order.trader.to_string(),
+                    order_id: placed_order.order_sequence_number.to_string(),
+                    is_buy: placed_order.is_bid.0 != 0,
+                    price: Decimal::from(placed_order.price.inner[0]),
+                    unfilled_qty: placed_order.base_atoms.inner,
+                    base_mint: base_mint.clone(),
+                    quote_mint: quote_mint.clone(),
+                    expiry_ts: None,
+                    closed: false,
+                };
+                dooot.push(Dooot::ClobUser(clob_dooot));
+            }
+        }
+        for (market_pk, group) in placed_orders_v2
+            .clone()
+            .into_iter()
+            .into_group_map_by(|l| l.market.to_string())
+        {
+            let Some((base_mint, quote_mint)) = market_mints.get(&market_pk) else {
+                log::warn!(
+                    "No mint cache for market {}; skipping placed_orders_v2",
+                    market_pk
+                );
+                continue;
+            };
+            for placed_order in group {
+                let clob_dooot = ClobUserDooot {
+                    time: txn.get_block_time(),
+                    program: MANIFEST_PROGRAM.to_string(),
+                    market: market_pk.to_string().clone(),
+                    account: "".to_string(), // they don't have a specific order acc so left as empty string
+                    owner: placed_order.trader.to_string(),
+                    order_id: placed_order.order_sequence_number.to_string(),
+                    is_buy: placed_order.is_bid.0 != 0,
+                    price: Decimal::from(placed_order.price.inner[0]),
+                    unfilled_qty: placed_order.base_atoms.inner,
+                    base_mint: base_mint.clone(),
+                    quote_mint: quote_mint.clone(),
+                    expiry_ts: None,
+                    closed: false,
+                };
+                dooot.push(Dooot::ClobUser(clob_dooot));
+            }
+        }
+        for (market_pk, group) in cancelled_orders
+            .clone()
+            .into_iter()
+            .into_group_map_by(|l| l.market.to_string())
+        {
+            let Some((base_mint, quote_mint)) = market_mints.get(&market_pk) else {
+                log::warn!(
+                    "No mint cache for market {}; skipping cancelled_orders",
+                    market_pk
+                );
+                continue;
+            };
+            for cancelled_order in group {
+                let clob_dooot = ClobUserDooot {
+                    time: txn.get_block_time(),
+                    program: MANIFEST_PROGRAM.to_string(),
+                    market: market_pk.to_string().clone(),
+                    account: "".to_string(),
+                    owner: cancelled_order.trader.to_string(),
+                    order_id: cancelled_order.order_sequence_number.to_string(),
+                    is_buy: false,
+                    price: Decimal::ZERO,
+                    // For canceled orders, unfilled_qty should be 0 since nothing is left unfilled
+                    // The actual filled amount is stored in filled_qty for reference
+                    unfilled_qty: 0,
+                    base_mint: base_mint.clone(),
+                    quote_mint: quote_mint.clone(),
+                    expiry_ts: None,
+                    closed: true,
+                };
+                dooot.push(Dooot::ClobUser(clob_dooot));
+            }
+        }
+
         Ok(())
     }
 }
@@ -176,6 +437,20 @@ mod tests {
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
 
     #[tokio::test]
+    async fn market_info() {
+        let message_json = fs::read_to_string("./tests/manifest/market_info.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+        let step_utils = Rc::new(StepUtils::new(None));
+        let mut dooots = vec![];
+        let parser = Manifest;
+        parser
+            .invoke(&decoded_txn, &mut dooots, &step_utils)
+            .await
+            .unwrap();
+        assert_eq!(dooots.len(), 16);
+    }
+    #[tokio::test]
     async fn same_decimals() {
         let message_json = fs::read_to_string("./tests/manifest/same-decimals.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -187,8 +462,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
-
-        assert_eq!(dooots.len(), 1);
+        assert_eq!(dooots.len(), 2);
         let dooot = dooots.first().unwrap();
         match dooot {
             Dooot::ClobFillEvent(fill) => {
@@ -240,8 +514,7 @@ mod tests {
             .invoke(&decoded_txn, &mut dooots, &step_utils)
             .await
             .unwrap();
-
-        assert_eq!(dooots.len(), 1);
+        assert_eq!(dooots.len(), 2);
         let dooot = dooots.first().unwrap();
         match dooot {
             Dooot::ClobFillEvent(fill) => {
