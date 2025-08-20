@@ -169,7 +169,7 @@ impl TransactionParserTrait for Manifest {
                     false
                 }
             });
-        
+
         if !any_ixs_that_fill {
             return Ok(());
         }
