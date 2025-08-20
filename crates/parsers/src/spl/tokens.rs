@@ -85,7 +85,7 @@ impl TransactionParserTrait for TokenTransfer {
             });
 
             let closed = acct.was_closed;
-            let (bytes, acct_type, owner_program) = match (pre_info, post_info) {
+            let (bytes, acct_type, owner_program) = match (&pre_info, &post_info) {
                 (_, Some((acct_type, bytes, owner_program))) => (bytes, acct_type, owner_program),
                 (Some((acct_type, bytes, owner_program)), None) => {
                     (bytes, acct_type, owner_program)
@@ -145,7 +145,7 @@ impl TransactionParserTrait for TokenTransfer {
                 TokenAccountType::TokenKegTokenAccount
                 | TokenAccountType::TokenT22TokenAccountWithExtensions
                 | TokenAccountType::TokenT22TokenAccount => {
-                    let mut reader = StepAccountReader::new(&bytes);
+                    let mut reader = StepAccountReader::new(bytes);
                     let mint = reader.read_next_pubkey()?;
                     let authority = reader.read_next_pubkey()?;
                     let balance = if closed { 0 } else { reader.read_le_u64()? };
@@ -161,6 +161,37 @@ impl TransactionParserTrait for TokenTransfer {
                     });
 
                     dooot.push(balance_dooot);
+
+                    // Check if owner changed
+                    let old_owner = if let (Some((_, pre_b, _)), Some(_)) = (&pre_info, &post_info)
+                    {
+                        let mut r_pre = StepAccountReader::new(pre_b);
+                        r_pre.read_next_pubkey()?;
+                        let pre_auth = r_pre.read_next_pubkey()?;
+
+                        if pre_auth != authority {
+                            Some(pre_auth)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+
+                    // Owner was changed in this tx
+                    if let Some(old_owner) = old_owner {
+                        // Emit a closed dooot for this owner
+                        let balance_dooot = Dooot::TokenBalanceUser(TokenBalanceUserDooot {
+                            time,
+                            mint_pubkey: mint.to_string(),
+                            owner_pubkey: old_owner.to_string(),
+                            token_account_pubkey: acct.pubkey.to_string(),
+                            balance: Decimal::ZERO,
+                            closed: true,
+                        });
+
+                        dooot.push(balance_dooot);
+                    }
                 }
                 _ => continue,
             }
@@ -685,7 +716,8 @@ mod tests {
             .await
             .unwrap();
 
-        let dooot = dooot.first().unwrap();
+        let mut dooot_iter = dooot.iter();
+        let dooot = dooot_iter.next().unwrap();
 
         let Dooot::TokenBalanceUser(dooot) = dooot else {
             panic!("dooot is not TokenBalanceUser");
@@ -700,5 +732,20 @@ mod tests {
             "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7"
         );
         assert!(!dooot.closed);
+
+        let closed_owner_dooot = dooot_iter.next().unwrap();
+        let Dooot::TokenBalanceUser(closed_owner_dooot) = closed_owner_dooot else {
+            panic!("dooot is not TokenBalanceUser");
+        };
+
+        assert_eq!(
+            closed_owner_dooot.token_account_pubkey,
+            dooot.token_account_pubkey
+        );
+        assert_eq!(
+            closed_owner_dooot.owner_pubkey,
+            "ASXSjnpNE4cTGnmJRZkJBwTsRRRgUEbr1vWnPT8iCVsU"
+        );
+        assert!(closed_owner_dooot.closed);
     }
 }
