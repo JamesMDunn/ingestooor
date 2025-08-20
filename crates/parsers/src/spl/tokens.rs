@@ -61,9 +61,11 @@ impl TransactionParserTrait for TokenTransfer {
             account_keys.iter().map(|a| a.pubkey.clone()).collect();
 
         let acct_iter = txn.iter_accounts().filter_map(|a| {
-            let owner = a.post_owner_program.or(a.pre_owner_program)?;
-
-            if !(owner == TOKEN_PROGRAM_ID || owner == TOKEN_2022_PROGRAM_ID) {
+            if !(a.post_owner_program == Some(TOKEN_PROGRAM_ID)
+                || a.post_owner_program == Some(TOKEN_2022_PROGRAM_ID)
+                || a.pre_owner_program == Some(TOKEN_PROGRAM_ID)
+                || a.pre_owner_program == Some(TOKEN_2022_PROGRAM_ID))
+            {
                 return None;
             }
 
@@ -71,23 +73,27 @@ impl TransactionParserTrait for TokenTransfer {
                 return None;
             }
 
-            Some((a, owner))
+            Some(a)
         });
 
-        for (acct, owner_program) in acct_iter {
+        for acct in acct_iter {
             let post_info = acct.unpack_post_datum()?.and_then(|bytes| {
-                let acct_type = check_token_account_type(owner_program, &bytes)?;
-                Some((acct_type, bytes.is_empty(), bytes))
+                let owner_program = acct.post_owner_program;
+                let acct_type = check_token_account_type(owner_program.unwrap_or(""), &bytes)?;
+                Some((acct_type, bytes.is_empty(), bytes, owner_program))
             });
             let pre_info = acct.unpack_pre_datum()?.and_then(|bytes| {
-                let acct_type = check_token_account_type(owner_program, &bytes)?;
-                Some((acct_type, bytes.is_empty(), bytes))
+                let owner_program = acct.pre_owner_program;
+                let acct_type = check_token_account_type(owner_program.unwrap_or(""), &bytes)?;
+                Some((acct_type, bytes.is_empty(), bytes, owner_program))
             });
 
-            let (closed, bytes, acct_type) = match (pre_info, post_info) {
-                (_, Some((acct_type, false, bytes))) => (false, bytes, acct_type),
-                (Some((acct_type, false, bytes)), None | Some((_, true, _))) => {
-                    (true, bytes, acct_type)
+            let (closed, bytes, acct_type, owner_program) = match (pre_info, post_info) {
+                (_, Some((acct_type, false, bytes, owner_program))) => {
+                    (false, bytes, acct_type, owner_program)
+                }
+                (Some((acct_type, false, bytes, owner_program)), None | Some((_, true, _, _))) => {
+                    (true, bytes, acct_type, owner_program)
                 }
                 _ => continue,
             };
@@ -121,6 +127,12 @@ impl TransactionParserTrait for TokenTransfer {
                     }
 
                     let supply = u64::from_le_bytes(bytes[36..44].try_into()?);
+                    let Some(owner_program) = owner_program else {
+                        log::warn!(
+                            "UNREACHABLE - owner_program is None for mint that has acct_type set"
+                        );
+                        continue;
+                    };
                     let spl_version = get_spl_version_from_program_id(owner_program);
                     let supply_dooot = Dooot::MintSupplyGlobal(MintSupplyGlobalDooot {
                         block_time: time,
@@ -574,7 +586,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn invoke_withdraw_confidential_transfer() {
+    async fn invoke_withdraw_confidential_transfer_deser() {
         let message_json = fs::read_to_string("./tests/spl/withdraw-conf.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -591,7 +603,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_confidential_transfer() {
+    async fn test_confidential_transfer_deser() {
         let message_json = fs::read_to_string("./tests/spl/confidentialTransfer.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
@@ -608,7 +620,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn init_confidential_fee_config() {
+    async fn init_confidential_fee_config_deser() {
         let message_json =
             fs::read_to_string("./tests/spl/init-confidential-fee-config.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
@@ -623,5 +635,71 @@ mod tests {
             .invoke(&decoded_txn, &mut dooot, &step_utils)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn close_token_account() {
+        let message_json = fs::read_to_string("./tests/spl/close-token-account.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
+            .await
+            .unwrap();
+
+        let dooot = dooot.first().unwrap();
+
+        let Dooot::TokenBalanceUser(dooot) = dooot else {
+            panic!("dooot is not TokenBalanceUser");
+        };
+
+        assert_eq!(
+            dooot.token_account_pubkey,
+            "J8eNuZb3AYouz3piXhZfvt42yCNotUxyP5UaMsAx49J6"
+        );
+        assert_eq!(
+            dooot.owner_pubkey,
+            "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7"
+        );
+        assert!(dooot.closed);
+    }
+
+    #[tokio::test]
+    async fn new_authority() {
+        let message_json = fs::read_to_string("./tests/spl/new_authority.json").unwrap();
+        let json_val: Value = serde_json::from_str(&message_json).unwrap();
+        let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
+
+        let step_utils = Rc::new(StepUtils::new(None));
+
+        let mut dooot = vec![];
+        let parser = TokenTransfer;
+
+        parser
+            .invoke(&decoded_txn, &mut dooot, &step_utils)
+            .await
+            .unwrap();
+
+        let dooot = dooot.first().unwrap();
+
+        let Dooot::TokenBalanceUser(dooot) = dooot else {
+            panic!("dooot is not TokenBalanceUser");
+        };
+
+        assert_eq!(
+            dooot.token_account_pubkey,
+            "8wVgcpt221DSqE6pybjEc35hwUZoGR1dULr9FsDWNKBg"
+        );
+        assert_eq!(
+            dooot.owner_pubkey,
+            "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7"
+        );
+        assert!(!dooot.closed);
     }
 }
