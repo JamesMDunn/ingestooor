@@ -711,4 +711,18 @@ mod tests {
             panic!("dooot is not a LiquidityChangeEventDooot");
         }
     }
+
+    #[tokio::test]
+    async fn swap_mint_underlyings() {
+        let file = fs::read_to_string("./tests/meteora_amm/swap_mu.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = MeteoraAMM {};
+        let (step_utils, _) = init_test_extras_bare().await;
+        let mut d = vec![];
+
+        parser.invoke(&txn, &mut d, &step_utils).await.unwrap();
+
+        assert!(!d.is_empty());
+    }
 }
