@@ -1,5 +1,4 @@
 use chrono::NaiveDateTime;
-use postgres_types::ToSql;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use step_ingestooor_clickhouse_derive::ClickhouseDooot;
@@ -9,16 +8,7 @@ use ts_rs::TS;
 /// This dooot represents a Solana transfer.
 /// The topic prefix is `SolTransfer`.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "SolTransferEvent")]
 #[clickhouse(
@@ -46,16 +36,7 @@ pub struct SolTransferEventDooot {
 /// This dooot represents a Solana token transfer.
 /// The topic prefix is `SplTransfer`.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "TokenTransferEvent")]
 #[clickhouse(
@@ -96,16 +77,7 @@ pub struct TokenTransferEventDooot {
 /// This dooot represents a Solana token account balance change.
 /// The topic prefix is `TokenBalanceUser`.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
 #[dooot(name = "TokenBalanceUser")]
 #[clickhouse(
@@ -141,19 +113,9 @@ pub struct TokenBalanceUserDooot {
 /// This dooot represents a Solana mint supply change.
 /// The topic prefix is `SplTokenSupply`.
 #[derive(
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    ToSql,
-    Default,
-    Dooot,
-    TS,
-    ClickhouseDooot,
-    clickhouse::Row,
+    Serialize, Deserialize, Debug, Clone, Default, Dooot, TS, ClickhouseDooot, clickhouse::Row,
 )]
-#[postgres(name = "type_mint_supply_data")]
-#[dooot(name = "MintSupplyGlobal", proc = "indexer.fn_insert_time_mint_supply")]
+#[dooot(name = "MintSupplyGlobal")]
 #[clickhouse(
     table = "incoming_mint_supply_global_dooot",
     queue = "mint_supply_global_dooot",

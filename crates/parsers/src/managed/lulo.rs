@@ -5,11 +5,10 @@ use solana_sdk::account::ReadableAccount;
 use solana_sdk::pubkey;
 use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_sdk::dooot::{
-    ClaimableBalanceUserDooot, ManagedAccountUserDooot, MintUnderlyingsGlobalDooot,
+    ClaimableBalanceUserDooot, Dooot, ManagedAccountUserDooot, MintUnderlyingsGlobalDooot,
 };
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::util_fns::convert_blocktime_to_micros;
-use step_ingestooor_sdk::{dooot::Dooot, trait_defs::cache::TimeSeriesCacheLike};
 
 use crate::state_source::StateSource;
 use crate::{TransactionParserFilter, TransactionParserTrait};
@@ -40,7 +39,6 @@ impl TransactionParserTrait for Lulo {
         &self,
         decoded_transaction: &impl TransactionLike,
         dooot: &mut Vec<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
         _step_utils: &StepUtils,
     ) -> Result<()> {
         let time = decoded_transaction.get_block_time();
@@ -173,7 +171,6 @@ impl StateSource for Lulo {
         _config: Option<String>,
         acct_provider: impl crate::state_source::AccountProvider,
         tx: std::sync::mpsc::SyncSender<Dooot>,
-        _ts_cache: &impl TimeSeriesCacheLike,
     ) -> Result<()> {
         let accts = acct_provider.program_accounts(LULO_PROGRAM_PUBKEY, None);
         let block_time = acct_provider.get_block_time();
@@ -294,11 +291,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: Lulo = Lulo;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         println!("{:#?}", dooot);
@@ -313,11 +310,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: Lulo = Lulo;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 2);
@@ -338,11 +335,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: Lulo = Lulo;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 3);
@@ -365,11 +362,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: Lulo = Lulo;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 3);
@@ -395,11 +392,11 @@ mod tests {
         let f_json: DecodedTransaction =
             DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&f_str).unwrap())
                 .unwrap();
-        let (step_utils, cache) = init_test_extras_bare().await;
+        let (step_utils, _) = init_test_extras_bare().await;
         let mut dooot = vec![];
         let parser: Lulo = Lulo;
         parser
-            .invoke(&f_json, &mut dooot, &cache, &step_utils)
+            .invoke(&f_json, &mut dooot, &step_utils)
             .await
             .unwrap();
         assert_eq!(dooot.len(), 3);
