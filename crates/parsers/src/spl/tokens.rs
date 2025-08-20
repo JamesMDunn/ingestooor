@@ -80,20 +80,19 @@ impl TransactionParserTrait for TokenTransfer {
             let post_info = acct.unpack_post_datum()?.and_then(|bytes| {
                 let owner_program = acct.post_owner_program;
                 let acct_type = check_token_account_type(owner_program.unwrap_or(""), &bytes)?;
-                Some((acct_type, bytes.is_empty(), bytes, owner_program))
+                Some((acct_type, bytes, owner_program))
             });
             let pre_info = acct.unpack_pre_datum()?.and_then(|bytes| {
                 let owner_program = acct.pre_owner_program;
                 let acct_type = check_token_account_type(owner_program.unwrap_or(""), &bytes)?;
-                Some((acct_type, bytes.is_empty(), bytes, owner_program))
+                Some((acct_type, bytes, owner_program))
             });
 
-            let (closed, bytes, acct_type, owner_program) = match (pre_info, post_info) {
-                (_, Some((acct_type, false, bytes, owner_program))) => {
-                    (false, bytes, acct_type, owner_program)
-                }
-                (Some((acct_type, false, bytes, owner_program)), None | Some((_, true, _, _))) => {
-                    (true, bytes, acct_type, owner_program)
+            let closed = acct.was_closed;
+            let (bytes, acct_type, owner_program) = match (pre_info, post_info) {
+                (_, Some((acct_type, bytes, owner_program))) => (bytes, acct_type, owner_program),
+                (Some((acct_type, bytes, owner_program)), None) => {
+                    (bytes, acct_type, owner_program)
                 }
                 _ => continue,
             };
