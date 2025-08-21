@@ -107,7 +107,7 @@ pub struct TokenBalanceUserDooot {
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
     )]
     pub balance: Decimal,
-    pub spl_version: i16,
+    pub closed: bool,
 }
 
 /// This dooot represents a Solana mint supply change.

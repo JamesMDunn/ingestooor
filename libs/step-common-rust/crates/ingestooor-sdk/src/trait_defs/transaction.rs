@@ -679,6 +679,8 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
         let post_dat = self.get_post_datums().as_ref();
         let pre_owners = self.get_pre_owners().as_ref();
         let post_owners = self.get_post_owners().as_ref();
+        let pre_balances = self.get_pre_balances();
+        let post_balances = self.get_post_balances();
 
         // `keys` will always be guaranteed to be the longest (or eq) array with valid entries,
         // Enumerate that and use `get`
@@ -696,11 +698,16 @@ pub trait TransactionLike: Send + Sync + Serialize + std::fmt::Debug {
                 let post_owner_program = post_owners
                     .and_then(|v| v.get(idx))
                     .and_then(|o| o.as_deref());
+                let pre_sol_balance = pre_balances.get(idx);
+                let post_sol_balance = post_balances.get(idx);
                 let was_created = (pre_datum.is_none()
                     || pre_datum.as_ref().is_some_and(|d| d.is_empty()))
                     && post_datum.as_ref().is_some_and(|d| !d.is_empty());
-                let was_closed = (post_datum.is_none() || post_datum.is_some_and(|d| d.is_empty()))
-                    && pre_datum.is_some_and(|d| !d.is_empty());
+                let was_closed = ((post_datum.is_none()
+                    || post_datum.is_some_and(|d| d.is_empty()))
+                    && pre_datum.is_some_and(|d| !d.is_empty()))
+                    || (post_sol_balance.is_none() || post_sol_balance.is_some_and(|d| *d == 0))
+                        && (pre_sol_balance.is_some_and(|d| *d > 0));
                 AccountDatumIterItem {
                     pubkey,
                     pre_datum,
