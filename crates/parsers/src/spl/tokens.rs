@@ -750,7 +750,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn token_transfer_failed() {
+    async fn test_empty_datum() {
         let message_json = fs::read_to_string("./tests/spl/token-transfer-failed.json").unwrap();
         let json_val: Value = serde_json::from_str(&message_json).unwrap();
         let decoded_txn = DecodedTransaction::from_rabbit_message_json(json_val).unwrap();
