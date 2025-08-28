@@ -57,6 +57,15 @@ impl AccountDatumIterItem<'_> {
             TxAccountInfoStage::Post => self.post_datum,
         };
 
+        // Some geyser sources can emit empty strings for datum. Treat these as an
+        // existing, but empty byte vector instead of attempting to zstd-decompress,
+        // which would error with an "incomplete frame".
+        if let Some(s) = datum {
+            if s.is_empty() {
+                return Ok(Some(Vec::new()));
+            }
+        }
+
         datum.map(decode_base64_compressed_data).transpose()
     }
 
