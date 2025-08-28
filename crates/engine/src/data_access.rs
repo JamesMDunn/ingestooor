@@ -100,6 +100,7 @@ impl<'a> CHDataWriter<'a> {
         let inserter = self
             .connection
             .inserter::<T>(table_name)?
+            .with_max_rows(5000)
             .with_period(Some(Duration::from_millis(flush_ms)))
             .with_period_bias(self.ch_period_bias_pct);
 
