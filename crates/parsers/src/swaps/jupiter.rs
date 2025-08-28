@@ -3,10 +3,7 @@ use async_trait::async_trait;
 
 use rust_decimal::Decimal;
 
-use step_ingestooor_idl_gens::jup_v6_gen::jup_v6::{
-    events::FeeEvent,
-    utils::{Event, InstructionUnion},
-};
+use step_ingestooor_idl_gens::jup_v6_gen::jup_v6::{events::FeeEvent, utils::Event};
 
 use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
@@ -18,6 +15,23 @@ use step_ingestooor_sdk::{
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub const JUP_V6_PROGRAM: &str = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
+
+// global:route
+pub const JUP_V6_ROUTE_DISC: &[u8] = &[0xe5, 0x17, 0xcb, 0x97, 0x7a, 0xe3, 0xad, 0x2a];
+// global:route_with_token_ledger
+pub const JUP_V6_ROUTE_WITH_TOKEN_LEDGER_DISC: &[u8] =
+    &[0x96, 0x56, 0x47, 0x74, 0xa7, 0x5d, 0x0e, 0x68];
+// global:shared_accounts_route
+pub const JUP_V6_SHARED_ACCOUNTS_ROUTE_DISC: &[u8] =
+    &[0xc1, 0x20, 0x9b, 0x33, 0x41, 0xd6, 0x9c, 0x81];
+// global:shared_accounts_route_with_token_ledger
+pub const JUP_V6_SHARED_ACCOUNTS_ROUTE_WITH_TOKEN_LEDGER_DISC: &[u8] =
+    &[0xe6, 0x79, 0x8f, 0x50, 0x77, 0x9f, 0x6a, 0xaa];
+// global:shared_accounts_exact_out_route
+pub const JUP_V6_SHARED_ACCOUNTS_EXACT_OUT_ROUTE_DISC: &[u8] =
+    &[0xb0, 0xd1, 0x69, 0xa8, 0x9a, 0x7d, 0x45, 0x3e];
+// global:exact_out_route
+pub const JUP_V6_EXACT_OUT_ROUTE_DISC: &[u8] = &[0xd0, 0x33, 0xef, 0x97, 0x7b, 0x2b, 0xed, 0x5c];
 
 pub struct JupV6;
 
@@ -45,17 +59,19 @@ impl TransactionParserTrait for JupV6 {
                     }
                     let bytes = bs58::decode(&ix.data).into_vec();
                     if let Ok(bytes) = bytes {
-                        if let Ok(possible_ix) = InstructionUnion::try_from_slice(&bytes) {
-                            return matches!(
-                                possible_ix,
-                                InstructionUnion::Route(_)
-                                    | InstructionUnion::RouteWithTokenLedger(_)
-                                    | InstructionUnion::SharedAccountsRoute(_)
-                                    | InstructionUnion::SharedAccountsRouteWithTokenLedger(_)
-                                    | InstructionUnion::SharedAccountsExactOutRoute(_)
-                                    | InstructionUnion::ExactOutRoute(_)
-                            );
-                        }
+                        let Some(disc_slice) = bytes.get(..8) else {
+                            return false;
+                        };
+
+                        return matches!(
+                            disc_slice,
+                            JUP_V6_ROUTE_DISC
+                                | JUP_V6_ROUTE_WITH_TOKEN_LEDGER_DISC
+                                | JUP_V6_SHARED_ACCOUNTS_ROUTE_DISC
+                                | JUP_V6_SHARED_ACCOUNTS_ROUTE_WITH_TOKEN_LEDGER_DISC
+                                | JUP_V6_SHARED_ACCOUNTS_EXACT_OUT_ROUTE_DISC
+                                | JUP_V6_EXACT_OUT_ROUTE_DISC
+                        );
                     }
                     false
                 }
@@ -74,7 +90,7 @@ impl TransactionParserTrait for JupV6 {
             ))?;
             let swap_instruction_data = &swap_decoded_ix.data;
             let swap_instruction_data = bs58::decode(swap_instruction_data).into_vec()?;
-            let parsed_swap_ix = InstructionUnion::try_from_slice(&swap_instruction_data)?;
+            let swap_ix_disc = &swap_instruction_data[..8];
 
             let transfer_signer: &String;
             let swapper: String;
@@ -86,8 +102,8 @@ impl TransactionParserTrait for JupV6 {
             let referral_fee: Option<Decimal>;
             let parent_amm_program: Option<String> = None; // None for now
 
-            match parsed_swap_ix {
-                InstructionUnion::Route(_) => {
+            match swap_ix_disc {
+                JUP_V6_ROUTE_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[1];
                     let destination_ata = &swap_decoded_ix.accounts[3];
                     let in_ata = &swap_decoded_ix.accounts[2];
@@ -134,7 +150,7 @@ impl TransactionParserTrait for JupV6 {
                         referral_fee = None;
                     }
                 }
-                InstructionUnion::RouteWithTokenLedger(_) => {
+                JUP_V6_ROUTE_WITH_TOKEN_LEDGER_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[1];
                     let destination_ata = &swap_decoded_ix.accounts[3];
                     let in_ata = &swap_decoded_ix.accounts[2];
@@ -162,7 +178,7 @@ impl TransactionParserTrait for JupV6 {
                         referral_fee = None;
                     }
                 }
-                InstructionUnion::SharedAccountsRoute(_) => {
+                JUP_V6_SHARED_ACCOUNTS_ROUTE_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[2];
                     let destination_ata = &swap_decoded_ix.accounts[6];
                     let destination_acct_data =
@@ -188,7 +204,7 @@ impl TransactionParserTrait for JupV6 {
                         referral_fee = None;
                     }
                 }
-                InstructionUnion::SharedAccountsRouteWithTokenLedger(_) => {
+                JUP_V6_SHARED_ACCOUNTS_ROUTE_WITH_TOKEN_LEDGER_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[2];
                     let destination_ata = &swap_decoded_ix.accounts[6];
                     let destination_acct_data =
@@ -214,7 +230,7 @@ impl TransactionParserTrait for JupV6 {
                         referral_fee = None;
                     }
                 }
-                InstructionUnion::ExactOutRoute(_) => {
+                JUP_V6_EXACT_OUT_ROUTE_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[1];
                     let destination_ata = &swap_decoded_ix.accounts[3];
                     let destination_acct_data =
@@ -240,7 +256,7 @@ impl TransactionParserTrait for JupV6 {
                         referral_fee = None;
                     }
                 }
-                InstructionUnion::SharedAccountsExactOutRoute(_) => {
+                JUP_V6_SHARED_ACCOUNTS_EXACT_OUT_ROUTE_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[2];
                     let destination_ata = &swap_decoded_ix.accounts[6];
                     let destination_acct_data =
@@ -418,5 +434,28 @@ mod tests {
         let parser = JupV6;
         let mut dooot = vec![];
         parser.invoke(&txn, &mut dooot, &utils).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn no_dooot() {
+        let (utils, _) = init_test_extras_bare().await;
+        let txn_s = fs::read_to_string("./tests/jupiter/no-dooot.json").unwrap();
+        let txn =
+            DecodedTransaction::from_rabbit_message_json(serde_json::from_str(&txn_s).unwrap())
+                .unwrap();
+
+        let parser = JupV6;
+        let mut dooot = vec![];
+        parser.invoke(&txn, &mut dooot, &utils).await.unwrap();
+
+        let dooot = dooot.first().unwrap();
+        let Dooot::SwapEvent(route_ix) = dooot else {
+            panic!("Expected a swap dooot");
+        };
+
+        assert_eq!(
+            route_ix.swap_auth_pubkey,
+            "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7"
+        );
     }
 }
