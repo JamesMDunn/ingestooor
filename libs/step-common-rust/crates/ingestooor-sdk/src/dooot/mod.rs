@@ -95,6 +95,8 @@ pub trait ClickhouseDoootTrait: DoootTrait + Default {
     fn get_queue_name(&self) -> Option<&'static str>;
 
     fn get_flush_ms(&self) -> u64;
+
+    fn get_inserter_max_rows(&self) -> u64;
 }
 
 #[enum_dispatch]

@@ -13,7 +13,7 @@ use futures::StreamExt;
 use lapin::{
     message::Delivery,
     options::{
-        BasicAckOptions, BasicConsumeOptions, BasicNackOptions, QueueBindOptions,
+        BasicAckOptions, BasicConsumeOptions, BasicNackOptions, BasicQosOptions, QueueBindOptions,
         QueueDeclareOptions,
     },
     types::{AMQPValue, FieldTable},
@@ -87,6 +87,7 @@ impl<'a> CHDataWriter<'a> {
         let consumer_tag = format!("inserter-{}", queue_name);
         let mut flush_ms = def.get_flush_ms();
         let max_flush_ms = self.ch_max_flush_ms;
+        let max_inserter_rows = def.get_inserter_max_rows();
         if flush_ms > max_flush_ms {
             log::warn!(
                 "flush_ms {} is greater than max_flush_ms {} for dooot {}. Setting flush_ms to max_flush_ms",
@@ -100,13 +101,13 @@ impl<'a> CHDataWriter<'a> {
         let inserter = self
             .connection
             .inserter::<T>(table_name)?
-            .with_max_rows(5000)
+            .with_max_rows(max_inserter_rows)
             .with_period(Some(Duration::from_millis(flush_ms)))
             .with_period_bias(self.ch_period_bias_pct);
 
         let mut wrapped_inserter = WrappedInserter {
             inserter,
-            amqp_messages: Vec::with_capacity(5000),
+            amqp_messages: Vec::with_capacity(25000),
             consumer_tag: consumer_tag.clone(),
         };
 
@@ -204,6 +205,18 @@ impl<'a> CHDataWriter<'a> {
                     .await
                     .context(format!(
                         "Failed to bind queue {full_queue_name} to CH_EXCHANGE {ch_exchange_name}"
+                    ))
+                    .unwrap();
+
+                //setting prefetch
+                amqp_channel
+                    .basic_qos(
+                        max_inserter_rows.try_into().unwrap_or(10_000) * 2,
+                        BasicQosOptions::default(),
+                    )
+                    .await
+                    .context(format!(
+                        "Failed to set prefetch for queue {full_queue_name}"
                     ))
                     .unwrap();
 
