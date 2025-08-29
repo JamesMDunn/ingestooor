@@ -421,10 +421,14 @@ impl Ingestooor {
             info!("No clickhouse client found, not writing to clickhouse");
             return Ok(());
         };
+        let channel = self.rabbit.create_channel().await?;
+        channel
+            .basic_qos(20_000, BasicQosOptions::default())
+            .await?;
         let ch_data_writer = CHDataWriter::new(
             ch_client.clone(), // ok to clone. `Client` is actually a pool
             self.ch_period_bias_pct,
-            self.rabbit.create_channel().await?,
+            channel,
             &self.queue_info,
             self.ch_max_flush_ms,
             self.term_signal_ch.clone(),

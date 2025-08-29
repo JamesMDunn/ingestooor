@@ -208,18 +208,6 @@ impl<'a> CHDataWriter<'a> {
                     ))
                     .unwrap();
 
-                //setting prefetch
-                amqp_channel
-                    .basic_qos(
-                        max_inserter_rows.try_into().unwrap_or(10_000) * 2,
-                        BasicQosOptions::default(),
-                    )
-                    .await
-                    .context(format!(
-                        "Failed to set prefetch for queue {full_queue_name}"
-                    ))
-                    .unwrap();
-
                 // Create consumer
                 log::info!("Creating consumer: {consumer_tag}");
                 let mut consumer = amqp_channel
