@@ -17,7 +17,7 @@ impl StepUtils {
         }
     }
 
-    pub fn transform_ipfs_url(&self, metadata_uri: &String) -> Option<String> {
+    pub fn transform_ipfs_url(&self, metadata_uri: &str) -> Option<String> {
         let ipfs_gateway = self.ipfs_url.as_ref()?;
         if ipfs_gateway.is_empty() {
             return None;

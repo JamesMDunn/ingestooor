@@ -178,15 +178,15 @@ impl MetaplexTokenMetadata {
 
     #[inline]
     pub async fn fetch_json_metadata(
-        uri: &String,
+        uri: &str,
         client: &Client,
         step_utils: &StepUtils,
     ) -> Option<TokenJSONMetadata> {
         let transformed_uri = step_utils.transform_ipfs_url(uri);
         // Use the transformed URI if it exists, else use the original URI
-        let uri_to_use = transformed_uri.as_ref().unwrap_or(uri);
+        let uri_to_use = transformed_uri.unwrap_or(uri.to_string());
 
-        let Ok(parsed_uri) = Url::parse(uri_to_use) else {
+        let Ok(parsed_uri) = Url::parse(&uri_to_use) else {
             let counter = metrics::counter!("MetaplexMetadataFetchError", "Domain" => "InvalidUri", "ErrorType" => "ParseError");
             counter.increment(1);
             return None;
@@ -439,5 +439,16 @@ mod tests {
             .unwrap();
         let data = zstd::decode_all(&*data).unwrap();
         MetaplexTokenMetadata::meta_deser_unchecked(&mut &*data).unwrap();
+    }
+
+    #[tokio::test]
+    async fn remora_metadata() {
+        let url = "https://remora-public.s3.us-east-2.amazonaws.com/solana/tokens/nvdar.json";
+        let client = reqwest::Client::new();
+        let utils = StepUtils::default();
+        let res = MetaplexTokenMetadata::fetch_json_metadata(url, &client, &utils)
+            .await
+            .unwrap();
+        println!("{:?}", res);
     }
 }
