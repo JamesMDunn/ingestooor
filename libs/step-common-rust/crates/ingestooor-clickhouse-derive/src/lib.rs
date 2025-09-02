@@ -10,6 +10,7 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
     let mut table_name: Option<LitStr> = None;
     let mut queue_name: Option<LitStr> = None;
     let mut flush_ms: Option<LitInt> = None;
+    let mut inserter_max_rows: Option<LitInt> = None;
 
     for attr in &input.attrs {
         if attr.path().is_ident("clickhouse") {
@@ -28,6 +29,11 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
                     let value = meta.value()?;
                     let s: LitInt = value.parse().expect("cannot parse flush_ms");
                     flush_ms = Some(s);
+                    Ok(())
+                } else if meta.path.is_ident("inserter_max_rows") {
+                    let value = meta.value()?;
+                    let s: LitInt = value.parse().expect("cannot parse inserter_max_rows");
+                    inserter_max_rows = Some(s);
                     Ok(())
                 } else {
                     Err(meta.error(format!("unrecognized clickhouse, got: {:?}", meta.path)))
@@ -64,6 +70,15 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
         },
     };
 
+    let inserter_max_rows = match inserter_max_rows {
+        Some(s) => quote! {
+            #s
+        },
+        None => quote! {
+            5000
+        },
+    };
+
     let expanded = quote! {
         impl super::ClickhouseDoootTrait for #name {
             fn get_table_name(&self) -> Option<&'static str> {
@@ -75,6 +90,10 @@ pub fn derive_ch_dooot(input: TokenStream) -> TokenStream {
 
             fn get_flush_ms(&self) -> u64 {
                 #flush_ms
+            }
+
+            fn get_inserter_max_rows(&self) -> u64 {
+                #inserter_max_rows
             }
         }
     };
