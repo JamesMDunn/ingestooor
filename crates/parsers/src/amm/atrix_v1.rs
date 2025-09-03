@@ -116,12 +116,24 @@ impl crate::TransactionParserTrait for AtrixAmmV1 {
             }
 
             if let Some(supply) = lp_mint_data {
-                let post_token_a_balance = decoded_transaction
-                    .get_post_token_account_balance(&token_a)?
-                    .ok_or_else(|| anyhow!("Atrix - Token A balance not found"))?;
-                let post_token_b_balance = decoded_transaction
-                    .get_post_token_account_balance(&token_b)?
-                    .ok_or_else(|| anyhow!("Atrix - Token B balance not found"))?;
+                let Some(post_token_a_balance) = decoded_transaction
+                    .get_post_token_account_balance(&token_a)
+                    .ok()
+                    .flatten()
+                else {
+                    continue;
+                };
+                let Some(post_token_b_balance) = decoded_transaction
+                    .get_post_token_account_balance(&token_b)
+                    .ok()
+                    .flatten()
+                else {
+                    continue;
+                };
+
+                if supply == 0 {
+                    continue;
+                }
 
                 let a_per_parent = (post_token_a_balance as f64) / (supply as f64);
                 let b_per_parent = (post_token_b_balance as f64) / (supply as f64);
