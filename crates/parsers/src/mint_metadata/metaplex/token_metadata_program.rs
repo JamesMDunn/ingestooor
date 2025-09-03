@@ -194,7 +194,7 @@ impl MetaplexTokenMetadata {
         let base_uri = format!("{}://{}", parsed_uri.scheme(), parsed_uri.host_str()?);
 
         let resp = match client
-            .get(uri_to_use)
+            .get(&uri_to_use)
             .timeout(Duration::from_millis(METADATA_FETCH_TIMEOUT_MS))
             .send()
             .await

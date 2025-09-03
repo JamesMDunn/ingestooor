@@ -119,7 +119,7 @@ mod tests {
 
         let uri = "https://cdn.dexscreener.com/cms/tokens/metadata/UBPz3jzSGnZ3DK6tcczM";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri, None,
@@ -135,7 +135,7 @@ mod tests {
 
         let uri = "https://position-nft.orca.so/meta/4VG8VFNo3EXiTA75mhh48qv55S6m3VA2uTQCzEt8kczb/7WePX2uttQxzMajxCoHvVH9w5dhhLv1jwEbkWSjdUgMa";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri, None,
@@ -151,7 +151,7 @@ mod tests {
 
         let uri = "https://dynamic-ipfs.raydium.io/clmm/position?id=8BiFZsVZpzcJQu59JzCvwY8CEgqjcRtcKMviememzm6s";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri, None,
@@ -167,7 +167,7 @@ mod tests {
 
         let uri = "https://arweave.net/NxlE1xnMA92QQIgIbWig3mPjEDhjCd8l6pCXnqyEPcg";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri, None,
@@ -183,7 +183,7 @@ mod tests {
 
         let uri = "https://example.com/ipfs/QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri,
@@ -204,7 +204,7 @@ mod tests {
         let uri =
             "https://example.com/ipfs/get_object?cid=QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri,
@@ -224,7 +224,7 @@ mod tests {
 
         let uri = "https://bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse.ipfs.nftstorage.link";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri,
@@ -244,7 +244,7 @@ mod tests {
 
         let uri = "https://bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse.ipfs.nftstorage.link/69.json";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri,
@@ -264,7 +264,7 @@ mod tests {
 
         let uri = "https://bafkreihmjaybytksmpoam66j5web2sriajo2ostu3r2ybxlh4g3n2ghsse.ipfs.nftstorage.link/69.json";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri,
@@ -284,7 +284,7 @@ mod tests {
 
         let uri = "https://example.com/ipfs/QmcqGtzqF8e7XThGfkGw9oxTedUMi5GqghsHJXKmCeBXQq";
 
-        let transformed_uri = step_utils.transform_ipfs_url(&uri.to_string());
+        let transformed_uri = step_utils.transform_ipfs_url(uri);
 
         assert_eq!(
             transformed_uri,
