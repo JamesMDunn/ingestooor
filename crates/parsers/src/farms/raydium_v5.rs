@@ -43,14 +43,17 @@ impl TransactionParserTrait for RaydiumFarmsV5 {
         let time = txn.get_block_time();
         let current_slot = txn.get_slot();
 
-        let accts = txn.iter_accounts();
+        let accts = txn.iter_accounts().filter(|a| {
+            a.datum_changed
+                && (a
+                    .post_owner_program
+                    .is_some_and(|p| p == RAYDIUM_FARM_PROGRAM_ID_V5)
+                    || a.pre_owner_program
+                        .is_some_and(|p| p == RAYDIUM_FARM_PROGRAM_ID_V5))
+        });
 
         for acct in accts {
             if let Some(data) = acct.unpack_post_datum()? {
-                if !acct.datum_changed {
-                    continue;
-                }
-
                 match data.len() {
                     224 => {
                         let farm = RaydiumFarmStateV5::try_from_slice(&data)?;
