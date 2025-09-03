@@ -449,6 +449,6 @@ mod tests {
         let res = MetaplexTokenMetadata::fetch_json_metadata(url, &client, &utils)
             .await
             .unwrap();
-        println!("{:?}", res);
+        assert!(res.image.is_some());
     }
 }
