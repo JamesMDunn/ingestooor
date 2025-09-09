@@ -68,6 +68,7 @@ pub struct SwapEventDooot {
     #[ts(optional)]
     pub market_pubkey: Option<String>,
     pub fees: Vec<SwapFees>,
+    pub slippage_bps: Option<u16>,
     pub tx_sig: String,
 }
 

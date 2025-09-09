@@ -492,6 +492,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: decoded_transaction.get_signature().to_string(),
                     }));
                 }
@@ -552,6 +553,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(swap_sec.clone());
@@ -616,6 +618,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                             platform_referral_fee: None,
                             referring_platform_account_pubkey: None,
                             fees: vec![],
+                            slippage_bps: None,
                             tx_sig: decoded_transaction.get_signature().to_string(),
                         }));
 
@@ -648,6 +651,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: decoded_transaction.get_signature().to_string(),
                     }));
                 }
@@ -702,6 +706,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(dooot_sec);
@@ -725,6 +730,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(dooot_sec);
@@ -744,6 +750,7 @@ impl TransactionParserTrait for OrcaWhirlies {
                         platform_referral_fee: None,
                         referring_platform_account_pubkey: None,
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: decoded_transaction.get_signature().to_string(),
                     });
                     dooot.push(dooot_sec);

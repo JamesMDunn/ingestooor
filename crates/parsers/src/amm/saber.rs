@@ -231,6 +231,7 @@ impl TransactionParserTrait for SaberPools {
                                 amount_in * trade_fee_numerator / trade_fee_denominator,
                             ),
                         }],
+                        slippage_bps: None,
                         tx_sig: txn.get_signature().to_string(),
                     });
 

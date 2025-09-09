@@ -102,6 +102,7 @@ impl TransactionParserTrait for OkxSwap {
                 parent_amm_program_pubkey: None,
                 market_pubkey: None,
                 fees: vec![],
+                slippage_bps: None,
                 tx_sig: decoded_transaction.get_signature().to_string(),
             };
 

@@ -9,7 +9,10 @@ use solana_transaction_status::{UiInstruction, UiParsedInstruction};
 use step_ingestooor_sdk::{
     dooot::{Dooot, SwapEventDooot},
     trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
-    utils::{step_utils::StepUtils, util_fns::get_partially_decoded_variant},
+    utils::{
+        step_account_reader::StepAccountReader, step_utils::StepUtils,
+        util_fns::get_partially_decoded_variant,
+    },
 };
 
 use crate::{TransactionParserFilter, TransactionParserTrait};
@@ -101,6 +104,7 @@ impl TransactionParserTrait for JupV6 {
             let referring_platform: String;
             let referral_fee: Option<Decimal>;
             let parent_amm_program: Option<String> = None; // None for now
+            let slippage_bps: Option<u16>;
 
             match swap_ix_disc {
                 JUP_V6_ROUTE_DISC => {
@@ -137,6 +141,15 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
+                    slippage_bps = {
+                        let mut reader = StepAccountReader::new(&swap_instruction_data);
+                        reader.advance_to_end();
+                        reader.rewind_clamped(3);
+                        reader
+                            .read_le_u16()
+                            .context("Failed to read slippage bps")?
+                            .into()
+                    };
                     swapper = auth_ata_data.owner.context("Missing owner")?;
                     in_mint = in_ata_data.mint;
                     out_mint = swap_decoded_ix.accounts[5].clone();
@@ -165,6 +178,15 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
+                    slippage_bps = {
+                        let mut reader = StepAccountReader::new(&swap_instruction_data);
+                        reader.advance_to_end();
+                        reader.rewind_clamped(3);
+                        reader
+                            .read_le_u16()
+                            .context("Failed to read slippage bps")?
+                            .into()
+                    };
                     swapper = auth_ata_data.owner.context("Missing owner")?;
                     in_mint = in_ata_data.mint;
                     out_mint = swap_decoded_ix.accounts[5].clone();
@@ -191,6 +213,15 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
+                    slippage_bps = {
+                        let mut reader = StepAccountReader::new(&swap_instruction_data);
+                        reader.advance_to_end();
+                        reader.rewind_clamped(3);
+                        reader
+                            .read_le_u16()
+                            .context("Failed to read slippage bps")?
+                            .into()
+                    };
                     swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
@@ -217,6 +248,15 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
+                    slippage_bps = {
+                        let mut reader = StepAccountReader::new(&swap_instruction_data);
+                        reader.advance_to_end();
+                        reader.rewind_clamped(3);
+                        reader
+                            .read_le_u16()
+                            .context("Failed to read slippage bps")?
+                            .into()
+                    };
                     swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
@@ -243,6 +283,15 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
+                    slippage_bps = {
+                        let mut reader = StepAccountReader::new(&swap_instruction_data);
+                        reader.advance_to_end();
+                        reader.rewind_clamped(3);
+                        reader
+                            .read_le_u16()
+                            .context("Failed to read slippage bps")?
+                            .into()
+                    };
                     swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[5].clone();
                     out_mint = swap_decoded_ix.accounts[6].clone();
@@ -269,6 +318,15 @@ impl TransactionParserTrait for JupV6 {
                             decoded_transaction.get_signature()
                         ));
                     }
+                    slippage_bps = {
+                        let mut reader = StepAccountReader::new(&swap_instruction_data);
+                        reader.advance_to_end();
+                        reader.rewind_clamped(3);
+                        reader
+                            .read_le_u16()
+                            .context("Failed to read slippage bps")?
+                            .into()
+                    };
                     swapper = destination_acct_data.owner.context("Missing owner")?;
                     in_mint = swap_decoded_ix.accounts[7].clone();
                     out_mint = swap_decoded_ix.accounts[8].clone();
@@ -316,6 +374,7 @@ impl TransactionParserTrait for JupV6 {
                 time: decoded_transaction.get_block_time(),
                 market_pubkey: None,
                 fees: vec![],
+                slippage_bps,
                 tx_sig: decoded_transaction.get_signature().to_string(),
             });
 

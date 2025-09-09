@@ -388,6 +388,7 @@ impl TransactionParserTrait for MeteoraAMM {
                             referring_platform_account_pubkey: None,
                             platform_referral_fee: None,
                             fees,
+                            slippage_bps: None,
                             tx_sig: txn.get_signature().to_string(),
                         });
 

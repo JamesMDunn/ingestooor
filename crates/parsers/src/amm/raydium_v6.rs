@@ -233,6 +233,7 @@ impl TransactionParserTrait for RaydiumV6 {
                         } else {
                             vec![]
                         },
+                        slippage_bps: None,
                         tx_sig: txn.get_signature().to_string(),
                     });
 
@@ -282,6 +283,7 @@ impl TransactionParserTrait for RaydiumV6 {
                         } else {
                             vec![]
                         },
+                        slippage_bps: None,
                         tx_sig: txn.get_signature().to_string(),
                     });
 
