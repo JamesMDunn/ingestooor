@@ -425,6 +425,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);
@@ -468,6 +469,7 @@ impl TransactionParserTrait for RaydiumCLMM {
                         parent_amm_program_pubkey: parent_amm,
                         market_pubkey: Some(pool.to_string()),
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: txn.get_signature().to_string(),
                     });
                     dooot.push(swap_event);

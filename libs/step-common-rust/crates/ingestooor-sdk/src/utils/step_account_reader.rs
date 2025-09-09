@@ -39,6 +39,12 @@ impl<'a> StepAccountReader<'a> {
         self.current_index = self.current_index.saturating_add(by).min(self.data.len());
     }
 
+    /// Advance the current index to the end of the data.   
+    #[inline]
+    pub fn advance_to_end(&mut self) {
+        self.current_index = self.data.len();
+    }
+
     /// Advance the current index by `by` bytes.
     ///
     /// The new index is **not** clamped to the length of the data, and can go out of bounds.

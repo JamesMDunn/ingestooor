@@ -318,6 +318,7 @@ impl TransactionParserTrait for PumpFunAMM {
                             referring_platform_account_pubkey: None,
                             platform_referral_fee: None,
                             fees: vec![],
+                            slippage_bps: None,
                             tx_sig: sig.to_string(),
                         });
 
