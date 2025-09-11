@@ -271,6 +271,7 @@ impl TransactionParserTrait for Saros {
                                             as u64,
                                     ),
                                 }],
+                                slippage_bps: None,
                                 tx_sig: decoded_transaction.get_signature().to_string(),
                             });
                             dooot.push(swap_row);

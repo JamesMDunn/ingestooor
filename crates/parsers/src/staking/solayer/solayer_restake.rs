@@ -205,6 +205,7 @@ impl TransactionParserTrait for SolayerRestake {
                         time: txn.get_block_time(),
                         market_pubkey: Some(pool_pubkey.to_string()),
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: txn.get_signature().to_string(),
                     });
 
@@ -227,6 +228,7 @@ impl TransactionParserTrait for SolayerRestake {
                         time: txn.get_block_time(),
                         market_pubkey: Some(pool_pubkey.to_string()),
                         fees: vec![],
+                        slippage_bps: None,
                         tx_sig: txn.get_signature().to_string(),
                     });
 

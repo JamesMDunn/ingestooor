@@ -353,6 +353,7 @@ fn get_token_swap(
                 referring_platform_account_pubkey: None,
                 market_pubkey: Some(pool_pubkey.to_string()),
                 fees,
+                slippage_bps: None,
                 tx_sig: decoded_transaction.get_signature().to_string(),
             };
 
