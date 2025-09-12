@@ -128,9 +128,9 @@ impl TransactionParserTrait for RaydiumFarmsV3 {
                     }
                 }
             } else if acct.was_closed {
-                let data = acct
-                    .unpack_pre_datum()?
-                    .ok_or(anyhow::anyhow!("Failed to get pre data"))?;
+                let Some(data) = acct.unpack_pre_datum()? else {
+                    continue;
+                };
 
                 match data.len() {
                     200 => {
