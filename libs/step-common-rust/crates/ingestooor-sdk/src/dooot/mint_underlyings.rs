@@ -16,7 +16,10 @@ use ts_rs::TS;
     table = "incoming_mint_underlyings_global_dooot",
     queue = "mint_underlyings_global_dooot",
     flush_ms = 20000,
-    inserter_max_rows = 25_000
+    //eh, this proc is touchy rn.  SF-8043 will resolve ideally
+    //which is hopefully done before this comment is read.
+    //but this number might need adjusted down to save RAM in CH
+    inserter_max_rows = 5_000
 )]
 pub struct MintUnderlyingsGlobalDooot {
     #[serde(
