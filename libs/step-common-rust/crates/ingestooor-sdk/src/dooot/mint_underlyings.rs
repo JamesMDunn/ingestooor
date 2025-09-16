@@ -15,7 +15,7 @@ use ts_rs::TS;
 #[clickhouse(
     table = "incoming_mint_underlyings_global_dooot",
     queue = "mint_underlyings_global_dooot",
-    flush_ms = 20000,
+    flush_ms = 5_000,
     //eh, this proc is touchy rn.  SF-8043 will resolve ideally
     //which is hopefully done before this comment is read.
     //but this number might need adjusted down to save RAM in CH
