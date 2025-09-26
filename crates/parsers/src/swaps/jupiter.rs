@@ -18,6 +18,7 @@ use step_ingestooor_sdk::{
 use crate::{TransactionParserFilter, TransactionParserTrait};
 
 pub const JUP_V6_PROGRAM: &str = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
+pub const STEP_SWAP_REFERRAL_PUBKEY: &str = "GmThisisAStepSwapThankYouForUsingStepGoodDay";
 
 // global:route
 pub const JUP_V6_ROUTE_DISC: &[u8] = &[0xe5, 0x17, 0xcb, 0x97, 0x7a, 0xe3, 0xad, 0x2a];
@@ -101,7 +102,7 @@ impl TransactionParserTrait for JupV6 {
             let in_mint: String;
             let out_mint: String;
 
-            let referring_platform: String;
+            let mut referring_platform: String;
             let referral_fee: Option<Decimal>;
             let parent_amm_program: Option<String> = None; // None for now
             let slippage_bps: Option<u16>;
@@ -360,6 +361,15 @@ impl TransactionParserTrait for JupV6 {
             let out_amount = txfer_amounts
                 .get_out_amount_u64(&out_mint, transfer_signer)
                 .into();
+
+            let step_ref_exists = decoded_transaction
+                .get_account_keys()
+                .iter()
+                .any(|key| key.pubkey == STEP_SWAP_REFERRAL_PUBKEY);
+
+            if step_ref_exists {
+                referring_platform = STEP_SWAP_REFERRAL_PUBKEY.to_string();
+            }
 
             let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
                 in_amount,
