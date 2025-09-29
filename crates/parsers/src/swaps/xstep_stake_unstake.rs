@@ -92,17 +92,17 @@ impl TransactionParserTrait for StepStakingSwap {
             match mint_or_burn {
                 Some(TokenParsedInstruction::TokenMintTo(mint)) => {
                     //if we minted xstep, the step amount is a send (negative)
-                    out_amount = Decimal::from(xfer.amount);
-                    out_mint = STEP_MINT.to_string();
-                    in_amount = Decimal::from(mint.amount);
-                    in_mint = XSTEP_MINT.to_string();
-                    auth = xfer.authority.context("Transfer authority not found")?;
-                }
-                Some(TokenParsedInstruction::TokenBurn(burn)) => {
-                    out_amount = Decimal::from(burn.amount);
+                    out_amount = Decimal::from(mint.amount);
                     out_mint = XSTEP_MINT.to_string();
                     in_amount = Decimal::from(xfer.amount);
                     in_mint = STEP_MINT.to_string();
+                    auth = xfer.authority.context("Transfer authority not found")?;
+                }
+                Some(TokenParsedInstruction::TokenBurn(burn)) => {
+                    out_amount = Decimal::from(xfer.amount);
+                    out_mint = STEP_MINT.to_string();
+                    in_amount = Decimal::from(burn.amount);
+                    in_mint = XSTEP_MINT.to_string();
                     auth = burn.authority.context("Burn authority not found")?;
                 }
                 _ => {
@@ -135,15 +135,15 @@ impl TransactionParserTrait for StepStakingSwap {
 mod test {
     use super::*;
     use rust_decimal::Decimal;
-    use std::fs;
+
     use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
     use step_ingestooor_sdk::utils::constants::STEP_MINT;
 
     #[tokio::test]
     async fn parser_invoke_a() {
-        let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
-
-        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+        let decoded_txn =
+            DecodedTransaction::load_rabbit_message_from_file("tests/xstep/full_stake_ix.json")
+                .unwrap();
 
         let mut dooot = vec![];
         let parser = StepStakingSwap;
@@ -167,8 +167,8 @@ mod test {
         let expected_in_mint = STEP_MINT;
         let expected_out_mint = XSTEP_MINT;
         let expected_staker = "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7";
-        let expected_out_amount = Decimal::from(1000000000);
-        let expected_in_amount = Decimal::from(1314890784);
+        let expected_out_amount = Decimal::from(638253374);
+        let expected_in_amount = Decimal::from(1000000000);
 
         assert_eq!(expected_in_mint, actual_in_mint);
         assert_eq!(expected_out_mint, actual_out_mint);
