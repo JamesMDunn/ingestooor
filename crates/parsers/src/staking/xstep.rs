@@ -105,7 +105,7 @@ impl crate::TransactionParserTrait for XStepStaking {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, rc::Rc};
+    use std::rc::Rc;
 
     use super::*;
     use crate::TransactionParserTrait;
@@ -115,8 +115,9 @@ mod tests {
 
     #[tokio::test]
     async fn check_ratio_values() {
-        let txn_json = fs::read_to_string("tests/xstep/full_stake_ix.json").unwrap();
-        let decoded_txn = serde_json::from_str::<DecodedTransaction>(&txn_json).unwrap();
+        let decoded_txn =
+            DecodedTransaction::load_rabbit_message_from_file("tests/xstep/full_stake_ix.json")
+                .unwrap();
         let step_utils = Rc::new(StepUtils::new(None));
         let mut dooot = vec![];
         let parser = XStepStaking;
@@ -137,8 +138,8 @@ mod tests {
             .unwrap();
         let mint = unpack_mint_any_size(&data_after).unwrap();
 
-        let expected_xstep_supply = 78059409046533168u64;
-        let expected_vault_balance = Decimal::from(102639597561177566u64);
+        let expected_xstep_supply = 98009928346898808u64;
+        let expected_vault_balance = Decimal::from(153559593001463826u64);
 
         assert_eq!(mint.supply, expected_xstep_supply);
         assert_eq!(
