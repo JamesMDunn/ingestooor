@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use async_trait::async_trait;
 use log::debug;
 use rust_decimal::Decimal;
@@ -6,12 +6,8 @@ use step_ingestooor_sdk::{
     dooot::{Dooot, MintUnderlyingsGlobalDooot},
     trait_defs::transaction::TransactionLike,
     utils::{
-        constants::{
-            STEP_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, XSTEP_MINT, XSTEP_PROGRAM_ID,
-            XSTEP_VAULT,
-        },
+        constants::{STEP_MINT, XSTEP_MINT, XSTEP_PROGRAM_ID, XSTEP_VAULT},
         step_utils::StepUtils,
-        util_fns::{get_parsed_variant, unpack_mint_any_size},
     },
 };
 
@@ -40,129 +36,68 @@ impl crate::TransactionParserTrait for XStepStaking {
         // We only want to read the cache if one value **CHANGES** at some point during the txn,
         // Otherwise we'd get the same ratio values over and over again for unrelated txns
         let mut supply: Option<u64> = None;
+        let mut supply_changed = false;
         let mut vault_balance: Option<u64> = None;
-        for ix in decoded_transaction.get_flattened_ixs() {
-            let Some(parsed_ix) = get_parsed_variant(ix.instruction) else {
-                continue;
-            };
+        let mut vault_balance_changed = false;
 
-            if parsed_ix.program_id != TOKEN_PROGRAM_ID
-                && parsed_ix.program_id != TOKEN_2022_PROGRAM_ID
-            {
-                continue;
+        for acct in decoded_transaction.iter_accounts() {
+            if supply.is_some() && vault_balance.is_some() {
+                // Done looking, we found both
+                break;
             }
 
-            let Some(ix_type) = parsed_ix.parsed.get("type").and_then(|v| v.as_str()) else {
-                continue;
-            };
-
-            match ix_type {
-                "burn" | "burnChecked" | "mintTo" | "mintToChecked" => {
-                    // Can be burn or mint of xSTEP
-                    // Not using the parsed enum variants this way to avoid 4 match arms that are exactly the same
+            match acct.pubkey {
+                XSTEP_MINT => {
                     if supply.is_some() {
-                        // Already found
                         continue;
                     }
-                    let mint = parsed_ix
-                        .parsed
-                        .get("info")
-                        .and_then(|v| v.get("mint"))
-                        .and_then(|v| v.as_str())
-                        .ok_or(anyhow!(
-                            "No mint found in parsed mint/burn instruction?? {}",
-                            decoded_transaction.get_signature()
-                        ))?;
-                    if mint != XSTEP_MINT {
-                        continue;
-                    }
-                    let mint_data = decoded_transaction
-                        .get_account_data_after(XSTEP_MINT)?
-                        .ok_or(anyhow!(
-                            "xSTEP mint not found in datums when a mint/burn was made with it: {}",
-                            decoded_transaction.get_signature()
-                        ))?;
-                    let mint_data = unpack_mint_any_size(&mint_data)?;
-                    let supply_val = mint_data.supply;
-                    supply = Some(supply_val);
+
+                    let Some(data) = acct.unpack_post_datum()? else {
+                        return Ok(());
+                    };
+                    supply = Some(u64::from_le_bytes(data[36..44].try_into()?));
+                    supply_changed = acct.datum_changed;
                 }
-                "transfer" | "transferChecked" => {
-                    // Can be transfer to or from ANYxx...
+                XSTEP_VAULT => {
                     if vault_balance.is_some() {
-                        // Already found
                         continue;
                     }
-                    let source = parsed_ix
-                        .parsed
-                        .get("info")
-                        .and_then(|v| v.get("source"))
-                        .and_then(|v| v.as_str())
-                        .ok_or(anyhow!(
-                            "No source found in parsed transfer instruction?? {}",
-                            decoded_transaction.get_signature()
-                        ))?;
-                    let destination = parsed_ix
-                        .parsed
-                        .get("info")
-                        .and_then(|v| v.get("destination"))
-                        .and_then(|v| v.as_str())
-                        .ok_or(anyhow!(
-                            "No destination found in parsed transfer instruction?? {}",
-                            decoded_transaction.get_signature()
-                        ))?;
-                    if source != XSTEP_VAULT && destination != XSTEP_VAULT {
-                        continue;
-                    }
-                    vault_balance =
-                        decoded_transaction.get_post_token_account_balance(XSTEP_VAULT)?;
+
+                    let Some(data) = acct.unpack_post_datum()? else {
+                        return Ok(());
+                    };
+                    vault_balance = Some(u64::from_le_bytes(data[64..72].try_into()?));
+                    vault_balance_changed = acct.datum_changed;
                 }
                 _ => continue,
             }
-
-            if supply.is_some() && vault_balance.is_some() {
-                // We have all the data we need now, no need to keep looking
-                break;
-            }
         }
 
-        // Do some things with the cache as needed
-        // This branching is so that we only grab the lock as few times as needed, and release immediately
-        if supply.is_some() || vault_balance.is_some() {
-            // If we have one value but not the other, check the cache
-
-            if supply.is_none() || vault_balance.is_none() {
-                if supply.is_none() {
-                    supply = decoded_transaction.get_token_supply(XSTEP_MINT);
-                }
-                if vault_balance.is_none() {
-                    vault_balance = decoded_transaction
-                        .get_post_token_account_balance(XSTEP_VAULT)
-                        .ok()
-                        .flatten();
-                }
-            }
+        if !supply_changed && !vault_balance_changed {
+            // No change, nothing to do
+            return Ok(());
         }
 
-        if let Some(supply) = supply {
-            if let Some(vault_balance) = vault_balance {
-                let amt_per_parent = (vault_balance as f64) / (supply as f64);
-                debug!(
-                    "Got xSTEP supply: {}, vault balance: {} for sig: {}",
-                    supply,
-                    vault_balance,
-                    decoded_transaction.get_signature()
-                );
-                dooot.push(Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
-                    mint_pubkey: XSTEP_MINT.to_owned(),
-                    platform_program_pubkey: XSTEP_PROGRAM_ID.to_owned(),
-                    mints: vec![STEP_MINT.to_owned()],
-                    mints_qty_per_one_parent: vec![amt_per_parent],
-                    time: decoded_transaction.get_block_time(),
-                    total_underlying_amounts: vec![Decimal::from(vault_balance)],
-                    discriminant_id: XSTEP_PROGRAM_ID.to_owned(),
-                }));
-            }
-        }
+        let (Some(supply), Some(vault_balance)) = (supply, vault_balance) else {
+            return Ok(());
+        };
+
+        let amt_per_parent = (vault_balance as f64) / (supply as f64);
+        debug!(
+            "Got xSTEP supply: {}, vault balance: {} for sig: {}",
+            supply,
+            vault_balance,
+            decoded_transaction.get_signature()
+        );
+        dooot.push(Dooot::MintUnderlyingsGlobal(MintUnderlyingsGlobalDooot {
+            mint_pubkey: XSTEP_MINT.to_owned(),
+            platform_program_pubkey: XSTEP_PROGRAM_ID.to_owned(),
+            mints: vec![STEP_MINT.to_owned()],
+            mints_qty_per_one_parent: vec![amt_per_parent],
+            time: decoded_transaction.get_block_time(),
+            total_underlying_amounts: vec![Decimal::from(vault_balance)],
+            discriminant_id: XSTEP_PROGRAM_ID.to_owned(),
+        }));
 
         Ok(())
     }
@@ -174,7 +109,9 @@ mod tests {
 
     use super::*;
     use crate::TransactionParserTrait;
-    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+    use step_ingestooor_sdk::{
+        decoded_transaction::DecodedTransaction, utils::util_fns::unpack_mint_any_size,
+    };
 
     #[tokio::test]
     async fn check_ratio_values() {
