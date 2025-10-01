@@ -321,9 +321,7 @@ mod tests {
         if let (Dooot::FarmGlobal(_global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
             assert!(user.closed, "user.closed should be true");
         } else {
-            panic!(
-                "dooots[0] and dooots[1] are not FarmGlobal and FarmUser"
-            );
+            panic!("dooots[0] and dooots[1] are not FarmGlobal and FarmUser");
         }
     }
 
