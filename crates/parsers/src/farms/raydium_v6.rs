@@ -45,10 +45,15 @@ impl TransactionParserTrait for RaydiumFarmsV6 {
         let accts = txn.iter_accounts();
 
         for acct in accts {
-            if let Some(data) = acct.unpack_post_datum()? {
-                if !acct.datum_changed {
-                    continue;
-                }
+            if !acct.datum_changed {
+                continue;
+            }
+            let (data, owner_program) = if acct.was_closed {
+                (acct.unpack_pre_datum()?, acct.pre_owner_program)
+            } else {
+                (acct.unpack_post_datum()?, acct.post_owner_program)
+            };
+            if let (Some(data), Some(RAYDIUM_FARM_PROGRAM_ID_V6)) = (data, owner_program) {
                 match data.len() {
                     1976 => {
                         let farm = RaydiumFarmStateV6::try_from_slice(&data)?;
@@ -99,7 +104,7 @@ impl TransactionParserTrait for RaydiumFarmsV6 {
                             reward_rates,
                             reward_atoms_per_atom_stored,
                             total_qty_staked,
-                            closed: false,
+                            closed: acct.was_closed,
                         };
                         dooots.push(Dooot::FarmGlobal(global_farm_dooot));
                     }
@@ -110,7 +115,11 @@ impl TransactionParserTrait for RaydiumFarmsV6 {
                         let mut reward_atoms_pending: Vec<u64> = vec![];
 
                         for debt in &farm.reward_debts {
-                            reward_atoms_per_atom_complete.push(debt.to_string());
+                            reward_atoms_per_atom_complete.push(if acct.was_closed {
+                                "0".to_string()
+                            } else {
+                                debt.to_string()
+                            });
                             reward_atoms_pending.push(0);
                         }
 
@@ -119,10 +128,10 @@ impl TransactionParserTrait for RaydiumFarmsV6 {
                             farm_pubkey: farm.id.to_string(),
                             user_pubkey: farm.owner.to_string(),
                             position_pubkey: acct.pubkey.to_string(),
-                            qty_staked: farm.deposited,
+                            qty_staked: if acct.was_closed { 0 } else { farm.deposited },
                             reward_atoms_pending,
                             reward_atoms_per_atom_complete,
-                            closed: false,
+                            closed: acct.was_closed,
                         };
                         dooots.push(Dooot::FarmUser(user_farm_dooot));
                     }
@@ -295,6 +304,26 @@ mod tests {
             let total_reward = calculate_pending_rewards(global, user, current_time);
 
             println!("total_reward: {:?}", total_reward);
+        }
+    }
+
+    #[tokio::test]
+    async fn test_withdraw_all_v6() {
+        let file = fs::read_to_string("./tests/raydium/farms/withdraw_all_v6.json").unwrap();
+        let json = serde_json::from_str(&file).unwrap();
+        let txn = DecodedTransaction::from_rabbit_message_json(json).unwrap();
+        let parser = RaydiumFarmsV6 {};
+        let (step_utils, _) = init_test_extras_bare().await;
+
+        let mut dooots = vec![];
+        parser.invoke(&txn, &mut dooots, &step_utils).await.unwrap();
+
+        if let (Dooot::FarmGlobal(_global), Dooot::FarmUser(user)) = (&dooots[0], &dooots[1]) {
+            assert!(user.closed, "user.closed should be true");
+        } else {
+            panic!(
+                "dooots[0] and dooots[1] are not FarmGlobal and FarmUser"
+            );
         }
     }
 
