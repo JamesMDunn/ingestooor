@@ -297,6 +297,20 @@ impl StateSource for RaydiumFarmsV5 {
         }
 
         for (farm_pk, farm) in raydium_farm_lookup {
+            let mint_a = vault_info_lookup
+                .get(&farm.pool_reward_token_account)
+                .map(|a|a.0.clone());
+            if mint_a.is_none() {
+                log::error!("mint_a is none for farm {}", farm_pk.to_string());
+                continue;
+            }
+            let mint_b = vault_info_lookup
+                .get(&farm.pool_reward_token_account_b)
+                .map(|a|a.0.clone());
+            if mint_b.is_none() {
+                log::error!("mint_b is none for farm {}", farm_pk.to_string());
+                continue;
+            }
             let farm_info_dooot = Dooot::FarmInfo(FarmInfoDooot {
                 farm_pubkey: farm_pk.to_string(),
                 program_pubkey: RAYDIUM_FARM_PROGRAM_ID_V5.to_string(),
@@ -308,19 +322,11 @@ impl StateSource for RaydiumFarmsV5 {
                 deposit_token_vault: farm.pool_lp_token_account.to_string(),
                 reward_token_vaults: vec![
                     FarmInfoUnderlyingMintVault {
-                        mint: vault_info_lookup
-                            .get(&farm.pool_reward_token_account)
-                            .expect("pool_reward_token_account not found in vault_info_lookup")
-                            .0
-                            .clone(),
+                        mint: mint_a.unwrap(),
                         vault: farm.pool_reward_token_account.to_string(),
                     },
                     FarmInfoUnderlyingMintVault {
-                        mint: vault_info_lookup
-                            .get(&farm.pool_reward_token_account_b)
-                            .expect("pool_reward_token_account_b not found in vault_info_lookup")
-                            .0
-                            .clone(),
+                        mint: mint_b.unwrap(),
                         vault: farm.pool_reward_token_account_b.to_string(),
                     },
                 ],
