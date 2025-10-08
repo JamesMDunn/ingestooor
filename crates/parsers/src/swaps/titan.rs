@@ -1,11 +1,12 @@
-use anyhow::Result;
+use anyhow::{bail, Context, Result};
 use async_trait::async_trait;
+use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
-    dooot::Dooot,
-    trait_defs::transaction::TransactionLike,
+    dooot::{Dooot, SwapEventDooot, SwapFees},
+    trait_defs::transaction::{FlattenedIxWithIndex, TransactionLike},
     utils::{
-        step_account_reader::StepAccountReader, step_utils::StepUtils,
-        util_fns::get_partially_decoded_variant,
+        spl_ixs::TokenParsedInstruction, step_account_reader::StepAccountReader,
+        step_utils::StepUtils, util_fns::get_partially_decoded_variant,
     },
 };
 
@@ -51,7 +52,7 @@ impl TransactionParserTrait for TitanSwaps {
                 return false;
             };
 
-            return matches!(disc, TITAN_SWAP_DISC);
+            matches!(disc, TITAN_SWAP_DISC)
         })?;
 
         for g_ix in grouped_ixs {
@@ -77,9 +78,72 @@ impl TransactionParserTrait for TitanSwaps {
 
             let decoded_ix_data = bs58::decode(&parent_ix.data).into_vec()?;
 
-            let fee_info = Self::extract_fee_info(&decoded_ix_data)?;
+            let fee_rates = Self::get_fee_rates(&decoded_ix_data)?;
+            let fee_info = Self::get_fee_info(&g_ix.involved_instructions);
 
-            log::info!("{} {} {} {:?}", txn.get_signature(), in_amount, out_amount, fee_info);
+            let (fee_referrer, fee_amount) = if fee_rates.provider_fee_bps > 0 {
+                match fee_info {
+                    Some(fee_info) if fee_rates.provider_fee_bps > 0 => {
+                        let ta_data = txn
+                            .get_account_data_after(&fee_info.destination)?
+                            .context("Token account data should exist if it's a fee collector")?;
+                        let mut reader = StepAccountReader::new(&ta_data);
+                        let ta_mint = reader.read_next_pubkey()?.to_string();
+                        if ta_mint != *in_mint && ta_mint != *out_mint {
+                            bail!("Fee token account mint does not match in or out mint. This likely is not the fee ix!");
+                        }
+
+                        // For us, should be `5ccy...`
+                        // `from_parts` usage for const Decimals
+                        let fee_referrer = reader.read_next_pubkey()?.to_string();
+                        let fee_amount = Decimal::from(fee_info.amount);
+                        let fee_pct = Decimal::from(fee_rates.provider_fee_bps)
+                            / Decimal::from_parts(10000, 0, 0, false, 0);
+                        let out_amount_dec = Decimal::from(out_amount);
+                        let estimated_fee = out_amount_dec
+                            .checked_div(Decimal::ONE - fee_pct)
+                            .and_then(|est_total| est_total.checked_sub(out_amount_dec))
+                            .context("Could not calculate estimated fee")?;
+                        let pct_diff = estimated_fee
+                            .checked_div(fee_amount)
+                            .and_then(|ratio| ratio.checked_sub(Decimal::ONE))
+                            .context("Could not calculate percentage difference")?;
+
+                        if pct_diff > Decimal::from_parts(2, 0, 0, false, 2) {
+                            bail!("Percentage difference between estimated fee and actual fee is too large. This likely is not the fee ix!");
+                        }
+
+                        (Some(fee_referrer), Some(fee_amount))
+                    }
+                    None if fee_rates.provider_fee_bps > 0 => {
+                        bail!("Fee bps specified, but could not find fee transfer ix. Did Titan change their order of instructions?");
+                    }
+                    _ => {
+                        bail!("What? {fee_info:?} {fee_rates:?}");
+                    },
+                }
+            } else {
+                (None, None)
+            };
+
+            let swap_dooot = Dooot::SwapEvent(SwapEventDooot {
+                time: txn.get_block_time(),
+                program_pubkey: TITAN_SWAPS_PROGRAM_ID.into(),
+                swap_auth_pubkey: auth.clone(),
+                in_mint_pubkey: in_mint.clone(),
+                out_mint_pubkey: out_mint.clone(),
+                in_amount: in_amount.into(),
+                out_amount: out_amount.into(),
+                referring_platform_account_pubkey: fee_referrer,
+                platform_referral_fee: fee_amount,
+                parent_amm_program_pubkey: None,
+                market_pubkey: None,
+                fees: vec![],
+                slippage_bps: None,
+                tx_sig: txn.get_signature().to_string(),
+            });
+
+            dooots.push(swap_dooot);
         }
 
         Ok(())
@@ -87,20 +151,93 @@ impl TransactionParserTrait for TitanSwaps {
 }
 
 #[derive(Debug)]
-pub struct TitanFeeInfo {
+pub struct TitanFeeRates {
     pub provider_fee_bps: u16,
     pub service_fee_bps: u16,
 }
 
+#[derive(Debug)]
+pub struct TitanFeeInfo {
+    pub amount: u64,
+    /// Destination will have the mint.
+    ///
+    /// Using this, we don't have to check for `ExactOut` or `ExactIn`
+    pub destination: String,
+}
+
 impl TitanSwaps {
-    pub fn extract_fee_info(ix_data: &[u8]) -> Result<TitanFeeInfo> {
+    #[inline]
+    pub fn get_fee_rates(ix_data: &[u8]) -> Result<TitanFeeRates> {
         let mut reader = StepAccountReader::new(ix_data);
         reader.advance_unclamped(8 + 8 + 8 + 1);
         let provider_fee_bps = reader.read_next_le_u16()?;
         let service_fee_bps = reader.read_next_le_u16()?;
-        Ok(TitanFeeInfo {
+        Ok(TitanFeeRates {
             provider_fee_bps,
             service_fee_bps,
         })
+    }
+
+    #[inline]
+    pub fn get_fee_info(ixs: &[FlattenedIxWithIndex]) -> Option<TitanFeeInfo> {
+        let last_ix = ixs.last()?;
+
+        let i = last_ix
+            .get_parsed_token_program_instruction()
+            .ok()
+            .flatten()?;
+
+        let destination;
+        let amount;
+        match i {
+            TokenParsedInstruction::TokenTransfer(ix) => {
+                destination = ix.destination;
+                amount = ix.amount;
+            }
+            TokenParsedInstruction::TokenTransferChecked(ix) => {
+                destination = ix.destination;
+                amount = ix.token_amount.amount.parse().ok()?;
+            }
+            _ => {
+                return None;
+            }
+        }
+
+        Some(TitanFeeInfo {
+            amount,
+            destination,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn titan_swap_with_fees() {
+        let txn = DecodedTransaction::load_rabbit_message_from_file(
+            "./tests/titan/titan_swap_with_fees.json",
+        )
+        .unwrap();
+
+        let mut dooots = Vec::new();
+
+        TitanSwaps
+            .invoke(&txn, &mut dooots, &StepUtils::default())
+            .await
+            .unwrap();
+
+        let Dooot::SwapEvent(swap) = dooots.first().unwrap() else {
+            panic!("Dooot is not a swap event");
+        };
+
+        assert_eq!(swap.swap_auth_pubkey, "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7");
+        assert_eq!(swap.in_mint_pubkey, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+        assert_eq!(swap.out_mint_pubkey, "So11111111111111111111111111111111111111112");
+        assert_eq!(swap.referring_platform_account_pubkey, Some("5cyyVVBMFmQg1dFXnQpe6iYx818eYtHZpEzuvegVQAmU".into()));
+        assert_eq!(swap.platform_referral_fee, Some(Decimal::from(306)));
     }
 }
