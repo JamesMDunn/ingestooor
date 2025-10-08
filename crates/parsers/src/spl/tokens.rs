@@ -235,6 +235,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority: Some(mint_authority),
                         metadata_uri: None,
                         metadata_fetch_success: None,
+                        metadata_fetch_tries: None,
                         nft_collection_key: None,
                     });
 
@@ -261,6 +262,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority,
                         metadata_uri: Some(uri.replace('\0', "")),
                         metadata_fetch_success: None,
+                        metadata_fetch_tries: None,
                         nft_collection_key: None,
                     });
                     dooot.push(metadata_row);
@@ -303,6 +305,7 @@ impl TransactionParserTrait for TokenTransfer {
                         mint_authority: None,
                         metadata_uri: uri,
                         metadata_fetch_success: None,
+                        metadata_fetch_tries: None,
                         nft_collection_key: None,
                     });
                     dooot.push(metadata_row);

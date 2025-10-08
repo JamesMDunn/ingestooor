@@ -121,7 +121,6 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 }
             }
 
-            // Don't set to `false`, indexer will do that after a few retries
             let metadata_fetch_success = if fetch_success { Some(time) } else { None };
 
             let nft_collection_key = Self::extract_collection_key(&metadata_account);
@@ -139,6 +138,7 @@ impl TransactionParserTrait for MetaplexTokenMetadata {
                 mint_authority,
                 metadata_uri: Some(uri),
                 metadata_fetch_success,
+                metadata_fetch_tries: None,
                 nft_collection_key,
             });
 
@@ -412,6 +412,7 @@ impl StateSource for MetaplexTokenMetadata {
                         spl_version: Some(get_spl_version_from_program_id(&owner)),
                         metadata_uri: Some(metadata_uri),
                         metadata_fetch_success: None,
+                        metadata_fetch_tries: None,
                         nft_collection_key,
                     };
 
