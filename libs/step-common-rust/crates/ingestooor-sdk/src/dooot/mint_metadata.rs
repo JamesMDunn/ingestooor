@@ -49,5 +49,7 @@ pub struct MintInfoDooot {
     )]
     pub metadata_fetch_success: Option<NaiveDateTime>,
     #[ts(optional)]
+    pub metadata_fetch_tries: Option<u32>,
+    #[ts(optional)]
     pub nft_collection_key: Option<String>,
 }
