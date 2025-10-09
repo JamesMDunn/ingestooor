@@ -1,6 +1,7 @@
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
+use solana_sdk::pubkey::Pubkey;
 use step_ingestooor_idl_gens::dflow_gen::dflow::{
     events::{FeeEvent, SwapEvent},
     utils::Event,
@@ -102,11 +103,18 @@ impl TransactionParserTrait for DFlowSwaps {
 
             let event_info = Self::find_swap_event(&g_ix.involved_instructions)?;
 
-            let swap_event = event_info.swap_event.context("Swap event not found")?;
-            let in_mint = swap_event.input_mint.to_string();
-            let out_mint = swap_event.output_mint.to_string();
-            let in_amount = swap_event.input_amount;
-            let out_amount = swap_event.output_amount;
+            let swap_event = event_info.get_in_and_out_mints()?;
+            let in_mint = swap_event.0.to_string();
+            let out_mint = swap_event.1.to_string();
+            let transfer_amounts = txn.get_total_transfer_amounts_for_pubkey_flattened_ixs(
+                g_ix.involved_instructions.iter(),
+                &[auth],
+                &[&in_mint],
+                &[&out_mint],
+            )?;
+
+            let in_amount = transfer_amounts.get_in_amount_u64(&in_mint, auth);
+            let out_amount = transfer_amounts.get_out_amount_u64(&out_mint, auth);
 
             let (referring_platform_account_pubkey, platform_referral_fee, fee_mint_is_in_mint) =
                 match event_info.fee_event {
@@ -119,6 +127,7 @@ impl TransactionParserTrait for DFlowSwaps {
                                 .get_account_data_after(&fee_ta)?
                                 .context("Fee token account should still exist after swap")?;
                             let mut reader = StepAccountReader::new(&data);
+                            reader.advance_unclamped(32);
                             reader.read_next_pubkey()?.to_string()
                         };
                         let fee_mint_is_in_mint = fee_mint == in_mint;
@@ -150,6 +159,8 @@ impl TransactionParserTrait for DFlowSwaps {
                 tx_sig: txn.get_signature().to_string(),
             });
 
+            log::info!("{swap_dooot:?}");
+
             dooot.push(swap_dooot);
         }
 
@@ -158,13 +169,35 @@ impl TransactionParserTrait for DFlowSwaps {
 }
 
 pub struct DFlowEventInfo {
-    pub swap_event: Option<SwapEvent>,
+    pub swap_events: Vec<SwapEvent>,
     pub fee_event: Option<FeeEvent>,
+}
+
+impl DFlowEventInfo {
+    pub fn get_in_and_out_mints(&self) -> Result<(Pubkey, Pubkey)> {
+        if self.swap_events.is_empty() {
+            bail!("No swap events found in DFlowEventInfo");
+        }
+
+        let first_event = self
+            .swap_events
+            .first()
+            .expect("UNREACHABLE - swap_events is empty, but we checked above");
+        let last_event = self
+            .swap_events
+            .last()
+            .expect("UNREACHABLE - swap_events is empty, but we checked above");
+
+        let in_mint = first_event.input_mint;
+        let out_mint = last_event.output_mint;
+
+        Ok((in_mint, out_mint))
+    }
 }
 
 impl DFlowSwaps {
     pub fn find_swap_event(ixs: &[FlattenedIxWithIndex]) -> Result<DFlowEventInfo> {
-        let mut swap_event: Option<SwapEvent> = None;
+        let mut swap_events: Vec<SwapEvent> = Vec::new();
         let mut fee_event: Option<FeeEvent> = None;
 
         for ix in ixs {
@@ -172,26 +205,20 @@ impl DFlowSwaps {
                 continue;
             };
 
-            let Ok(dec) = bs58::decode(&ix.data).into_vec() else {
+            if ix.program_id != DFLOW_PROGRAM_ID {
                 continue;
-            };
+            }
 
-            let Some(disc) = dec.get(0..8) else {
-                continue;
-            };
+            let dec = bs58::decode(&ix.data).into_vec()?;
+
+            let disc = dec.get(0..8).context("Invalid slice")?;
 
             if matches!(disc, DFLOW_EVENT_IX_DISC) {
                 let data_slice = dec.get(8..).context("Invalid slice")?;
-                let event = Event::try_from_slice(data_slice)?;
+                let event = Event::try_from_slice(data_slice).context("Event deser error")?;
                 match event {
                     Event::SwapEvent(event) => {
-                        if swap_event.is_none() {
-                            swap_event.replace(event);
-                        } else {
-                            return Err(anyhow::anyhow!(
-                                "Multiple swap events found for same set of ixs"
-                            ));
-                        }
+                        swap_events.push(event);
                     }
                     Event::FeeEvent(event) => {
                         if fee_event.is_none() {
@@ -207,8 +234,52 @@ impl DFlowSwaps {
         }
 
         Ok(DFlowEventInfo {
-            swap_event,
+            swap_events,
             fee_event,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use step_ingestooor_sdk::decoded_transaction::DecodedTransaction;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn swap_with_fee() {
+        let txn =
+            DecodedTransaction::load_rabbit_message_from_file("./tests/dflow/swap_with_fee.json")
+                .unwrap();
+
+        let mut dooots = Vec::new();
+
+        DFlowSwaps
+            .invoke(&txn, &mut dooots, &StepUtils::default())
+            .await
+            .unwrap();
+
+        let Dooot::SwapEvent(swap) = dooots.first().unwrap() else {
+            panic!("Dooot is not a swap event");
+        };
+
+        assert_eq!(
+            swap.swap_auth_pubkey,
+            "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7"
+        );
+        assert_eq!(
+            swap.in_mint_pubkey,
+            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        );
+        assert_eq!(
+            swap.out_mint_pubkey,
+            "So11111111111111111111111111111111111111112"
+        );
+        assert_eq!(swap.in_amount, Decimal::from(1000));
+        assert_eq!(
+            swap.referring_platform_account_pubkey,
+            Some("5cyyVVBMFmQg1dFXnQpe6iYx818eYtHZpEzuvegVQAmU".into())
+        );
+        assert_eq!(swap.platform_referral_fee, Some(Decimal::from(32)));
     }
 }
