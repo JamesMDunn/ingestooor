@@ -90,22 +90,15 @@ impl TransactionParserTrait for DFlowSwaps {
             let dec = bs58::decode(&parent_ix.data).into_vec()?;
             let disc = dec.get(0..8).context("Invalid instruction data")?;
 
-            let auth;
-
-            match disc {
+            let auth = match disc {
                 DFLOW_SWAP_DISC
                 | DFLOW_SWAP2_DISC
                 | DFLOW_SWAP2_WITH_DEST_DISC
                 | DFLOW_SWAP2_WITH_DEST_NATIVE_DISC
                 | DFLOW_SWAP_WITH_DEST_DISC
-                | DFLOW_SWAP_WITH_DEST_NATIVE_DISC => {
-                    // Index is the same for all ixs so far, but leaving like this for easy maintainability
-                    auth = &parent_ix.accounts[3];
-                }
-                _ => {
-                    continue;
-                }
-            }
+                | DFLOW_SWAP_WITH_DEST_NATIVE_DISC => &parent_ix.accounts[3],
+                _ => continue,
+            };
 
             let event_info = Self::find_swap_event(&g_ix.involved_instructions)?;
 
