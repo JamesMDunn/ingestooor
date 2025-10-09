@@ -78,6 +78,7 @@ pub use spl::tokens::TokenTransfer;
 pub use spl::yield_bearing::jlp::JLP;
 pub use step::reward_options::RewardOptions;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
+pub use swaps::dflow::*;
 pub use swaps::jupiter::*;
 pub use swaps::okx::*;
 pub use swaps::titan::*;
@@ -164,6 +165,7 @@ pub enum TransactionParser {
     JupiterLimitOrderV2,
     Nx,
     TitanSwaps,
+    DFlowSwaps,
 }
 
 impl Clone for TransactionParser {
@@ -259,6 +261,7 @@ impl Clone for TransactionParser {
             }
             TransactionParser::Nx(_) => TransactionParser::Nx(Nx {}),
             TransactionParser::TitanSwaps(_) => TransactionParser::TitanSwaps(TitanSwaps {}),
+            TransactionParser::DFlowSwaps(_) => TransactionParser::DFlowSwaps(DFlowSwaps {}),
         }
     }
 }
@@ -322,5 +325,6 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         // // TransactionParser::from(JupiterLimitOrderV2),
         // // TransactionParser::from(Nx),
         TransactionParser::from(TitanSwaps),
+        TransactionParser::from(DFlowSwaps),
     ]
 }

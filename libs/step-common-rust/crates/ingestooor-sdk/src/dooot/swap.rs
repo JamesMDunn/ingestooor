@@ -50,6 +50,8 @@ pub struct SwapEventDooot {
         deserialize_with = "crate::serde::ch_decimal::deserialize_ch_decimal_u64"
     )]
     pub out_amount: Decimal,
+    #[ts(optional)]
+    pub fee_mint_is_in_mint: Option<bool>,
     /// This field is exposed as a topic
     #[topic]
     #[ts(optional)]

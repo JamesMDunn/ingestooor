@@ -277,6 +277,7 @@ impl TransactionParserTrait for RaydiumV5 {
                         swap_auth_pubkey: user.to_string(),
                         market_pubkey: Some(pool.to_string()),
                         parent_amm_program_pubkey: parent_id,
+                        fee_mint_is_in_mint: None,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
                         fees: if let Some((num, denom)) = pool_map.get(pool) {
@@ -327,6 +328,7 @@ impl TransactionParserTrait for RaydiumV5 {
                         swap_auth_pubkey: user.to_string(),
                         market_pubkey: Some(pool.to_string()),
                         parent_amm_program_pubkey: parent_id,
+                        fee_mint_is_in_mint: None,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
                         fees: if let Some((num, denom)) = pool_map.get(pool) {
