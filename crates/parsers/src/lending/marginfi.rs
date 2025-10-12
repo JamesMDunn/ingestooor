@@ -69,8 +69,19 @@ impl TransactionParserTrait for Marginfi {
             match disc {
                 MARGINFI_BANK_DISCRIMINATOR => {
                     // Record all banks
-                    let bank = Bank::deserialize(&mut &post[8..])?;
-                    banks.insert(acct.pubkey, (bank, acct.datum_changed));
+                    match Bank::deserialize(&mut &post[8..]) {
+                        Ok(bank) => {
+                            banks.insert(acct.pubkey, (bank, acct.datum_changed));
+                        }
+                        Err(e) => {
+                            log::warn!(
+                                "Failed to deserialize Bank account {} (may be Kamino bank or new variant): {}",
+                                acct.pubkey,
+                                e
+                            );
+                            continue;
+                        }
+                    }
                 }
                 MARGINFI_ACCOUNT_DISCRIMINATOR => {
                     // Record only changed user accounts
@@ -78,10 +89,34 @@ impl TransactionParserTrait for Marginfi {
                         continue;
                     }
                     let pre = acct.unpack_pre_datum()?;
-                    let post_user = MarginfiAccount::deserialize(&mut &post[8..])?;
-                    let pre_user = pre
-                        .map(|d| MarginfiAccount::deserialize(&mut &d[8..]))
-                        .transpose()?;
+
+                    let post_user = match MarginfiAccount::deserialize(&mut &post[8..]) {
+                        Ok(user) => user,
+                        Err(e) => {
+                            log::warn!(
+                                "Failed to deserialize MarginfiAccount {} (may have new variant): {}",
+                                acct.pubkey,
+                                e
+                            );
+                            continue;
+                        }
+                    };
+
+                    let pre_user = match pre {
+                        Some(d) => match MarginfiAccount::deserialize(&mut &d[8..]) {
+                            Ok(user) => Some(user),
+                            Err(e) => {
+                                log::warn!(
+                                    "Failed to deserialize pre-state MarginfiAccount {} (may have new variant): {}",
+                                    acct.pubkey,
+                                    e
+                                );
+                                None
+                            }
+                        },
+                        None => None,
+                    };
+
                     user_accounts.insert(acct.pubkey, (pre_user, post_user));
                 }
                 _ => {
@@ -296,9 +331,16 @@ impl StateSource for Marginfi {
 
             if disc_slice == bank_disc {
                 // Bank acct.
-                let Ok(bank) = Bank::deserialize(&mut &data[8..]) else {
-                    log::warn!("Failed to deserialize Bank {key}");
-                    continue;
+                let bank = match Bank::deserialize(&mut &data[8..]) {
+                    Ok(bank) => bank,
+                    Err(e) => {
+                        log::warn!(
+                            "Failed to deserialize Bank {} (may be Kamino bank or new variant): {}",
+                            key,
+                            e
+                        );
+                        continue;
+                    }
                 };
 
                 banks.insert(key, bank);
@@ -329,9 +371,16 @@ impl StateSource for Marginfi {
                 tx.send(global_lending_state)?;
             } else if disc_slice == user_acct_disc {
                 // MarginfiAccount acct.
-                let Ok(user_acct) = MarginfiAccount::deserialize(&mut &data[8..]) else {
-                    log::warn!("Failed to deserialize MarginfiAccount {key}");
-                    continue;
+                let user_acct = match MarginfiAccount::deserialize(&mut &data[8..]) {
+                    Ok(user_acct) => user_acct,
+                    Err(e) => {
+                        log::warn!(
+                            "Failed to deserialize MarginfiAccount {} (may have new variant): {}",
+                            key,
+                            e
+                        );
+                        continue;
+                    }
                 };
 
                 for balance in user_acct.lending_account.balances.iter() {
@@ -464,6 +513,19 @@ mod tests {
     async fn test_deserialization_4() {
         let (utils, _) = init_test_extras_bare().await;
         let txn_f = fs::read_to_string("tests/marginfi/deser_4.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Marginfi;
+
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_new_kamino_bank() {
+        let (utils, _) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/new_kamino_bank.json").unwrap();
         let decoded = serde_json::from_str(&txn_f).unwrap();
         let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
 
