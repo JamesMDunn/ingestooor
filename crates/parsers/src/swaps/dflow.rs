@@ -163,8 +163,6 @@ impl TransactionParserTrait for DFlowSwaps {
                 tx_sig: txn.get_signature().to_string(),
             });
 
-            log::info!("{swap_dooot:?}");
-
             dooot.push(swap_dooot);
         }
 
