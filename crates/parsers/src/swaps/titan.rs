@@ -73,8 +73,12 @@ impl TransactionParserTrait for TitanSwaps {
                 &[out_mint],
             )?;
 
-            let in_amount = transfer_amounts.get_in_amount_u64(in_mint, auth);
-            let out_amount = transfer_amounts.get_out_amount_u64(out_mint, auth);
+            let in_amount = transfer_amounts.get_in_amount_i128(in_mint, auth);
+            let out_amount = transfer_amounts.get_out_amount_i128(out_mint, auth);
+
+            if in_amount < 0 || out_amount < 0 {
+                continue;
+            }
 
             let decoded_ix_data = bs58::decode(&parent_ix.data).into_vec()?;
 
@@ -136,8 +140,8 @@ impl TransactionParserTrait for TitanSwaps {
                 swap_auth_pubkey: auth.clone(),
                 in_mint_pubkey: in_mint.clone(),
                 out_mint_pubkey: out_mint.clone(),
-                in_amount: in_amount.into(),
-                out_amount: out_amount.into(),
+                in_amount: Decimal::from(in_amount as u64),
+                out_amount: Decimal::from(out_amount as u64),
                 referring_platform_account_pubkey: fee_referrer,
                 platform_referral_fee: fee_amount,
                 fee_mint_is_in_mint,

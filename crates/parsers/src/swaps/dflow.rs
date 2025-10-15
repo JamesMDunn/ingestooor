@@ -101,7 +101,7 @@ impl TransactionParserTrait for DFlowSwaps {
                 _ => continue,
             };
 
-            let event_info = Self::find_swap_event(&g_ix.involved_instructions)?;
+            let event_info = Self::get_event_info(&g_ix.involved_instructions)?;
 
             let swap_event = event_info.get_in_and_out_mints()?;
             let in_mint = swap_event.0.to_string();
@@ -113,8 +113,12 @@ impl TransactionParserTrait for DFlowSwaps {
                 &[&out_mint],
             )?;
 
-            let in_amount = transfer_amounts.get_in_amount_u64(&in_mint, auth);
-            let out_amount = transfer_amounts.get_out_amount_u64(&out_mint, auth);
+            let in_amount = transfer_amounts.get_in_amount_i128(&in_mint, auth);
+            let out_amount = transfer_amounts.get_out_amount_i128(&out_mint, auth);
+
+            if in_amount < 0 || out_amount < 0 {
+                continue;
+            }
 
             let (referring_platform_account_pubkey, platform_referral_fee, fee_mint_is_in_mint) =
                 match event_info.fee_event {
@@ -147,8 +151,8 @@ impl TransactionParserTrait for DFlowSwaps {
                 swap_auth_pubkey: auth.to_string(),
                 in_mint_pubkey: in_mint,
                 out_mint_pubkey: out_mint,
-                in_amount: Decimal::from(in_amount),
-                out_amount: Decimal::from(out_amount),
+                in_amount: Decimal::from(in_amount as u64),
+                out_amount: Decimal::from(out_amount as u64),
                 fee_mint_is_in_mint,
                 referring_platform_account_pubkey,
                 platform_referral_fee,
@@ -196,7 +200,7 @@ impl DFlowEventInfo {
 }
 
 impl DFlowSwaps {
-    pub fn find_swap_event(ixs: &[FlattenedIxWithIndex]) -> Result<DFlowEventInfo> {
+    pub fn get_event_info(ixs: &[FlattenedIxWithIndex]) -> Result<DFlowEventInfo> {
         let mut swap_events: Vec<SwapEvent> = Vec::new();
         let mut fee_event: Option<FeeEvent> = None;
 
@@ -221,12 +225,20 @@ impl DFlowSwaps {
                         swap_events.push(event);
                     }
                     Event::FeeEvent(event) => {
-                        if fee_event.is_none() {
-                            fee_event.replace(event);
-                        } else {
-                            return Err(anyhow::anyhow!(
-                                "Multiple fee events found for same set of ixs"
-                            ));
+                        match fee_event.as_mut() {
+                            Some(fee_event) => {
+                                if fee_event.mint != event.mint
+                                    || fee_event.account != event.account
+                                {
+                                    // Appears to be the same mint & account rn
+                                    bail!("Multiple fee events with DIFFERENT mints or accounts!! BAD!");
+                                }
+
+                                fee_event.amount += event.amount;
+                            }
+                            None => {
+                                fee_event.replace(event);
+                            }
                         }
                     }
                 }
@@ -281,5 +293,6 @@ mod tests {
             Some("5cyyVVBMFmQg1dFXnQpe6iYx818eYtHZpEzuvegVQAmU".into())
         );
         assert_eq!(swap.platform_referral_fee, Some(Decimal::from(32)));
+        assert!(swap.fee_mint_is_in_mint.is_some_and(|x| !x));
     }
 }
