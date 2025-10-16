@@ -10217,6 +10217,7 @@ version = "0.5.1"
 dependencies = [
  "anchor-lang",
  "anyhow",
+ "borsh 0.10.3",
  "bytemuck",
  "fixed",
  "rust_decimal",
