@@ -45,7 +45,7 @@ pub use farms::raydium_v5::RaydiumFarmsV5;
 pub use farms::raydium_v6::RaydiumFarmsV6;
 pub use lending::hubble::parser::HubbleLend;
 pub use lending::kamino::KaminoLend;
-pub use lending::klend::KLendVaults;
+pub use lending::klend_vaults::KLendVaults;
 pub use lending::marginfi::Marginfi;
 pub use lending::nx::Nx;
 pub use lending::solend::parser::Solend;
