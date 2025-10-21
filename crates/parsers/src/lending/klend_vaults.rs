@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use async_trait::async_trait;
 use fixed::types::U60F68;
 use num_traits::ToPrimitive;
@@ -54,7 +54,20 @@ impl TransactionParserTrait for KLendVaults {
                 continue;
             }
 
-            let vault_info = Self::extract_vault_info(txn, &datum)?;
+            let vault_info = match Self::extract_vault_info(txn, &datum) {
+                Ok(vault_info) => vault_info,
+                Err(ExtractVaultInfoError::Deserialization(e)) => {
+                    bail!("Failed to deserialize vault info: {:?}", e);
+                }
+                Err(ExtractVaultInfoError::Decompression(e)) => {
+                    bail!("Failed to decompress account data: {:?}", e);
+                }
+                Err(ExtractVaultInfoError::MissingReserveData) => {
+                    // Txn is doing something else rather than a token exchange,
+                    // No need to worry about this.
+                    continue;
+                }
+            };
 
             let KVaultInfo {
                 vault_mint,
@@ -88,17 +101,32 @@ impl TransactionParserTrait for KLendVaults {
 }
 
 impl KLendVaults {
-    fn extract_vault_info(txn: &impl TransactionLike, datum: &[u8]) -> Result<KVaultInfo> {
+    fn extract_vault_info(
+        txn: &impl TransactionLike,
+        datum: &[u8],
+    ) -> Result<KVaultInfo, ExtractVaultInfoError> {
         let mut reader = StepAccountReader::new(datum);
         reader.advance_unclamped(8 + 32 + 32 + 8);
-        let vault_mint = reader.read_next_pubkey()?.to_string();
+        let vault_mint = reader
+            .read_next_pubkey()
+            .map_err(ExtractVaultInfoError::Deserialization)?
+            .to_string();
         reader.advance_unclamped(8 + 32 + 32);
-        let shares_mint = reader.read_next_pubkey()?.to_string();
+        let shares_mint = reader
+            .read_next_pubkey()
+            .map_err(ExtractVaultInfoError::Deserialization)?
+            .to_string();
         reader.advance_unclamped(8);
-        let vault_token_available = reader.read_next_le_u64()?;
-        let shares_supply = reader.read_next_le_u64()?;
+        let vault_token_available = reader
+            .read_next_le_u64()
+            .map_err(ExtractVaultInfoError::Deserialization)?;
+        let shares_supply = reader
+            .read_next_le_u64()
+            .map_err(ExtractVaultInfoError::Deserialization)?;
         reader.advance_unclamped(5 * 8 + 16);
-        let pending_fees_sf = reader.read_next_le_u128()?;
+        let pending_fees_sf = reader
+            .read_next_le_u128()
+            .map_err(ExtractVaultInfoError::Deserialization)?;
         let pending_fees = U60F68::from_bits(pending_fees_sf);
         let invested_total = Self::get_total_invested_liquidity(txn, &mut reader)?;
         let aum = Self::get_vault_aum(vault_token_available, invested_total, pending_fees);
@@ -138,26 +166,27 @@ impl KLendVaults {
     fn get_total_invested_liquidity(
         txn: &impl TransactionLike,
         reader: &mut StepAccountReader,
-    ) -> Result<Decimal> {
+    ) -> Result<Decimal, ExtractVaultInfoError> {
         let mut total_invested = Decimal::from(0);
 
         for _ in 0..25 {
-            let vault_allocation = Self::extract_next_vault_allocation(reader)?;
+            let vault_allocation = Self::extract_next_vault_allocation(reader)
+                .map_err(ExtractVaultInfoError::Deserialization)?;
             if *vault_allocation.reserve == Pubkey::default() {
                 continue;
             }
 
             let reserve_data = txn
-                .get_account_data_after(&vault_allocation.reserve.to_string())?
-                .context(format!(
-                    "reserve {} not found in txn",
-                    vault_allocation.reserve
-                ))?;
+                .get_account_data_after(&vault_allocation.reserve.to_string())
+                .map_err(ExtractVaultInfoError::Decompression)?
+                .ok_or(ExtractVaultInfoError::MissingReserveData)?;
 
-            let res_ref = Reserve::from_bytes(&reserve_data[8..]).context(format!(
-                "Could not deserialize reserve {}",
-                vault_allocation.reserve
-            ))?;
+            let res_ref = Reserve::from_bytes(&reserve_data[8..])
+                .context(format!(
+                    "Could not deserialize reserve {}",
+                    vault_allocation.reserve
+                ))
+                .map_err(ExtractVaultInfoError::Deserialization)?;
 
             let liq_amount =
                 res_ref.collateral_to_liquidity(vault_allocation.ctoken_allocation.into());
@@ -167,6 +196,12 @@ impl KLendVaults {
 
         Ok(total_invested)
     }
+}
+
+enum ExtractVaultInfoError {
+    Deserialization(anyhow::Error),
+    MissingReserveData,
+    Decompression(anyhow::Error),
 }
 
 struct KVaultInfo {
