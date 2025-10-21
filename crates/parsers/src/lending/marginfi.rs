@@ -472,4 +472,18 @@ mod tests {
 
         parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
     }
+
+    #[tokio::test]
+    async fn test_new_kamino_bank() {
+        let (utils, _) = init_test_extras_bare().await;
+        let txn_f = fs::read_to_string("tests/marginfi/new_kamino_bank.json").unwrap();
+        let decoded = serde_json::from_str(&txn_f).unwrap();
+        let decoded = DecodedTransaction::from_rabbit_message_json(decoded).unwrap();
+
+        let mut dooot = vec![];
+        let parser = Marginfi;
+
+        parser.invoke(&decoded, &mut dooot, &utils).await.unwrap();
+        assert_eq!(dooot.len(), 1);
+    }
 }
