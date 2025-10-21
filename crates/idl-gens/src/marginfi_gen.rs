@@ -12,7 +12,6 @@ declare_program!(marginfi);
 
 impl From<WrappedI80F48> for I80F48 {
     fn from(wrapped: WrappedI80F48) -> I80F48 {
-        // Handle both i128 (current IDL) and [u8; 16] (newer IDL) representations
         I80F48::from_bits(wrapped.value)
     }
 }

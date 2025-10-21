@@ -13,7 +13,6 @@ workspace = true
 anchor-lang = { workspace = true }
 # anchor-lang = { path = "../../../anchor/lang" }
 anyhow = { workspace = true }
-borsh = { workspace = true }
 fixed = { workspace = true }
 bytemuck = { workspace = true }
 rust_decimal = { workspace = true }
