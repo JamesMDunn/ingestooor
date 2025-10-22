@@ -121,8 +121,8 @@ impl TransactionParserTrait for TitanSwaps {
                             .and_then(|ratio| ratio.checked_sub(Decimal::ONE))
                             .context("Could not calculate percentage difference")?;
 
-                        if pct_diff > Decimal::from_parts(2, 0, 0, false, 2) {
-                            bail!("Percentage difference between estimated fee and actual fee is too large. This likely is not the fee ix!");
+                        if pct_diff > Decimal::from_parts(20, 0, 0, false, 2) {
+                            bail!("Percentage difference between estimated fee and actual fee is too large. This likely is not the fee ix! (Estimated: {}, Actual: {}, Diff: {})", estimated_fee, fee_amount, pct_diff);
                         }
 
                         (
@@ -303,5 +303,24 @@ mod tests {
             Some("5cyyVVBMFmQg1dFXnQpe6iYx818eYtHZpEzuvegVQAmU".into())
         );
         assert_eq!(swap.platform_referral_fee, Some(Decimal::from(51)));
+    }
+
+    #[tokio::test]
+    async fn titan_fee_diff_pct() {
+        let txn = DecodedTransaction::load_rabbit_message_from_file(
+            "./tests/titan/swap_with_fees_3.json",
+        )
+        .unwrap();
+
+        let mut dooots = Vec::new();
+
+        TitanSwaps
+            .invoke(&txn, &mut dooots, &StepUtils::default())
+            .await
+            .unwrap();
+
+        let Dooot::SwapEvent(_swap) = dooots.first().unwrap() else {
+            panic!("Dooot is not a swap event");
+        };
     }
 }
