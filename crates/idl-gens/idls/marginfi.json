@@ -3629,6 +3629,12 @@
           },
           {
             "name": "StakedWithPythPush"
+          },
+          {
+            "name": "KaminoPythPush"
+          },
+          {
+            "name": "KaminoSwitchboardPull"
           }
         ]
       }
