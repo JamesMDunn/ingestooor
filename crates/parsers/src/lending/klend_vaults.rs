@@ -59,9 +59,6 @@ impl TransactionParserTrait for KLendVaults {
                 Err(ExtractVaultInfoError::Deserialization(e)) => {
                     bail!("Failed to deserialize vault info: {:?}", e);
                 }
-                Err(ExtractVaultInfoError::Decompression(e)) => {
-                    bail!("Failed to decompress account data: {:?}", e);
-                }
                 Err(ExtractVaultInfoError::MissingReserveData) => {
                     // Txn is doing something else rather than a token exchange,
                     // No need to worry about this.
@@ -178,7 +175,8 @@ impl KLendVaults {
 
             let reserve_data = txn
                 .get_account_data_after(&vault_allocation.reserve.to_string())
-                .map_err(ExtractVaultInfoError::Decompression)?
+                .ok()
+                .flatten()
                 .ok_or(ExtractVaultInfoError::MissingReserveData)?;
 
             let res_ref = Reserve::from_bytes(&reserve_data[8..])
@@ -201,7 +199,6 @@ impl KLendVaults {
 enum ExtractVaultInfoError {
     Deserialization(anyhow::Error),
     MissingReserveData,
-    Decompression(anyhow::Error),
 }
 
 struct KVaultInfo {
