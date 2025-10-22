@@ -103,7 +103,11 @@ impl TransactionParserTrait for DFlowSwaps {
 
             let event_info = Self::get_event_info(&g_ix.involved_instructions)?;
 
-            let swap_event = event_info.get_in_and_out_mints()?;
+            let swap_event = match event_info.get_in_and_out_mints() {
+                Ok(swap_event) => swap_event,
+                Err(DFlowError::NoSwapEventsFound) => continue,
+                Err(DFlowError::Other(e)) => bail!(e),
+            };
             let in_mint = swap_event.0.to_string();
             let out_mint = swap_event.1.to_string();
             let transfer_amounts = txn.get_total_transfer_amounts_for_pubkey_flattened_ixs(
@@ -170,25 +174,32 @@ impl TransactionParserTrait for DFlowSwaps {
     }
 }
 
+pub enum DFlowError {
+    NoSwapEventsFound,
+    Other(anyhow::Error),
+}
+
 pub struct DFlowEventInfo {
     pub swap_events: Vec<SwapEvent>,
     pub fee_event: Option<FeeEvent>,
 }
 
 impl DFlowEventInfo {
-    pub fn get_in_and_out_mints(&self) -> Result<(Pubkey, Pubkey)> {
+    pub fn get_in_and_out_mints(&self) -> Result<(Pubkey, Pubkey), DFlowError> {
         if self.swap_events.is_empty() {
-            bail!("No swap events found in DFlowEventInfo");
+            return Err(DFlowError::NoSwapEventsFound);
         }
 
         let first_event = self
             .swap_events
             .first()
-            .expect("UNREACHABLE - swap_events is empty, but we checked above");
+            .context("UNREACHABLE - swap_events is empty, but we checked above")
+            .map_err(DFlowError::Other)?;
         let last_event = self
             .swap_events
             .last()
-            .expect("UNREACHABLE - swap_events is empty, but we checked above");
+            .context("UNREACHABLE - swap_events is empty, but we checked above")
+            .map_err(DFlowError::Other)?;
 
         let in_mint = first_event.input_mint;
         let out_mint = last_event.output_mint;

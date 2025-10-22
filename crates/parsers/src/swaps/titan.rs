@@ -14,6 +14,7 @@ use crate::TransactionParserTrait;
 
 pub const TITAN_SWAPS_PROGRAM_ID: &str = "T1TANpTeScyeqVzzgNViGDNrkQ6qHz9KrSBS4aNXvGT";
 pub const TITAN_SWAP_DISC: &[u8] = &[86, 183, 163, 144, 0, 50, 173, 28];
+pub const TITAN_SWAP_DISC_2: &[u8] = &[0xf9, 0x5b, 0x54, 0x21, 0x45, 0x16, 0x00, 0x87];
 pub struct TitanSwaps;
 
 #[async_trait]
@@ -52,7 +53,7 @@ impl TransactionParserTrait for TitanSwaps {
                 return false;
             };
 
-            matches!(disc, TITAN_SWAP_DISC)
+            matches!(disc, TITAN_SWAP_DISC | TITAN_SWAP_DISC_2)
         })?;
 
         for g_ix in grouped_ixs {
@@ -77,6 +78,7 @@ impl TransactionParserTrait for TitanSwaps {
             let out_amount = transfer_amounts.get_out_amount_i128(out_mint, auth);
 
             if in_amount < 0 || out_amount < 0 {
+                println!("in_amount: {}, out_amount: {}", in_amount, out_amount);
                 continue;
             }
 
@@ -260,5 +262,42 @@ mod tests {
             Some("5cyyVVBMFmQg1dFXnQpe6iYx818eYtHZpEzuvegVQAmU".into())
         );
         assert_eq!(swap.platform_referral_fee, Some(Decimal::from(306)));
+    }
+
+    #[tokio::test]
+    async fn titan_swap_with_fees_2() {
+        let txn = DecodedTransaction::load_rabbit_message_from_file(
+            "./tests/titan/swap_with_fees_2.json",
+        )
+        .unwrap();
+
+        let mut dooots = Vec::new();
+
+        TitanSwaps
+            .invoke(&txn, &mut dooots, &StepUtils::default())
+            .await
+            .unwrap();
+
+        let Dooot::SwapEvent(swap) = dooots.first().unwrap() else {
+            panic!("Dooot is not a swap event");
+        };
+
+        assert_eq!(
+            swap.swap_auth_pubkey,
+            "qUeL7JzC52V1DvvPkqnMd74QjThWtSJY5G1PkKv1ur7"
+        );
+        assert_eq!(
+            swap.in_mint_pubkey,
+            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        );
+        assert_eq!(
+            swap.out_mint_pubkey,
+            "So11111111111111111111111111111111111111112"
+        );
+        assert_eq!(
+            swap.referring_platform_account_pubkey,
+            Some("5cyyVVBMFmQg1dFXnQpe6iYx818eYtHZpEzuvegVQAmU".into())
+        );
+        assert_eq!(swap.platform_referral_fee, Some(Decimal::from(51)));
     }
 }

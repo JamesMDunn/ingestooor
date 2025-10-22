@@ -138,6 +138,95 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "swap_route_v2",
+            "discriminator": [
+                249,
+                91,
+                84,
+                33,
+                69,
+                22,
+                0,
+                135
+            ],
+            "accounts": [
+                {
+                    "name": "payer",
+                    "writable": true,
+                    "signer": true
+                },
+                {
+                    "name": "atlas",
+                    "pda": {
+                        "seeds": [
+                            {
+                                "kind": "const",
+                                "value": [
+                                    97,
+                                    116,
+                                    108,
+                                    97,
+                                    115
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "input_mint"
+                },
+                {
+                    "name": "input_token_account",
+                    "writable": true
+                },
+                {
+                    "name": "output_mint"
+                },
+                {
+                    "name": "output_token_account",
+                    "writable": true
+                },
+                {
+                    "name": "input_token_program"
+                },
+                {
+                    "name": "output_token_program"
+                }
+            ],
+            "args": [
+                {
+                    "name": "amount",
+                    "type": "u64"
+                },
+                {
+                    "name": "minimum_amount_out",
+                    "type": "u64"
+                },
+                {
+                    "name": "mints",
+                    "type": "u8"
+                },
+                {
+                    "name": "provider_fee_bps",
+                    "type": "u16"
+                },
+                {
+                    "name": "service_fee_bps",
+                    "type": "u16"
+                },
+                {
+                    "name": "swaps",
+                    "type": {
+                        "vec": {
+                            "defined": {
+                                "name": "SwapSpecInputV2"
+                            }
+                        }
+                    }
+                }
+            ]
         }
     ],
     "accounts": [
@@ -251,6 +340,38 @@
                     {
                         "name": "minimum_amount_out",
                         "type": "u64"
+                    },
+                    {
+                        "name": "n_accounts",
+                        "type": "u8"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "SwapSpecInputV2",
+            "type": {
+                "kind": "struct",
+                "fields": [
+                    {
+                        "name": "venue",
+                        "type": {
+                            "defined": {
+                                "name": "Venue"
+                            }
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "type": "u8"
+                    },
+                    {
+                        "name": "to",
+                        "type": "u8"
+                    },
+                    {
+                        "name": "weight_nanos",
+                        "type": "u32"
                     },
                     {
                         "name": "n_accounts",
@@ -557,7 +678,7 @@
                         ]
                     },
                     {
-                        "name": "VaultUnstake",
+                        "name": "VaultUnstakepool",
                         "fields": [
                             {
                                 "name": "split_at",
@@ -614,13 +735,7 @@
                         ]
                     },
                     {
-                        "name": "SarosAmm",
-                        "fields": [
-                            {
-                                "name": "is_quote_to_base",
-                                "type": "bool"
-                            }
-                        ]
+                        "name": "SarosAmm"
                     }
                 ]
             }
