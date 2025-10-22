@@ -94,6 +94,7 @@ impl TransactionParserTrait for KaminoVaults {
                 vault_mint: Some(shares_mint.to_string()),
                 vault_pubkey: acct.pubkey.to_string(),
                 program_pubkey: KAMINO_VAULTS_PROGRAM_ID.to_string(),
+                name: None,
             });
 
             dooot.push(vault_info);
@@ -384,6 +385,7 @@ impl StateSource for KaminoVaults {
                 vault_mint: Some(shares_mint.to_string()),
                 vault_pubkey: acct.pubkey.to_string(),
                 program_pubkey: KAMINO_VAULTS_PROGRAM_ID.to_string(),
+                name: None,
             });
 
             tx.send(vault_info)?;
