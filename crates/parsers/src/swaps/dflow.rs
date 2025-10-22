@@ -110,6 +110,12 @@ impl TransactionParserTrait for DFlowSwaps {
             };
             let in_mint = swap_event.0.to_string();
             let out_mint = swap_event.1.to_string();
+
+            if in_mint == out_mint {
+                // Arb, we don't care rn
+                continue;
+            }
+
             let transfer_amounts = txn.get_total_transfer_amounts_for_pubkey_flattened_ixs(
                 g_ix.involved_instructions.iter(),
                 &[auth],

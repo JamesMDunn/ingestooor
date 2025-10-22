@@ -67,6 +67,11 @@ impl TransactionParserTrait for TitanSwaps {
             let in_mint = &parent_ix.accounts[2];
             let out_mint = &parent_ix.accounts[4];
 
+            if in_mint == out_mint {
+                // Arb, we don't care rn
+                continue;
+            }
+
             let transfer_amounts = txn.get_total_transfer_amounts_for_pubkey_flattened_ixs(
                 g_ix.involved_instructions.iter(),
                 &[auth],
@@ -78,7 +83,6 @@ impl TransactionParserTrait for TitanSwaps {
             let out_amount = transfer_amounts.get_out_amount_i128(out_mint, auth);
 
             if in_amount < 0 || out_amount < 0 {
-                println!("in_amount: {}, out_amount: {}", in_amount, out_amount);
                 continue;
             }
 
