@@ -96,40 +96,51 @@ impl TransactionParserTrait for TitanSwaps {
                 match fee_info {
                     Some(fee_info) if fee_rates.provider_fee_bps > 0 => {
                         let ta_data = txn
-                            .get_account_data_after(&fee_info.destination)?
-                            .context("Token account data should exist if it's a fee collector")?;
-                        let mut reader = StepAccountReader::new(&ta_data);
-                        let ta_mint = reader.read_next_pubkey()?.to_string();
-                        if ta_mint != *in_mint && ta_mint != *out_mint {
-                            bail!("Fee token account mint does not match in or out mint. This likely is not the fee ix!");
+                            .get_account_data_after(&fee_info.destination)
+                            .or_else(|_| txn.get_account_data_before(&fee_info.destination))
+                            .ok()
+                            .flatten();
+                        if let Some(ta_data) = ta_data {
+                            let mut reader = StepAccountReader::new(&ta_data);
+                            let ta_mint = reader.read_next_pubkey()?.to_string();
+                            if ta_mint != *in_mint && ta_mint != *out_mint {
+                                bail!("Fee token account mint does not match in or out mint. This likely is not the fee ix!");
+                            }
+                            let fee_mint_is_in_mint = ta_mint == *in_mint;
+
+                            // For us, should be `5ccy...`
+                            // `from_parts` usage for const Decimals
+                            let fee_referrer = reader.read_next_pubkey()?.to_string();
+                            let fee_amount = Decimal::from(fee_info.amount);
+                            let fee_pct = Decimal::from(fee_rates.provider_fee_bps)
+                                / Decimal::from_parts(10000, 0, 0, false, 0);
+                            let out_amount_dec = Decimal::from(out_amount);
+                            let estimated_fee = out_amount_dec
+                                .checked_div(Decimal::ONE - fee_pct)
+                                .and_then(|est_total| est_total.checked_sub(out_amount_dec))
+                                .context("Could not calculate estimated fee")?;
+
+                            if fee_amount.is_zero() {
+                                (None, None, None)
+                            } else {
+                                let pct_diff = estimated_fee
+                                    .checked_div(fee_amount)
+                                    .and_then(|ratio| ratio.checked_sub(Decimal::ONE))
+                                    .context("Could not calculate percentage difference")?;
+
+                                if pct_diff > Decimal::from_parts(20, 0, 0, false, 2) {
+                                    bail!("Percentage difference between estimated fee and actual fee is too large. This likely is not the fee ix! (Estimated: {}, Actual: {}, Diff: {})", estimated_fee, fee_amount, pct_diff);
+                                }
+
+                                (
+                                    Some(fee_referrer),
+                                    Some(fee_amount),
+                                    Some(fee_mint_is_in_mint),
+                                )
+                            }
+                        } else {
+                            (None, None, None)
                         }
-                        let fee_mint_is_in_mint = ta_mint == *in_mint;
-
-                        // For us, should be `5ccy...`
-                        // `from_parts` usage for const Decimals
-                        let fee_referrer = reader.read_next_pubkey()?.to_string();
-                        let fee_amount = Decimal::from(fee_info.amount);
-                        let fee_pct = Decimal::from(fee_rates.provider_fee_bps)
-                            / Decimal::from_parts(10000, 0, 0, false, 0);
-                        let out_amount_dec = Decimal::from(out_amount);
-                        let estimated_fee = out_amount_dec
-                            .checked_div(Decimal::ONE - fee_pct)
-                            .and_then(|est_total| est_total.checked_sub(out_amount_dec))
-                            .context("Could not calculate estimated fee")?;
-                        let pct_diff = estimated_fee
-                            .checked_div(fee_amount)
-                            .and_then(|ratio| ratio.checked_sub(Decimal::ONE))
-                            .context("Could not calculate percentage difference")?;
-
-                        if pct_diff > Decimal::from_parts(20, 0, 0, false, 2) {
-                            bail!("Percentage difference between estimated fee and actual fee is too large. This likely is not the fee ix! (Estimated: {}, Actual: {}, Diff: {})", estimated_fee, fee_amount, pct_diff);
-                        }
-
-                        (
-                            Some(fee_referrer),
-                            Some(fee_amount),
-                            Some(fee_mint_is_in_mint),
-                        )
                     }
                     None if fee_rates.provider_fee_bps > 0 => {
                         bail!("Fee bps specified, but could not find fee transfer ix. Did Titan change their order of instructions?");
@@ -309,6 +320,25 @@ mod tests {
     async fn titan_fee_diff_pct() {
         let txn = DecodedTransaction::load_rabbit_message_from_file(
             "./tests/titan/swap_with_fees_3.json",
+        )
+        .unwrap();
+
+        let mut dooots = Vec::new();
+
+        TitanSwaps
+            .invoke(&txn, &mut dooots, &StepUtils::default())
+            .await
+            .unwrap();
+
+        let Dooot::SwapEvent(_swap) = dooots.first().unwrap() else {
+            panic!("Dooot is not a swap event");
+        };
+    }
+
+    #[tokio::test]
+    async fn titan_closed_fee_account() {
+        let txn = DecodedTransaction::load_rabbit_message_from_file(
+            "./tests/titan/closed_fee_account.json",
         )
         .unwrap();
 
