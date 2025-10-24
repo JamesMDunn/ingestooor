@@ -118,6 +118,7 @@ impl TransactionParserTrait for StepStakingSwap {
                 program_pubkey: XSTEP_PROGRAM_ID.to_string(),
                 swap_auth_pubkey: auth,
                 time: decoded_transaction.get_block_time(),
+                fee_mint_is_in_mint: None,
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
                 parent_amm_program_pubkey: parent_program,

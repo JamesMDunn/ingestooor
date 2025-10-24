@@ -223,6 +223,7 @@ impl TransactionParserTrait for RaydiumV6 {
                         swap_auth_pubkey: user.to_string(),
                         market_pubkey: Some(pool.to_string()),
                         parent_amm_program_pubkey: parent_id,
+                        fee_mint_is_in_mint: None,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
                         fees: if let Some(swap_e) = swap_events.pop_front() {
@@ -273,6 +274,7 @@ impl TransactionParserTrait for RaydiumV6 {
                         swap_auth_pubkey: user.to_string(),
                         market_pubkey: Some(pool.to_string()),
                         parent_amm_program_pubkey: parent_id,
+                        fee_mint_is_in_mint: None,
                         referring_platform_account_pubkey: None,
                         platform_referral_fee: None,
                         fees: if let Some(swap_e) = swap_events.pop_front() {

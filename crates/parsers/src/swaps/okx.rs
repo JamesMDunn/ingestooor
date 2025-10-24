@@ -97,6 +97,7 @@ impl TransactionParserTrait for OkxSwap {
                 out_mint_pubkey: destination_mint.to_string(),
                 in_amount,
                 out_amount,
+                fee_mint_is_in_mint: Some(false),
                 referring_platform_account_pubkey: Some(referrer_pubkey),
                 platform_referral_fee: None,
                 parent_amm_program_pubkey: None,

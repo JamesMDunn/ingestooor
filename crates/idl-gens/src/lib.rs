@@ -97,3 +97,11 @@ pub mod nx_leverage_gen {
 pub mod lulo_gen {
     anchor_lang::declare_program!(lulo);
 }
+
+pub mod titan_gen {
+    anchor_lang::declare_program!(titan);
+}
+
+pub mod dflow_gen {
+    anchor_lang::declare_program!(dflow);
+}

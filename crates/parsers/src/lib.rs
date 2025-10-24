@@ -70,8 +70,10 @@ pub use step::subscriptions::StepSubscriptions;
 use step_ingestooor_sdk::dooot::Dooot;
 use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
 use step_ingestooor_sdk::utils::step_utils::StepUtils;
+pub use swaps::dflow::DFlowSwaps;
 pub use swaps::jupiter::JupV6;
 pub use swaps::okx::OkxSwap;
+pub use swaps::titan::TitanSwaps;
 pub use swaps::xstep_stake_unstake::StepStakingSwap;
 pub use system::native_staking::NativeStaking;
 pub use system::sol_balance::SolBalance;
@@ -160,6 +162,8 @@ pub enum TransactionParser {
     PumpFunAMM,
     JupiterLimitOrderV2,
     Nx,
+    TitanSwaps,
+    DFlowSwaps,
 }
 
 impl Clone for TransactionParser {
@@ -255,6 +259,8 @@ impl Clone for TransactionParser {
                 TransactionParser::JupiterLimitOrderV2(JupiterLimitOrderV2 {})
             }
             TransactionParser::Nx(_) => TransactionParser::Nx(Nx {}),
+            TransactionParser::TitanSwaps(_) => TransactionParser::TitanSwaps(TitanSwaps {}),
+            TransactionParser::DFlowSwaps(_) => TransactionParser::DFlowSwaps(DFlowSwaps {}),
         }
     }
 }
@@ -318,5 +324,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(PumpFunAMM),
         // TransactionParser::from(JupiterLimitOrderV2),
         // TransactionParser::from(Nx),
+        TransactionParser::from(TitanSwaps),
+        TransactionParser::from(DFlowSwaps),
     ]
 }

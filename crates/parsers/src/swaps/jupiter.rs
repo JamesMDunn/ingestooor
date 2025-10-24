@@ -106,6 +106,7 @@ impl TransactionParserTrait for JupV6 {
             let referral_fee: Option<Decimal>;
             let parent_amm_program: Option<String> = None; // None for now
             let slippage_bps: Option<u16>;
+            let fee_mint_is_in_mint: Option<bool>;
 
             match swap_ix_disc {
                 JUP_V6_ROUTE_DISC => {
@@ -160,8 +161,10 @@ impl TransactionParserTrait for JupV6 {
                         .find(|e| e.account.to_string() == *referring_platform);
                     if let Some(fee_event) = fee_event {
                         referral_fee = Some(fee_event.amount.into());
+                        fee_mint_is_in_mint = Some(fee_event.mint.to_string() == in_mint);
                     } else {
                         referral_fee = None;
+                        fee_mint_is_in_mint = None;
                     }
                 }
                 JUP_V6_ROUTE_WITH_TOKEN_LEDGER_DISC => {
@@ -197,8 +200,10 @@ impl TransactionParserTrait for JupV6 {
                         .find(|e| e.account.to_string() == *referring_platform);
                     if let Some(fee_event) = fee_event {
                         referral_fee = Some(fee_event.amount.into());
+                        fee_mint_is_in_mint = Some(fee_event.mint.to_string() == in_mint);
                     } else {
                         referral_fee = None;
+                        fee_mint_is_in_mint = None;
                     }
                 }
                 JUP_V6_SHARED_ACCOUNTS_ROUTE_DISC => {
@@ -232,8 +237,10 @@ impl TransactionParserTrait for JupV6 {
                         .find(|e| e.account.to_string() == *referring_platform);
                     if let Some(fee_event) = fee_event {
                         referral_fee = Some(fee_event.amount.into());
+                        fee_mint_is_in_mint = Some(fee_event.mint.to_string() == in_mint);
                     } else {
                         referral_fee = None;
+                        fee_mint_is_in_mint = None;
                     }
                 }
                 JUP_V6_SHARED_ACCOUNTS_ROUTE_WITH_TOKEN_LEDGER_DISC => {
@@ -267,8 +274,10 @@ impl TransactionParserTrait for JupV6 {
                         .find(|e| e.account.to_string() == *referring_platform);
                     if let Some(fee_event) = fee_event {
                         referral_fee = Some(fee_event.amount.into());
+                        fee_mint_is_in_mint = Some(fee_event.mint.to_string() == in_mint);
                     } else {
                         referral_fee = None;
+                        fee_mint_is_in_mint = None;
                     }
                 }
                 JUP_V6_EXACT_OUT_ROUTE_DISC => {
@@ -302,8 +311,10 @@ impl TransactionParserTrait for JupV6 {
                         .find(|e| e.account.to_string() == *referring_platform);
                     if let Some(fee_event) = fee_event {
                         referral_fee = Some(fee_event.amount.into());
+                        fee_mint_is_in_mint = Some(fee_event.mint.to_string() == in_mint);
                     } else {
                         referral_fee = None;
+                        fee_mint_is_in_mint = None;
                     }
                 }
                 JUP_V6_SHARED_ACCOUNTS_EXACT_OUT_ROUTE_DISC => {
@@ -337,8 +348,10 @@ impl TransactionParserTrait for JupV6 {
                         .find(|e| e.account.to_string() == *referring_platform);
                     if let Some(fee_event) = fee_event {
                         referral_fee = Some(fee_event.amount.into());
+                        fee_mint_is_in_mint = Some(fee_event.mint.to_string() == in_mint);
                     } else {
                         referral_fee = None;
+                        fee_mint_is_in_mint = None;
                     }
                 }
                 _ => {
@@ -375,6 +388,7 @@ impl TransactionParserTrait for JupV6 {
                 in_amount,
                 in_mint_pubkey: in_mint,
                 out_amount,
+                fee_mint_is_in_mint,
                 out_mint_pubkey: out_mint,
                 parent_amm_program_pubkey: parent_amm_program,
                 program_pubkey: JUP_V6_PROGRAM.to_string(),

@@ -349,6 +349,7 @@ fn get_token_swap(
                 in_amount: Decimal::from(in_amt),
                 out_amount: Decimal::from(out_amt),
                 parent_amm_program_pubkey: parent,
+                fee_mint_is_in_mint: None,
                 platform_referral_fee: None,
                 referring_platform_account_pubkey: None,
                 market_pubkey: Some(pool_pubkey.to_string()),

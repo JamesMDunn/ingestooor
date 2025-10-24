@@ -315,6 +315,7 @@ impl TransactionParserTrait for PumpFunAMM {
                             swap_auth_pubkey: user.to_string(),
                             market_pubkey: Some(pool_pk.to_string()),
                             parent_amm_program_pubkey: parent_program_id,
+                            fee_mint_is_in_mint: None,
                             referring_platform_account_pubkey: None,
                             platform_referral_fee: None,
                             fees: vec![],
