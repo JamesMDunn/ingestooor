@@ -17,26 +17,6 @@ pub mod swaps;
 pub mod system;
 pub mod vaults;
 
-pub use amm::saber::SaberPools;
-use anyhow::Result;
-use async_trait::async_trait;
-pub use dex::jupiter::JupiterLimitOrderV2;
-pub use dex::manifest::Manifest;
-pub use dex::openbook::parser::Openbook;
-pub use dex::openbook_v2::parser::OpenbookV2;
-pub use dex::phoenix::parser::PhoenixV1;
-use enum_dispatch::enum_dispatch;
-
-pub use lending::hubble::parser::HubbleLend;
-pub use lending::kamino::KaminoLend;
-pub use lending::marginfi::Marginfi;
-pub use staking::flash::FlashTrade;
-pub use staking::fragmetric_restake::FragmetricRestake;
-pub use staking::stake_pool::StakePool;
-
-use step_ingestooor_sdk::dooot::Dooot;
-use step_ingestooor_sdk::utils::step_utils::StepUtils;
-
 pub use amm::atrix_v1::AtrixAmmV1;
 pub use amm::clmm::orca::OrcaWhirlies;
 pub use amm::clmm::raydium::RaydiumCLMM;
@@ -46,42 +26,59 @@ pub use amm::pump_dot_fun::PumpFunAMM;
 pub use amm::raydium_v4::RaydiumAmmV4;
 pub use amm::raydium_v5::RaydiumV5;
 pub use amm::raydium_v6::RaydiumV6;
+pub use amm::saber::SaberPools;
 pub use amm::saros::Saros;
+use anyhow::Result;
+use async_trait::async_trait;
+pub use dex::jupiter::JupiterLimitOrderV2;
+pub use dex::manifest::Manifest;
+pub use dex::openbook::parser::Openbook;
+pub use dex::openbook_v2::parser::OpenbookV2;
+pub use dex::phoenix::parser::PhoenixV1;
 pub use domains::ad::AllDomainsParser;
+use enum_dispatch::enum_dispatch;
 pub use farms::drift::DriftFarms;
 pub use farms::kamino_farms::KaminoFarms;
 pub use farms::meteora_farms::MeteoraFarms;
 pub use farms::raydium_v3::RaydiumFarmsV3;
 pub use farms::raydium_v5::RaydiumFarmsV5;
 pub use farms::raydium_v6::RaydiumFarmsV6;
+pub use lending::hubble::parser::HubbleLend;
+pub use lending::kamino::KaminoLend;
+pub use lending::klend_vaults::KLendVaults;
+pub use lending::marginfi::Marginfi;
 pub use lending::nx::Nx;
 pub use lending::solend::parser::Solend;
 pub use managed::lulo::Lulo;
 pub use margin::defi_tuna::DefiTuna;
 pub use mint_metadata::metaplex::token_metadata_program::MetaplexTokenMetadata;
+pub use misc::tr_referrals::TeamRaccoonsReferrals;
 pub use oracles::pyth::PythReader;
 pub use repeating_order::JupiterDCA;
+pub use spl::tokens::TokenTransfer;
+pub use spl::yield_bearing::jlp::JLP;
+pub use staking::flash::FlashTrade;
+pub use staking::fragmetric_restake::FragmetricRestake;
 pub use staking::jupiter::JupiterStaking;
 pub use staking::marinade::MarinadeFinance;
 pub use staking::solayer::solayer_avs::SolayerAvs;
 pub use staking::solayer::solayer_restake::SolayerRestake;
+pub use staking::stake_pool::StakePool;
 pub use staking::xstep::XStepStaking;
+pub use step::reward_options::RewardOptions;
 pub use step::subscriptions::StepSubscriptions;
+use step_ingestooor_sdk::dooot::Dooot;
+use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
+use step_ingestooor_sdk::utils::step_utils::StepUtils;
+pub use swaps::jupiter::JupV6;
+pub use swaps::okx::OkxSwap;
+pub use swaps::xstep_stake_unstake::StepStakingSwap;
 pub use system::native_staking::NativeStaking;
+pub use system::sol_balance::SolBalance;
 pub use system::sol_transfer::SolTransfer;
 pub use vaults::carrot::parser::CarrotVault;
 pub use vaults::kamino::KaminoVaults;
 pub use vaults::meteora_vaults::MeteoraVaults;
-
-pub use misc::tr_referrals::TeamRaccoonsReferrals;
-pub use spl::tokens::TokenTransfer;
-pub use spl::yield_bearing::jlp::JLP;
-pub use step::reward_options::RewardOptions;
-use step_ingestooor_sdk::trait_defs::transaction::TransactionLike;
-pub use swaps::jupiter::*;
-pub use swaps::okx::*;
-pub use swaps::xstep_stake_unstake::*;
-pub use system::sol_balance::SolBalance;
 
 #[derive(Clone)]
 pub enum TransactionParserFilter {
@@ -137,6 +134,7 @@ pub enum TransactionParser {
     StakePool,
     OrcaWhirlies,
     KaminoLend,
+    KLendVaults,
     HubbleLend,
     MeteoraDLMM,
     RaydiumCLMM,
@@ -220,6 +218,7 @@ impl Clone for TransactionParser {
             TransactionParser::RaydiumCLMM(_) => TransactionParser::RaydiumCLMM(RaydiumCLMM {}),
             TransactionParser::SaberPools(_) => TransactionParser::SaberPools(SaberPools {}),
             TransactionParser::KaminoLend(_) => TransactionParser::KaminoLend(KaminoLend {}),
+            TransactionParser::KLendVaults(_) => TransactionParser::KLendVaults(KLendVaults {}),
             TransactionParser::HubbleLend(_) => TransactionParser::HubbleLend(HubbleLend {}),
             TransactionParser::Saros(_) => TransactionParser::Saros(Saros {}),
             TransactionParser::Solend(_) => TransactionParser::Solend(Solend {}),
@@ -295,6 +294,7 @@ pub fn construct_all_parsers() -> Vec<TransactionParser> {
         TransactionParser::from(OrcaWhirlies),
         TransactionParser::from(RaydiumCLMM),
         TransactionParser::from(KaminoLend),
+        TransactionParser::from(KLendVaults),
         TransactionParser::from(HubbleLend),
         TransactionParser::from(MeteoraDLMM),
         TransactionParser::from(SaberPools),
