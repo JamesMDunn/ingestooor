@@ -39,4 +39,5 @@ pub struct VaultInfoDooot {
     pub vault_mint: Option<String>,
     pub deposit_tokens: Vec<VaultInfoUnderlyingMintVault>,
     pub reward_tokens: Vec<VaultInfoUnderlyingMintVault>,
+    pub name: Option<String>,
 }
