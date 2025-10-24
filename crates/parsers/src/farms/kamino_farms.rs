@@ -267,7 +267,7 @@ impl StateSource for KaminoFarms {
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
-                        farm_pubkey: acct.pubkey.to_string(),
+                        farm_pubkey: kamino_user_state.farm_state.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: kamino_user_state.active_stake_scaled as u64,
