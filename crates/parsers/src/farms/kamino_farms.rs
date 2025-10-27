@@ -182,10 +182,18 @@ impl StateSource for KaminoFarms {
 
             match discriminator {
                 KAMINO_FARM_STATE_DISC => {
-                    let kamino_farm_state =
-                        farmState::deserialize(&mut &data[8..]).map_err(|e| {
-                            anyhow::anyhow!("Failed to deserialize Kamino farmState: {}", e)
-                        })?;
+                    let Ok(kamino_farm_state) = farmState::deserialize(&mut &data[8..])
+                        .map_err(|e| {
+                            anyhow::anyhow!(
+                                "Failed to deserialize Kamino farmState {}: {}",
+                                acct.pubkey,
+                                e
+                            )
+                        })
+                        .inspect_err(|e| log::error!("{e}"))
+                    else {
+                        continue;
+                    };
                     let reward_token_vaults = kamino_farm_state
                         .reward_infos
                         .iter()
