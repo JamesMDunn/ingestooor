@@ -261,10 +261,18 @@ impl StateSource for KaminoFarms {
                 }
 
                 KAMINO_USER_STATE_DISC => {
-                    let kamino_user_state =
-                        userState::deserialize(&mut &data[8..]).map_err(|e| {
-                            anyhow::anyhow!("Failed to deserialize Kamino userState: {}", e)
-                        })?;
+                    let Ok(kamino_user_state) = userState::deserialize(&mut &data[8..])
+                        .map_err(|e| {
+                            anyhow::anyhow!(
+                                "Failed to deserialize Kamino userState {}: {}",
+                                acct.pubkey,
+                                e
+                            )
+                        })
+                        .inspect_err(|e| log::error!("{e}"))
+                    else {
+                        continue;
+                    };
 
                     let reward_atoms_pending: Vec<u64> = kamino_user_state
                         .rewards_issued_unclaimed
