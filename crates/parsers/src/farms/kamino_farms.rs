@@ -146,7 +146,7 @@ impl TransactionParserTrait for KaminoFarms {
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
-                        farm_pubkey: acct.pubkey.to_string(),
+                        farm_pubkey: kamino_user_state.farm_state.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: kamino_user_state.active_stake_scaled as u64,
@@ -182,10 +182,18 @@ impl StateSource for KaminoFarms {
 
             match discriminator {
                 KAMINO_FARM_STATE_DISC => {
-                    let kamino_farm_state =
-                        farmState::deserialize(&mut &data[8..]).map_err(|e| {
-                            anyhow::anyhow!("Failed to deserialize Kamino farmState: {}", e)
-                        })?;
+                    let Ok(kamino_farm_state) = farmState::deserialize(&mut &data[8..])
+                        .map_err(|e| {
+                            anyhow::anyhow!(
+                                "Failed to deserialize Kamino farmState {}: {}",
+                                acct.pubkey,
+                                e
+                            )
+                        })
+                        .inspect_err(|e| log::error!("{e}"))
+                    else {
+                        continue;
+                    };
                     let reward_token_vaults = kamino_farm_state
                         .reward_infos
                         .iter()
@@ -253,10 +261,18 @@ impl StateSource for KaminoFarms {
                 }
 
                 KAMINO_USER_STATE_DISC => {
-                    let kamino_user_state =
-                        userState::deserialize(&mut &data[8..]).map_err(|e| {
-                            anyhow::anyhow!("Failed to deserialize Kamino userState: {}", e)
-                        })?;
+                    let Ok(kamino_user_state) = userState::deserialize(&mut &data[8..])
+                        .map_err(|e| {
+                            anyhow::anyhow!(
+                                "Failed to deserialize Kamino userState {}: {}",
+                                acct.pubkey,
+                                e
+                            )
+                        })
+                        .inspect_err(|e| log::error!("{e}"))
+                    else {
+                        continue;
+                    };
 
                     let reward_atoms_pending: Vec<u64> = kamino_user_state
                         .rewards_issued_unclaimed
@@ -267,7 +283,7 @@ impl StateSource for KaminoFarms {
 
                     let farm_ustate_dooot = Dooot::FarmUser(FarmUserDooot {
                         time,
-                        farm_pubkey: acct.pubkey.to_string(),
+                        farm_pubkey: kamino_user_state.farm_state.to_string(),
                         user_pubkey: kamino_user_state.owner.to_string(),
                         position_pubkey: acct.pubkey.to_string(),
                         qty_staked: kamino_user_state.active_stake_scaled as u64,
