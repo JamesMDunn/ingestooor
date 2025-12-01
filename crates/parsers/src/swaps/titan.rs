@@ -1,4 +1,4 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, Result};
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 use step_ingestooor_sdk::{
@@ -112,25 +112,25 @@ impl TransactionParserTrait for TitanSwaps {
                             // `from_parts` usage for const Decimals
                             let fee_referrer = reader.read_next_pubkey()?.to_string();
                             let fee_amount = Decimal::from(fee_info.amount);
-                            let fee_pct = Decimal::from(fee_rates.provider_fee_bps)
-                                / Decimal::from_parts(10000, 0, 0, false, 0);
-                            let out_amount_dec = Decimal::from(out_amount);
-                            let estimated_fee = out_amount_dec
-                                .checked_div(Decimal::ONE - fee_pct)
-                                .and_then(|est_total| est_total.checked_sub(out_amount_dec))
-                                .context("Could not calculate estimated fee")?;
+                            // let fee_pct = Decimal::from(fee_rates.provider_fee_bps)
+                            //     / Decimal::from_parts(10000, 0, 0, false, 0);
+                            // let out_amount_dec = Decimal::from(out_amount);
+                            // let estimated_fee = out_amount_dec
+                            //     .checked_div(Decimal::ONE - fee_pct)
+                            //     .and_then(|est_total| est_total.checked_sub(out_amount_dec))
+                            //     .context("Could not calculate estimated fee")?;
 
                             if fee_amount.is_zero() {
                                 (None, None, None)
                             } else {
-                                let pct_diff = estimated_fee
-                                    .checked_div(fee_amount)
-                                    .and_then(|ratio| ratio.checked_sub(Decimal::ONE))
-                                    .context("Could not calculate percentage difference")?;
+                                // let pct_diff = estimated_fee
+                                //     .checked_div(fee_amount)
+                                //     .and_then(|ratio| ratio.checked_sub(Decimal::ONE))
+                                //     .context("Could not calculate percentage difference")?;
 
-                                if pct_diff > Decimal::from_parts(20, 0, 0, false, 2) {
-                                    bail!("Percentage difference between estimated fee and actual fee is too large. This likely is not the fee ix! (Estimated: {}, Actual: {}, Diff: {})", estimated_fee, fee_amount, pct_diff);
-                                }
+                                // if pct_diff > Decimal::from_parts(20, 0, 0, false, 2) {
+                                //     bail!("Percentage difference between estimated fee and actual fee is too large. This likely is not the fee ix! (Estimated: {}, Actual: {}, Diff: {})", estimated_fee, fee_amount, pct_diff);
+                                // }
 
                                 (
                                     Some(fee_referrer),
