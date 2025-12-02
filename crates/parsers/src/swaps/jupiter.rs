@@ -117,21 +117,11 @@ impl TransactionParserTrait for JupV6 {
                     let Ok(auth_ata_data) =
                         decoded_transaction.get_token_account_data_by_key(destination_ata)
                     else {
-                        log::warn!(
-                            "Missing token account data for {} in {}",
-                            destination_ata,
-                            decoded_transaction.get_signature()
-                        );
                         continue;
                     };
 
                     let Ok(in_ata_data) = decoded_transaction.get_token_account_data_by_key(in_ata)
                     else {
-                        log::warn!(
-                            "Missing token account data for {} in {}",
-                            in_ata,
-                            decoded_transaction.get_signature()
-                        );
                         continue;
                     };
 
@@ -171,9 +161,15 @@ impl TransactionParserTrait for JupV6 {
                     transfer_signer = &swap_decoded_ix.accounts[1];
                     let destination_ata = &swap_decoded_ix.accounts[3];
                     let in_ata = &swap_decoded_ix.accounts[2];
-                    let auth_ata_data =
-                        decoded_transaction.get_token_account_data_by_key(destination_ata)?;
-                    let in_ata_data = decoded_transaction.get_token_account_data_by_key(in_ata)?;
+                    let Ok(auth_ata_data) =
+                        decoded_transaction.get_token_account_data_by_key(destination_ata)
+                    else {
+                        continue;
+                    };
+                    let Ok(in_ata_data) = decoded_transaction.get_token_account_data_by_key(in_ata)
+                    else {
+                        continue;
+                    };
                     if auth_ata_data.owner.is_none() {
                         // Missing owner
                         return Err(anyhow::anyhow!(
@@ -209,8 +205,11 @@ impl TransactionParserTrait for JupV6 {
                 JUP_V6_SHARED_ACCOUNTS_ROUTE_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[2];
                     let destination_ata = &swap_decoded_ix.accounts[6];
-                    let destination_acct_data =
-                        decoded_transaction.get_token_account_data_by_key(destination_ata)?;
+                    let Ok(destination_acct_data) =
+                        decoded_transaction.get_token_account_data_by_key(destination_ata)
+                    else {
+                        continue;
+                    };
                     if destination_acct_data.owner.is_none() {
                         // Missing owner
                         return Err(anyhow::anyhow!(
@@ -246,8 +245,11 @@ impl TransactionParserTrait for JupV6 {
                 JUP_V6_SHARED_ACCOUNTS_ROUTE_WITH_TOKEN_LEDGER_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[2];
                     let destination_ata = &swap_decoded_ix.accounts[6];
-                    let destination_acct_data =
-                        decoded_transaction.get_token_account_data_by_key(destination_ata)?;
+                    let Ok(destination_acct_data) =
+                        decoded_transaction.get_token_account_data_by_key(destination_ata)
+                    else {
+                        continue;
+                    };
                     if destination_acct_data.owner.is_none() {
                         // Missing owner
                         return Err(anyhow::anyhow!(
@@ -283,8 +285,11 @@ impl TransactionParserTrait for JupV6 {
                 JUP_V6_EXACT_OUT_ROUTE_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[1];
                     let destination_ata = &swap_decoded_ix.accounts[3];
-                    let destination_acct_data =
-                        decoded_transaction.get_token_account_data_by_key(destination_ata)?;
+                    let Ok(destination_acct_data) =
+                        decoded_transaction.get_token_account_data_by_key(destination_ata)
+                    else {
+                        continue;
+                    };
                     if destination_acct_data.owner.is_none() {
                         // Missing owner
                         return Err(anyhow::anyhow!(
@@ -320,8 +325,11 @@ impl TransactionParserTrait for JupV6 {
                 JUP_V6_SHARED_ACCOUNTS_EXACT_OUT_ROUTE_DISC => {
                     transfer_signer = &swap_decoded_ix.accounts[2];
                     let destination_ata = &swap_decoded_ix.accounts[6];
-                    let destination_acct_data =
-                        decoded_transaction.get_token_account_data_by_key(destination_ata)?;
+                    let Ok(destination_acct_data) =
+                        decoded_transaction.get_token_account_data_by_key(destination_ata)
+                    else {
+                        continue;
+                    };
                     if destination_acct_data.owner.is_none() {
                         // Missing owner
                         return Err(anyhow::anyhow!(
